@@ -29,6 +29,8 @@ AI 코딩 에이전트가 같은 컴퓨터에서 셸을 실행하는 것을 전�
 - 암호화하는 코드는 `extension/src/crypto.ts`, `extension/src/vault.ts` 와 `vault-file/src/` 다. 두 구현이 서로의 금고를 여는지
   `cargo test --locked -p vault-file` 이 확인한다.
 - 프로그램이 하는 일은 `specs/` 에, 확장의 코드가 왜 그런 모양인지는 [docs/decisions.md](docs/decisions.md) 에 적혀 있다.
+- 보안 허점을 찾으면 이슈에 쓰지 말고 [비공개로 신고한다](https://github.com/Pleand-inc/vault/security/advisories/new). GitHub 계정이
+  있어야 하고, 공개하기 전까지는 신고한 사람과 이 저장소를 관리하는 사람만 본다.
 
 ## 설치
 

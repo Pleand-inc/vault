@@ -75,7 +75,6 @@ impl HostHere {
                 build: Build::with(&ValuesOfABuild {
                     version: None,
                     default_source: None,
-                    access_token: None,
                 }),
             };
             serve(requests, answers, host)

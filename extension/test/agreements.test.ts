@@ -39,7 +39,6 @@ const holderOf = (vault: string) =>
     keyOfTheFile: new Uint8Array(randomBytes(32)),
     vault,
     storage: storageArea(),
-    hasAServer: true,
   }) satisfies OpenVault;
 
 test("the digest of an entry is the SHA-256 of its content with the field names in ascending order, without its identifier and its times", async () => {

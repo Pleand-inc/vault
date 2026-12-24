@@ -11,14 +11,16 @@ import type {
   FormWithAPlace,
 } from "chrome-vault/src/entry-screens";
 import { passwordBeingSetIn } from "chrome-vault/src/fields-of-a-change";
+import { recipesOfADevice } from "chrome-vault/src/recipes";
 import { entryAsReceived } from "chrome-vault/src/share";
 import { changePassword } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
+import { wordsOfTheShopsOn } from "chrome-vault/src/words-of-the-shops";
 import { answeredWith } from "chrome-vault/test/account-pages";
 import {
   addressOfTheTestSite,
   agoFromTheStart,
-  deviceAloneWith,
+  oneDeviceWith,
   loginThatIsDue,
   oneDay,
   oneHour,
@@ -26,7 +28,11 @@ import {
   timeAgo,
   twoDevicesWith,
 } from "chrome-vault/test/changing-devices";
-import { entryOf } from "chrome-vault/test/match-devices";
+import { serverOfTheTests } from "chrome-vault/test/fake-server";
+import {
+  entryOf,
+  twoDevicesThatMatched,
+} from "chrome-vault/test/match-devices";
 import type { MatchingDevice } from "chrome-vault/test/match-devices";
 import {
   recipeOfTheTestSite,
@@ -192,8 +198,8 @@ test("a save after which the recipe of the change does not serve the login turns
       savedWith(x, { notes: `첫 줄\n${shop} 관리자` }, 90),
     ]),
   ]) {
-    const { changes } = await deviceAloneWith(saved);
-    changes.recipes = recipes;
+    const { changes } = await oneDeviceWith(saved);
+    changes.recipes = recipes.recipes;
 
     assert.equal("change" in saved, false);
     assert.equal("changeFailure" in saved, false);
@@ -201,16 +207,22 @@ test("a save after which the recipe of the change does not serve the login turns
   }
 });
 
-test("an extension that was built without a file of words shows no choice, and its saves of another note and another address leave the change on both devices of a person", async () => {
+test("a device whose server gave it no words shows no choice, and its saves of another note and another address leave the change on both devices of a person", async () => {
   for (const fields of [{ notes: "another" }, { url: anotherSite }]) {
     const x = loginThatIsDue();
-    const { d1, d2 } = await twoDevicesWith(x);
-    assert.equal(periodOfTheChange(x, null), null);
+    const fake = serverOfTheTests();
+    fake.giveTheWords(null);
+    const { one: d1, two: d2 } = await twoDevicesThatMatched(fake, [x]);
+    const recipesOfD1 = recipesOfADevice(
+      await wordsOfTheShopsOn(d1.holder()),
+      recipes.recipes,
+    );
+    assert.equal(periodOfTheChange(x, recipesOfD1), null);
 
     await d1.hold([
       savedWith(x, {
         ...fields,
-        change: { chosen: "as-it-stood", recipes: null },
+        change: { chosen: "as-it-stood", recipes: recipesOfD1 },
       }),
     ]);
     await d1.match();
@@ -240,7 +252,7 @@ test("a period that is chosen with another address holds the recipe of that addr
 test("a third failure in a row ends with another choice, and the next alarm begins a change", async () => {
   const x = loginThatIsDue({ changeFailure: { ...failure, count: 3 } });
   const saved = savedWith(x, {}, 90);
-  const { changes } = await deviceAloneWith({
+  const { changes } = await oneDeviceWith({
     ...saved,
     passwordChangedAt: agoFromTheStart(timeAgo.of(91 * oneDay)),
   });
@@ -274,7 +286,7 @@ test("another password ends what a change left and leaves the choice and the kep
     passwordChangedAt: now,
     updatedAt: now,
   });
-  const { changes, fake } = await deviceAloneWith(saved);
+  const { changes, fake } = await oneDeviceWith(saved);
   fake.advance(milliseconds.of(29 * oneDay));
   assert.deepEqual(await changes.alarm(), { began: false });
   fake.advance(milliseconds.of(oneDay));
@@ -342,7 +354,7 @@ test("the answer for the saved password keeps the other one behind those that ar
 
 test("the next alarm after the answer for the saved password begins a change after 24 hours, which keeps both passwords", async () => {
   const x = loginThatIsDue({ passwordBeingSet: being });
-  const { changes, device, fake } = await deviceAloneWith(x);
+  const { changes, device, fake } = await oneDeviceWith(x);
   await pressOn(device, {
     id: x.id,
     unsure: being.password,

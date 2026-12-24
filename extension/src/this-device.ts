@@ -1,20 +1,23 @@
-import type { StorageOfAConnection } from "chrome-vault/src/connection";
+import { connectionOf } from "chrome-vault/src/connection";
+import type {
+  OpenVault,
+  StorageOfAConnection,
+} from "chrome-vault/src/connection";
 import type { DeviceWithAFile } from "chrome-vault/src/file-of-a-match";
-import { callHost } from "chrome-vault/src/host";
+import { HostUnavailableError, callHost } from "chrome-vault/src/host";
 import { moment } from "chrome-vault/src/kinds-of-numbers";
-import type { Server } from "chrome-vault/src/server";
-import { settingsOfTheBuild } from "chrome-vault/src/server-settings";
-import { getSessionDek, readVaultFile } from "chrome-vault/src/store";
+import type { WayToAServer } from "chrome-vault/src/server";
+import {
+  getSessionDek,
+  loadVault,
+  readVaultFile,
+} from "chrome-vault/src/store";
+import { InvalidVaultError } from "chrome-vault/src/vault";
 
-export async function serverOfTheBuild() {
-  const settings = await settingsOfTheBuild();
-  if (settings === null) return null;
-  return {
-    settings,
-    fetch: (input, init) => fetch(input, init),
-    now: () => moment.of(Date.now()),
-  } satisfies Server;
-}
+export const wayToAServer = {
+  fetch: (input, init) => fetch(input, init),
+  now: () => moment.of(Date.now()),
+} satisfies WayToAServer;
 
 export const storageOf = (area: chrome.storage.StorageArea) =>
   ({
@@ -29,3 +32,32 @@ export const fileOfThisDevice = {
   write: (vault, baseRevision) =>
     callHost({ type: "write", vault, baseRevision }),
 } satisfies DeviceWithAFile;
+
+async function vaultThatCanBeRead() {
+  try {
+    return await loadVault();
+  } catch (error) {
+    if (error instanceof HostUnavailableError) return null;
+    if (error instanceof InvalidVaultError) return null;
+    throw error;
+  }
+}
+
+export async function openVaultOfThisDevice() {
+  const keyOfTheFile = await getSessionDek();
+  if (keyOfTheFile === null) return null;
+  const vault = await vaultThatCanBeRead();
+  if (vault === null) return null;
+  return {
+    kind: "open",
+    keyOfTheFile,
+    vault: vault.id,
+    storage: storageOf(chrome.storage.local),
+  } satisfies OpenVault;
+}
+
+export async function serverOfThisDevice() {
+  const holder = await openVaultOfThisDevice();
+  if (holder === null) return null;
+  return (await connectionOf(holder))?.server ?? null;
+}

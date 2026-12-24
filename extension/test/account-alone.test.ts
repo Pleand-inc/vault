@@ -19,8 +19,10 @@ const passkeysOfTheAccount = "src/passkeys-of-the-account";
 const pageOfTheAccount = "account/account";
 const optionsPage = "options/options";
 const serviceWorker = "src/background";
+const stepOfTheServer = "src/step-of-the-server";
 const waysOfTheOptionsPageToTheServer = [
   passkeysOfTheAccount,
+  stepOfTheServer,
   moduleWithTheFetchOfTheBuild,
 ];
 
@@ -82,7 +84,7 @@ function reachedToAskTheServerAlone() {
   ].filter((module) => !elsewhere.has(module));
 }
 
-test("of the files that the extension starts from, the page of the account, the options page and the background script alone reach the module that asks the server, the options page through the passkeys of the account and the background script through the start of a match alone", () => {
+test("of the files that the extension starts from, the page of the account, the options page and the background script alone reach the module that asks the server, the options page through the step of the server and the passkeys of the account and the background script through the start of a match alone", () => {
   const starts = [
     serviceWorker,
     ...modules.filter((module) => !module.startsWith("src/")),
@@ -92,11 +94,11 @@ test("of the files that the extension starts from, the page of the account, the 
     starts.filter((start) => reachedFrom(start).has(moduleThatAsksTheServer)),
     [serviceWorker, optionsPage, pageOfTheAccount],
   );
-  for (const [start, way] of [
-    [serviceWorker, startOfAMatch],
-    [optionsPage, passkeysOfTheAccount],
-  ] as const)
-    assert.equal(reachedFrom(start, [way]).has(moduleThatAsksTheServer), false);
+  for (const [start, ways] of [
+    [serviceWorker, [startOfAMatch]],
+    [optionsPage, [passkeysOfTheAccount, stepOfTheServer]],
+  ] satisfies [string, string[]][])
+    assert.equal(reachedFrom(start, ways).has(moduleThatAsksTheServer), false);
 });
 
 test("neither the page of the account, nor the match, nor the passkeys of the account, nor a module that they alone reach records a use of the vault", () => {

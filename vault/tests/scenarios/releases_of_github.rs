@@ -2,6 +2,8 @@
 
 use crate::checking_for_updates::error_of;
 use crate::computer::{Computer, Release};
+#[cfg(target_os = "macos")]
+use crate::installation::{new_bundle, Installation};
 use crate::servers::{Answer, Request, Server};
 use crate::support::{said_by, Said};
 use std::collections::BTreeMap;
@@ -10,6 +12,7 @@ const CHECK: &[&str] = &["update", "--check"];
 const INSTALL: &[&str] = &["update", "--yes"];
 const PATH_OF_THE_LATEST: &str = "/repos/example/vault/releases/latest";
 const TOKEN: &str = "github-token-of-a-person";
+const TOKEN_OF_A_FOLDER: &str = "name:secret";
 const READINGS_BEFORE_THE_FILE_IS_ASKED_FOR: usize = 2;
 
 fn computer_that_reads_from(api: &Server) -> Computer {
@@ -155,6 +158,41 @@ fn a_token_goes_to_the_api_and_not_to_the_host_of_the_download() {
         .all(|value| !value.contains(TOKEN)));
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn a_release_is_installed_from_github_without_the_token_of_a_folder() {
+    let api = Server::that_answers(|_| Answer::of(404));
+    let computer = computer_that_reads_from(&api);
+    let release = computer.release_with("1.1.9", &new_bundle().bytes());
+    let answers = published(&api, "v1.1.9", &release);
+    api.now_answers(move |request| answer_from(&answers, request));
+    computer
+        .world
+        .write_the_configuration(&format!(r#"{{"updateToken":"{TOKEN_OF_A_FOLDER}"}}"#));
+    let installation = Installation::on(computer);
+
+    let checked = installation.computer.said(CHECK);
+    let installed = installation.computer.said(INSTALL);
+
+    assert!(
+        checked.output.contains("최신 버전: 1.1.9 (업데이트 있음)"),
+        "{checked:?}"
+    );
+    assert_eq!((installed.status, installed.error.as_str()), (0, ""));
+    installation.assert_that_the_new_version_was_installed();
+    let requests = api.requests();
+    assert_eq!(requests.len(), 7);
+    for request in requests {
+        for header in [
+            "authorization",
+            "cf-access-client-id",
+            "cf-access-client-secret",
+        ] {
+            assert_eq!(request.header(header), None, "{request:?}");
+        }
+    }
+}
+
 #[test]
 fn a_file_at_an_address_of_another_host_is_not_asked_for() {
     let another = Server::that_answers(|_| Answer::with("a file"));
@@ -211,10 +249,12 @@ fn the_error_of_github_says_what_a_person_can_do() {
         error_with(Answer::of(401), TOKEN),
         "GitHub 토큰이 올바르지 않거나 만료되었습니다. vault update-source --token 으로 다시 넣으세요"
     );
-    assert_eq!(
-        error_with(Answer::of(404), ""),
-        "github:example/vault 의 릴리스를 찾지 못했습니다. 비공개 저장소라면 읽기 토큰이 필요합니다: vault update-source --token"
-    );
+    for token in ["", TOKEN_OF_A_FOLDER] {
+        assert_eq!(
+            error_with(Answer::of(404), token),
+            "github:example/vault 의 릴리스를 찾지 못했습니다. 비공개 저장소라면 읽기 토큰이 필요합니다: vault update-source --token"
+        );
+    }
     assert_eq!(
         error_with(Answer::of(404), TOKEN),
         "github:example/vault 에 릴리스가 아직 없거나, 토큰에 이 저장소 읽기 권한이 없습니다"

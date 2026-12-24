@@ -128,57 +128,44 @@ test("the only passkey of a vault with a master password takes the field of the 
   );
 });
 
-test("an extension without an RP ID takes the last passkey out of a vault with a master password without a request, and leaves that of a vault without one", async () => {
-  const { device, slot } = await openDeviceWithAPasskey();
-  device.losesItsServer();
+test("the last passkey of a vault without a master password stays, and no question is asked", async () => {
+  const { device, slot } = await openDeviceWithoutAPassword();
+  const before = device.file;
 
   assert.deepEqual(await device.remove(slot), {
-    isDone: true,
-    result: removed,
-  });
-  assert.equal("passkeys" in device.file, false);
-  assert.deepEqual(device.fake.asked, []);
-
-  const { device: withoutAPassword, slot: only } =
-    await openDeviceWithoutAPassword();
-  withoutAPassword.losesItsServer();
-  assert.deepEqual(await withoutAPassword.remove(only), {
     isDone: false,
     reason: hasToStay,
   });
+  assert.equal(device.questions, 0);
+  assert.deepEqual(device.file, before);
 });
 
-test("the passkey without which a vault without a master password has no usable one stays, and no question is asked", async () => {
-  for (const domains of [
-    [domainOfTheTests, anotherDomain],
-    [anotherDomain],
-    [anotherDomain, anotherDomain],
-  ]) {
+test("of two passkeys for two domains, each is removed from a vault without a master password, and the one that is left opens it", async () => {
+  for (const place of [0, 1] as const) {
     const device = await openDevice();
-    for (const domain of domains)
-      await device.hold(new CredentialOfTheTests(), domain);
+    await device.hold(new CredentialOfTheTests(), anotherDomain);
+    await device.hold(new CredentialOfTheTests());
     device.put(withoutTheMasterPassword(device.file));
-    const [slot] = slotsOf(device);
-    const before = device.revision;
+    const slots = slotsOf(device);
+    const slot = slots[place];
     assert.ok(slot);
+    const left = slots.filter((each) => each !== slot);
 
-    assert.deepEqual(
-      await device.remove(slot),
-      { isDone: false, reason: hasToStay },
-      domains.join(),
-    );
-    assert.equal(device.questions, 0);
-    assert.equal(device.revision, before);
+    assert.deepEqual(await device.remove(slot), {
+      isDone: true,
+      result: removed,
+    });
+    assert.deepEqual(slotsOf(device), left);
+    await device.lock();
+    assert.deepEqual(await device.openByAPasskey(), { isOpen: true });
+    assertAnAskFor(device.authenticator.asks[0], left, left[0]?.rpId);
   }
 });
 
-test("a passkey beside a usable one is removed from a vault without a master password, one of another domain and one that was there first", async () => {
+test("the first passkey of a vault without a master password is removed after a second one was added, which opens the vault", async () => {
   const { device, slot: first } = await openDeviceWithoutAPassword();
-  const another = await device.hold(new CredentialOfTheTests(), anotherDomain);
-  await device.remove(another);
-  assert.deepEqual(slotsOf(device), [first]);
-
   await device.add();
+
   assert.deepEqual(await device.remove(first), {
     isDone: true,
     result: removed,
@@ -190,7 +177,7 @@ test("a passkey beside a usable one is removed from a vault without a master pas
   );
 });
 
-test("the last usable passkey stays when another page takes the other one out while the question stands open", async () => {
+test("the last passkey stays when another page takes the other one out while the question stands open", async () => {
   const { device, slot: first } = await openDeviceWithoutAPassword();
   const second = await device.hold(new CredentialOfTheTests());
   device.answerToTheQuestion = async () => {
@@ -275,9 +262,8 @@ test("a passkey that does not open its slot leaves the master password", async (
 const isAWrite = ({ type }: DeviceWithPasskeys["messages"][number]) =>
   type === "write";
 
-test("a vault whose usable passkeys are gone at the press keeps its master password without an ask", async () => {
+test("a vault whose passkeys are gone at the press keeps its master password without an ask", async () => {
   const device = await openDevice();
-  await device.hold(new CredentialOfTheTests(), anotherDomain);
 
   assert.deepEqual(await device.removeTheMasterPassword(), {
     isDone: false,
@@ -396,6 +382,17 @@ test("a vault that is drawn with a passkey has its slot and a recovery key, no m
     assert.equal(creation?.user.name, "사무실 PC 금고");
     assert.equal(device.messages.length, 0);
   }
+});
+
+test("two vaults that are drawn with one authenticator have different keys, and the recovery key of the one does not open the other", async () => {
+  const device = new DeviceWithPasskeys();
+  const one = await device.drawAVault();
+  const other = await device.drawAVault();
+  assert.ok(one.isDrawn && other.isDrawn);
+
+  assert.notDeepEqual(one.dek, other.dek);
+  await assert.rejects(unlockWithRecoveryKey(other.vault, one.recoveryKey));
+  await assert.rejects(unlockWithRecoveryKey(one.vault, other.recoveryKey));
 });
 
 test("a passkey that cannot open a vault, or that is not given, draws none and is told as at an addition", async () => {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import type { AddressScreen } from "chrome-vault/src/account";
 import {
   derivedFrom,
   nameOfADescription,
@@ -12,6 +13,7 @@ import { b64ToBytes, bytesToB64 } from "chrome-vault/src/crypto";
 import { publicKeysOf } from "chrome-vault/src/device-keys";
 import { ensureDeviceState } from "chrome-vault/src/devices";
 import { nameOfTheDeviceFrom } from "chrome-vault/src/name-of-a-device";
+import { nameOfTheWordsOfTheShopsOf } from "chrome-vault/src/words-of-the-shops";
 import {
   DeviceOfTheTests,
   additionIn,
@@ -23,6 +25,7 @@ import {
   bodyOf,
   codeGivenOn,
   codeStep,
+  emptyStepOfTheServer,
   endEachDeviceOn,
   firstDeviceOf,
   keptFirstDeviceOf,
@@ -34,7 +37,12 @@ import {
   stepOfTheConnectionKey,
   withTheMailedCode,
 } from "chrome-vault/test/account-pages";
-import { bytesAskedAs, serverOfTheTests } from "chrome-vault/test/fake-server";
+import {
+  bytesAskedAs,
+  secondAddressOfTheTests,
+  serverOfTheTests,
+  settingsOfTheTests,
+} from "chrome-vault/test/fake-server";
 import type { ServerOfTheTests } from "chrome-vault/test/fake-server";
 
 const additions = (fake: ServerOfTheTests) => fake.askedOf("POST /api/devices");
@@ -56,26 +64,29 @@ async function deviceThatEnded(fake: ServerOfTheTests) {
   return { device, page };
 }
 
+const emptyStepOfTheAddress = {
+  kind: "address",
+  server: settingsOfTheTests,
+  fixed: null,
+  typed: "",
+  message: null,
+} satisfies AddressScreen;
+
+const stepOfTheFixedAddress = {
+  ...emptyStepOfTheAddress,
+  fixed: addressOfTheTests,
+} satisfies AddressScreen;
+
 test("the page asks nothing when it is opened without a connection and with one that waits", async () => {
   const fake = serverOfTheTests();
   const fresh = new DeviceOfTheTests(fake);
 
-  assert.deepEqual(await fresh.page().load(), {
-    kind: "address",
-    fixed: null,
-    typed: "",
-    message: null,
-  });
+  assert.deepEqual(await fresh.page().load(), emptyStepOfTheServer);
   assert.equal(fake.asked.length, 0);
 
   const { device } = await deviceThatWaits(fake);
   const asked = fake.asked.length;
-  assert.deepEqual(await device.page().load(), {
-    kind: "address",
-    fixed: addressOfTheTests,
-    typed: "",
-    message: null,
-  });
+  assert.deepEqual(await device.page().load(), stepOfTheFixedAddress);
   assert.equal(fake.asked.length, asked);
 });
 
@@ -83,7 +94,7 @@ test("an address of the company is sent without its spaces and in lower case, an
   const fake = serverOfTheTests();
   const page = new DeviceOfTheTests(fake).page();
   const step = await page.askForACode(
-    addressStep(await page.load()),
+    await page.atTheAddress(),
     " Name@Company.example ",
   );
 
@@ -105,7 +116,7 @@ test("an address of the company is sent without its spaces and in lower case, an
 test("an address of another domain, an address without a name and no address send nothing and are told at the field", async () => {
   const fake = serverOfTheTests();
   const page = new DeviceOfTheTests(fake).page();
-  const start = addressStep(await page.load());
+  const start = await page.atTheAddress();
 
   for (const typed of ["name@example.com", "@company.example", ""])
     assert.deepEqual(await page.askForACode(start, typed), {
@@ -116,14 +127,14 @@ test("an address of another domain, an address without a name and no address sen
   assert.equal(fake.asked.length, 0);
 });
 
-test("a build for another domain takes the addresses of that domain alone", async () => {
+test("a server of another domain takes the addresses of that domain alone", async () => {
   const fake = serverOfTheTests({
     address: "http://127.0.0.1:4010",
     mailDomain: "example.test",
     passkeyDomain: "vault.example.test",
   });
   const page = new DeviceOfTheTests(fake).page();
-  const start = addressStep(await page.load());
+  const start = await page.atTheAddress();
 
   assert.deepEqual(
     addressStep(await page.askForACode(start, addressOfTheTests)).message,
@@ -159,14 +170,10 @@ test("a device whose connection ended asks for a code for the address of the con
   const asked = fake.asked.length;
   const start = addressStep(await page.reconnect());
 
-  assert.deepEqual(start, {
-    kind: "address",
-    fixed: addressOfTheTests,
-    typed: "",
-    message: null,
-  });
+  assert.deepEqual(start, stepOfTheFixedAddress);
   assert.equal(fake.asked.length, asked);
   assert.equal(codeStep(await page.askForACode(start, "")).isFixed, true);
+  assert.deepEqual(linesOf(fake.asked.slice(asked)), ["POST /api/codes"]);
   assert.equal((await device.held()).state.kind, "ended");
 });
 
@@ -191,27 +198,18 @@ test("the press to change the address shows the step of the address with an empt
   const page = new DeviceOfTheTests(fake).page();
   await atTheCode(page);
 
-  assert.deepEqual(await page.changeTheAddress(), {
-    kind: "address",
-    fixed: null,
-    typed: "",
-    message: null,
-  });
+  assert.deepEqual(await page.changeTheAddress(), emptyStepOfTheAddress);
   assert.equal(fake.asked.length, 1);
 });
 
-test("a page that is loaded again at the step of the code starts at the address, and nothing that was typed is in the storage", async () => {
+test("a page that is loaded again at the step of the code starts at the server, and nothing that was typed is in the storage", async () => {
   const fake = serverOfTheTests();
   const device = new DeviceOfTheTests(fake);
   await atTheCode(device.page());
 
-  assert.deepEqual(await device.page().load(), {
-    kind: "address",
-    fixed: null,
-    typed: "",
-    message: null,
-  });
+  assert.deepEqual(await device.page().load(), emptyStepOfTheServer);
   assert.equal(device.storage.data.size, 0);
+  assert.equal(device.session.data.size, 0);
 });
 
 test("a second press before the answer sends nothing", async () => {
@@ -333,9 +331,7 @@ test("a ticket that ran out at the step of the connection key sends the person b
   const tickets = fake.askedOf("POST /api/tickets").length;
 
   assert.deepEqual(back, {
-    kind: "address",
-    fixed: null,
-    typed: "",
+    ...emptyStepOfTheAddress,
     message: { at: "step", text: messages.ticketRanOut },
   });
   assert.equal(additions(fake).length, 1);
@@ -387,15 +383,13 @@ test("a ticket that ran out before the device was added keeps the connection tha
   const { screen } = await codeGivenOn(device);
 
   assert.deepEqual(screen, {
-    kind: "address",
-    fixed: addressOfTheTests,
-    typed: "",
+    ...stepOfTheFixedAddress,
     message: { at: "step", text: messages.ticketRanOut },
   });
   assert.equal((await device.held()).state.kind, "waits");
 });
 
-test("a press on a step whose ticket the page dropped sends the person back for a new code", async () => {
+test("a press on a step whose server and ticket the page dropped sends nothing and starts at the server", async () => {
   const fake = serverOfTheTests();
   const { key } = await keptFirstDeviceOf(fake);
   const further = new DeviceOfTheTests(fake);
@@ -405,11 +399,8 @@ test("a press on a step whose ticket the page dropped sends the person back for 
   const asked = fake.asked.length;
 
   assert.deepEqual(
-    addressStep(await page.giveTheConnectionKey(step, key)).message,
-    {
-      at: "step",
-      text: messages.ticketRanOut,
-    },
+    await page.giveTheConnectionKey(step, key),
+    emptyStepOfTheServer,
   );
   assert.equal(fake.asked.length, asked);
 });
@@ -548,6 +539,52 @@ test("a device that connects again by a code alone sends two other public keys a
     [held.state.device],
   );
   assert.equal(fake.askedOf("PUT /api/keys/recovery").length, 1);
+});
+
+test("a device whose connection ended removes the words of the shops, then writes the other server, then adds itself there, and removes no words to connect again at its own server", async () => {
+  const fake = serverOfTheTests();
+  fake.addresses.push(secondAddressOfTheTests);
+  const { device, page } = await deviceThatEnded(fake);
+  const { storage } = device;
+  const nameOfTheWords = nameOfTheWordsOfTheShopsOf("vault-1");
+  storage.data.set(nameOfTheWords, "words");
+  const serverHeld = async () => (await device.held()).server?.address;
+  const serversAtTheRemoval = new Array<string | undefined>();
+  storage.remove = async (name) => {
+    if (name === nameOfTheWords) serversAtTheRemoval.push(await serverHeld());
+    storage.data.delete(name);
+  };
+  const serversAtTheAddition = new Array<string | undefined>();
+  device.beforeARequest = async (request) => {
+    if (request.method === "POST" && request.url.endsWith("/api/devices"))
+      serversAtTheAddition.push(await serverHeld());
+  };
+  const again = await page.askForACode(addressStep(await page.reconnect()), "");
+  listOfDevices(await withTheMailedCode(device, page, codeStep(again)));
+  assert.equal(storage.data.has(nameOfTheWords), true);
+
+  endEachDeviceOn(fake, device.address);
+  const elsewhere = device.page({
+    ...device.way(),
+    settings: { ...fake.settings, address: secondAddressOfTheTests },
+  });
+  await elsewhere.load();
+  await elsewhere.changeTheServer();
+  const code = codeStep(
+    await elsewhere.askForACode(
+      addressStep(await elsewhere.findTheServer()),
+      "",
+    ),
+  );
+  assert.equal(storage.data.has(nameOfTheWords), true);
+  listOfDevices(await withTheMailedCode(device, elsewhere, code));
+
+  assert.equal(storage.data.has(nameOfTheWords), false);
+  assert.deepEqual(serversAtTheRemoval, [fake.settings.address]);
+  assert.deepEqual(serversAtTheAddition, [
+    fake.settings.address,
+    secondAddressOfTheTests,
+  ]);
 });
 
 test("a new name of the settings sends nothing, and the list shows the name that the device connected with", async () => {

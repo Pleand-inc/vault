@@ -88,7 +88,6 @@ export class MatchingDevice {
       keyOfTheFile: this.dek,
       vault: this.vault.id,
       storage: this.pages.storage,
-      hasAServer: true,
     };
     this.pages.disk = {
       file: async () => {
@@ -166,7 +165,7 @@ export class MatchingDevice {
 
   match() {
     return match({
-      server: this.pages.server(),
+      way: this.pages.way(),
       local: this.pages.storage,
       session: this.session,
       keyOfTheFile: async () => (this.isLocked ? null : this.dek),

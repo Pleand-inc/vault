@@ -247,6 +247,14 @@ button:focus-visible {
   user-select: all;
 }
 
+.server p {
+  margin: 0;
+}
+
+.server .name {
+  font-weight: 600;
+}
+
 .question {
   width: min(26rem, calc(100vw - 2rem));
   padding: 1.5rem;

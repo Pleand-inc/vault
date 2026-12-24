@@ -2,8 +2,14 @@ import { z } from "chrome-vault/src/schemas";
 
 export const fileOfTheServer = "server.json";
 
+const mostCharactersOfAName = 64;
+
 const domainName =
   /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)*[a-z](?:[a-z0-9-]*[a-z0-9])?$/u;
+
+const characterWithoutAShape = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+
+const startWithAScheme = /^[a-z][a-z\d+.-]*:\/\//iu;
 
 function isAnAddressOfAServer(text: string) {
   if (!URL.canParse(text)) return false;
@@ -15,18 +21,45 @@ function isAnAddressOfAServer(text: string) {
   );
 }
 
+function isANameOfAServer(text: string) {
+  const { length } = Array.from(text);
+  return (
+    length >= 1 &&
+    length <= mostCharactersOfAName &&
+    text.trim() === text &&
+    !characterWithoutAShape.test(text)
+  );
+}
+
 export const settingsOfTheServer = z.object({
   address: z.string().refine(isAnAddressOfAServer),
+  name: z.string().refine(isANameOfAServer),
   mailDomain: z.string().regex(domainName),
   passkeyDomain: z.string().regex(domainName),
 });
 
+export const serverOfAConnection = settingsOfTheServer.omit({
+  mailDomain: true,
+});
+
+export const serverNamedByABuild = settingsOfTheServer.pick({ address: true });
+
 export type SettingsOfTheServer = z.infer<typeof settingsOfTheServer>;
 
-export async function settingsOfTheBuild() {
+export type ServerOfAConnection = z.infer<typeof serverOfAConnection>;
+
+export async function addressOfTheBuild() {
   const file = await fetch(chrome.runtime.getURL(fileOfTheServer));
-  return settingsOfTheServer.nullable().parse(await file.json());
+  const named = serverNamedByABuild.nullable().parse(await file.json());
+  return named?.address ?? null;
 }
 
-export const thisBuildHasAServer = async () =>
-  (await settingsOfTheBuild()) !== null;
+export function addressIn(typed: string) {
+  const text = typed.trim();
+  const address = startWithAScheme.test(text)
+    ? text
+    : (`https://${text}` as const);
+  if (!URL.canParse(address)) return null;
+  const { href, origin } = new URL(address);
+  return href === `${origin}/` && isAnAddressOfAServer(origin) ? origin : null;
+}

@@ -62,6 +62,10 @@
   background: var(--accent-soft);
 }
 
+.account .server .address {
+  font-weight: 400;
+}
+
 .account .parts {
   display: grid;
   gap: 1rem;

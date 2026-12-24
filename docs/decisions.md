@@ -1,8 +1,8 @@
 # Decisions
 
-The entries below are about the code of the Chrome extension in `extension/`, and paths in them are relative to `extension/`. Each section is one part of the extension, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
+The entries below are about the code of the Chrome extension in `extension/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
 
-Code of the extension that has no entry here has no recorded reason beyond what its names, its tests and the specs in `specs/` say.
+Code of the extension and of the releases that has no entry here has no recorded reason beyond what its names, its tests and the specs in `specs/` say.
 
 ## Content scripts
 
@@ -121,9 +121,9 @@ The titles and the URLs of the entries are sealed in one block with the rest of 
 
 ## Storage and the host
 
-### `src/store.ts` The DEK is kept in `chrome.storage.session` while the vault is unlocked, and `chrome.storage.local` holds the settings only
+### `src/store.ts` The DEK is kept in `chrome.storage.session` while the vault is unlocked, and `chrome.storage.local` holds no vault
 
-All access to storage is in `src/store.ts`. The vault is a file that the vault app keeps through native messaging, the same file as the CLI's. A vault that an older version kept in `chrome.storage.local` is read as legacy (`loadLegacyVault`) and moved.
+The vault is a file that the vault app keeps through native messaging, the same file as the CLI's. `chrome.storage.local` holds the settings of the extension in clear, and what a device keeps beside the vault, such as its connection to an account, sealed with the DEK (`src/sealed-items.ts`). A vault that an older version kept in `chrome.storage.local` is read as legacy (`loadLegacyVault`) and moved.
 
 - Reason: `chrome.storage.session` holds the DEK in memory only, and it is gone when the browser closes.
 
@@ -140,6 +140,111 @@ All access to storage is in `src/store.ts`. The vault is a file that the vault a
 The app sees the vault file as ciphertext. The master password and the decryption are handled only inside the extension. The protocol is in `../vault/src/host.rs` and `../vault/src/host/`.
 
 - Reason: not recorded.
+
+## The server of a company
+
+### `account/`, `scripts/server-of-the-build.ts` One public program serves everyone, and a company is connected by a setting
+
+A build holds no value of a company. A person who installed the program types the address of the server of their company on the page `회사 계정`, and the server gives the rest. The one value of a server that a build may take, `VAULT_SERVER_ADDRESS`, is for the connections of an earlier version only.
+
+- Reason: one public program serves a person alone and a person of a company, and whoever installed it can connect it.
+- Rejected: a build for each company, with its values in it. Each company has to build, sign and release a program of its own, two builds of one program have to be tried, and a reader of the public source cannot see what the other one holds.
+- Cost: a person can type a wrong address, which a build with a fixed one did not allow.
+
+### `src/connection.ts` `connection` The connection of a device holds its server, and nothing else names it
+
+The connection holds the address, the name and the domain of the passkeys. A match, the page of the account and the options page take them from the open connection. The domain of the mail is not kept, because it is needed only until the mail address is typed.
+
+- Reason: only the key of the file writes the connection. The address and the keys that sign for it cannot be parted there: another program can delete the connection or put an older one of the same vault back, and can make no new one.
+- Rejected: the address in `chrome.storage.local` or in the settings, in clear. Each program of the user writes there.
+- Rejected: the address in the file of the vault. The file is restored from a backup on other devices, and a connection belongs to one device.
+- Cost: it does not protect a person who types or is told a wrong address, nor against a program that reads the key of the file from the memory of an open vault, an administrator who changes the files of the extension, a root certificate that was added to the computer, the return of an older connection of the same vault, or a connection that is deleted, after which the page asks for an address again.
+
+### `src/step-of-the-server.ts`, `account/account.ts` The person types the address, and the page shows the name and the address of the server before a mail address leaves the device
+
+The step after `서버 찾기` shows the server and asks for the mail on one screen. Every answer that is no answer of a server of a vault gets one sentence at the field, because a typing mistake and a server that is away look the same from the device.
+
+- Reason: the name comes from the server and proves nothing. The address is what the person can compare with the one that the company gave them.
+- Rejected: a screen of its own with a question about the server. It adds a press and shows nothing more, and nothing of the person leaves the device before `코드 받기` in either case.
+- Cost: a stranger whose address a person typed can show the name of the company and pass each request on to the real server. With the ticket of the person, and with the proof that the device sends after the person typed the connection key, the stranger can add a device to the account. That device has no key and opens no ciphertext, and it can write and delete entries of the account.
+
+### `src/server.ts` `settingsAt`, `src/server-settings.ts` The settings of a server are taken as a whole or not at all, and name the address that was asked
+
+- Reason: a server that did not know of the address at which it was reached would take the code and refuse the first signed request, which ends the connection right after it was made.
+- Rejected: to ask that the domain of the passkeys and the host of the address lie within one another. A company may run its server at the address of a hosting service, and its passkeys must outlive that address.
+
+### `src/connection.ts` A device keeps the address that its connection was made with, and a server may answer at several
+
+At each address the server names that address in its settings and checks the signatures of that address.
+
+- Reason: a company can give another address to the people who connect later, and no device loses its connection by it, because no device has to change its own.
+- Rejected: one address for good. No server could ever move.
+- Rejected: a server that tells its devices of a new address. A device would take an address from an answer, and not from its person.
+- Cost: a server that leaves an address loses the devices that were connected there, so that it goes on answering at an address for as long as a device is connected there.
+
+### `src/account.ts` A connection that waits or ended may go to another server, with the key of the account that the device kept
+
+`서버 주소 바꾸기` is at the step of the mail. The words of the shops are removed before the other server is written.
+
+- Reason: a person who gave the address of a wrong server for a connection of an earlier version ends that connection by the first refusal, and would have no way back to the right one without the connection key. The same press serves a company whose server moved.
+- Rejected: to write the address only after the server took a signed request. A device that another device ended gets the same refusal at the right address, and would be told that the address is wrong.
+
+### `src/way-to-the-account.ts` The options page hands the address on to the page of the account after `#` of its link
+
+After it made a vault with a passkey, the options page puts the address into the link `회사 계정`, and the page puts it into the field. The person still presses `서버 찾기`.
+
+- Reason: the person typed the address a moment ago. It is no secret, and the page shows it before a mail address leaves the device, so that a link that another program made does no more than a wrong address that a person is told.
+- Rejected: a channel between the two pages. It needs both open in tabs of their own.
+- Rejected: `chrome.storage.session`. An address there would outlive the two pages.
+- Cost: the history of the browser holds the address.
+
+### `src/connection-of-an-earlier-version.ts` One release carries the installed version `1.0.45` over by writing its server into the connection
+
+`1.0.45` was built with the values of a server, and its connection names none. The release is a build of this source with `VAULT_SERVER_ADDRESS`, and with the releases of this repository as its source of updates, written where `1.0.45` looks for updates. While the vault is open, the background script asks the server at that address for its settings and writes them into a connection that has no server. It uses the address for nothing else.
+
+- Reason: no person has to know an address to stay connected, and the public source names no company.
+- Rejected: the address in the public source. It names a company to everyone, and every device would ask it.
+- Rejected: to write the address at the update from the side of the administrator. That side has no key of the file.
+- Rejected: to connect a device again when its connection holds no server. A person who kept no connection key could not come back.
+- Cost: a device that skips that release, or whose vault was not opened before the next one, has to be given the address by its person once. Its connection, keys and entries stay.
+
+## Passkeys of the vault
+
+### `src/vault.ts` `rpIdOf`, `usablePasskeysOf` A passkey opens the vault with the domain of its slot
+
+The domain of a file is the one of the passkey that was added last, and the passkeys with this domain are asked for together.
+
+- Reason: a locked vault cannot read its connection, and one ask of the browser takes one domain. A file with a passkey always has one that opens it. The slot is in clear, but another domain that a program writes there opens nothing, because a passkey is bound to its domain.
+- Rejected: a button for each domain. Two domains stand in one file only after a person changed the company.
+- Rejected: to keep the domain of the connection in clear beside the vault. It says no more than the slot.
+- Cost: a passkey with another domain than the last one is not usable until the later ones are taken out.
+
+### `src/passkey-domain.ts`, `src/setup-with-a-passkey.ts` A new passkey takes its domain from the server that the person named
+
+The person names the server by the connection of the device, or at `패스키로 금고 만들기`, where there is no vault and so no connection. That step shows the name and the address of the server and makes the passkey on a press of its own, `패스키 만들기`. A device without a connection adds no passkey.
+
+- Reason: the domain of a passkey cannot be changed after it was made, and a domain is owned by someone. The company owns the one of its server, and `패스키로 연결` works on a further device only with a passkey of that domain. With a press of its own the person sees which server gives the domain, and the ask of the browser follows a press and not an answer of a server.
+- Rejected: the domain of a passkey that is in the file already. It says nothing of the server that the person connects to, and there is none in a new vault.
+- Rejected: a fixed domain of the public program. It could not be changed later, and whoever owned it would own the domain of the passkeys of every company.
+- Rejected: the identifier of the extension as the domain. A passkey of it could connect no further device by the server, and whether each browser makes a passkey for an extension alone was not tried.
+- Cost: a person without a server makes the vault with a master password. Whoever runs the server and its domain can ask for the passkeys on a page of that domain, and with the output open the key of the account.
+
+### `src/passkeys-of-the-account.ts` A passkey stays in the file while a connected device does not know its server
+
+- Reason: such a device cannot take the wrapping of the passkey away from the account. The passkey would be gone from the file and still connect a further device, and the person would think that it is gone.
+- Rejected: to take it out and tell the server later. The device would have to keep what it still has to tell.
+
+## Changes of passwords
+
+### `src/match.ts`, `src/words-of-the-shops.ts` The words of the shops come from the server after each match, and a change begins only with the list of the same run
+
+A login or a recipe that holds one of the words is left out on the device. The device keeps the last list, sealed with the DEK, only to decide which edit screens show `비밀번호 자동 변경`. An empty list is an answer; a missing or unreadable one is none. The list goes with the connection, and when the connection gets another server.
+
+- Reason: the words are names of customers, so that they stand in no public place, and the server that knows the company knows them. A match is the moment at which a connected device talks to the server anyway, and a change waits for one.
+- Rejected: to begin a change with the kept list when the server does not answer the request for the words. The list may be from before a shop came to it.
+- Rejected: to let the server decide for each login whether its password may be changed. The server would learn the names of the logins.
+- Rejected: to change passwords without words on a device that never was connected. The program cannot tell a person without customers from one who did not connect yet.
+- Cost: a device without a connection changes no password.
 
 ## Autofill
 
@@ -269,6 +374,29 @@ The result is shown when it is younger than `millisecondsAnApplyIsShown` (`appli
 When the status could not be checked, or the build is a development build, the popup shows nothing; the options page shows it. The test '팝업 띠: 서명된 새 버전이 있을 때만 보인다' of `test/app-update.test.ts` holds the behavior.
 
 - Reason: such a status would clutter the popup.
+
+## Releases
+
+### `../.github/workflows/release.yml` The programs are released from the public repository, by hand and from `main`
+
+The program that is built there reads its updates from the releases of the same repository, without a token. The release is a draft until its files were downloaded again and proven.
+
+- Reason: the releases of a public repository are read without a token, so that no build holds one. The draft is there because an installed vault asks for the latest release at any moment.
+- Rejected: a release of each push to `main`. Each installed vault offers each release to its person, with the question for an administrator.
+- Cost: GitHub limits the requests without a token for one address of the internet, which the people of an office share. A check is kept for six hours, and over the limit it fails with the time at which the limit ends.
+
+### `../.github/workflows/release.yml` `sign` The key that signs is in the environment `release`, and one step of one job reads it
+
+The jobs that build run the code of the commit and its dependencies and hold no secret. The job that signs gets the finished files. The job that publishes may write releases and holds no key. The environment is limited to `main`, and each action of the workflow is one of GitHub itself, at one commit.
+
+- Reason: everyone can propose a change to a public repository, and whoever holds the key makes updates that each installed vault takes. An action of somebody else, or a tag that moves, could bring other code into the job that signs.
+- Rejected: a new key. `1.0.45` trusts the one of `../vault-update/src/keys.rs` alone.
+
+### `../vault-update/src/reading.rs` A token of a folder is not sent to GitHub
+
+A token of the form `<identifier>:<secret>` is one of a folder.
+
+- Reason: a person who typed one for the folder of the updates keeps it in the configuration file when the source becomes a repository of GitHub. It would be sent there, and would be refused.
 
 ## Options page
 

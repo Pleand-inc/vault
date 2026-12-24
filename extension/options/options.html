@@ -119,12 +119,7 @@
             금고 만들기
           </button>
         </form>
-        <div class="row" id="setup-with-a-passkey" hidden>
-          <button class="btn" id="btn-setup-passkey" type="button">
-            패스키로 금고 만들기
-          </button>
-        </div>
-        <div id="setup-passkey-msg" class="msg" role="status"></div>
+        <div class="setup-with-a-passkey" id="setup-with-a-passkey"></div>
       </section>
 
       <!-- 잠김 -->
@@ -149,38 +144,28 @@
         <button class="btn" id="btn-open-passkey" type="button" hidden>
           패스키로 열기
         </button>
-        <div data-show="locked-without-password">
-          <p id="no-usable-passkey" hidden>
-            이 버전에서 쓸 수 있는 패스키가 없어요. 복구 키로 마스터 비밀번호를
-            만들어 주세요
-          </p>
-        </div>
         <div id="unlock-msg" class="msg"></div>
       </section>
 
       <!-- 열림 -->
       <section class="card" id="card-passkeys" hidden>
         <h2>패스키</h2>
-        <p class="muted" id="passkeys-open-the-vault" hidden>
-          지문이나 얼굴, 기기 암호로 금고를 열 수 있어요
-        </p>
+        <p class="muted">지문이나 얼굴, 기기 암호로 금고를 열 수 있어요</p>
         <ul id="passkeys-list" class="devices passkeys"></ul>
         <p id="passkeys-none"></p>
         <div id="passkeys-msg" class="msg" role="status"></div>
-        <div class="row" id="passkeys-actions" hidden>
-          <button class="btn" id="btn-add-passkey" type="button">
+        <div class="row">
+          <button class="btn" id="btn-add-passkey" type="button" hidden>
             패스키 추가
           </button>
-          <div data-show="unlocked-with-password">
-            <button
-              class="btn btn-danger"
-              id="btn-remove-password"
-              type="button"
-              hidden
-            >
-              마스터 비밀번호 없애기
-            </button>
-          </div>
+          <button
+            class="btn btn-danger"
+            id="btn-remove-password"
+            type="button"
+            hidden
+          >
+            마스터 비밀번호 없애기
+          </button>
         </div>
       </section>
 

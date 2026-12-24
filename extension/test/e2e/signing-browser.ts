@@ -504,7 +504,6 @@ export class SigningBrowser {
         keyOfTheFile: dek,
         vault: vault.id,
         storage: kept,
-        hasAServer: true,
       },
       { [id]: companyNotKeptYet(name) },
     );

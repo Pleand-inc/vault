@@ -1,3 +1,4 @@
+import { titleOfThePage as titleOfTheAccount } from "chrome-vault/src/account-words";
 import {
   lastApply,
   needsToken,
@@ -16,22 +17,26 @@ import {
 } from "chrome-vault/src/kinds-of-numbers";
 import type { PartOfADate, Port } from "chrome-vault/src/kinds-of-numbers";
 import { nameOfThisDevice } from "chrome-vault/src/name-of-a-device";
+import { passkeyDomainOfThisDevice } from "chrome-vault/src/passkey-domain";
 import * as words from "chrome-vault/src/passkey-words";
 import {
   addAPasskey,
+  cardOfThePasskeysOf,
   drawANewRecoveryKey,
   drawAVaultWithAPasskey,
   openWithAPasskey,
   removeAPasskey,
   removeTheMasterPassword,
-  rowOfAPasskey,
 } from "chrome-vault/src/passkeys";
-import type { PageOfAnOpenVault, Step } from "chrome-vault/src/passkeys";
-import {
-  PasskeysOfTheAccount,
-  passkeysOfNoAccount,
-} from "chrome-vault/src/passkeys-of-the-account";
+import type {
+  PageOfAnOpenVault,
+  RowOfAPasskey,
+  Step,
+} from "chrome-vault/src/passkeys";
+import { PasskeysOfTheAccount } from "chrome-vault/src/passkeys-of-the-account";
 import { questionOfThePage } from "chrome-vault/src/question";
+import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
+import { drawTheSetupWithAPasskey } from "chrome-vault/src/setup-with-a-passkey";
 import { formatSas } from "chrome-vault/src/share";
 import type { ShareState } from "chrome-vault/src/share-agent";
 import {
@@ -56,7 +61,7 @@ import {
   updateTheVaultOf,
   writeVaultFile,
 } from "chrome-vault/src/store";
-import { serverOfTheBuild, storageOf } from "chrome-vault/src/this-device";
+import { storageOf, wayToAServer } from "chrome-vault/src/this-device";
 import {
   $,
   h,
@@ -83,7 +88,11 @@ import {
   usablePasskeysOf,
   validateVault,
 } from "chrome-vault/src/vault";
-import type { PasskeySlot, Vault } from "chrome-vault/src/vault";
+import type { Vault } from "chrome-vault/src/vault";
+import {
+  pageOfTheAccount,
+  pageOfTheAccountWith,
+} from "chrome-vault/src/way-to-the-account";
 import { plain } from "code-checks/values/kind";
 
 declare global {
@@ -447,7 +456,15 @@ function notMade(cause: string) {
   } satisfies PageMessage;
 }
 
-async function keepTheVaultOfAPasskey(vault: Vault, dek: Bytes) {
+interface VaultOfAPasskey {
+  vault: Vault;
+  dek: Bytes;
+}
+
+async function keepTheVaultOfAPasskey(
+  { vault, dek }: VaultOfAPasskey,
+  server: SettingsOfTheServer,
+) {
   try {
     await writeVaultFile(vault, null);
   } catch (err) {
@@ -456,33 +473,34 @@ async function keepTheVaultOfAPasskey(vault: Vault, dek: Bytes) {
     return notMade(words.thereIsAVaultAlready);
   }
   await unlockSession(dek);
+  showTheWayTo(pageOfTheAccountWith(server.address, location.href));
   return { text: words.theVaultIsMade, kind: "ok" } satisfies PageMessage;
 }
 
-button("#btn-setup-passkey").addEventListener("click", () =>
-  whileAsking(button("#btn-setup-passkey"), async () => {
-    const msg = $("#setup-passkey-msg");
-    showMessage(msg, "");
-    const { rpId } = await build;
-    if (rpId === null) return;
-    const drawn = await drawAVaultWithAPasskey({
-      authenticator: authenticatorOfTheBrowser,
-      rpId,
-      nameOfTheDevice: nameOfThisDevice,
-    });
-    if (!drawn.isDrawn) {
-      showMessage(msg, drawn.sentences.join("\n"));
-      return;
-    }
-    beginPending({
-      title: "복구 키를 보관해 주세요",
-      intro: words.theRecoveryKeyOfAVaultWithAPasskey,
-      recoveryKey: drawn.recoveryKey,
-      vaultId: drawn.vault.id,
-      commit: () => keepTheVaultOfAPasskey(drawn.vault, drawn.dek),
-      leftByACancel: words.thePasskeyMayBeDeleted,
-    });
-  }),
+drawTheSetupWithAPasskey(
+  $("#setup-with-a-passkey"),
+  wayToAServer,
+  (server, { button: asker, say }) =>
+    whileAsking(asker, async () => {
+      say("");
+      const drawn = await drawAVaultWithAPasskey({
+        authenticator: authenticatorOfTheBrowser,
+        rpId: server.passkeyDomain,
+        nameOfTheDevice: nameOfThisDevice,
+      });
+      if (!drawn.isDrawn) {
+        say(drawn.sentences.join("\n"));
+        return;
+      }
+      beginPending({
+        title: "복구 키를 보관해 주세요",
+        intro: words.theRecoveryKeyOfAVaultWithAPasskey,
+        recoveryKey: drawn.recoveryKey,
+        vaultId: drawn.vault.id,
+        commit: () => keepTheVaultOfAPasskey(drawn, server),
+        leftByACancel: words.thePasskeyMayBeDeleted,
+      });
+    }),
 );
 
 $("#form-unlock").addEventListener("submit", async (e) => {
@@ -504,20 +522,17 @@ $("#form-unlock").addEventListener("submit", async (e) => {
   });
 });
 
-async function passkeysOfTheBuild() {
-  const server = await serverOfTheBuild();
-  if (server === null) return { rpId: null, account: passkeysOfNoAccount };
-  return {
-    rpId: server.settings.passkeyDomain,
-    account: new PasskeysOfTheAccount({
-      server,
-      storage: storageOf(chrome.storage.local),
-      keyOfTheFile: getSessionDek,
-    }),
-  };
-}
+const account = new PasskeysOfTheAccount({
+  way: wayToAServer,
+  storage: storageOf(chrome.storage.local),
+  keyOfTheFile: getSessionDek,
+});
 
-const build = passkeysOfTheBuild();
+const passkeysOfTheFile = {
+  authenticator: authenticatorOfTheBrowser,
+  account,
+  vault: requireVault,
+};
 
 let locksSeen = 0;
 
@@ -527,16 +542,12 @@ function openingOfTheVault() {
     locksSeen === locksBefore && (await getSessionDek()) !== null;
 }
 
-async function pageOfAnOpenVault() {
-  const isStillOpen = openingOfTheVault();
-  return {
-    ...(await build),
-    authenticator: authenticatorOfTheBrowser,
-    vault: requireVault,
-    isStillOpen,
+const pageOfAnOpenVault = () =>
+  ({
+    ...passkeysOfTheFile,
+    isStillOpen: openingOfTheVault(),
     change: updateTheVaultOf,
-  } satisfies PageOfAnOpenVault;
-}
+  }) satisfies PageOfAnOpenVault;
 
 async function tellOnTheCardOfThePasskeys(step: Step<string>) {
   const sentence = step.isDone ? step.result : step.reason;
@@ -556,7 +567,7 @@ async function pressRemove(asker: HTMLButtonElement, credential: string) {
     await tellOnTheCardOfThePasskeys(
       await removeAPasskey(
         {
-          ...(await pageOfAnOpenVault()),
+          ...pageOfAnOpenVault(),
           confirm: () =>
             question.ask({
               text: words.questionOfAPasskeyToRemove,
@@ -567,23 +578,22 @@ async function pressRemove(asker: HTMLButtonElement, credential: string) {
       ),
     );
   });
-  focusUnlessHeld(buttonThatRemoves(credential) ?? buttonAfterARemoval());
+  focusUnlessHeld(buttonThatRemoves(credential) ?? buttonThatIsLeft());
 }
 
-function buttonAfterARemoval() {
+function buttonThatIsLeft() {
   const add = button("#btn-add-passkey");
   return add.checkVisibility() ? add : button("#btn-lock-now");
 }
 
-function passkeyRow(slot: PasskeySlot, rpId: string | null) {
-  const { added, note } = rowOfAPasskey(slot, rpId, new Date());
+function passkeyRow({ credential, added, note }: RowOfAPasskey) {
   const remove = h(
     "button",
     {
       class: "btn btn-sm btn-danger",
       type: "button",
-      dataset: { credential: slot.credential },
-      onclick: () => void pressRemove(remove, slot.credential),
+      dataset: { credential },
+      onclick: () => void pressRemove(remove, credential),
     },
     words.remove,
   );
@@ -601,29 +611,19 @@ function passkeyRow(slot: PasskeySlot, rpId: string | null) {
 }
 
 async function renderPasskeys(state: State) {
-  const { rpId } = await build;
-  const passkeys = lastReadVault?.passkeys ?? [];
-  const hasAUsableOne =
-    lastReadVault !== undefined &&
-    usablePasskeysOf(lastReadVault, rpId).length > 0;
-  for (const part of [
-    "#setup-with-a-passkey",
-    "#passkeys-open-the-vault",
-    "#passkeys-actions",
-  ])
-    $(part).hidden = rpId === null;
-  $("#card-passkeys").hidden =
-    Boolean(pending) ||
-    state !== "unlocked" ||
-    (rpId === null && passkeys.length === 0);
-  $("#btn-open-passkey").hidden = !hasAUsableOne;
-  $("#no-usable-passkey").hidden = hasAUsableOne;
-  $("#btn-remove-password").hidden = !hasAUsableOne;
-  $("#passkeys-list").replaceChildren(
-    ...passkeys.map((slot) => passkeyRow(slot, rpId)),
-  );
-  $("#passkeys-none").textContent =
-    passkeys.length === 0 ? words.noPasskeyIsAdded : "";
+  const domain = await passkeyDomainOfThisDevice();
+  const vault = lastReadVault;
+  $("#btn-open-passkey").hidden =
+    !vault || usablePasskeysOf(vault).length === 0;
+  const card =
+    vault && state === "unlocked"
+      ? cardOfThePasskeysOf(vault, domain, new Date())
+      : null;
+  $("#card-passkeys").hidden = Boolean(pending) || !card;
+  $("#btn-add-passkey").hidden = !card?.offersANewOne;
+  $("#btn-remove-password").hidden = !card?.offersToRemoveTheMasterPassword;
+  $("#passkeys-list").replaceChildren(...(card?.rows ?? []).map(passkeyRow));
+  $("#passkeys-none").textContent = card?.sentenceWithoutARow ?? "";
 }
 
 function focusUnlessHeld(element: HTMLElement) {
@@ -643,18 +643,17 @@ async function sayAtThePasskeys(text: string, kind: MessageKind) {
   else pageMessage(text, kind);
 }
 
-async function showTheWayToTheAccount() {
-  if ((await build).rpId === null) return;
+function showTheWayTo(href: string) {
   const way = $("#way-to-the-account");
-  way.replaceChildren(h("a", { href: "../account/account.html" }, "회사 계정"));
+  way.replaceChildren(h("a", { href }, titleOfTheAccount));
   way.hidden = false;
 }
 
 button("#btn-add-passkey").addEventListener("click", () =>
   whileAsking(button("#btn-add-passkey"), async () => {
     showMessage($("#passkeys-msg"), "");
-    const page = await pageOfAnOpenVault();
-    const { rpId } = page;
+    const page = pageOfAnOpenVault();
+    const rpId = await passkeyDomainOfThisDevice();
     const keyOfTheFile = await getSessionDek();
     if (rpId === null || keyOfTheFile === null) return;
     const { isAdded, sentences } = await addAPasskey({
@@ -673,7 +672,7 @@ button("#btn-remove-password").addEventListener("click", async () => {
     showMessage($("#passkeys-msg"), "");
     await tellOnTheCardOfThePasskeys(
       await removeTheMasterPassword({
-        ...(await pageOfAnOpenVault()),
+        ...pageOfAnOpenVault(),
         confirm: () =>
           question.ask({
             text: words.questionOfTheMasterPassword,
@@ -682,16 +681,14 @@ button("#btn-remove-password").addEventListener("click", async () => {
       }),
     );
   });
-  focusUnlessHeld(button("#btn-add-passkey"));
+  focusUnlessHeld(buttonThatIsLeft());
 });
 
 const askForAPasskey = () =>
   whileAsking(button("#btn-open-passkey"), async () => {
     showMessage($("#unlock-msg"), "");
     const opening = await openWithAPasskey({
-      ...(await build),
-      authenticator: authenticatorOfTheBrowser,
-      vault: requireVault,
+      ...passkeysOfTheFile,
       unlock: unlockSession,
     });
     if (opening.isOpen) pageMessage(words.theVaultIsOpen);
@@ -804,7 +801,7 @@ async function requireAnOpenVaultForTheRecoveryKey() {
 }
 
 async function rotateByAPasskey() {
-  const step = await drawANewRecoveryKey(await pageOfAnOpenVault());
+  const step = await drawANewRecoveryKey(pageOfAnOpenVault());
   if (step.isDone)
     showANewRecoveryKey(step.result, requireAnOpenVaultForTheRecoveryKey);
   else if (step.reason !== null)
@@ -877,13 +874,10 @@ input("#restore-file").addEventListener("change", async () => {
   }
 });
 
-async function sentenceOfTheRestoreOf(backup: Vault) {
-  if (hasMasterPassword(backup))
-    return '백업을 복원했어요. 백업할 때의 마스터 비밀번호로 잠금을 해제해 주세요. 기억나지 않으면 "복구 키로 재설정"을 써 주세요';
-  return (await build).rpId === null
-    ? words.theBackupIsRestoredWithoutAPasskey
+const sentenceOfTheRestoreOf = (backup: Vault) =>
+  hasMasterPassword(backup)
+    ? '백업을 복원했어요. 백업할 때의 마스터 비밀번호로 잠금을 해제해 주세요. 기억나지 않으면 "복구 키로 재설정"을 써 주세요'
     : words.theBackupIsRestored;
-}
 
 function restoreErrorMessage(err: unknown, backup: Vault) {
   if (err instanceof WrongSecretError)
@@ -920,7 +914,7 @@ $("#form-restore").addEventListener("submit", async (e) => {
       form("#form-restore").reset();
       $("#restore-meta").textContent = "";
       void render();
-      pageMessage(await sentenceOfTheRestoreOf(candidate));
+      pageMessage(sentenceOfTheRestoreOf(candidate));
     } catch (err) {
       showMessage(msg, restoreErrorMessage(err, candidate));
     }
@@ -1350,7 +1344,7 @@ void (async () => {
   select("#autolock").value = String(plain(autoLockMinutes));
   input("#device-name").value = deviceName;
   await render();
-  await showTheWayToTheAccount();
+  showTheWayTo(pageOfTheAccount);
   if (isToAsk && button("#btn-open-passkey").checkVisibility())
     void askForAPasskey();
   void loadAppUpdate(false);

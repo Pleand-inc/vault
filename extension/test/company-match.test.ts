@@ -61,7 +61,7 @@ async function aMemberOfTwoCompanies() {
   return { fake, first, second, e1 };
 }
 
-test("the company matches follow the requests for the entries, one company after the other in the order of the identifiers", async () => {
+test("the company matches follow the requests for the entries, one company after the other in the order of the identifiers, and the request for the words of the shops follows them", async () => {
   const { fake, first, second } = await inTwoCompanies();
   const d1 = await firstDeviceAt(fake, addresses.p);
   await d1.match();
@@ -79,6 +79,7 @@ test("the company matches follow the requests for the entries, one company after
     lineOfTheState(second),
     `PUT /api/companies/${second.id}/${enrollment}`,
     lineOfTheState(second),
+    "GET /api/words-of-the-shops",
   ]);
 });
 
@@ -100,7 +101,10 @@ test("a device of a person in no company asks for the list of the companies alon
     [...device.pages.storage.data.keys()].filter(
       (name) => !before.includes(name),
     ),
-    [`account-agreements/${device.file().id}`],
+    [
+      `account-agreements/${device.file().id}`,
+      `words-of-the-shops/${device.file().id}`,
+    ],
   );
   assert.deepEqual(await device.parts(), []);
 });

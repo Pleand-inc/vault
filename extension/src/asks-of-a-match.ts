@@ -2,13 +2,24 @@ import { ClockOfADevice } from "chrome-vault/src/clock-of-a-device";
 import type { DeviceWithAClock } from "chrome-vault/src/clock-of-a-device";
 import type { StorageOfAConnection } from "chrome-vault/src/connection";
 import type { Bytes } from "chrome-vault/src/crypto";
-import type { Answer, Server, SigningDevice } from "chrome-vault/src/server";
+import type {
+  Answer,
+  Server,
+  SigningDevice,
+  WayToAServer,
+} from "chrome-vault/src/server";
+import type { ServerOfAConnection } from "chrome-vault/src/server-settings";
 import { Stopped } from "chrome-vault/src/stopped";
 
 export interface AsksOfADevice {
-  server: Server;
+  way: WayToAServer;
   session: Pick<StorageOfAConnection, "set">;
   keyOfTheFile: () => Promise<Bytes | null>;
+}
+
+interface ConnectedDevice {
+  server: ServerOfAConnection;
+  signing: DeviceWithAClock;
 }
 
 export class AsksOfAMatch {
@@ -17,11 +28,11 @@ export class AsksOfAMatch {
   private readonly device: AsksOfADevice;
   private readonly clock: ClockOfADevice;
 
-  constructor(device: AsksOfADevice, signing: DeviceWithAClock) {
+  constructor(device: AsksOfADevice, { server, signing }: ConnectedDevice) {
     this.device = device;
-    this.server = device.server;
+    this.server = { ...device.way, settings: server };
     this.signing = signing;
-    this.clock = new ClockOfADevice(device.server);
+    this.clock = new ClockOfADevice(device.way);
   }
 
   async open() {

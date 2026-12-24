@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -15,7 +16,6 @@ import {
   step as stepOfAChange,
 } from "chrome-vault/src/kinds-of-numbers";
 import type { Step, Tab } from "chrome-vault/src/kinds-of-numbers";
-import { recipesOfABuild } from "chrome-vault/src/recipes";
 import type { Entry } from "chrome-vault/src/vault";
 import { timeAgo } from "chrome-vault/test/changing-devices";
 import type { TimeAgo } from "chrome-vault/test/changing-devices";
@@ -43,6 +43,7 @@ import {
   signInThatOpens,
   siteOfTheTests,
 } from "chrome-vault/test/e2e/changing-site";
+import { recipeOfTheTestSite } from "chrome-vault/test/recipes-of-the-tests";
 import { plain } from "code-checks/values/kind";
 import { milliseconds } from "code-checks/values/time";
 import type { Page } from "puppeteer-core";
@@ -52,6 +53,7 @@ const oneDay = 24 * 60 * oneMinute;
 const folderOfTheScreens = process.env.SHOTS_DIR;
 const textOfTheEnd = "비밀번호를 바꿨어요";
 const unsure = "new-secret-2";
+const idOfX = randomUUID();
 
 const site = new ChangingSite();
 const chromium = new ChangingBrowser();
@@ -67,7 +69,7 @@ const ago = (length: TimeAgo) =>
 
 const loginOf = (fields: Partial<Entry> = {}) =>
   ({
-    id: "x",
+    id: idOfX,
     title: "시험 사이트",
     url: siteOfTheTests,
     username: "alice@example.com",
@@ -470,18 +472,13 @@ async function sendsNothingWhereTheEndIsShown() {
   });
   assertThatNothingWasSent(byTheText, stepOfAChange.of(10));
 
-  const built = recipesOfABuild.parse(JSON.parse(recipes));
-  const recipe = built?.recipes["test-site"];
-  assert.ok(built && recipe);
+  const recipe = recipeOfTheTestSite();
   fs.writeFileSync(
     file,
     JSON.stringify({
-      ...built,
-      recipes: {
-        "test-site": {
-          ...recipe,
-          steps: [...recipe.steps.slice(0, -2), ...recipe.steps.slice(-1)],
-        },
+      "test-site": {
+        ...recipe,
+        steps: [...recipe.steps.slice(0, -2), ...recipe.steps.slice(-1)],
       },
     }),
   );
@@ -524,7 +521,7 @@ async function leavesBothPasswordsWhereItWasCut() {
     closedByThePerson ?? numberOfATab.of(0),
   );
   await untilTheChangeEnded();
-  assertThatItWasCut(await chromium.login("x"));
+  assertThatItWasCut(await chromium.login(idOfX));
   log("완료 문구가 오지 않거나 탭이 닫히면 두 비밀번호가 다 남음");
 }
 
@@ -545,7 +542,7 @@ async function endsWithTheLock() {
   assert.equal(site.asked.length, asked);
   await popup.close();
   await person.close();
-  assertThatItWasCut(await chromium.login("x"));
+  assertThatItWasCut(await chromium.login(idOfX));
   await chromium.unlock();
   await chromium.alarm();
   await sleep(milliseconds.of(1_000));
@@ -569,7 +566,7 @@ async function closesATabThatWasLeft() {
   const others = (await chromium.tabs()).map(({ id }) => id);
   await chromium.alarm();
   await waitUntil("the change is taken", async () =>
-    Boolean((await chromium.login("x")).passwordKept),
+    Boolean((await chromium.login(idOfX)).passwordKept),
   );
   await sleep(milliseconds.of(500));
   assert.equal((await chromium.tabs()).length, others.length + 1);
@@ -599,7 +596,7 @@ async function survivesTheEndOfItsScript() {
     (await chromium.tabs()).map(({ id }) => id),
     others,
   );
-  assertThatItWasCut(await chromium.login("x"));
+  assertThatItWasCut(await chromium.login(idOfX));
   const asked = site.asked.length;
   await chromium.alarm();
   await sleep(milliseconds.of(1_000));
@@ -675,11 +672,11 @@ async function asksWhichPasswordTheSiteTakes() {
     unserved,
   ]);
   const list = await chromium.popupOver(signIn);
-  assert.deepEqual(await marksOf(list, "x"), ["비밀번호를 확인해 주세요"]);
+  assert.deepEqual(await marksOf(list, idOfX), ["비밀번호를 확인해 주세요"]);
   assert.deepEqual(await marksOf(list, "being"), []);
   assert.deepEqual(await marksOf(list, "marked"), ["비밀번호를 바꿔 주세요"]);
   await list.close();
-  for (const id of ["being", "x"]) {
+  for (const id of ["being", idOfX]) {
     await signIn.reload();
     const opened = await chromium.popupOver(signIn);
     const closes = new Promise((resolve) => {
@@ -693,7 +690,7 @@ async function asksWhichPasswordTheSiteTakes() {
   }
   log("목록: 확실하지 않은 비밀번호의 표시 하나, 채우기는 저장된 비밀번호");
 
-  const popup = await chromium.editOver(signIn, "x");
+  const popup = await chromium.editOver(signIn, idOfX);
   assert.deepEqual(await textsOf(popup, "#edit-unsure > p"), [
     "비밀번호를 바꾸다가 멈췄어요. 사이트에 로그인되는 비밀번호를 골라 주세요",
     "둘 다 로그인되지 않으면 사이트에서 비밀번호를 다시 정한 뒤 아래에 입력해 주세요",
@@ -762,7 +759,7 @@ async function asksWhichPasswordTheSiteTakes() {
 
   for (const [at, filled] of ["old-secret-1", unsure].entries()) {
     await signIn.reload();
-    const opened = await chromium.editOver(signIn, "x");
+    const opened = await chromium.editOver(signIn, idOfX);
     assert.equal(
       (await opened.$eval("body", (body) => body.innerText)).includes("secret"),
       false,
@@ -774,7 +771,7 @@ async function asksWhichPasswordTheSiteTakes() {
     await (at === 0 ? first : second)?.click();
     await closes;
     assert.equal(await valueOf(signIn, "#password"), filled);
-    assert.ok((await chromium.login("x")).passwordBeingSet);
+    assert.ok((await chromium.login(idOfX)).passwordBeingSet);
   }
 
   for (const [id, isAsked] of [
@@ -852,13 +849,13 @@ async function settlesWithTheKeyboard() {
     await popup.evaluate(() => document.activeElement?.id),
     "search",
   );
-  const settled = await chromium.login("x");
+  const settled = await chromium.login(idOfX);
   assert.equal(settled.password, unsure);
   assert.equal("passwordBeingSet" in settled, false);
   await popup.close();
 
   await chromium.hold([loginOf(beingSetFor(timeAgo.of(20 * oneMinute)))]);
-  const other = await chromium.editOver(signIn, "x");
+  const other = await chromium.editOver(signIn, idOfX);
   const [, , , , keepsTheSaved] = await other.$$("#edit-unsure button");
   await keepsTheSaved?.click();
   await shows(other, () =>
@@ -868,14 +865,14 @@ async function settlesWithTheKeyboard() {
     await other.evaluate(() => document.activeElement?.id),
     "search",
   );
-  const kept = await chromium.login("x");
+  const kept = await chromium.login(idOfX);
   assert.equal(kept.password, "old-secret-1");
   assert.equal(failureIn(kept)?.count, 1);
   await other.close();
 
   for (const at of [4, 5]) {
     await chromium.hold([loginOf(beingSetFor(timeAgo.of(20 * oneMinute)))]);
-    const stale = await chromium.editOver(signIn, "x");
+    const stale = await chromium.editOver(signIn, idOfX);
     await chromium.hold([loginOf({ password: unsure })]);
     const before = chromium.bytes();
     await (await stale.$$("#edit-unsure button"))[at]?.click();
@@ -909,7 +906,7 @@ async function offersTheChoice() {
   ]);
   for (const [id, period] of [
     ["off", "off"],
-    ["x", "30"],
+    [idOfX, "30"],
     ["longer", "90"],
     ["other", null],
   ] as const) {
@@ -1003,7 +1000,7 @@ async function fitsThePopup() {
     }),
   ]);
   for (const [id, buttons] of [
-    ["x", 8],
+    [idOfX, 8],
     ["stopped", 0],
   ] as const) {
     for (const width of [360, 320]) {
@@ -1052,11 +1049,14 @@ async function fitsThePopup() {
       }
       if (folderOfTheScreens !== undefined) {
         await popup.$eval(
-          id === "x" ? "#edit-unsure" : "#edit-change-state",
+          id === idOfX ? "#edit-unsure" : "#edit-change-state",
           (part) => part.scrollIntoView({ block: "center" }),
         );
         await popup.screenshot({
-          path: path.join(folderOfTheScreens, `change-${id}-${width}.png`),
+          path: path.join(
+            folderOfTheScreens,
+            `change-${id === idOfX ? "unsure" : id}-${width}.png`,
+          ),
         });
       }
       await popup.close();
@@ -1454,7 +1454,7 @@ async function waitsWithAnUpdate() {
   await asks.reload();
   await asks.waitForSelector("vault-inline-icon");
   await waitUntil("the change is taken", async () =>
-    Boolean((await chromium.login("x")).passwordKept),
+    Boolean((await chromium.login(idOfX)).passwordKept),
   );
   await sleep(milliseconds.of(500));
   assert.equal(await chromium.hasReloaded(), false);
@@ -1494,7 +1494,7 @@ async function leavesTheTabsThatAreOpenedAgain() {
   await sleep(milliseconds.of(2_000));
   assert.deepEqual(await restored(), before);
   assert.deepEqual(site.told, []);
-  assertThatItWasCut(await chromium.login("x"));
+  assertThatItWasCut(await chromium.login(idOfX));
   log(
     "브라우저가 끝나고 탭을 다시 열면 그 탭들은 그대로이고, 두 비밀번호가 남고, 새 변경은 시작되지 않음",
   );
@@ -1506,6 +1506,7 @@ try {
   site.begin();
   await chromium.hold([]);
   await chromium.start();
+  await chromium.connect();
   await chromium.letTheClockBeMoved();
   await chromium.letTheDebuggerMeetATabBeforeItIsClosed();
   await chromium.listenToTheConsole();

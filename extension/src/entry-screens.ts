@@ -14,7 +14,7 @@ import {
 } from "chrome-vault/src/logins-to-change";
 import { withoutTheMarkOfThePassword } from "chrome-vault/src/marks-of-an-entry";
 import { entriesInUse } from "chrome-vault/src/moves";
-import type { RecipesOfABuild } from "chrome-vault/src/recipes";
+import type { RecipesOfADevice } from "chrome-vault/src/recipes";
 import { normalizeSiteUrl, siteLabel } from "chrome-vault/src/site";
 import type { Fillability } from "chrome-vault/src/site";
 import { isKey } from "chrome-vault/src/vault";
@@ -35,7 +35,7 @@ export type ChosenPeriod = "as-it-stood" | "off" | Change["days"];
 
 export interface ChoiceOfAChange {
   chosen: ChosenPeriod;
-  recipes: RecipesOfABuild;
+  recipes: RecipesOfADevice | null;
 }
 
 export interface FormWithAPlace extends EntryForm {
@@ -49,7 +49,10 @@ export interface AnswerOfAPerson {
   isTaken: boolean;
 }
 
-export function periodOfTheChange(entry: Entry, recipes: RecipesOfABuild) {
+export function periodOfTheChange(
+  entry: Entry,
+  recipes: RecipesOfADevice | null,
+) {
   if (nameOfTheRecipeFor(entry, recipes) === null) return null;
   return (
     servedChangeOf(entry, recipes)?.change.days ??

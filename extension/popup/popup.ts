@@ -52,12 +52,8 @@ import {
 } from "chrome-vault/src/places-of-an-entry";
 import type { CompanyOnThisDevice } from "chrome-vault/src/places-of-an-entry";
 import { questionOfThePage } from "chrome-vault/src/question";
-import { recipesOfTheBuild } from "chrome-vault/src/recipes";
-import type { RecipesOfABuild } from "chrome-vault/src/recipes";
-import {
-  settingsOfTheBuild,
-  thisBuildHasAServer,
-} from "chrome-vault/src/server-settings";
+import { recipesOfADevice, recipesOfTheBuild } from "chrome-vault/src/recipes";
+import type { RecipesOfADevice } from "chrome-vault/src/recipes";
 import type { DeviceSummary } from "chrome-vault/src/share-agent";
 import {
   shareCall,
@@ -117,6 +113,7 @@ import {
   labelOfThePasskey,
   thePasskeyGoesWithTheEntry,
 } from "chrome-vault/src/words-of-a-passkey";
+import { wordsOfTheShopsOn } from "chrome-vault/src/words-of-the-shops";
 import { plain } from "code-checks/values/kind";
 
 class PopupState {
@@ -127,8 +124,8 @@ class PopupState {
   editingId: string | null = null;
   connectedDevices: DeviceSummary[] = [];
   idsPickedToSend: Set<string> | null = null;
-  recipes: RecipesOfABuild = null;
-  hasLostItsConnection = false;
+  recipes: RecipesOfADevice | null = null;
+  isConnected = false;
   periodAtOpening = "off";
 }
 
@@ -168,13 +165,11 @@ function openOptions(hash = "") {
 
 const pageUrl = () => state.activeTabAtOpening?.url ?? "";
 
-function renderTheWaysToOpen(vault: Vault, rpId: string | null) {
+function renderTheWaysToOpen(vault: Vault) {
   const hasAPassword = hasMasterPassword(vault);
-  const hasAUsablePasskey = usablePasskeysOf(vault, rpId).length > 0;
   $("#unlock-field").hidden = !hasAPassword;
   $("#btn-unlock").hidden = !hasAPassword;
-  $("#btn-passkey").hidden = !hasAUsablePasskey;
-  $("#no-usable-passkey").hidden = hasAPassword || hasAUsablePasskey;
+  $("#btn-passkey").hidden = usablePasskeysOf(vault).length === 0;
   $("#btn-recover").textContent = hasAPassword
     ? linkToAForgottenPassword
     : makeAMasterPassword;
@@ -182,8 +177,7 @@ function renderTheWaysToOpen(vault: Vault, rpId: string | null) {
 
 async function vaultOfTheFile() {
   const vault = await loadVault();
-  const server = await settingsOfTheBuild();
-  if (vault) renderTheWaysToOpen(vault, server?.passkeyDomain ?? null);
+  if (vault) renderTheWaysToOpen(vault);
   return vault;
 }
 
@@ -233,7 +227,7 @@ function showLocked(message = "") {
 
 async function enter(dek: Bytes) {
   state.dek = dek;
-  state.recipes = await recipesOfTheBuild();
+  const built = await recipesOfTheBuild();
   try {
     const vault = await vaultOfTheFile();
     if (!vault) throw new Error("금고 파일이 없어요");
@@ -243,12 +237,10 @@ async function enter(dek: Bytes) {
       keyOfTheFile: dek,
       vault: vault.id,
       storage: storageOf(chrome.storage.local),
-      hasAServer: await thisBuildHasAServer(),
     } satisfies OpenVault;
     state.companies = await companiesOnThisDevice(holder);
-    state.hasLostItsConnection =
-      vault.connectedAt !== undefined &&
-      (await connectedDeviceOf(holder)) === null;
+    state.recipes = recipesOfADevice(await wordsOfTheShopsOn(holder), built);
+    state.isConnected = (await connectedDeviceOf(holder)) !== null;
   } catch {
     await lock();
     showLocked("금고가 바뀌었어요. 잠금을 다시 해제해 주세요");

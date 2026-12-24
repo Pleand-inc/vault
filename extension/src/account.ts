@@ -47,6 +47,7 @@ import {
 import {
   changeTheConnection,
   connectionOf,
+  giveAServerToTheConnection,
   textOfAConnection,
   whileConnectedAs,
 } from "chrome-vault/src/connection";
@@ -97,6 +98,7 @@ import type {
   SigningDevice,
   StatusOfAnAnswer,
   Ticket,
+  WayToAServer,
   WrappingOfTheServer,
 } from "chrome-vault/src/server";
 import {
@@ -106,6 +108,8 @@ import {
   enrollADevice,
   stateOf,
 } from "chrome-vault/src/server-of-companies";
+import { serverOfAConnection } from "chrome-vault/src/server-settings";
+import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
 import { withTheRoot } from "chrome-vault/src/standing-of-a-company";
 import type { FoundRoot } from "chrome-vault/src/standing-of-a-company";
 import { isToldToBeInNoCompany } from "chrome-vault/src/state-of-the-companies";
@@ -132,8 +136,20 @@ export interface ScreenWithoutAVault {
   kind: "no-vault" | "locked";
 }
 
+export interface ServerScreen {
+  kind: "server";
+  isForAConnection: boolean;
+  typed: string;
+}
+
+export interface FoundServerScreen {
+  kind: "found-server";
+  server: SettingsOfTheServer;
+}
+
 export interface AddressScreen {
   kind: "address";
+  server: SettingsOfTheServer;
   fixed: string | null;
   typed: string;
   message: Message | null;
@@ -183,6 +199,8 @@ export interface EndedScreen {
 
 export type Screen =
   | ScreenWithoutAVault
+  | ServerScreen
+  | FoundServerScreen
   | AddressScreen
   | CodeScreen
   | ConnectionKeyScreen
@@ -200,7 +218,8 @@ export interface QuestionOfTheEnd {
 export type Holder = { kind: "none" } | { kind: "locked" } | OpenVault;
 
 export interface World {
-  server: Server;
+  way: WayToAServer;
+  textOfTheLink: string;
   authenticator: Authenticator;
   session: SessionOfTheBrowser;
   holder: () => Promise<Holder>;
@@ -234,6 +253,7 @@ interface AddedDevice {
 
 interface Connected {
   held: Connection;
+  server: Server;
   person: string;
   device: string;
 }
@@ -304,9 +324,29 @@ function addressOfTheCompany(typed: string, domain: string) {
     : null;
 }
 
-const stepOfTheAddress = (held: Connection | null, message: Message | null) =>
+function settingsOfTheServerOf(held: Connection | null) {
+  if (held === null || held.server === null) return null;
+  return {
+    ...held.server,
+    mailDomain: held.address.slice(held.address.lastIndexOf("@") + 1),
+  } satisfies SettingsOfTheServer;
+}
+
+const stepOfTheServer = (held: Connection | null, typed: string) =>
+  ({
+    kind: "server",
+    isForAConnection: held !== null && held.server === null,
+    typed,
+  }) satisfies ServerScreen;
+
+const stepOfTheAddress = (
+  server: SettingsOfTheServer,
+  held: Connection | null,
+  message: Message | null,
+) =>
   ({
     kind: "address",
+    server,
     fixed: held?.address ?? null,
     typed: "",
     message,
@@ -420,10 +460,13 @@ export class Account {
   private readonly clock: ClockThatKeepsItsOrder;
   private known = textOfAConnection(null);
   private listed: DevicesScreen | null = null;
+  private named: SettingsOfTheServer | null = null;
+  private linked: string;
 
   constructor(world: World) {
     this.world = world;
-    this.clock = new ClockThatKeepsItsOrder(world.server, world.session);
+    this.linked = world.textOfTheLink;
+    this.clock = new ClockThatKeepsItsOrder(world.way, world.session);
   }
 
   load() {
@@ -450,7 +493,7 @@ export class Account {
     return this.flight(async () => {
       this.pass = null;
       const answer = await this.asked(() =>
-        askForACode(this.world.server, screen.address),
+        askForACode(this.serverOfTheFlow(), screen.address),
       );
       if (answer.kind !== "taken")
         return {
@@ -468,9 +511,38 @@ export class Account {
   }
 
   changeTheAddress() {
+    return this.flight(() => this.backAtTheAddress(null));
+  }
+
+  takeTheServer(settings: SettingsOfTheServer) {
     return this.flight(async () => {
-      this.pass = null;
-      return stepOfTheAddress(await this.read(), null);
+      const held = await this.read();
+      this.named = settings;
+      return held !== null && held.server === null
+        ? ({
+            kind: "found-server",
+            server: settings,
+          } satisfies FoundServerScreen)
+        : stepOfTheAddress(settings, held, null);
+    });
+  }
+
+  changeTheServer() {
+    return this.flight(async () => {
+      this.forget();
+      this.linked = "";
+      return stepOfTheServer(await this.read(), this.linked);
+    });
+  }
+
+  connectToTheServer() {
+    return this.flight(async () => {
+      const held = await giveAServerToTheConnection(
+        await this.open(),
+        serverOfAConnection.parse(this.serverOfTheFlow().settings),
+      );
+      this.known = textOfAConnection(held);
+      return this.restarted();
     });
   }
 
@@ -548,8 +620,8 @@ export class Account {
     return this.flight(async () =>
       this.afterAPressOnACompany(
         screen,
-        await this.signed((signing) =>
-          endAnEnrollment(this.world.server, signing, { company, device }),
+        await this.signed((server, signing) =>
+          endAnEnrollment(server, signing, { company, device }),
         ),
         sentenceOfTheEndInACompany(address),
       ),
@@ -559,8 +631,8 @@ export class Account {
   endADevice(screen: DevicesScreen, row: Row) {
     return this.flight(async () => {
       if (row.isThisDevice) return this.endThisDevice();
-      const answer = await this.signed((device) =>
-        endADevice(this.world.server, device, row.id),
+      const answer = await this.signed((server, device) =>
+        endADevice(server, device, row.id),
       );
       if (answer.kind === "taken")
         return this.list({
@@ -587,7 +659,7 @@ export class Account {
   closeTheOneTimeKey() {
     return this.flight(async () => {
       await this.signed(
-        (device) => takeTheOneTimeWrappingBack(this.world.server, device),
+        (server, device) => takeTheOneTimeWrappingBack(server, device),
         "askedInOrder",
       );
       return this.list(nothingSaid);
@@ -605,8 +677,8 @@ export class Account {
         company,
         waiting,
       );
-      const answer = await this.signed((device) =>
-        enrollADevice(this.world.server, device, {
+      const answer = await this.signed((server, device) =>
+        enrollADevice(server, device, {
           company,
           device: waiting.device,
           signature,
@@ -624,8 +696,8 @@ export class Account {
     return this.flight(async () => {
       const by = signingAs(await this.connected());
       const { request, found } = await rootBy(by, company, null);
-      const answer = await this.signed((device) =>
-        addARoot(this.world.server, device, request),
+      const answer = await this.signed((server, device) =>
+        addARoot(server, device, request),
       );
       if (answer.kind === "taken")
         await this.keepTheRoot(by.device, company, found);
@@ -651,7 +723,7 @@ export class Account {
   }
 
   reconnect() {
-    return this.flight(async () => stepOfTheAddress(await this.read(), null));
+    return this.flight(async () => this.firstStepOf(await this.read()));
   }
 
   private async flight<Got>(run: () => Promise<Got>) {
@@ -696,16 +768,25 @@ export class Account {
         return this.afterARefusalOfTheDevice();
       if (error instanceof ConnectionChanged) return this.restarted();
       if (!(error instanceof TicketRanOut)) throw error;
-      this.pass = null;
-      return stepOfTheAddress(
-        await this.read(),
-        atTheStep(messages.ticketRanOut),
-      );
+      return this.backAtTheAddress(atTheStep(messages.ticketRanOut));
     }
+  }
+
+  private async backAtTheAddress(message: Message | null) {
+    this.pass = null;
+    return this.named === null
+      ? this.restarted()
+      : stepOfTheAddress(this.named, await this.read(), message);
+  }
+
+  private serverOfTheFlow() {
+    if (this.named === null) throw new ConnectionChanged();
+    return { ...this.world.way, settings: this.named } satisfies Server;
   }
 
   private forget() {
     this.pass = null;
+    this.named = null;
     this.listed = null;
   }
 
@@ -718,6 +799,7 @@ export class Account {
   private async read() {
     const held = await connectionOf(await this.open());
     this.known = textOfAConnection(held);
+    if (held !== null) this.linked = "";
     return held;
   }
 
@@ -746,21 +828,23 @@ export class Account {
 
   private async connected() {
     const held = await this.read();
-    if (held?.state.kind !== "connected") throw new ConnectionChanged();
+    if (held?.state.kind !== "connected" || held.server === null)
+      throw new ConnectionChanged();
     return {
       held,
+      server: { ...this.world.way, settings: held.server },
       person: held.state.person,
       device: held.state.device,
     } satisfies Connected;
   }
 
   private async signed<Got extends Answer>(
-    request: (device: SigningDevice) => Promise<Got>,
+    request: (server: Server, device: SigningDevice) => Promise<Got>,
     asked: WayToAskByTheClock = "asked",
   ) {
-    const answer = await this.clock[asked](
-      signingAs(await this.connected()),
-      (device) => this.asked(() => request(device)),
+    const by = await this.connected();
+    const answer = await this.clock[asked](signingAs(by), (device) =>
+      this.asked(() => request(by.server, device)),
     );
     if (answer.kind === "not-recognized") throw new DeviceIsNotRecognized();
     return answer;
@@ -818,11 +902,18 @@ export class Account {
   private async restarted() {
     this.forget();
     const held = await this.read();
-    if (held?.state.kind === "ended") return this.afterTheEnd();
-    if (held === null || held.state.kind === "waits")
-      return stepOfTheAddress(held, null);
+    if (held === null || held.server === null || held.state.kind === "waits")
+      return this.firstStepOf(held);
+    if (held.state.kind === "ended") return this.afterTheEnd();
     if (held.endedByItsPerson) return this.endThisDevice();
     return this.list(nothingSaid);
+  }
+
+  private firstStepOf(held: Connection | null) {
+    const settings = settingsOfTheServerOf(held);
+    return settings === null
+      ? stepOfTheServer(held, this.linked)
+      : stepOfTheAddress(settings, held, null);
   }
 
   private async afterTheEnd() {
@@ -834,7 +925,7 @@ export class Account {
     const held = await this.read();
     return held?.state.kind === "ended"
       ? ({ kind: "ended" } satisfies EndedScreen)
-      : stepOfTheAddress(held, null);
+      : this.firstStepOf(held);
   }
 
   private fileOfTheWorld() {
@@ -850,20 +941,18 @@ export class Account {
   }
 
   private async codeAskedFor(screen: AddressScreen, typed: string) {
-    const address =
-      screen.fixed ??
-      addressOfTheCompany(typed, this.world.server.settings.mailDomain);
+    const { mailDomain } = screen.server;
+    const address = screen.fixed ?? addressOfTheCompany(typed, mailDomain);
     if (address === null)
       return {
         ...screen,
         typed,
-        message: atTheField(
-          addressOfAnotherDomain(this.world.server.settings.mailDomain),
-        ),
+        message: atTheField(addressOfAnotherDomain(mailDomain)),
       } satisfies AddressScreen;
     this.pass = null;
+    this.named = screen.server;
     const answer = await this.asked(() =>
-      askForACode(this.world.server, address),
+      askForACode(this.serverOfTheFlow(), address),
     );
     if (answer.kind !== "taken")
       return {
@@ -890,7 +979,7 @@ export class Account {
       } satisfies CodeScreen;
     if (this.pass?.address !== screen.address) {
       const answer = await this.asked(() =>
-        ticketFor(this.world.server, screen.address, code),
+        ticketFor(this.serverOfTheFlow(), screen.address, code),
       );
       if (isRefusedWith(answer, 401))
         return {
@@ -912,7 +1001,7 @@ export class Account {
 
   private async withTheTicket(screen: CodeScreen) {
     const keys = await this.byTheTicket((ticket) =>
-      keysOf(this.world.server, ticket),
+      keysOf(this.serverOfTheFlow(), ticket),
     );
     if (keys.kind !== "taken")
       return {
@@ -935,21 +1024,21 @@ export class Account {
   ) {
     return stepOfTheConnectionKey(
       wrappings,
-      this.world.server.settings.passkeyDomain,
+      this.serverOfTheFlow().settings.passkeyDomain,
       message,
     );
   }
 
   private async passkeyAsked(screen: ConnectionKeyScreen) {
     const keys = await this.byTheTicket((ticket) =>
-      keysOf(this.world.server, ticket),
+      keysOf(this.serverOfTheFlow(), ticket),
     );
     if (keys.kind !== "taken")
       return {
         ...screen,
         message: atTheStep(sentenceOf(keys)),
       } satisfies ConnectionKeyScreen;
-    const rpId = this.world.server.settings.passkeyDomain;
+    const rpId = this.serverOfTheFlow().settings.passkeyDomain;
     const offered = offeredPasskeysOf(keys.body.keys, rpId);
     const messageOfAnotherAccount = atTheStep(messages.passkeyOfAnotherAccount);
     if (offered.length === 0)
@@ -982,7 +1071,7 @@ export class Account {
         message: atTheField(messages.wrongConnectionKey),
       } satisfies ConnectionKeyScreen;
     const keys = await this.byTheTicket((ticket) =>
-      keysOf(this.world.server, ticket),
+      keysOf(this.serverOfTheFlow(), ticket),
     );
     if (keys.kind !== "taken")
       return {
@@ -1004,12 +1093,14 @@ export class Account {
 
   private async waiting(fresh: KeyOfANewConnection | null) {
     const address = this.pass?.address;
+    const server = serverOfAConnection.parse(this.serverOfTheFlow().settings);
     const keyPairs = await newKeyPairs();
     const held = await this.change((before) => {
       if (before === null)
         return fresh === null || address === undefined
           ? null
           : {
+              server,
               address,
               keyOfTheAccount: base64UrlOf(fresh.keyOfTheAccount),
               keyPairs,
@@ -1018,9 +1109,11 @@ export class Account {
               keyNotKept: null,
               endedByItsPerson: false,
             };
-      if (before.state.kind !== "ended") return before;
+      if (before.state.kind === "connected") return before;
+      if (before.state.kind === "waits") return { ...before, server };
       return {
         ...before,
+        server,
         keyPairs,
         state: { kind: "waits", connectedBefore: true },
         endedByItsPerson: false,
@@ -1036,11 +1129,11 @@ export class Account {
   private async addition(held: Connection) {
     const device = await deviceOf(held, await this.world.nameOfTheDevice());
     const answer = await this.byTheTicket((ticket) =>
-      addADevice(this.world.server, ticket, device),
+      addADevice(this.serverOfTheFlow(), ticket, device),
     );
     if (answer.kind !== "away") return answer;
     return this.byTheTicket((ticket) =>
-      addADevice(this.world.server, ticket, device),
+      addADevice(this.serverOfTheFlow(), ticket, device),
     );
   }
 
@@ -1094,7 +1187,7 @@ export class Account {
       return { ...screen, message: atTheStep(sentenceOf(answer)) };
     await this.change(() => null);
     const keys = await this.byTheTicket((ticket) =>
-      keysOf(this.world.server, ticket),
+      keysOf(this.serverOfTheFlow(), ticket),
     );
     if (keys.kind !== "taken")
       return { ...screen, message: atTheStep(sentenceOf(keys)) };
@@ -1103,9 +1196,7 @@ export class Account {
 
   private async drawnOnce() {
     const by = await this.connected();
-    const keys = await this.signed((device) =>
-      keysOf(this.world.server, device),
-    );
+    const keys = await this.signed((server, device) => keysOf(server, device));
     if (keys.kind !== "taken")
       return {
         kind: "failed",
@@ -1118,8 +1209,8 @@ export class Account {
       "recovery",
       connectionKey,
     );
-    const put = await this.signed((device) =>
-      putAWrapping(this.world.server, device, {
+    const put = await this.signed((server, device) =>
+      putAWrapping(server, device, {
         replaces: recoveryOf(keys.body.keys)?.id ?? null,
         wrapping,
       }),
@@ -1161,7 +1252,7 @@ export class Account {
       oneTimeKey,
     );
     const put = await this.signed(
-      (device) => putAOneTimeWrapping(this.world.server, device, wrapping),
+      (server, device) => putAOneTimeWrapping(server, device, wrapping),
       "askedInOrder",
     );
     if (put.kind !== "taken")
@@ -1176,16 +1267,14 @@ export class Account {
       kind: "one-time-key",
       key: formatRecoveryKey(oneTimeKey),
       endsAt: moment.of(
-        plain(this.world.server.now()) + millisecondsOfAOneTimeKey,
+        plain(this.world.way.now()) + millisecondsOfAOneTimeKey,
       ),
     } satisfies OneTimeKeyScreen;
   }
 
   private async questionOfTheEndOfTheLastDevice() {
-    const keys = await this.signed((device) =>
-      keysOf(this.world.server, device),
-    );
-    const { passkeyDomain } = this.world.server.settings;
+    const { passkeyDomain } = (await this.connected()).server.settings;
+    const keys = await this.signed((server, device) => keysOf(server, device));
     return keys.kind === "taken" &&
       offeredPasskeysOf(keys.body.keys, passkeyDomain).length > 0
       ? questionOfTheEndOfTheLastDeviceWithAPasskey
@@ -1197,8 +1286,8 @@ export class Account {
     await this.change((held) =>
       held === null ? null : { ...held, endedByItsPerson: true },
     );
-    const answer = await this.signed((device) =>
-      endADevice(this.world.server, device, by.device),
+    const answer = await this.signed((server, device) =>
+      endADevice(server, device, by.device),
     );
     if (answer.kind !== "taken")
       return this.unlisted(by, {
@@ -1211,8 +1300,8 @@ export class Account {
   }
 
   private async needsOfEachCompany(ending: DeviceToEnd) {
-    const answer = await this.signed((device) =>
-      companiesOf(this.world.server, device),
+    const answer = await this.signed((server, device) =>
+      companiesOf(server, device),
     );
     if (answer.kind === "taken")
       return this.needsOf(answer.body.companies, ending);
@@ -1235,7 +1324,7 @@ export class Account {
         signing: signingAs(await this.connected()),
         kept: await keptCompaniesOf(await this.open()),
         stateOf: (company) =>
-          this.signed((device) => stateOf(this.world.server, device, company)),
+          this.signed((server, device) => stateOf(server, device, company)),
       },
       companies,
       ending,
@@ -1268,7 +1357,7 @@ export class Account {
 
   private async rowsOf(by: Connected, devices: DeviceOfTheServer[]) {
     const keyOfTheAccount = keyOfTheAccountOf(by.held);
-    const now = new Date(plain(this.world.server.now()));
+    const now = new Date(plain(this.world.way.now()));
     const lasting = devices.filter((device) => device.endedAt === null);
     const rows = await Promise.all(
       lasting.map(
@@ -1289,17 +1378,15 @@ export class Account {
 
   private async list(said: Said) {
     const by = await this.connected();
-    const devices = await this.signed((device) =>
-      devicesOf(this.world.server, device),
+    const devices = await this.signed((server, device) =>
+      devicesOf(server, device),
     );
     if (devices.kind !== "taken")
       return this.unlisted(by, {
         sentence: said.sentence,
         message: said.message ?? atTheStep(sentenceOf(devices)),
       });
-    const keys = await this.signed((device) =>
-      keysOf(this.world.server, device),
-    );
+    const keys = await this.signed((server, device) => keysOf(server, device));
     const keyIsNotKept =
       keys.kind === "taken"
         ? await this.keyIsNotKept(by.held, keys.body.keys)

@@ -1,13 +1,21 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
 import { base64UrlOf } from "chrome-vault/src/base64url";
+import {
+  changeTheConnection,
+  nameOfTheConnectionOf,
+} from "chrome-vault/src/connection";
+import type { Connection } from "chrome-vault/src/connection";
 import { bytesToB64, randomBytes } from "chrome-vault/src/crypto";
 import { countOfBytes } from "chrome-vault/src/kinds-of-numbers";
-import { settingsOfTheServer } from "chrome-vault/src/server-settings";
+import { serverOfAConnection } from "chrome-vault/src/server-settings";
+import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
 import {
   createVault,
   readEntries,
@@ -21,12 +29,16 @@ import {
   CredentialOfTheTests,
   bytesOf,
 } from "chrome-vault/test/authenticators";
+import { statesOfAConnection } from "chrome-vault/test/connections-of-an-earlier-version";
 import { folderOfTheBuild } from "chrome-vault/test/copied-extension";
+import type { VariablesOfABuild } from "chrome-vault/test/copied-extension";
 import { cliTerminalOf } from "chrome-vault/test/e2e/cli-terminal";
 import {
   buildTheProgramIn,
   programIn,
 } from "chrome-vault/test/e2e/program-of-the-vault";
+import { settingsOfTheTests } from "chrome-vault/test/fake-server";
+import { storageArea } from "chrome-vault/test/fakes";
 import { keyDerivedByNode } from "chrome-vault/test/passkey-pages";
 import { plain } from "code-checks/values/kind";
 import { milliseconds, minutes } from "code-checks/values/time";
@@ -98,7 +110,7 @@ const stillLocked =
   "패스키를 확인하지 못해서 금고가 잠겨 있어요. 다시 시도해 주세요";
 const opensNothing =
   "이 패스키로는 금고를 열 수 없어요. 다른 방법으로 열어 주세요";
-const notUsable = "이 버전에서는 쓸 수 없는 패스키예요";
+const notUsable = "나중에 추가한 패스키와 도메인이 달라서 지금은 쓸 수 없어요";
 
 function findChrome() {
   if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
@@ -132,17 +144,51 @@ const EXTENSION = path.join(tmp, "extension");
 const DOWNLOADS = path.join(tmp, "downloads");
 const ENV = { ...process.env, VAULT_FILE };
 
-function buildTheExtension(
-  variables: Record<"VAULT_PASSKEY_DOMAIN" | "VAULT_SERVER_ADDRESS", string>,
+const buildTheExtension = (variables: VariablesOfABuild) =>
+  fs.cpSync(folderOfTheBuild(variables), EXTENSION, { recursive: true });
+
+const serverOfTheCompany = http.createServer((request, response) => {
+  response
+    .writeHead(request.url === "/api/settings" ? 200 : 404, {
+      "content-type": "application/json",
+    })
+    .end(JSON.stringify(settingsOfTheCompany));
+});
+serverOfTheCompany.listen(0, "127.0.0.1");
+await once(serverOfTheCompany, "listening");
+const placeOfTheServer = serverOfTheCompany.address();
+assert.ok(typeof placeOfTheServer === "object" && placeOfTheServer !== null);
+const settingsOfTheCompany = {
+  ...settingsOfTheTests,
+  address: `http://127.0.0.1:${placeOfTheServer.port}` as const,
+  passkeyDomain: RP_ID,
+} satisfies SettingsOfTheServer;
+
+async function storageWithAConnection(
+  passkeyDomain: string,
+  state: Connection["state"],
 ) {
-  fs.cpSync(
-    folderOfTheBuild({ VAULT_MAIL_DOMAIN: "company.example", ...variables }),
-    EXTENSION,
-    { recursive: true },
+  const kept = storageArea();
+  await changeTheConnection(
+    { kind: "open", keyOfTheFile: dek, vault: vaultAtFirst.id, storage: kept },
+    () => ({
+      server: {
+        ...serverOfAConnection.parse(settingsOfTheTests),
+        passkeyDomain,
+      },
+      address: "name@company.example",
+      keyOfTheAccount: "",
+      keyPairs: {
+        signature: { publicKey: "", privateKey: "" },
+        encryption: { publicKey: "", privateKey: "" },
+      },
+      gotTheKeyBy: "drawing",
+      state,
+      keyNotKept: null,
+      endedByItsPerson: false,
+    }),
   );
-  return settingsOfTheServer.parse(
-    JSON.parse(fs.readFileSync(path.join(EXTENSION, "server.json"), "utf8")),
-  );
+  return Object.fromEntries(kept.data);
 }
 
 const textOfTheFile = () => fs.readFileSync(VAULT_FILE, "utf8");
@@ -446,72 +492,10 @@ async function linesOfTheStatusInANarrowWindow(page: Page) {
   return lines;
 }
 
-buildTheProgramIn(tmp);
-assert.deepEqual(
-  buildTheExtension({
-    VAULT_PASSKEY_DOMAIN: RP_ID,
-    VAULT_SERVER_ADDRESS: "http://127.0.0.1:4010",
-  }),
-  {
-    address: "http://127.0.0.1:4010",
-    mailDomain: "company.example",
-    passkeyDomain: RP_ID,
-  },
-);
-writeTheFile(vaultAtFirst);
-
-const browser = await puppeteer.launch({
-  executablePath: findChrome(),
-  headless: !process.env.HEADFUL,
-  pipe: true,
-  userDataDir: PROFILE,
-  enableExtensions: [EXTENSION],
-  args: ["--no-first-run", "--no-default-browser-check"],
-  env: ENV,
-});
-
-const pageErrors = new Array<string>();
-const requestsOutside = new Array<string>();
-
-try {
-  execFileSync(
-    VAULT_BIN,
-    ["connect-chrome", "--dir", path.join(PROFILE, "NativeMessagingHosts")],
-    { env: ENV },
-  );
-  const target = await browser.waitForTarget(
-    (t) =>
-      t.type() === TargetType.SERVICE_WORKER &&
-      t.url().endsWith("/src/background.js"),
-  );
-  const origin = `chrome-extension://${new URL(target.url()).host}` as const;
-  const pageOfTheOptions = `${origin}/options/options.html` as const;
-  const downloads = await browser.target().createCDPSession();
-  await downloads.send("Browser.setDownloadBehavior", {
-    behavior: "allow",
-    downloadPath: DOWNLOADS,
-  });
-  const recordedPage = async () => {
-    const page = await browser.newPage();
-    page.on("pageerror", (e: unknown) =>
-      pageErrors.push(e instanceof Error ? e.message : String(e)),
-    );
-    page.on(
-      "console",
-      (m) => m.type() === "error" && pageErrors.push(m.text()),
-    );
-    page.on("request", (request) => {
-      if (/^https?:/u.test(request.url())) requestsOutside.push(request.url());
-    });
-    await page.evaluateOnNewDocument(recordThePage);
-    await page.setViewport(WIDE);
-    return page;
-  };
-
-  const options = await recordedPage();
-  const webAuthn = await options.createCDPSession();
+async function authenticatorsOn(page: Page) {
+  const webAuthn = await page.createCDPSession();
   await webAuthn.send("WebAuthn.enable", { enableUI: false });
-  const authenticatorWith = async ({ hasPrf }: { hasPrf: boolean }) => {
+  return async ({ hasPrf }: { hasPrf: boolean }) => {
     const { authenticatorId } = await webAuthn.send(
       "WebAuthn.addVirtualAuthenticator",
       {
@@ -547,6 +531,149 @@ try {
         }),
     };
   };
+}
+
+async function refuseThePersonOn(page: Page) {
+  const authenticatorWith = await authenticatorsOn(page);
+  await (await authenticatorWith({ hasPrf: true })).refuseThePerson();
+}
+
+const connectTheHostIn = (profile: string) =>
+  execFileSync(
+    VAULT_BIN,
+    ["connect-chrome", "--dir", path.join(profile, "NativeMessagingHosts")],
+    { env: ENV },
+  );
+
+function extensionThatRecordsFromItsStart() {
+  const folder = path.join(tmp, "extension-that-records");
+  fs.cpSync(folderOfTheBuild({}), folder, { recursive: true });
+  fs.writeFileSync(
+    path.join(folder, "options", "recorder.js"),
+    `(${recordThePage.toString()})();` as const,
+  );
+  const page = path.join(folder, "options", "options.html");
+  const markup = fs.readFileSync(page, "utf8");
+  assert.ok(markup.includes("<head>"));
+  fs.writeFileSync(
+    page,
+    markup.replace("<head>", '<head><script src="recorder.js"></script>'),
+  );
+  return folder;
+}
+
+async function theBrowserRestoresTheTab(pageOfTheOptions: string) {
+  const extension = extensionThatRecordsFromItsStart();
+  const profile = path.join(tmp, "profile-that-is-restored");
+  connectTheHostIn(profile);
+  const start = (...more: string[]) =>
+    puppeteer.launch({
+      executablePath: findChrome(),
+      headless: !process.env.HEADFUL,
+      pipe: true,
+      userDataDir: profile,
+      enableExtensions: true,
+      args: [
+        `--load-extension=${extension}`,
+        `--disable-extensions-except=${extension}`,
+        "--no-first-run",
+        "--no-default-browser-check",
+        ...more,
+      ],
+      env: ENV,
+    });
+
+  const browserThatEnds = await start();
+  try {
+    await browserThatEnds.waitForTarget((t) =>
+      t.url().endsWith("/src/background.js"),
+    );
+    const page = await browserThatEnds.newPage();
+    await refuseThePersonOn(page);
+    await page.goto(`${pageOfTheOptions}#passkey`);
+    await untilTheTextIs(page, "#unlock-msg", stillLocked);
+    assert.deepEqual(
+      (await recordOf(page)).asks.map(({ address }) => address),
+      [pageOfTheOptions],
+    );
+  } finally {
+    await browserThatEnds.close();
+  }
+
+  const browserThatRestores = await start("--restore-last-session");
+  try {
+    const target = await browserThatRestores.waitForTarget((t) =>
+      t.url().startsWith(pageOfTheOptions),
+    );
+    const page = await target.page();
+    assert.ok(page);
+    await page.bringToFront();
+    await page.waitForSelector("#btn-open-passkey:not([hidden])");
+    await sleep(milliseconds.of(300));
+    assert.equal(page.url(), pageOfTheOptions);
+    assert.deepEqual((await recordOf(page)).asks, []);
+    await refuseThePersonOn(page);
+    await page.locator("#btn-open-passkey").click();
+    await untilTheTextIs(page, "#unlock-msg", stillLocked);
+    assert.equal((await recordOf(page)).asks.length, 1);
+  } finally {
+    await browserThatRestores.close();
+  }
+}
+
+buildTheProgramIn(tmp);
+buildTheExtension({});
+writeTheFile(vaultAtFirst);
+
+const browser = await puppeteer.launch({
+  executablePath: findChrome(),
+  headless: !process.env.HEADFUL,
+  pipe: true,
+  userDataDir: PROFILE,
+  enableExtensions: [EXTENSION],
+  args: ["--no-first-run", "--no-default-browser-check"],
+  env: ENV,
+});
+
+const pageErrors = new Array<string>();
+const requestsOutside = new Array<string>();
+const settingsAsked = `${settingsOfTheCompany.address}/api/settings` as const;
+let timesTheServerWasNamed = 0;
+
+try {
+  connectTheHostIn(PROFILE);
+  const target = await browser.waitForTarget(
+    (t) =>
+      t.type() === TargetType.SERVICE_WORKER &&
+      t.url().endsWith("/src/background.js"),
+  );
+  const origin = `chrome-extension://${new URL(target.url()).host}` as const;
+  const pageOfTheOptions = `${origin}/options/options.html` as const;
+  const pageOfTheAccount = `${origin}/account/account.html` as const;
+  const downloads = await browser.target().createCDPSession();
+  await downloads.send("Browser.setDownloadBehavior", {
+    behavior: "allow",
+    downloadPath: DOWNLOADS,
+  });
+  const recordedPage = async () => {
+    const page = await browser.newPage();
+    page.on("pageerror", (e: unknown) =>
+      pageErrors.push(e instanceof Error ? e.message : String(e)),
+    );
+    page.on(
+      "console",
+      (m) => m.type() === "error" && pageErrors.push(m.text()),
+    );
+    page.on("request", (request) => {
+      if (/^https?:/u.test(request.url())) requestsOutside.push(request.url());
+    });
+    await page.evaluateOnNewDocument(recordThePage);
+    await page.setViewport(WIDE);
+    return page;
+  };
+
+  const options = await recordedPage();
+  const authenticatorWith = await authenticatorsOn(options);
 
   const outputs = new Map<string, string[]>();
   const messages = new Array<string>();
@@ -613,17 +740,42 @@ try {
       session: await chrome.storage.session.get(null),
     }));
 
+  const holdAConnection = async (
+    passkeyDomain: string,
+    state: Connection["state"],
+  ) =>
+    options.evaluate(
+      (items: Record<string, unknown>) => chrome.storage.local.set(items),
+      await storageWithAConnection(passkeyDomain, state),
+    );
+
   await visitThePopup("locked");
   await visitTheOptions("locked");
   await options.evaluate(() =>
     chrome.storage.local.set({ settings: { deviceName: "사무실 PC" } }),
   );
-  assert.deepEqual(await offersAPasskey(), { popup: false, page: false });
-  assert.equal(await shows(popup, "#unlock-password"), true);
-  assert.equal(await shows(popup, "#btn-unlock"), true);
-  assert.equal(await shows(options, "#unlock-pw"), true);
-  assert.equal(await shows(options, "#btn-unlock"), true);
-  assert.equal(await shows(options, "#card-passkeys"), false);
+  for (const state of [
+    statesOfAConnection.connected,
+    statesOfAConnection.waits,
+  ]) {
+    await holdAConnection(RP_ID, state);
+    await visitThePopup("locked");
+    await visitTheOptions("locked");
+    assert.deepEqual(await offersAPasskey(), { popup: false, page: false });
+    for (const [page, field] of [
+      [popup, "#unlock-password"],
+      [options, "#unlock-pw"],
+    ] as const) {
+      assert.equal(await shows(page, field), true);
+      assert.equal(
+        await page.$eval("#btn-unlock", (button) =>
+          button.checkVisibility() ? button.textContent?.trim() : "",
+        ),
+        "잠금 해제",
+      );
+    }
+    assert.equal(await shows(options, "#card-passkeys"), false);
+  }
   log("패스키가 없는 잠긴 금고: 팝업과 설정 페이지가 마스터 비밀번호만 묻는다");
 
   await openByTheMasterPassword();
@@ -796,12 +948,13 @@ try {
   const elsewhere = new CredentialOfTheTests();
   const third = {
     ...(await elsewhere.slotIn(vaultAtFirst, dek, "another.example.test")),
+    addedAt: timeBefore(minutes.of(29 * 24 * 60 + 1)),
     addedByAnotherVersion: { kept: true },
   };
   const slots = [
-    { ...first, addedAt: timeBefore(minutes.of(29 * 24 * 60 + 1)) },
-    { ...second, addedAt: timeBefore(minutes.of(3)) },
     third,
+    { ...first, addedAt: timeBefore(minutes.of(28 * 24 * 60 + 1)) },
+    { ...second, addedAt: timeBefore(minutes.of(3)) },
   ];
   writeTheSlots(slots);
   await addInTheTerminal("패스키가 있는 파일의 터미널 항목");
@@ -813,9 +966,9 @@ try {
     () => document.querySelectorAll("#passkeys-list li").length === 3,
   );
   assert.deepEqual(await rowsOf(options), [
-    { texts: ["29일 전 추가"], buttons: ["지우기"] },
+    { texts: ["29일 전 추가", notUsable], buttons: ["지우기"] },
+    { texts: ["28일 전 추가"], buttons: ["지우기"] },
     { texts: ["3분 전 추가"], buttons: ["지우기"] },
-    { texts: ["방금 추가", notUsable], buttons: ["지우기"] },
   ]);
   assert.deepEqual(
     await options.$eval("#card-passkeys", (card) => [
@@ -842,9 +995,9 @@ try {
   writeTheSlots([third]);
   await visitThePopup("locked");
   await visitTheOptions("locked");
-  assert.deepEqual(await offersAPasskey(), { popup: false, page: false });
+  assert.deepEqual(await offersAPasskey(), { popup: true, page: true });
   writeTheSlots(slots);
-  log("다른 RP ID 의 패스키뿐인 금고: 패스키로 여는 길을 내놓지 않는다");
+  log("연결의 도메인과 다른 패스키뿐인 금고: 패스키로 여는 길을 내놓는다");
 
   await visitThePopup("locked");
   await popup.waitForSelector("#btn-passkey:not([hidden])");
@@ -1076,15 +1229,26 @@ try {
     "항목 저장과 삭제, 마스터 비밀번호 변경, 새 복구 키, 복구 키로 재설정, 백업 복원 뒤에도 슬롯과 모르는 필드가 그대로이고 저마다 연다",
   );
 
-  buildTheExtension({
-    VAULT_PASSKEY_DOMAIN: RP_ID,
-    VAULT_SERVER_ADDRESS: "https://moved.example.test",
+  buildTheExtension({ VAULT_SERVER_ADDRESS: "https://moved.example.test" });
+  await options.evaluate(async () => {
+    const items = {
+      "server.json": "passkeys.other.example",
+      passkeyDomain: "passkeys.other.example",
+    };
+    const { local, sync, session } = chrome.storage;
+    for (const area of [local, sync, session]) await area.set(items);
   });
   await visitTheOptions("locked");
   await options.click("#btn-open-passkey");
   await statusIs(options, "unlocked");
   await untilTheTextIs(options, "#page-msg", "금고를 열었어요");
-  log("서버 주소만 다른 빌드: 같은 패스키가 연다");
+  assert.deepEqual(
+    (await recordOf(options)).asks.map(({ rpId }) => rpId),
+    [RP_ID],
+  );
+  log(
+    "다른 서버의 주소가 든 빌드와 다른 도메인이 든 저장소: 슬롯의 RP ID 로 묻고 같은 패스키가 연다",
+  );
 
   await lockOnThePage();
   await authenticator.refuseThePerson();
@@ -1106,11 +1270,8 @@ try {
     "확인되지 않은 사람이 연 #passkey: 한 번 묻고 잠긴 채 그렇다고 말하며, 다시 불러온 페이지는 누르기 전에 묻지 않는다",
   );
 
-  const anotherDomain = "vault.company.example";
-  buildTheExtension({
-    VAULT_PASSKEY_DOMAIN: anotherDomain,
-    VAULT_SERVER_ADDRESS: `https://${anotherDomain}` as const,
-  });
+  const anotherDomain = "passkeys.other.example";
+  await holdAConnection(anotherDomain, statesOfAConnection.ended);
   const authenticatorOfAnotherDomain = await authenticatorWith({
     hasPrf: true,
   });
@@ -1126,12 +1287,12 @@ try {
   );
   await lockOnThePage();
   await authenticatorOfAnotherDomain.remove();
-  log("다른 도메인으로 만든 빌드: 새 패스키의 RP ID 가 그 도메인이다");
+  log(
+    "다른 도메인의 서버와 끝난 연결: 새 패스키의 RP ID 가 그 서버의 도메인이고, 앞의 것들은 지금 쓸 수 없다고 말한다",
+  );
 
-  buildTheExtension({
-    VAULT_PASSKEY_DOMAIN: RP_ID,
-    VAULT_SERVER_ADDRESS: "http://127.0.0.1:4010",
-  });
+  buildTheExtension({});
+  await holdAConnection(RP_ID, statesOfAConnection.waits);
   writeTheFile(vaultAtFirst);
   const steady = await authenticatorWith({ hasPrf: true });
   await visitTheOptions("locked");
@@ -1153,10 +1314,6 @@ try {
     "another.example.test",
   );
 
-  writeTheSlots([foreign]);
-  await visitTheOptions("unlocked");
-  await options.waitForSelector(buttonOfTheRow(1));
-  assert.equal(await shows(options, "#btn-remove-password"), false);
   writeTheSlots([one]);
   await lockOnThePage();
   await options.waitForSelector("#btn-open-passkey:not([hidden])");
@@ -1171,7 +1328,7 @@ try {
   };
   const openByThePasskey = async () => {
     await options.bringToFront();
-    await options.click("#btn-open-passkey");
+    await options.locator("#btn-open-passkey").click();
     await statusIs(options, "unlocked");
   };
   const asksOfThePage = async () => (await recordOf(options)).asks;
@@ -1229,7 +1386,7 @@ try {
     buttons: ["마스터 비밀번호 없애기", "취소"],
     holdsTheFocus: true,
   };
-  writeTheSlots([one, other, foreign]);
+  writeTheSlots([foreign, one, other]);
   await visitTheOptions("unlocked");
   await options.waitForSelector(buttonOfTheRow(3));
   assert.equal(
@@ -1290,12 +1447,12 @@ try {
 
   await visitTheOptions("unlocked");
   await options.waitForSelector(buttonOfTheRow(3));
-  await pressAndBeAsked(options, buttonOfTheRow(1));
+  await pressAndBeAsked(options, buttonOfTheRow(2));
   await addInTheTerminal("물음이 떠 있는 동안의 항목");
   const beforeTheRemoval = fileWithout("passkeys", "updatedAt");
   await confirmTheQuestion(options);
   await untilTheTextIs(options, "#passkeys-msg", "패스키를 지웠어요");
-  assert.deepEqual(slotsOfTheFile(), [other, foreign]);
+  assert.deepEqual(slotsOfTheFile(), [foreign, other]);
   assert.deepEqual(fileWithout("passkeys", "updatedAt"), beforeTheRemoval);
   assert.ok((await titlesOfTheFile()).includes("물음이 떠 있는 동안의 항목"));
   assert.equal((await rowsOf(options)).length, 2);
@@ -1304,7 +1461,7 @@ try {
     "btn-add-passkey",
   );
   log(
-    "첫 패스키 지우기: 그 사이 vault add 가 쓴 항목은 남고 그 슬롯만 빠지며, 목록과 문장이 따라 바뀐다",
+    "패스키 지우기: 그 사이 vault add 가 쓴 항목은 남고 그 슬롯만 빠지며, 목록과 문장이 따라 바뀐다",
   );
 
   await lockOnThePage();
@@ -1315,7 +1472,7 @@ try {
   );
   const passwordStays =
     "패스키를 확인하지 못해서 마스터 비밀번호를 그대로 두었어요";
-  writeTheSlots([spoiled(other), foreign]);
+  writeTheSlots([foreign, spoiled(other)]);
   const withASpoiledSlot = textOfTheFile();
   await pressAndBeAsked(options, "#btn-remove-password");
   await confirmTheQuestion(options);
@@ -1326,7 +1483,7 @@ try {
     "바뀐 슬롯의 패스키: 금고를 연 패스키라도 다시 묻고, 마스터 비밀번호를 그대로 둔다",
   );
 
-  writeTheSlots([one, other, foreign]);
+  writeTheSlots([foreign, one, other]);
   await visitTheOptions("unlocked");
   await options.waitForSelector("#btn-remove-password:not([hidden])");
   const beforeTheHeldAnswer = textOfTheFile();
@@ -1392,7 +1549,7 @@ try {
   await untilTheTextIs(options, "#rotate-msg", recoveryKeyStays);
   assert.equal(await shows(options, "#card-pending"), false);
   assert.equal(textOfTheFile(), beforeAnyNewKey);
-  writeTheSlots([one, other, foreign]);
+  writeTheSlots([foreign, one, other]);
   const beforeTheNewKey = textOfTheFile();
   await visitTheOptions("unlocked");
   await holdTheAnswers(true);
@@ -1431,16 +1588,17 @@ try {
   assert.deepEqual(await unlockWithRecoveryKey(withANewKey, newKey), dek);
   await assert.rejects(unlockWithRecoveryKey(withANewKey, keyAtFirst));
   assert.equal("password" in withANewKey, false);
-  assert.deepEqual(withANewKey.passkeys, [one, other, foreign]);
+  assert.deepEqual(withANewKey.passkeys, [foreign, one, other]);
   log(
     "패스키로 받은 새 복구 키: 완료를 눌러야 쓰이고, 잠긴 동안에는 쓰이지 않으며, 옛 복구 키는 더 열지 못한다",
   );
 
+  writeTheSlots([one, other]);
   const otherPage = await recordedPage();
   await otherPage.goto(pageOfTheOptions);
-  await otherPage.waitForSelector(buttonOfTheRow(3));
+  await otherPage.waitForSelector(buttonOfTheRow(2));
   await visitTheOptions("unlocked");
-  await options.waitForSelector(buttonOfTheRow(3));
+  await options.waitForSelector(buttonOfTheRow(2));
   await pressAndBeAsked(otherPage, buttonOfTheRow(1));
   await pressAndBeAsked(options, buttonOfTheRow(2));
   await otherPage.bringToFront();
@@ -1451,25 +1609,28 @@ try {
   const lastOneStays =
     "마스터 비밀번호가 없어서 이 패스키는 지울 수 없어요. 마스터 비밀번호를 먼저 만들어 주세요";
   await untilTheTextIs(options, "#passkeys-msg", lastOneStays);
-  assert.deepEqual(slotsOfTheFile(), [other, foreign]);
+  assert.deepEqual(slotsOfTheFile(), [other]);
   await otherPage.close();
   log(
     "두 설정 페이지가 저마다 다른 패스키를 지울 때: 나중에 누른 쪽의 마지막 패스키는 남는다",
   );
 
   await visitTheOptions("unlocked");
-  await options.waitForSelector(buttonOfTheRow(2));
+  await options.waitForSelector(buttonOfTheRow(1));
   const beforeTheLastOne = textOfTheFile();
   await options.click(buttonOfTheRow(1));
   await untilTheTextIs(options, "#passkeys-msg", lastOneStays);
   assert.equal((await askedOn(options)).isOpen, false);
   assert.equal(textOfTheFile(), beforeTheLastOne);
-  await pressAndBeAsked(options, buttonOfTheRow(2));
+  writeTheSlots([foreign, other]);
+  await visitTheOptions("unlocked");
+  await options.waitForSelector(buttonOfTheRow(2));
+  await pressAndBeAsked(options, buttonOfTheRow(1));
   await confirmTheQuestion(options);
   await untilTheTextIs(options, "#passkeys-msg", "패스키를 지웠어요");
   assert.deepEqual(slotsOfTheFile(), [other]);
   log(
-    "마스터 비밀번호가 없는 금고: 쓸 수 있는 마지막 패스키는 묻지 않고 남기고, 쓸 수 없는 것은 지운다",
+    "마스터 비밀번호가 없는 금고: 마지막 패스키는 묻지 않고 남기고, 그 옆의 다른 도메인의 패스키는 지운다",
   );
 
   await visitThePopup("list");
@@ -1496,22 +1657,30 @@ try {
   );
 
   await lockOnThePage();
-  await visitThePopup("locked");
-  assert.deepEqual(await offersAPasskey(), { popup: true, page: true });
-  for (const [page, parts] of [
-    [popup, ["#unlock-password", "#btn-unlock", "#no-usable-passkey"]],
-    [options, ["#unlock-pw", "#btn-unlock", "#no-usable-passkey"]],
-  ] as const)
-    for (const part of parts) assert.equal(await shows(page, part), false);
   const makeAPassword = "복구 키로 마스터 비밀번호 만들기";
-  const [openButton, recoverButton] = await Promise.all(
-    ["#btn-passkey", "#btn-recover"].map(async (selector) =>
-      (await popup.$(selector))?.boundingBox(),
-    ),
-  );
-  assert.ok(openButton && recoverButton);
-  assert.ok(recoverButton.y >= openButton.y + openButton.height);
-  await untilTheTextIs(popup, "#btn-recover", makeAPassword);
+  for (const state of [
+    statesOfAConnection.connected,
+    statesOfAConnection.waits,
+  ]) {
+    await holdAConnection(RP_ID, state);
+    await visitThePopup("locked");
+    await visitTheOptions("locked");
+    assert.deepEqual(await offersAPasskey(), { popup: true, page: true });
+    for (const [page, parts] of [
+      [popup, ["#unlock-password", "#btn-unlock"]],
+      [options, ["#unlock-pw", "#btn-unlock"]],
+    ] as const)
+      for (const part of parts) assert.equal(await shows(page, part), false);
+    const [openButton, recoverButton] = await Promise.all(
+      ["#btn-passkey", "#btn-recover"].map(async (selector) =>
+        (await popup.$(selector))?.boundingBox(),
+      ),
+    );
+    assert.ok(openButton && recoverButton);
+    assert.ok(recoverButton.y >= openButton.y + openButton.height);
+    await untilTheTextIs(popup, "#btn-recover", makeAPassword);
+  }
+  await popup.bringToFront();
   assert.equal(
     await popup.evaluate(() => document.activeElement?.id),
     "btn-passkey",
@@ -1566,15 +1735,7 @@ try {
   writeTheSlots([foreign]);
   await visitThePopup("locked");
   await visitTheOptions("locked");
-  assert.deepEqual(await offersAPasskey(), { popup: false, page: false });
-  for (const page of [popup, options])
-    assert.equal(
-      await page.$eval("#no-usable-passkey", (e) =>
-        e.checkVisibility() ? e.textContent?.replace(/\s+/gu, " ").trim() : "",
-      ),
-      "이 버전에서 쓸 수 있는 패스키가 없어요. 복구 키로 마스터 비밀번호를 만들어 주세요",
-    );
-  await fitsANarrowWindow(options, "#card-unlock", "no-usable-passkey");
+  assert.deepEqual(await offersAPasskey(), { popup: true, page: true });
   await typeTheRecovery(newKey, NEXT_PASSWORD);
   await keyThatIsShown();
   await confirmThePendingKey();
@@ -1584,7 +1745,7 @@ try {
     dek,
   );
   log(
-    "쓸 수 있는 패스키도 마스터 비밀번호도 없는 금고: 그렇다고 말하고, 복구 키와 새 마스터 비밀번호가 연다",
+    "다른 도메인의 패스키뿐인 마스터 비밀번호 없는 금고: 패스키로 여는 길을 내놓고, 복구 키로 만든 새 마스터 비밀번호가 연다",
   );
 
   fs.writeFileSync(VAULT_FILE, withoutAPassword);
@@ -1646,6 +1807,37 @@ try {
     "마스터 비밀번호 없는 백업: 전의 마스터 비밀번호는 받지 않고 복구 키로 복원하며, 백업의 패스키가 연다",
   );
 
+  await options.evaluate(
+    (name: string) => chrome.storage.local.remove(name),
+    nameOfTheConnectionOf(vaultAtFirst.id),
+  );
+  writeTheFile({ ...vaultAtFirst, passkeys: [other] });
+  await lockOnThePage();
+  await visitThePopup("locked");
+  await popup.waitForSelector("#btn-passkey:not([hidden])");
+  await popup.click("#btn-passkey");
+  await until(popup, () => window.recordOfThePage.closes.length === 1);
+  assert.deepEqual((await recordOf(popup)).tabs, [
+    `${pageOfTheOptions}#passkey`,
+  ]);
+  await visitTheOptions("unlocked", "#passkey");
+  await options.waitForSelector("#btn-remove-password:not([hidden])");
+  assert.equal(await shows(options, "#btn-add-passkey"), false);
+  await pressAndBeAsked(options, "#btn-remove-password");
+  await confirmTheQuestion(options);
+  await options.waitForSelector("#btn-remove-password", { hidden: true });
+  assert.equal("password" in vaultOfTheFile(), false);
+  await options.click("#btn-rotate");
+  await keyThatIsShown();
+  assert.deepEqual(
+    (await asksOfThePage()).map(({ rpId }) => rpId),
+    [other.rpId, other.rpId, other.rpId],
+  );
+  await options.click("#btn-pending-cancel");
+  log(
+    "연결이 없는 기기: 슬롯의 RP ID 로 세 번 물어 금고를 열고, 마스터 비밀번호를 없애고, 새 복구 키를 보인다",
+  );
+
   await steady.forget(other.credential);
   writeTheFile({ ...vaultAtFirst, passkeys: [other] });
   await visitTheOptions("unlocked");
@@ -1666,7 +1858,43 @@ try {
   const isThereAFile = () => fs.existsSync(VAULT_FILE);
   const pressMake = async () => {
     await options.bringToFront();
+    await options.click("#btn-make-passkey");
+  };
+  const addressOfTheLink = async () => {
+    const link = await options.waitForSelector("#way-to-the-account a");
+    return link?.evaluate((shown) => shown.href);
+  };
+  const textsOf = (selector: string) =>
+    options.$$eval(selector, (parts) =>
+      parts
+        .filter((part) => part.checkVisibility())
+        .map((part) => part.textContent),
+    );
+  const nameTheServer = async () => {
+    const before = requestsOutside.length;
+    await options.bringToFront();
     await options.click("#btn-setup-passkey");
+    assert.equal(await options.$("#btn-setup-passkey"), null);
+    assert.deepEqual(await textsOf("#setup-with-a-passkey p:not(:empty)"), [
+      "회사 서버 주소를 먼저 넣어 주세요. 회사 서버가 없으면 위에서 마스터 비밀번호로 금고를 만들어 주세요",
+      "회사에서 받은 주소를 넣어 주세요",
+    ]);
+    await fitsANarrowWindow(options, "#card-setup", "setup-server");
+    assert.equal(requestsOutside.length, before);
+    await options.type("#field-server", settingsOfTheCompany.address);
+    await options.click("#setup-with-a-passkey button[type=submit]");
+    await options.waitForSelector("#btn-make-passkey");
+    timesTheServerWasNamed += 1;
+    assert.deepEqual(await textsOf("#setup-with-a-passkey .server p"), [
+      settingsOfTheCompany.name,
+      settingsOfTheCompany.address,
+    ]);
+    assert.deepEqual(await textsOf("#setup-with-a-passkey button"), [
+      "패스키 만들기",
+      "서버 주소 바꾸기",
+    ]);
+    assert.deepEqual((await recordOf(options)).creations, []);
+    await fitsANarrowWindow(options, "#card-setup", "setup-found");
   };
   fs.rmSync(VAULT_FILE);
   for (const [hasPrf, sentence] of [
@@ -1676,12 +1904,14 @@ try {
     const failing = await authenticatorWith({ hasPrf });
     if (hasPrf) await failing.refuseThePerson();
     await visitTheOptions("none");
+    await nameTheServer();
     await pressMake();
     await untilTheTextIs(options, "#setup-passkey-msg", sentence);
     assert.equal(await shows(options, "#card-pending"), false);
     assert.equal(isThereAFile(), false);
     await failing.remove();
   }
+  await visitTheOptions("none");
   assert.equal(
     await options.evaluate(() => {
       const [setup, make] = ["#form-setup", "#btn-setup-passkey"].map((at) =>
@@ -1693,11 +1923,12 @@ try {
   );
   await fitsANarrowWindow(options, "#card-setup", "setup");
   log(
-    "패스키로 금고 만들기: 양식 아래에 있고, 열 수 없는 패스키와 확인되지 않은 사람에게는 추가할 때와 같은 문장을 말하며 파일을 쓰지 않는다",
+    "패스키로 금고 만들기: 양식 아래에 있고, 회사 서버를 찾은 뒤에만 패스키를 만들며, 열 수 없는 패스키와 확인되지 않은 사람에게는 추가할 때와 같은 문장을 말하며 파일을 쓰지 않는다",
   );
 
   const maker = await authenticatorWith({ hasPrf: true });
   await visitTheOptions("none");
+  await nameTheServer();
   await pressMake();
   await keyThatIsShown();
   await untilTheTextIs(
@@ -1736,6 +1967,7 @@ try {
 
   fs.rmSync(VAULT_FILE);
   await visitTheOptions("none");
+  await nameTheServer();
   await pressMake();
   const keyOfTheNewVault = await keyThatIsShown();
   assert.equal(isThereAFile(), false);
@@ -1748,7 +1980,14 @@ try {
   await statusIs(options, "unlocked");
   const madeByAPasskey = vaultOfTheFile();
   assert.equal("password" in madeByAPasskey, false);
-  assert.equal(madeByAPasskey.passkeys?.length, 1);
+  assert.deepEqual(
+    madeByAPasskey.passkeys?.map(({ rpId }) => rpId),
+    [RP_ID],
+  );
+  assert.equal(
+    await addressOfTheLink(),
+    `${pageOfTheAccount}#${settingsOfTheCompany.address}`,
+  );
   assert.deepEqual(
     await readEntries(
       madeByAPasskey,
@@ -1763,16 +2002,35 @@ try {
   listing.type(keyOfTheNewVault);
   await listing.expect("저장된 항목이 없습니다");
   assert.equal(await listing.exit(), 0);
+  await visitTheOptions("unlocked");
+  assert.equal(await addressOfTheLink(), pageOfTheAccount);
   await maker.remove();
   log(
-    "패스키만으로 만든 금고: 완료 뒤에 파일이 생기고, 패스키 하나와 복구 키만 있으며, 둘 다 연다",
+    "패스키만으로 만든 금고: 완료 뒤에 파일이 생기고, 패스키 하나와 복구 키만 있으며, 둘 다 열고, 회사 계정 링크는 다시 불러오기 전까지 서버 주소를 든다",
   );
 
-  assert.deepEqual(requestsOutside, [], "확장 밖으로 간 요청");
+  writeTheFile({
+    ...vaultAtFirst,
+    passkeys: [
+      await new CredentialOfTheTests().slotIn(vaultAtFirst, dek, RP_ID),
+    ],
+  });
+  await theBrowserRestoresTheTab(pageOfTheOptions);
+  log(
+    "#passkey 로 연 뒤 브라우저가 끝났다가 되살린 탭: 주소에 #passkey 가 없고, 누르기 전에는 묻지 않는다",
+  );
+
+  assert.deepEqual(
+    requestsOutside,
+    Array.from({ length: timesTheServerWasNamed }, () => settingsAsked),
+    "확장 밖으로 간 요청",
+  );
 
   assert.deepEqual(pageErrors, [], `페이지 오류:\n${pageErrors.join("\n")}`);
   console.log(`\n통과: ${step}개 단계`);
 } finally {
   await browser.close();
+  serverOfTheCompany.closeAllConnections();
+  serverOfTheCompany.close();
   fs.rmSync(tmp, { recursive: true, force: true });
 }

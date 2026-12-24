@@ -2,6 +2,7 @@
 
 use crate::host_process::HostProcess;
 use crate::support::{fields_in, refusal, said_by, Said, World, PROGRAM};
+use std::fs;
 use std::process::Command;
 
 const HOW_TO_APPLY: &str = "사용법: vault update --apply <파일> <latest.json>  (vault update 가 관리자 권한으로 실행합니다)";
@@ -180,7 +181,8 @@ fn a_word_and_an_option_that_a_command_without_a_terminal_does_not_use_count_for
 }
 
 #[test]
-fn a_build_holds_the_version_the_source_and_the_token_that_it_was_given() {
+fn a_build_holds_the_version_and_the_source_that_it_was_given_and_no_token() {
+    const TOKEN: &str = "build:1";
     let world = World::new();
     let target = world.folder.join("target");
     let built = Command::new(env!("CARGO"))
@@ -191,13 +193,18 @@ fn a_build_holds_the_version_the_source_and_the_token_that_it_was_given() {
         .arg(&target)
         .env("VAULT_BUILD_VERSION", "1.1.7")
         .env("VAULT_UPDATE_SOURCE", "https://updates.example.com/")
-        .env("VAULT_UPDATE_ACCESS_TOKEN", "name:secret")
+        .env("VAULT_UPDATE_ACCESS_TOKEN", TOKEN)
         .status()
         .unwrap();
     assert!(built.success());
     let program = target
         .join("debug")
         .join(format!("vault{}", std::env::consts::EXE_SUFFIX));
+    let holds_the_token = fs::read(&program)
+        .unwrap()
+        .windows(TOKEN.len())
+        .any(|bytes| bytes == TOKEN.as_bytes());
+    assert!(!holds_the_token);
     let mut host = HostProcess::of_the_program(program.to_str().unwrap(), &world);
     assert_eq!(
         host.ask(r#"{"type":"ping"}"#),
@@ -209,7 +216,7 @@ fn a_build_holds_the_version_the_source_and_the_token_that_it_was_given() {
         (
             program.to_str().unwrap(),
             "1.1.7\n",
-            "업데이트 출처: https://updates.example.com/ (기본값)\n토큰: 이 빌드에 들어 있음 (기본 출처용)\n",
+            "업데이트 출처: https://updates.example.com/ (기본값)\n토큰: 없음 (출처가 막혀 있으면 vault update-source --token)\n",
         ),
         (
             PROGRAM,

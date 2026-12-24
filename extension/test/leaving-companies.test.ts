@@ -12,9 +12,9 @@ import {
   nameOfTheLeftCompaniesOf,
 } from "chrome-vault/src/store";
 import {
-  addressStep,
   answeredWith,
   linesOf,
+  serverStep,
 } from "chrome-vault/test/account-pages";
 import {
   addresses,
@@ -244,7 +244,7 @@ test("연결 끊기 at this device takes the entries of each company out of the 
     connectionsAtTheWrites.push(e1.pages.storage.data.has(nameOfTheConnection));
   const at = await e1.atTheRowOf(e1);
 
-  addressStep(await at.end());
+  serverStep(await at.end());
 
   assert.deepEqual(await e1.entries(), [own]);
   assert.deepEqual(connectionsAtTheWrites, [true]);
@@ -283,7 +283,7 @@ test("an own end after which the vault locked keeps the connection and the entri
   e1.pages.holder = holder;
   assert.ok(await e1.pages.connection());
   assert.equal((await e1.entries()).length, 2);
-  addressStep(await e1.pages.page().load());
+  serverStep(await e1.pages.page().load());
   assert.deepEqual(await e1.entries(), []);
   assert.equal(await e1.pages.connection(), null);
 });

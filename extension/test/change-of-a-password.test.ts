@@ -11,7 +11,7 @@ import { answeredWith, lostAfterActing } from "chrome-vault/test/account-pages";
 import {
   agoFromTheStart,
   companyWith,
-  deviceAloneWith,
+  oneDeviceWith,
   loginThatIsDue,
   oneDay,
   oneHour,
@@ -87,7 +87,7 @@ async function failsOnEachDay(changes: ChangesOfADevice, count: Days) {
 
 test("the file holds the new password beside the present one at the first request of the site", async () => {
   const x = loginThatIsDue();
-  const { changes, device, site } = await deviceAloneWith(x);
+  const { changes, device, site } = await oneDeviceWith(x);
   const read = new Array<Entry>();
   site.atARequest.set("GET /sign-in", async () =>
     read.push(await device.entryOf(x.id)),
@@ -104,7 +104,7 @@ test("the file holds the new password beside the present one at the first reques
 });
 
 test("a file that cannot be written opens no tab", async () => {
-  const { changes, device, site } = await deviceAloneWith(loginThatIsDue());
+  const { changes, device, site } = await oneDeviceWith(loginThatIsDue());
   device.refusesWrites = true;
 
   await changes.alarm();
@@ -263,7 +263,7 @@ test("a login that a person edits while the change waits for the page of the new
     { ...rest, change, username: "bob@example.com" },
     { ...rest, change, url: "https://www.example.com" },
   ] satisfies Entry[]) {
-    const { changes, device, site } = await deviceAloneWith({
+    const { changes, device, site } = await oneDeviceWith({
       ...rest,
       change,
     });
@@ -289,7 +289,7 @@ test("a login that a person edits while the change waits for the page of the new
 
 test("a login that is deleted while the change waits stays gone and sends no new password", async () => {
   const x = loginThatIsDue();
-  const { changes, device, site } = await deviceAloneWith(x);
+  const { changes, device, site } = await oneDeviceWith(x);
   site.atARequest.set("GET /password", () => device.takeOut(x.id));
 
   await changes.alarm();
@@ -300,7 +300,7 @@ test("a login that is deleted while the change waits stays gone and sends no new
 
 test("another password being set stays, and the change sends none", async () => {
   const x = loginThatIsDue();
-  const { changes, device, site } = await deviceAloneWith(x);
+  const { changes, device, site } = await oneDeviceWith(x);
   const passwordBeingSet = {
     password: "of-another-device",
     since: agoFromTheStart(timeAgo.of(60_000)),
@@ -341,7 +341,7 @@ test("a login that moves while the change waits sends no new password, and neith
 test("a change that the site took makes the new password the present one and keeps the one before for 30 days", async () => {
   const x = loginThatIsDue();
   const unknown = { fieldOfALaterVersion: { of: "x" } };
-  const { changes, device, site } = await deviceAloneWith({
+  const { changes, device, site } = await oneDeviceWith({
     ...x,
     ...unknown,
     passwordToChangeSince: agoFromTheStart(timeAgo.of(oneDay)),
@@ -370,7 +370,7 @@ test("a change that the site took makes the new password the present one and kee
 
 test("a note that is saved while the steps run stays beside the new password", async () => {
   const x = loginThatIsDue();
-  const { changes, device, site } = await deviceAloneWith(x);
+  const { changes, device, site } = await oneDeviceWith(x);
   site.atARequest.set("GET /password", () =>
     device.change(x.id, { notes: "saved meanwhile" }),
   );
@@ -422,7 +422,7 @@ test("a kept password keeps its time, and an eleventh takes the place of the one
     },
   ]) {
     const x = loginThatIsDue({ passwordKept: kept });
-    const { changes, device } = await deviceAloneWith(x);
+    const { changes, device } = await oneDeviceWith(x);
 
     await changes.alarm();
 
@@ -488,7 +488,7 @@ test("a password that was typed with a move after the sending step is kept in th
 
 test("a password that was typed after the sending step is kept", async () => {
   const x = loginThatIsDue();
-  const { changes, device, site } = await deviceAloneWith(x);
+  const { changes, device, site } = await oneDeviceWith(x);
   site.atARequest.set("POST /password", () =>
     typesAPassword(device, x.id, "typed-secret-3"),
   );
@@ -507,7 +507,7 @@ test("a password that was typed after the sending step is kept", async () => {
 
 test("a login that was deleted after the sending step comes back with the new password", async () => {
   const x = loginThatIsDue();
-  const { changes, device, site } = await deviceAloneWith(x);
+  const { changes, device, site } = await oneDeviceWith(x);
   site.atARequest.set("POST /password", () => device.takeOut(x.id));
 
   await changes.alarm();
@@ -610,7 +610,7 @@ test("a member whose vault was locked gets the new password with the match after
 
 test("a site that refuses the present password leaves a failure with the step after the sign-in", async () => {
   const x = loginThatIsDue();
-  const { changes, device, site } = await deviceAloneWith(x);
+  const { changes, device, site } = await oneDeviceWith(x);
   site.passwords.set(x.username, "another");
 
   await changes.alarm();
@@ -632,7 +632,7 @@ test("a sending step that could not press adds one to the failures", async () =>
       step: 5,
     },
   });
-  const { changes, device, site } = await deviceAloneWith(x);
+  const { changes, device, site } = await oneDeviceWith(x);
   site.isTheButtonDisabled = true;
 
   await changes.alarm();
@@ -647,7 +647,7 @@ test("a sending step that could not press adds one to the failures", async () =>
 });
 
 test("the next try comes 24 hours after a failure", async () => {
-  const { changes, fake, site } = await deviceAloneWith(loginThatIsDue());
+  const { changes, fake, site } = await oneDeviceWith(loginThatIsDue());
   site.passwords.clear();
   await changes.alarm();
 
@@ -659,7 +659,7 @@ test("the next try comes 24 hours after a failure", async () => {
 
 test("three failures in a row stop the changes of a login and mark it with the time of the third", async () => {
   const x = loginThatIsDue();
-  const { changes, device, fake, site } = await deviceAloneWith(x);
+  const { changes, device, fake, site } = await oneDeviceWith(x);
   site.passwords.clear();
   await failsOnEachDay(changes, daysKind.of(3));
 
@@ -677,7 +677,7 @@ test("a third failure leaves the time of a mark that the login has", async () =>
     passwordToChangeSince: mark,
     changeFailure: { at: agoFromTheStart(timeAgo.of(oneDay)), count: 2 },
   });
-  const { changes, device, site } = await deviceAloneWith(x);
+  const { changes, device, site } = await oneDeviceWith(x);
   site.passwords.clear();
 
   await changes.alarm();
@@ -689,7 +689,7 @@ test("a third failure leaves the time of a mark that the login has", async () =>
 
 test("a change that is taken begins the count of the failures anew", async () => {
   const x = loginThatIsDue();
-  const { changes, device, fake, site } = await deviceAloneWith(x);
+  const { changes, device, fake, site } = await oneDeviceWith(x);
   const passwords = [...site.passwords];
   site.passwords.clear();
   await failsOnEachDay(changes, daysKind.of(2));
@@ -718,7 +718,7 @@ test("a sending step without the expected answer, or whose own answer was lost, 
     },
   ]) {
     const x = loginThatIsDue();
-    const { changes, site } = await deviceAloneWith(x);
+    const { changes, site } = await oneDeviceWith(x);
     spoil(changes);
 
     await changes.alarm();
@@ -732,7 +732,7 @@ test("a sending step without the expected answer, or whose own answer was lost, 
 test("a tab that the person closes leaves both passwords, at the sign-in and after the sending step", async () => {
   for (const line of ["POST /sign-in", "POST /password"]) {
     const x = loginThatIsDue();
-    const { changes, site } = await deviceAloneWith(x);
+    const { changes, site } = await oneDeviceWith(x);
     site.atARequest.set(line, async () => {
       site.tabsOpen = 0;
     });
@@ -746,7 +746,7 @@ test("a tab that the person closes leaves both passwords, at the sign-in and aft
 
 test("a lock while the change waits ends its requests and leaves both passwords", async () => {
   const x = loginThatIsDue();
-  const { changes, device, site } = await deviceAloneWith(x);
+  const { changes, device, site } = await oneDeviceWith(x);
   site.atARequest.set("POST /sign-in", async () => {
     device.isLocked = true;
   });
@@ -760,7 +760,7 @@ test("a lock while the change waits ends its requests and leaves both passwords"
 
 test("a file that cannot be written at the end leaves both passwords", async () => {
   const x = loginThatIsDue();
-  const { changes, device, site } = await deviceAloneWith(x);
+  const { changes, device, site } = await oneDeviceWith(x);
   site.atARequest.set("POST /password", async () => {
     device.refusesWrites = true;
   });
@@ -773,7 +773,7 @@ test("a file that cannot be written at the end leaves both passwords", async () 
 
 test("a computer that slept before the sending step begins no further step", async () => {
   const x = loginThatIsDue();
-  const { changes, device, fake, site } = await deviceAloneWith(x);
+  const { changes, device, fake, site } = await oneDeviceWith(x);
   site.atARequest.set("GET /password", async () => {
     fake.advance(milliseconds.of(oneHour));
   });
@@ -792,7 +792,7 @@ test("a kept password goes at the first alarm after its time, and the field with
   const x = loginThatIsDue({
     passwordChangedAt: agoFromTheStart(timeAgo.of(oneDay)),
   });
-  const { changes, device, fake } = await deviceAloneWith({
+  const { changes, device, fake } = await oneDeviceWith({
     ...x,
     passwordKept: kept,
   });

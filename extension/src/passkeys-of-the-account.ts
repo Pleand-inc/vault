@@ -1,7 +1,11 @@
 import { wrappingUnder } from "chrome-vault/src/account-keys";
 import { messages } from "chrome-vault/src/account-words";
 import { ClockOfADevice } from "chrome-vault/src/clock-of-a-device";
-import { connectedDeviceOf, markAsEnded } from "chrome-vault/src/connection";
+import {
+  connectedDeviceOf,
+  connectionOf,
+  markAsEnded,
+} from "chrome-vault/src/connection";
 import type {
   OpenVault,
   StorageOfAConnection,
@@ -13,6 +17,7 @@ import {
   keepAsNotLeft,
   leftPasskeysOf,
 } from "chrome-vault/src/left-passkeys";
+import { theServerOfThePasskeyIsNotKnown } from "chrome-vault/src/passkey-words";
 import {
   keysOf,
   leaveAPasskeyWrapping,
@@ -23,11 +28,12 @@ import type {
   AnswerNotTaken,
   Server,
   SigningDevice,
+  WayToAServer,
 } from "chrome-vault/src/server";
 import type { PasskeySlot } from "chrome-vault/src/vault";
 
 export interface DeviceOfAnAccount {
-  server: Server;
+  way: WayToAServer;
   storage: StorageOfAConnection;
   keyOfTheFile: () => Promise<Bytes | null>;
 }
@@ -47,8 +53,9 @@ type ConnectedDevice = NonNullable<
   Awaited<ReturnType<typeof connectedDeviceOf>>
 >;
 
-interface Connected extends ConnectedDevice {
+interface Connected extends Omit<ConnectedDevice, "server"> {
   holder: OpenVault;
+  server: Server;
 }
 
 class VaultIsLocked extends Error {}
@@ -56,13 +63,17 @@ class VaultIsLocked extends Error {}
 const lockOf = (vault: string) =>
   `chrome-vault/passkeys-of-the-account/${vault}` as const;
 
+async function isConnectedButForItsServer(holder: OpenVault) {
+  const held = await connectionOf(holder);
+  return (
+    held?.state.kind === "connected" &&
+    held.server === null &&
+    !held.endedByItsPerson
+  );
+}
+
 const notTakenAway = (answer: AnswerNotTaken) =>
   new Error(answer.kind === "away" ? messages.away : messages.fault);
-
-export const passkeysOfNoAccount = {
-  leave: async () => undefined,
-  takeAway: async () => null,
-} satisfies Pick<PasskeysOfTheAccount, "leave" | "takeAway">;
 
 export class PasskeysOfTheAccount {
   private readonly device: DeviceOfAnAccount;
@@ -70,23 +81,30 @@ export class PasskeysOfTheAccount {
 
   constructor(device: DeviceOfAnAccount) {
     this.device = device;
-    this.clock = new ClockOfADevice(device.server);
+    this.clock = new ClockOfADevice(device.way);
   }
 
   async leave(vault: string, passkey: PasskeyToLeave) {
     try {
-      await this.inTurn(vault, (by) => this.left(by, passkey));
+      await this.inTurn(vault, async (holder) => {
+        const by = await this.connectedAs(holder);
+        if (by !== null) await this.left(by, passkey);
+      });
     } catch (error) {
       if (!(error instanceof VaultIsLocked)) throw error;
     }
   }
 
   takeAway(vault: string, passkey: PasskeyToTakeAway) {
-    return this.inTurn(vault, async (by) => {
+    return this.inTurn(vault, async (holder) => {
+      const by = await this.connectedAs(holder);
+      if (by === null) {
+        if (await isConnectedButForItsServer(holder))
+          throw new Error(theServerOfThePasskeyIsNotKnown);
+        return "not-connected";
+      }
       const { credential } = passkey;
-      const keys = await this.asked(by, (device) =>
-        keysOf(this.device.server, device),
-      );
+      const keys = await this.asked(by, (device) => keysOf(by.server, device));
       if (keys.kind === "not-recognized") return "connection-ended";
       if (keys.kind !== "taken") throw notTakenAway(keys);
       const wrapping = keys.body.keys.find(
@@ -98,7 +116,7 @@ export class PasskeysOfTheAccount {
       if (wrapping !== undefined) {
         await passkey.beforeTheDelete();
         const answer = await this.asked(by, (device) =>
-          takeAPasskeyWrappingAway(this.device.server, device, wrapping.id),
+          takeAPasskeyWrappingAway(by.server, device, wrapping.id),
         );
         if (answer.kind === "not-recognized") return "connection-ended";
         if (answer.kind !== "taken") throw notTakenAway(answer);
@@ -126,7 +144,7 @@ export class PasskeysOfTheAccount {
       by.keyOfTheAccount,
     );
     const answer = await this.asked(by, (device) =>
-      leaveAPasskeyWrapping(this.device.server, device, {
+      leaveAPasskeyWrapping(by.server, device, {
         credential: b64ToBytes(credential),
         rpId,
         wrapping,
@@ -138,19 +156,26 @@ export class PasskeysOfTheAccount {
 
   private inTurn<Result>(
     vault: string,
-    act: (by: Connected) => Promise<Result>,
+    act: (holder: OpenVault) => Promise<Result>,
   ) {
-    return navigator.locks.request(lockOf(vault), async () => {
-      const holder = {
+    return navigator.locks.request(lockOf(vault), async () =>
+      act({
         kind: "open",
         keyOfTheFile: await this.openedKey(),
         vault,
         storage: this.device.storage,
-        hasAServer: true,
-      } satisfies OpenVault;
-      const connected = await connectedDeviceOf(holder);
-      return connected === null ? null : act({ holder, ...connected });
-    });
+      }),
+    );
+  }
+
+  private async connectedAs(holder: OpenVault) {
+    const connected = await connectedDeviceOf(holder);
+    if (connected === null) return null;
+    return {
+      ...connected,
+      holder,
+      server: { ...this.device.way, settings: connected.server },
+    } satisfies Connected;
   }
 
   private async openedKey() {

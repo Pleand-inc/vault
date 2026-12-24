@@ -28,12 +28,6 @@ export function copyTheExtensionInto(copy: string, without: string[] = []) {
   );
 }
 
-export const variablesOfTheServer = [
-  "VAULT_SERVER_ADDRESS",
-  "VAULT_MAIL_DOMAIN",
-  "VAULT_PASSKEY_DOMAIN",
-] as const;
-
 export const noVariableOfABuild = {
   VAULT_SERVER_ADDRESS: undefined,
   VAULT_MAIL_DOMAIN: undefined,
@@ -47,8 +41,6 @@ export type VariablesOfABuild = Partial<
 
 export const serverOfABuild = {
   VAULT_SERVER_ADDRESS: "http://127.0.0.1:4010",
-  VAULT_MAIL_DOMAIN: "example.test",
-  VAULT_PASSKEY_DOMAIN: "localhost",
 } satisfies VariablesOfABuild;
 
 export const buildOf = (folder: string, variables: VariablesOfABuild = {}) => ({

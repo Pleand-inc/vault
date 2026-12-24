@@ -166,7 +166,9 @@ jobs:
       - run: node code-checks/scripts/find-comments.ts --root vault-key-presence
       - run: node code-checks/scripts/find-comments.ts --root vault-release
       - run: node code-checks/scripts/find-comments.ts --root vault-update
-      - run: node code-checks/scripts/find-comments.ts --root units
+      - name: Fail when a document of a unit holds a comment
+        if: hashFiles('units/**') != ''
+        run: node code-checks/scripts/find-comments.ts --root units
       - run: cargo build --release --locked --manifest-path spec-units/Cargo.toml
       - run: spec-units/target/release/spec-units check
 
@@ -228,7 +230,7 @@ jobs:
           $holder.Kill()
           $libraries | ForEach-Object { $_.FileName }
           if ($libraries.Count -eq 0) { throw 'no library was listed' }
-          $others = @($libraries | Where-Object { -not $_.FileName.StartsWith($env:SystemRoot, 'OrdinalIgnoreCase') -or $_.ModuleName -match '^(vcruntime|msvcp|concrt)' })
+          $others = @($libraries | Where-Object { -not $_.FileName.StartsWith($env:SystemRoot, 'OrdinalIgnoreCase') -or $_.ModuleName -match '^(vcruntime|msvcp|concrt)\d' })
           if ($others.Count -gt 0) { throw "no part of Windows: $($others.ModuleName -join ', ')" }
       - run: npm ci
         working-directory: extension

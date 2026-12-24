@@ -219,7 +219,10 @@ test("a crate without a file of a license is named, and no notices are written",
   ]);
 
   assert.equal(status, 1);
-  assert.match(stderr, /라이선스 파일이 없는 라이브러리: nameless 0\.1\.0\n/u);
+  assert.match(
+    stderr,
+    /라이선스 파일이 없는 라이브러리: nameless 0\.1\.0\r?\n/u,
+  );
   assert.ok(!existsSync(file));
 });
 
@@ -252,6 +255,9 @@ test("a package of the extension without a file of a license is named, and no no
   ]);
 
   assert.equal(status, 1);
-  assert.match(stderr, /라이선스 파일이 없는 라이브러리: nameless 1\.2\.3\n/u);
+  assert.match(
+    stderr,
+    /라이선스 파일이 없는 라이브러리: nameless 1\.2\.3\r?\n/u,
+  );
   assert.ok(!existsSync(file));
 });

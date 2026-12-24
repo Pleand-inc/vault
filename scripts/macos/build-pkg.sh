@@ -3,8 +3,6 @@
 #
 #   scripts/macos/build-pkg.sh <arm64 폴더> <amd64 폴더> <출력 폴더>   → <출력 폴더>/vault-setup-<버전>.pkg
 #
-# 두 폴더는 자동 업데이트 묶음의 내용(vault 와 버전을 매긴 extension/)이다. scripts/bundle-macos.sh 가 방금 만든 것을
-# 넘기고, 이미 올라간 릴리스의 묶음을 풀어 넘겨도 된다 (그 릴리스와 같은 바이너리 — 빌드에 든 업데이트 토큰까지 — 로 만든다).
 # 두 아키텍처의 vault 를 하나로 합치고(lipo), 확장은 arm64 쪽의 것을 넣는다 (두 묶음의 확장은 같은 소스·같은 버전).
 #
 # 내용은 페이로드가 아니라 설치 단계(scripts/macos/postinstall) 옆에 두고 그 스크립트가 install.sh 와 같은 순서로 놓는다.

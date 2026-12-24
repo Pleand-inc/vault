@@ -135,12 +135,15 @@ fn a_file_of_a_new_key_takes_the_rights_of_its_folder() {
         String::from_utf8_lossy(&said.stdout).into_owned()
     };
     let user = env::var("USERNAME").unwrap();
+    rights(&[folder_of_its_user, "/reset"]);
     rights(&[
         folder_of_its_user,
         "/inheritance:r",
         "/grant:r",
         &format!("{user}:(OI)(CI)F"),
     ]);
+    let of_the_folder = rights(&[folder_of_its_user]);
+    assert_eq!(of_the_folder.matches(":(").count(), 1, "{of_the_folder}");
     let file = folder.of("key");
 
     assert_eq!(said(&["keygen", "--out", &file]).status, 0);

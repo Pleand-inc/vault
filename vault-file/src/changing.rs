@@ -84,21 +84,24 @@ pub fn new_vault(password: &str) -> Result<NewVault, Failure> {
     ));
     let password = password_slot(&id, &key, password)?;
     let (recovery, recovery_key) = new_recovery_slot(&id, &key)?;
-    let now = moment::now();
-    let vault = Vault {
+    let without_a_time = Vault {
         format: FORMAT.to_owned(),
         version: VERSION,
         id,
-        created_at: Some(now.clone()),
-        updated_at: Some(now),
+        created_at: None,
+        updated_at: None,
         connected_at: None,
         password: Some(password),
         recovery,
         passkeys: None,
         data: None,
     };
+    let written = with_entries(without_a_time, &key, &[])?;
     Ok(NewVault {
-        vault: with_entries(vault, &key, &[])?,
+        vault: Vault {
+            created_at: written.updated_at.clone(),
+            ..written
+        },
         key,
         recovery_key,
     })

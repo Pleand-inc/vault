@@ -43,7 +43,7 @@ A match, an agreement and the content of an entry are those of the spec `entries
 
 ### Requirement: A connected device asks its server for the words of the shops
 
-After each match that went to its end, the background script SHALL send one signed `GET /api/words-of-the-shops`, and a change that waited for the match SHALL wait for the end of this request too.
+After each match that went to its end, the background script SHALL send one signed `GET /api/words-of-the-shops`, and a change that waited for the match SHALL begin only after this request got an answer that fits, with the list of that answer.
 
 #### Scenario: The first list
 
@@ -54,6 +54,11 @@ After each match that went to its end, the background script SHALL send one sign
 
 - **WHEN** a person turned the change on for a login with the user name `newmall`, the login is due, the server adds `newmall` to its list, the alarm comes, and the server answers the request for the words a second after the match went to its end
 - **THEN** no tab is opened, and the login holds `change` as it did
+
+#### Scenario: A list from before the word came
+
+- **WHEN** the server added `newmall` to its list, another program puts back the ciphertext of the list from before that, a login with the user name `newmall` is due, and the alarm comes while the server answers the match and answers the request for the words with 503, and comes again when it answers with its list
+- **THEN** no tab is opened at either alarm, and a change begins at the second for X, which is due too
 
 ### Requirement: A list of the words that fits takes the place of the one before
 
@@ -66,8 +71,8 @@ An answer to `GET /api/words-of-the-shops` fits when it is 200 and holds `words`
 
 #### Scenario: Answers that give no list
 
-- **WHEN** a device that holds the three words asks again, and is answered 503, 404, 200 without `words`, 200 with a list that holds an empty text, one that holds ` smplst`, one that holds a number, and one of 1,001 words, and gets no answer
-- **THEN** each time the match counts as one that went to its end, and a login with the user name `smplst` is not changed and X is
+- **WHEN** a device that holds the three words asks again, and is answered 503, 404, 200 without `words`, 200 with a list that holds an empty text, one that holds ` smplst`, one that holds a text of 201 characters, one that holds a number, and one of 1,001 words, and gets no answer, while X is due
+- **THEN** each time the match counts as one that went to its end, no tab is opened, and the edit screen of X shows the choice and that of a login with the user name `smplst` does not
 
 #### Scenario: A server that no longer recognizes the device
 
@@ -76,12 +81,32 @@ An answer to `GET /api/words-of-the-shops` fits when it is 200 and holds `words`
 
 ### Requirement: The words of the shops are kept under the key of the file
 
-The device SHALL keep the list in `chrome.storage.local`, under a name that holds the identifier of the vault, as one ciphertext of AES-256-GCM under the key of the file with that identifier in the associated data, and take it out with the connection. A list that does not open, or that does not have the form of an answer that fits, SHALL count as none.
+The device SHALL keep the list in `chrome.storage.local`, under a name that holds the identifier of the vault, as one ciphertext of AES-256-GCM under the key of the file with that identifier in the associated data, and take it out with the connection and before the connection gets another server. A list that does not open, or that does not have the form of an answer that fits, SHALL count as none.
 
 #### Scenario: A list that another program wrote
 
-- **WHEN** the item of the list is replaced by a list in clear without a word, by its own bytes with one byte changed, and by the list of another vault, X is due, and the alarm comes while the server answers the request for the words with 503
-- **THEN** each time no tab is opened, and the edit screen of X shows no choice
+- **WHEN** the item of the list is replaced by a list in clear without a word, by its own bytes with one byte changed, and by the list of another vault, and the edit screen of X is opened
+- **THEN** each time it shows no choice
+
+#### Scenario: A list under the name of another vault
+
+- **WHEN** the stored list of one vault is opened with the key of its file and the identifier of another vault
+- **THEN** it does not open
+
+#### Scenario: A list of another form
+
+- **WHEN** the stored list opens with the key of the file and the identifier of the vault, and holds a number, and in another run 1,001 words
+- **THEN** each time it counts as none
+
+#### Scenario: Another vault, and the first one again
+
+- **WHEN** a connected device that holds the three words restores a backup of another vault, connects that one to a server that gives `othermall`, and then restores the first vault again
+- **THEN** the list of the second vault holds `othermall` alone, and that of the first the three words
+
+#### Scenario: Another server
+
+- **WHEN** a device that holds the three words is ended by another device, its person connects it at the server of another company, and that server answers each `GET /api/words-of-the-shops` with 404
+- **THEN** the device holds no list, and no change begins on it
 
 #### Scenario: A device that ends itself
 
@@ -255,7 +280,7 @@ On a device that does not hold the words of the shops no change SHALL begin, and
 #### Scenario: Devices without a list
 
 - **WHEN** a file holds X, and the alarm comes on a device that holds no connection, and on a connected one that matched and whose server answered each `GET /api/words-of-the-shops` with 404
-- **THEN** each time no tab is opened, the file has the bytes that it had, and the edit screen of X shows no choice `비밀번호 자동 변경`
+- **THEN** each time no tab is opened, the file has the bytes that it had, and the edit screen of X, which holds a `changeFailure` of an hour ago, shows no choice `비밀번호 자동 변경` and none of the sentences on how a change stands
 
 #### Scenario: A list without a word
 

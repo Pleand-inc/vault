@@ -96,12 +96,23 @@ After it made a vault with a passkey, the options page puts the address after `#
 The step of the address after `다시 연결`, and that of a connection that waits, has `서버 주소 바꾸기`. The key of the account that the device kept goes with it, so that a code is all that the person needs.
 
 - Reason: a person who gives the address of a wrong server for a connection of an earlier version ends that connection by the first refusal, and would have no way back to the right one without the connection key. The same press serves a company whose server moved, after the old address refused a device.
+- The words of the shops go before the other server is written. The entries and the keys of the companies went when the connection ended. The agreements of the entries stay: one that the other account does not list counts as none already.
 - Rejected: to write the address only after the server took a signed request. A device that another device ended gets the same refusal at the right address, and would be told that the address is wrong.
+
+### A passkey of the account is not taken out before the server is known
+
+`지우기` leaves the file as it is on a device that is connected but for its server, and says that the address is missing.
+
+- Reason: such a device cannot take the wrapping away from the account. The passkey would be gone from the file and still connect a further device, and the person would think that it is gone.
+- Only a device that skipped the release with the address meets it, until its person gave the address once.
+- Rejected: to take it out and tell the server later. The device would have to keep what it still has to tell.
 
 ### The words of the shops come after each match, and a device without them changes nothing
 
 - Reason: the words are names of customers, so that they stand in no public place, and the server that knows the company knows them. A match is the moment at which a connected device talks to the server anyway, and a change waits for one.
-- A list that was kept stays in force while the server is away. An empty list is an answer; a missing or unreadable one is none, and no password is changed then.
+- A change begins with the list that the server gave in the same run, and never with a kept one. The kept list says while the server is away which edit screens show the choice. An empty list is an answer; a missing or unreadable one is none.
+- Rejected: to begin a change with the kept list when the server does not answer the request for the words. The list may be from before a shop came to it, by the time or by another program that put it back, and a match that the server answered seldom stands beside a request that it did not answer.
+- The list goes when the connection gets another server. A list of the company before says nothing of the shops of the next one.
 - The words and the choice of a recipe meet on the device now. A recipe that holds a word is left out there, where the build refused it before.
 - `connectedAt` stays in the file, although this version begins no change on a device that is not connected in any case. `1.0.45` reads it, and may use the same file.
 - Rejected: to let the server decide for each login whether its password may be changed. The server would learn the names of the logins.
@@ -155,6 +166,7 @@ At each step an installed device and its server know each other's requests. Goin
 
 - The jobs that build run the code of the commit and its dependencies, and hold no secret. The job that signs gets the finished files, checks what they hold and signs them with the tool of a release. The job that tries installs the signed files on Windows. The job that publishes may write releases and holds no key.
 - The key is the one of today, and its holder puts it into the environment `release`, which `main` alone reads. A pull request of a stranger and a work branch get none.
+- Within the job that signs, one step gets the key, and the actions beside it are those of GitHub itself, each at one commit. An action of somebody else, or a tag that moves, could bring other code into that job.
 - Reason: everyone can propose a change to a public repository, and whoever holds the key makes updates that each installed vault takes.
 - The release is a draft until it is whole, because `vault` asks for the latest release at any moment.
 - It starts by hand. Rejected: a release of each push to `main`. Each installed vault offers each release to its person, with the question for an administrator.
@@ -180,3 +192,67 @@ At each step an installed device and its server know each other's requests. Goin
 - Once by hand before step 3: an installed `1.0.45` with a connection and one with a passkey alone, on macOS and on Windows, take the last release from a folder of the tests and then a release of this repository, and each person of the table sees what the table says.
 
 ## Scenario review
+
+Searched: 72 requirements. The run returned 290 clauses, 29 of them not shown or shown in part, and 14 behaviors.
+
+Ended: 2026-12-24T14:17:01Z
+
+Cut:
+
+- `account-of-a-device`: "The page asks for the address of the server of the company", "The page shows what the person is about to connect to before it asks for the mail" and "A device whose connection holds no server asks its person for the address once" were split, because each held more than one behavior. Three sentences and one run of a scenario that another requirement says were taken out. Two scenarios went to the requirement whose clause they show.
+- `account-of-a-device`: "The three fields" of the main spec is "The four fields", because there is one field more.
+- `passkey-of-a-vault`: seven scenarios of the main spec went. Four rested on a passkey of another RP ID than that of the build, which every file opens with now. Two rested on a build that opens nothing with a passkey. One has the word "build" in its name and is "An account with a passkey of the domain".
+- `passwords-that-the-vault-changes`: the asking for the words and the taking of the answer were split, and so were the place of the list and where the words are shown. "The words of the shops of customers", "Another build and empty storages" and "A build without the file" of the main spec went, because no build holds words.
+- `signed-updates`: the start of a release and the commit that it builds were split, and so were the job that gets the key and the places that hold it. "A build without a source, and one without a server" and "A build with both" of the main spec went, because a release holds no server.
+- After the cutting, "The link of an options page that made a vault with a passkey carries the address of the server" took the place of a channel between two tabs, and "A device that holds the key of an account may connect at another server" was written.
+
+Added:
+
+| The clause that no scenario showed, or the behavior that every scenario passed | The sentence that forbids the behavior | What shows or rejects it now |
+| --- | --- | --- |
+| The link after the options page was loaded again | – | An options page that is loaded again |
+| "On any other device it SHALL use that text for nothing": a connection that waits, ended or holds no server | – | A link that names another server on a device with a connection |
+| An address with a fragment | – | Texts that are no address of a server |
+| A domain that is not that of the address, taken without a word | "Neither domain has to belong to the host of the address", which allows it | Settings that fit |
+| A name of spaces, or one that turns the direction of the text | "without a space at its ends and without a control character, a format character or a separator" | Settings that do not fit |
+| What the step of the address shows of another server, and on a connection that waits | – | Another server that was not connected to |
+| The other server is written before `POST /api/devices`, and not at an earlier step | – | Another server whose answer was lost, Another server that was not connected to |
+| The name that is shown comes from the connection | – | Storages that hold another address |
+| An answer that does not fit, a redirect and no answer for a connection without a server | – | A server that is away at the first opening |
+| "and no field" beside `이 서버에 연결` | – | The step of the server on a device that was connected |
+| A reload on a device whose connection waits | – | A reload on a device whose connection waits |
+| An earlier connection of the same vault sends the requests to the server that it names | "An earlier ciphertext of the connection of the same vault opens, and SHALL count as the connection", which allows it, and the proposal says "never connected that vault to" now | An earlier connection of the same vault |
+| `취소` at `연결 끊기` | – | `취소` at the question |
+| The answer 429 to `GET /api/settings` | – | An address without a server of a vault |
+| The narrow window with a connection that waits, with `패스키로 연결` and with a message at the field of the server | – | A narrow window |
+| The link `회사 계정` on a connected device | – | The link and the built page |
+| `패스키로 금고 만들기` goes, the hints of the field, and settings that do not fit on the options page | – | The press, No server at the address |
+| The name of the server makes elements of the options page | "that the name is shown as text" | A name that holds markup, of `passkey-of-a-vault` |
+| Storages and a build with another domain at `패스키로 열기` | – | Storages and a build that name another domain |
+| A new key of the file for each vault | – | Two vaults of one person |
+| A passkey that is taken out before the server is known still connects a device | "A passkey stays while the device cannot tell its server that it goes" | A passkey of the account before the server is known |
+| A word of 201 characters | – | Answers that give no list |
+| The name of the list, its associated data, and a list of another form | – | Another vault, and the first one again; A list under the name of another vault; A list of another form |
+| The list of one server outlives a change of the server | "and before the connection gets another server" | Another server, of `passwords-that-the-vault-changes` |
+| An older list that another program puts back | "SHALL begin only after this request got an answer that fits, with the list of that answer" | A list from before the word came |
+| "nor how a change stands" without the words | – | Devices without a list |
+| A person starts a release | – | What starts the workflow |
+| A commit that no check ran for | "when the workflow `ci.yml` has no run for that commit on `main` whose jobs all succeeded" | Another branch and a commit with a failed check |
+| Code of somebody else in the job that signs | "within that job to the one step", "no action but those of GitHub itself" | The jobs that get the key |
+| The draft of a run that failed | "the workflow SHALL delete a draft of the same version that an earlier run left" | A second run after one that failed |
+| A build that names another source | – | A build without a source, and one with an address |
+| A first release that is no newer than the installed vaults | "each version that is newer than `1.0.45`" | The first release |
+
+Asked:
+
+- none
+
+Dropped:
+
+- The entries of the first company beside those of the second: "A device whose connection ended removes the entries and the keys of each company" of `entries-of-a-company` takes them out before the device can go to another server.
+- A file with passkeys of two domains, of which the earlier one does not open the vault: the Purpose of `passkey-of-a-vault` calls it not usable, the decision "A passkey opens the vault with the domain of its slot" gives the reason, and the row of the passkey says so. The proposal names it now.
+- The person is not told that the changes of a device without a connection stopped: "the edit screen SHALL show neither the choice nor how a change stands" allows it, and the table of the installed devices names it. The repository holds no recipe for a real service.
+- Entries that stay as entries of the person at `연결 끊기`: the spec `entries-of-a-company` holds the rule and its scenarios.
+- "the step of a flow" in no storage: "A reload in the middle of a flow" shows the step of the server after a reload at the step of the code.
+
+Not searched: what the table adds, and the requirement on a passkey that stays while the server is not known.

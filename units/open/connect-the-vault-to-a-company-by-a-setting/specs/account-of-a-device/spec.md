@@ -49,10 +49,15 @@ After the options page made a vault with `패스키로 금고 만들기`, and un
 - **WHEN** a person makes a vault with `패스키로 금고 만들기` and the server at `vault.company.example`, and presses `회사 계정` on that options page
 - **THEN** the page shows the step of the server with `https://vault.company.example` in the field and sent nothing, and `서버 찾기` sends `GET /api/settings` there
 
-#### Scenario: A link that names another server on a connected device
+#### Scenario: An options page that is loaded again
 
-- **WHEN** the page of a connected device is opened with the address of a second server after `#`
-- **THEN** it shows the list of the devices, the second server got no request, and the connection has the bytes that it had
+- **WHEN** that options page is loaded again, and `회사 계정` is pressed on it
+- **THEN** the link holds nothing after `account/account.html`, and the page shows the step of the server with an empty field
+
+#### Scenario: A link that names another server on a device with a connection
+
+- **WHEN** the page is opened with the address of a second server after `#` on a connected device, on one whose connection waits, on one whose connection ended, and on one whose connection holds no server
+- **THEN** each shows what it shows without that text, the field of the last one empty among it, the second server got no request, and each connection has the bytes that it had
 
 ### Requirement: The page asks for the settings of the server at the address that the person sent
 
@@ -65,7 +70,7 @@ A send at the step of the server SHALL read the typed text without the spaces ar
 
 #### Scenario: Texts that are no address of a server
 
-- **WHEN** a person sends nothing, `http://vault.company.example`, `https://vault.company.example/api`, `https://vault.company.example/?a=1`, `https://name@vault.company.example` and `ftp://vault.company.example`
+- **WHEN** a person sends nothing, `http://vault.company.example`, `https://vault.company.example/api`, `https://vault.company.example/?a=1`, `https://vault.company.example/#a`, `https://name@vault.company.example` and `ftp://vault.company.example`
 - **THEN** no request is sent, and each time the field keeps what was typed and shows `주소를 확인해 주세요. 예: vault.example.com`
 
 ### Requirement: The request for the settings of a server names nobody
@@ -79,16 +84,21 @@ A `GET /api/settings` SHALL carry no header and no value that names the person, 
 
 ### Requirement: The page takes the settings of a server as a whole or not at all
 
-The page SHALL go on from the step of the server only with an answer 200 that holds `address`, equal to the origin that was asked, `name`, a text of 1 to 64 characters without a control character, and `mailDomain` and `passkeyDomain`, each a domain name in lower case and no IP address. For each other answer, a redirect, which it SHALL not follow, and none among them, it SHALL keep the step and what was typed, and show `이 주소에서 회사 서버를 찾지 못했어요. 주소를 확인하거나 잠시 뒤에 다시 시도해 주세요` at the field.
+The page SHALL go on from the step of the server only with an answer 200 that holds `address`, equal to the origin that was asked, `name`, a text of 1 to 64 characters without a space at its ends and without a control character, a format character or a separator of lines or paragraphs of Unicode, and `mailDomain` and `passkeyDomain`, each a domain name in lower case and no IP address. Neither domain has to belong to the host of the address. For each other answer, a redirect, which it SHALL not follow, and none among them, it SHALL keep the step and what was typed, and show `이 주소에서 회사 서버를 찾지 못했어요. 주소를 확인하거나 잠시 뒤에 다시 시도해 주세요` at the field.
 
 #### Scenario: An address without a server of a vault
 
-- **WHEN** `GET /api/settings` is answered with 404, with 503, with 200 and the HTML of another site, with 302 to a server that answers it, and gets no answer
+- **WHEN** `GET /api/settings` is answered with 404, with 429, with 503, with 200 and the HTML of another site, with 302 to a server that answers it, and gets no answer
 - **THEN** each time the step stays with the typed text and that message, and the address of the redirect got no request
+
+#### Scenario: Settings that fit
+
+- **WHEN** the answer holds a name of one character, one of 64, and the domains `mail.example` and `passkeys.other.example`, which are not those of the address
+- **THEN** each time the page shows the name with the address that was asked
 
 #### Scenario: Settings that do not fit
 
-- **WHEN** the answer 200 lacks one of the four values, names another address than the one that was asked, holds an empty name, one of 65 characters or one with a line feed, or holds `Company.example`, `https://company.example` or `127.0.0.1` as one of the two domains
+- **WHEN** the answer 200 lacks one of the four values, names another address than the one that was asked, holds an empty name, one of spaces, one of 65 characters, one with a line feed, one with U+202E or one with U+2028, or holds `Company.example`, `https://company.example` or `127.0.0.1` as one of the two domains
 - **THEN** each time the step stays with that message, and nothing of the answer is shown or kept
 
 ### Requirement: The page shows what the person is about to connect to before it asks for the mail
@@ -121,7 +131,7 @@ On `서버 주소 바꾸기` the page SHALL show the step of the server that it 
 
 ### Requirement: A device that holds the key of an account may connect at another server
 
-On a device whose connection holds a server and waits or ended, after `서버 주소 바꾸기` and settings that fit, the page SHALL show the step of the address with the name and the address of that other server and the address of the connection as text. The device SHALL write the other server into its connection when it keeps the connection that waits before `POST /api/devices`, and not earlier.
+On a device whose connection holds a server and waits or ended, after `서버 주소 바꾸기` and settings that fit, the page SHALL show the step of the address with the name and the address of that other server and the address of the connection as text. The device SHALL write the other server into its connection when it keeps the connection that waits before `POST /api/devices`, and not earlier. Before that write it SHALL remove the words of the shops that the server before gave it.
 
 #### Scenario: A wrong server for a connection of an earlier version
 
@@ -130,8 +140,13 @@ On a device whose connection holds a server and waits or ended, after `서버 �
 
 #### Scenario: Another server that was not connected to
 
-- **WHEN** the person of a device whose connection ended presses `서버 주소 바꾸기`, sends the address of a second server, and loads the page again at the step of the address
-- **THEN** the connection has the bytes that it had, and `다시 연결` shows the first server
+- **WHEN** the person of a device whose connection waits, and that of one whose connection ended, presses `서버 주소 바꾸기` at the step of the address, sends the address of a second server, asks for a code there, and loads the page again at the step of the code
+- **THEN** each step of the address showed the name and the address of the second server and `name@company.example로 코드를 보내요`, each connection has the bytes that it had, and the step of the address of the first, and that of the second after `다시 연결`, shows the first server
+
+#### Scenario: Another server whose answer was lost
+
+- **WHEN** the person of a device whose connection ended, and which held the words of the shops, gives the code of a second server, both `POST /api/devices` get no answer, and the page is loaded again
+- **THEN** the page shows the step of the address with the second server, and `chrome.storage.local` holds no words of the shops for the vault
 
 ### Requirement: A device takes the address of its server from its connection alone
 
@@ -139,8 +154,8 @@ A device whose connection holds a server SHALL send each request to the address 
 
 #### Scenario: Storages that hold another address
 
-- **WHEN** each storage of the extension of a connected device holds, in clear, under the names `server.json`, `server`, `address` and `passkeyDomain`, the values of a second server, the build has the address of that second server, and the device lists its devices, matches and adds a passkey
-- **THEN** the second server got no request, and the passkey has the domain of the server of the connection
+- **WHEN** each storage of the extension of a connected device holds, in clear, under the names `server.json`, `server`, `address`, `name` and `passkeyDomain`, the values of a second server, the build has the address of that second server, and the device lists its devices, matches, adds a passkey, is ended by another device, and its person presses `다시 연결`
+- **THEN** the second server got no request, the passkey has the domain of the server of the connection, and the step of the address shows the name and the address of that server
 
 #### Scenario: Two vaults of two companies
 
@@ -187,8 +202,8 @@ In a build with an address, the background script SHALL, when the vault is opene
 
 #### Scenario: A server that is away at the first opening
 
-- **WHEN** `GET /api/settings` is answered 503 as the vault is opened, and with the settings at the next alarm of a match
-- **THEN** the connection has the bytes that it had after the first, and holds the server after the second
+- **WHEN** `GET /api/settings` is answered 503 as the vault is opened, gets no answer, is answered with a redirect and with settings that name another address at the next three alarms of a match, and with the settings at the one after them
+- **THEN** the connection has the bytes that it had after each of the first four, and holds the server after the last
 
 #### Scenario: Another address in a later build
 
@@ -202,7 +217,7 @@ On a device that holds a connection without a server, the page SHALL show the st
 #### Scenario: The step of the server on a device that was connected
 
 - **WHEN** the extension of a device that the version `1.0.45` connected is replaced by one of a build without an address, the vault is opened, and the person opens the page and sends `vault.company.example`
-- **THEN** the page showed the sentence with the field `회사 서버 주소` and `서버 찾기`, and shows `보기 회사`, `https://vault.company.example`, `이 서버에 연결` and `서버 주소 바꾸기`, and the connection has the bytes that it had
+- **THEN** the page showed the sentence with the field `회사 서버 주소` and `서버 찾기`, and shows `보기 회사`, `https://vault.company.example`, `이 서버에 연결` and `서버 주소 바꾸기`, and no field, and the connection has the bytes that it had
 
 ### Requirement: `이 서버에 연결` writes the server into the connection that the device holds
 
@@ -286,6 +301,11 @@ The page SHALL show, each time it is loaded, the list of the devices on a connec
 - **WHEN** the page of a connected device is loaded again, and that of a device whose connection ended
 - **THEN** the first shows the list of the devices, and the second `이 기기의 연결이 끊겼어요`
 
+#### Scenario: A reload on a device whose connection waits
+
+- **WHEN** the page of a device whose connection waits is loaded again at the step of the code
+- **THEN** it shows the step of the address with the name and the address of the server of the connection, and no request was sent
+
 ### Requirement: An account without a wrapping that the device can read says how to get a one-time key
 
 When the account has a proof and the `GET /api/keys` that the step is shown with holds no wrapping of the kind `recovery` or `admission` whose first byte is 1 and none of the kind `passkey` for which the step offers `패스키로 연결`, the page SHALL show, between the heading and the field, `연결된 기기의 계정 페이지에서 '다른 기기 연결하기'를 눌러 일회용 키를 만들어 주세요`, and SHALL keep the field and the button `연결`. With such a wrapping it SHALL not show the sentence.
@@ -312,7 +332,7 @@ When the account has a proof and the `GET /api/keys` that the step is shown with
 
 ### Requirement: The connection is kept under the key of the file, for the vault that it was made in
 
-The device SHALL keep its connection in `chrome.storage.local`, under a name that holds the identifier of the vault, as one ciphertext of AES-256-GCM under the key of the file with that identifier in the associated data, and SHALL keep the server of the connection, the key of the account and its private keys in no other place of the storages of the extension. A connection that does not open with the key of the file of the vault that is open SHALL count as none.
+The device SHALL keep its connection in `chrome.storage.local`, under a name that holds the identifier of the vault, as one ciphertext of AES-256-GCM under the key of the file with that identifier in the associated data, and SHALL keep the server of the connection, the key of the account and its private keys in no other place of the storages of the extension. A connection that does not open with the key of the file of the vault that is open SHALL count as none. An earlier ciphertext of the connection of the same vault opens, and SHALL count as the connection.
 
 #### Scenario: The storages of a connected device
 
@@ -339,6 +359,11 @@ The device SHALL keep its connection in `chrome.storage.local`, under a name tha
 - **WHEN** the item of the connection is replaced by a connection in clear that holds the address of a second server, and by its own bytes with one byte changed
 - **THEN** each time the page shows the step of the server, and neither server got a signed request
 
+#### Scenario: An earlier connection of the same vault
+
+- **WHEN** a device was connected at a first server, ended itself there and was connected at a second one, and another program puts the ciphertext of the first connection back
+- **THEN** the first server alone gets a signed request, and its answer 401 marks the connection as ended
+
 ### Requirement: A connected device signs each of its requests
 
 A connected device SHALL send each request that is not made with a ticket with the headers `vault-person` and `vault-device`, which hold the identifiers that the server gave it, `vault-time` and `vault-signature`. The signature SHALL be the 64 bytes `r ‖ s` of ECDSA on P-256 with SHA-256, by its key for signatures, over five lines joined by a line feed: the address of the server of its connection, the method, the path with its query, the value of `vault-time`, and the SHA-256 of the bytes of the body, of no byte when there is no body, in base64url.
@@ -361,6 +386,11 @@ A connected device SHALL send each request that is not made with a ticket with t
 
 - **WHEN** the person of D1 presses `연결 끊기` at D1, and confirms
 - **THEN** the question reads `이 기기의 연결을 끊을까요? 다시 쓰려면 연결 키로 새로 연결해야 해요`, and after the answer 200 the storage of D1 holds neither the connection nor the key of the account and the page shows the step of the server with an empty field
+
+#### Scenario: `취소` at the question
+
+- **WHEN** the person of D1 presses `연결 끊기` at D1, and then `취소`
+- **THEN** no end was sent, the connection has the bytes that it had, and the page shows the list of the devices
 
 #### Scenario: This device in a company
 
@@ -454,7 +484,7 @@ The page SHALL show each of its screens without sideways scrolling at a width of
 
 #### Scenario: A narrow window
 
-- **WHEN** each of these is shown at a width of 320 CSS pixels: the steps of the server, of the address, of the code and of the connection key, the step of the address with a server whose name has 64 characters and whose address has 100, the step of the server and the button `이 서버에 연결` of a connection without a server, the step of the connection key with the sentence of an account without a wrapping, the account without a connection key, the connection key to keep, the one-time key, the list with a device whose name has 64 characters and with the sentence of a key that is not kept, the ended connection, the locked vault, no vault, and the three questions before an act
+- **WHEN** each of these is shown at a width of 320 CSS pixels: the steps of the server, of the address, of the code and of the connection key, the step of the address with a server whose name has 64 characters and whose address has 100, that step of a connection that waits, the step of the server with each of its two messages, the step of the server and the button `이 서버에 연결` of a connection without a server, the step of the connection key with the sentence of an account without a wrapping and with `패스키로 연결`, the account without a connection key, the connection key to keep, the one-time key, the list with a device whose name has 64 characters and with the sentence of a key that is not kept, the ended connection, the locked vault, no vault, and the three questions before an act
 - **THEN** none scrolls sideways
 
 ### Requirement: The options page leads to the page of the account
@@ -463,7 +493,7 @@ The options page SHALL hold one link with the text `회사 계정` to the page o
 
 #### Scenario: The link and the built page
 
-- **WHEN** the extension is built without `VAULT_SERVER_ADDRESS`, and the options page is opened where there is no vault, on a locked vault and on an open one
+- **WHEN** the extension is built without `VAULT_SERVER_ADDRESS`, and the options page is opened where there is no vault, on a locked vault and on an open one of a device that holds no connection, and on an open one of a connected device
 - **THEN** the built folder holds `account/account.html`, `account/account.css` and `account/account.js`, and each time the options page shows a link `회사 계정` to `account/account.html`
 
 ### Requirement: A device without a connection sends no request over the network

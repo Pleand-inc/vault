@@ -31,12 +31,12 @@ The options page is the page `options/options.html` of the extension, which open
 
 ### Requirement: `패스키로 금고 만들기` asks for the server of the company before the passkey
 
-On `패스키로 금고 만들기` the options page SHALL show, in the place of that button, the sentence `회사 서버 주소를 먼저 넣어 주세요. 회사 서버가 없으면 위에서 마스터 비밀번호로 금고를 만들어 주세요` and the step of the server. The field with its description and its hints, `서버 찾기`, what a send asks, which settings are taken, what is shown for another text or answer, and what `서버 주소 바꾸기` does are those that the spec `account-of-a-device` gives for the page of the account. After settings that fit, the page SHALL show the name of the server and below it its address as the page asked it, and the buttons `패스키 만들기` and `서버 주소 바꾸기`. It SHALL ask for no passkey before `패스키 만들기`.
+On `패스키로 금고 만들기` the options page SHALL show, in the place of that button, the sentence `회사 서버 주소를 먼저 넣어 주세요. 회사 서버가 없으면 위에서 마스터 비밀번호로 금고를 만들어 주세요` and the step of the server. The field with its description and its hints, `서버 찾기`, what a send asks, which settings are taken, that the name is shown as text, what is shown for another text or answer, and what `서버 주소 바꾸기` does are those that the spec `account-of-a-device` gives for the page of the account. After settings that fit, the page SHALL show the name of the server and below it its address as the page asked it, and the buttons `패스키 만들기` and `서버 주소 바꾸기`. It SHALL ask for no passkey before `패스키 만들기`.
 
 #### Scenario: The press
 
 - **WHEN** the person presses `패스키로 금고 만들기` while there is no file
-- **THEN** the page shows below the form of `새 금고 만들기` the sentence, the field `회사 서버 주소` with the description `회사에서 받은 주소를 넣어 주세요` and `서버 찾기`, no request is sent, and no passkey is asked
+- **THEN** the page shows below the form of `새 금고 만들기` the sentence, the field `회사 서버 주소` with the description `회사에서 받은 주소를 넣어 주세요`, the type `url` and no autocomplete, and `서버 찾기`, and no `패스키로 금고 만들기`, no request is sent, and no passkey is asked
 
 #### Scenario: A server that was found
 
@@ -45,8 +45,13 @@ On `패스키로 금고 만들기` the options page SHALL show, in the place of 
 
 #### Scenario: No server at the address
 
-- **WHEN** the person sends `http://vault.company.example`, and then an address whose `GET /api/settings` is answered 404
-- **THEN** the field shows `주소를 확인해 주세요. 예: vault.example.com` and then `이 주소에서 회사 서버를 찾지 못했어요. 주소를 확인하거나 잠시 뒤에 다시 시도해 주세요`, and each time it keeps what was typed and the page shows no `패스키 만들기`
+- **WHEN** the person sends `http://vault.company.example`, and then an address whose `GET /api/settings` is answered 404, and one whose settings name another address
+- **THEN** the field shows `주소를 확인해 주세요. 예: vault.example.com` and then twice `이 주소에서 회사 서버를 찾지 못했어요. 주소를 확인하거나 잠시 뒤에 다시 시도해 주세요`, and each time it keeps what was typed and the page shows no `패스키 만들기`
+
+#### Scenario: A name that holds markup
+
+- **WHEN** the name of the server that was found is `<b>보기</b>`
+- **THEN** the options page shows these characters as they are, and no element of the page came from them
 
 #### Scenario: `서버 주소 바꾸기`
 
@@ -72,10 +77,24 @@ An ask that opens the vault, takes the master password out or gives a new recove
 - **WHEN** the file holds a passkey for `passkeys.company.example`, a passkey for `passkeys.other.example` is added after it, the vault is opened, and the second one is taken out and the vault is opened again
 - **THEN** the first ask has the RP ID `passkeys.other.example` and allows the second passkey alone, the second ask has `passkeys.company.example` and allows the first, and each opens the vault
 
+#### Scenario: Storages and a build that name another domain
+
+- **WHEN** each storage of the extension of a connected device holds, in clear, `passkeys.other.example` under the names `server.json` and `passkeyDomain`, the build has the address of a second server, the vault is locked, and the person presses `패스키로 열기` in the popup
+- **THEN** the ask has the RP ID of the slot, and the passkey opens the vault
+
 #### Scenario: Another RP ID in the file
 
 - **WHEN** another program writes `passkeys.attacker.example` in the place of the RP ID of the only slot of a file with a master password, and the person presses `패스키로 열기` with the authenticator that holds the passkey
 - **THEN** no passkey is given, the vault is locked, the page shows `패스키를 확인하지 못해서 금고가 잠겨 있어요. 다시 시도해 주세요`, and the master password opens the vault
+
+### Requirement: A passkey stays while the device cannot tell its server that it goes
+
+On a device whose connection holds the identifiers of the person and of the device and no server, and has not ended, the button `지우기` of the question before a passkey is taken out SHALL leave the file as it is and show `회사 서버 주소를 몰라서 지우지 못했어요. '회사 계정'에서 서버 주소를 넣은 뒤에 다시 지워 주세요`.
+
+#### Scenario: A passkey of the account before the server is known
+
+- **WHEN** a passkey that a device of the version `1.0.45` left with the account is taken out after its extension was replaced by one of a build without an address, and is taken out again after the person gave the address of the server on the page of the account
+- **THEN** the file has the bytes that it had and the page shows the sentence after the first, and after the second the file does not hold the slot and the account holds no wrapping of that passkey
 
 ## MODIFIED Requirements
 
@@ -280,6 +299,11 @@ While there is no file of a vault, the options page SHALL show the button `패�
 - **WHEN** the person does the same, says that the recovery key is kept and presses `완료`
 - **THEN** no file was there before `완료`, the file then has one passkey with the RP ID `passkeys.company.example`, a field `recovery`, no field `password` and no entry, the page shows `금고를 만들었어요. 도구 모음의 Chrome Vault 아이콘을 눌러 계정을 추가해 주세요`, the vault is open, and after a lock the passkey opens it, and the recovery key opens it in `vault list`
 
+#### Scenario: Two vaults of one person
+
+- **WHEN** the person makes a vault this way in each of two browsers with a file of its own, with one server and one authenticator
+- **THEN** the keys of the two files differ, and the recovery key of the one does not open the other
+
 #### Scenario: `취소` at the recovery key
 
 - **WHEN** the person presses `취소` while the recovery key is shown
@@ -297,7 +321,7 @@ While there is no file of a vault, the options page SHALL show the button `패�
 
 ### Requirement: A device that is not connected leaves nothing of a passkey with the server
 
-A device that holds no connection, whose connection waits, or whose connection ended SHALL send no request to the server when a passkey is added, opens the vault or is taken out, and when the master password is taken out.
+A device that holds no connection, whose connection waits, holds no server or ended SHALL send no request to the server when a passkey is added, opens the vault or is taken out, and when the master password is taken out.
 
 #### Scenario: A device whose connection waits
 

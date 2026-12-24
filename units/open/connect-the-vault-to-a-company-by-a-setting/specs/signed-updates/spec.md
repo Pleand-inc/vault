@@ -27,16 +27,16 @@ The workflow of a release SHALL start when a person starts it, and at nothing el
 
 #### Scenario: What starts the workflow
 
-- **WHEN** a commit is pushed to `main`, a tag is pushed, and a pull request is opened from a fork
-- **THEN** no run of the workflow starts
+- **WHEN** a commit is pushed to `main`, a tag is pushed, a pull request is opened from a fork, and then a person starts the workflow
+- **THEN** a run of the workflow starts at the last of these alone
 
 ### Requirement: A release builds a commit of `main` whose checks succeeded
 
-The workflow of a release SHALL build the newest commit of `main`. It SHALL end with a failure before it builds when it was started from another branch, and when the checks of that commit did not all succeed.
+The workflow of a release SHALL build the newest commit of `main`. It SHALL end with a failure before it builds when it was started from another branch, and when the workflow `ci.yml` has no run for that commit on `main` whose jobs all succeeded.
 
 #### Scenario: Another branch and a commit with a failed check
 
-- **WHEN** a person starts the workflow from a work branch, and starts it from `main` while a check of its newest commit failed, and while one still runs
+- **WHEN** a person starts the workflow from a work branch, and starts it from `main` while a check of its newest commit failed, while one still runs, and when none was started for it
 - **THEN** each run ends with a failure that names the cause, no file was built, and the releases are as they were
 
 #### Scenario: A commit whose checks succeeded
@@ -46,12 +46,12 @@ The workflow of a release SHALL build the newest commit of `main`. It SHALL end 
 
 ### Requirement: The key of a release is given to one job of `main` alone
 
-The workflow SHALL give the key of a release to the job that signs alone, from the environment `release` of the repository, which gives its secrets to `main` alone. No other workflow of the repository SHALL name that environment or the key.
+The workflow SHALL give the key of a release to the job that signs alone, from the environment `release` of the repository, which gives its secrets to `main` alone, and within that job to the one step that runs the tool of a release. That job SHALL use no action but those of GitHub itself, under `actions/`, each named by the hash of its commit. No other workflow of the repository SHALL name that environment or the key.
 
 #### Scenario: The jobs that get the key
 
 - **WHEN** each file of `.github/workflows` is read
-- **THEN** one job of `release.yml` names the environment `release` and the secret of the key, and that job runs no code of the commit but the tool of a release
+- **THEN** one job of `release.yml` names the environment `release`, one step of that job names the secret of the key, that step runs the tool of a release and nothing else, and each action of that job starts with `actions/` and ends with the 40 characters of the hash of a commit
 
 #### Scenario: A run of another branch
 
@@ -69,7 +69,7 @@ The workflow SHALL print the key of a release nowhere, and SHALL put it into no 
 
 ### Requirement: A release appears as a whole
 
-The workflow SHALL put `latest.json`, the two bundles for macOS, the installer for macOS and the installer for Windows into a draft, prove the files of the draft with the public key that the source holds, and then publish the draft as the latest release, with the version as its tag at the commit that it built. When a step fails, the latest release SHALL stay the one that it was.
+The workflow SHALL put `latest.json`, the two bundles for macOS, the installer for macOS and the installer for Windows into a draft, prove the files of the draft with the public key that the source holds, and then publish the draft as the latest release, with the version as its tag at the commit that it built. When a step fails, the latest release SHALL stay the one that it was. Before it makes a draft, the workflow SHALL delete a draft of the same version that an earlier run left.
 
 #### Scenario: A release
 
@@ -80,6 +80,11 @@ The workflow SHALL put `latest.json`, the two bundles for macOS, the installer f
 
 - **WHEN** the upload of the installer for Windows fails
 - **THEN** the run fails, `vault update --check` still names the release before it, and no published release lacks a file
+
+#### Scenario: A second run after one that failed
+
+- **WHEN** a run for the version `1.1.9` failed after it made its draft, and a person starts the workflow again for the same commit
+- **THEN** the second run publishes `v1.1.9` with its five files, and no draft is left
 
 #### Scenario: A key that is not that of the source
 
@@ -108,8 +113,8 @@ The workflow of a release SHALL give the builds `VAULT_UPDATE_SOURCE` as `github
 
 #### Scenario: A build without a source, and one with an address
 
-- **WHEN** the workflow of a release runs once with a build that got no `VAULT_UPDATE_SOURCE`, and once with one that got `VAULT_SERVER_ADDRESS`
-- **THEN** each run fails and names what is missing or what is too much, no `latest.json` was signed, and the releases are as they were
+- **WHEN** the workflow of a release runs once with a build that got no `VAULT_UPDATE_SOURCE`, once with one that got `github:example/another`, and once with one that got `VAULT_SERVER_ADDRESS`
+- **THEN** each run fails and names what is missing, what is another or what is too much, no `latest.json` was signed, and the releases are as they were
 
 #### Scenario: The files of a release
 
@@ -118,12 +123,17 @@ The workflow of a release SHALL give the builds `VAULT_UPDATE_SOURCE` as `github
 
 ### Requirement: A release is newer than the one before it
 
-The workflow of a release SHALL count the version of its files from the whole history of the commit that it builds, and SHALL publish nothing when that version is not newer than the one of `latest.json` of the latest release. In a repository without a release it SHALL publish each version.
+The workflow of a release SHALL count the version of its files from the whole history of the commit that it builds, and SHALL publish nothing when that version is not newer than the one of `latest.json` of the latest release. In a repository without a release it SHALL publish each version that is newer than `1.0.45`, the last one that was built from the earlier source.
 
 #### Scenario: Two releases in a row
 
 - **WHEN** the workflow of a release runs in a repository without a release for a commit with 11 commits before it, and then for the commit after that one
 - **THEN** `latest.json` of the latest release names a version that ends with `.12` after the first run and one that ends with `.13` after the second
+
+#### Scenario: The first release
+
+- **WHEN** the workflow of a release has built `1.0.45` in a repository without a release, and in another run `1.1.6`
+- **THEN** the first run ends without publishing, and the second publishes `1.1.6`
 
 #### Scenario: A version that is not newer
 

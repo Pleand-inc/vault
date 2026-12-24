@@ -1,0 +1,11 @@
+{
+  "name": "steps-of-a-release",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The steps of .github/workflows/release.yml. They run before any package is installed, so that no package stands beside the key of a release",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./*": "./*.ts"
+  }
+}

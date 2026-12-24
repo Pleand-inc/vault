@@ -40,6 +40,14 @@ const answered = () =>
     setTimeout(resolve, 5);
   });
 
+function endOfTheMaking() {
+  const ends = new Array<() => void>();
+  const made = new Promise<void>((resolve) => {
+    ends.push(resolve);
+  });
+  return { made, end: () => ends.forEach((end) => end()) };
+}
+
 function setupAt(fake = serverOfTheTests()) {
   const made = new Array<SettingsOfTheServer>();
   drawTheSetupWithAPasskey(
@@ -170,8 +178,10 @@ test("another server is asked for in an empty field, and the passkey is then cre
     address: secondAddressOfTheTests,
     passkeyDomain: "passkeys.other.example",
   });
+  const { made, end } = endOfTheMaking();
   drawTheSetupWithAPasskey($("#setup"), way, async (server) => {
     await device.drawAVault(server.passkeyDomain);
+    end();
   });
   buttonOf("패스키로 금고 만들기").click();
   await send(first.settings.address);
@@ -182,7 +192,7 @@ test("another server is asked for in an empty field, and the passkey is then cre
 
   await send(second.settings.address);
   buttonOf("패스키 만들기").click();
-  await answered();
+  await made;
   assert.deepEqual(
     device.authenticator.creations.map(({ rp }) => rp.id),
     ["passkeys.other.example"],
@@ -192,6 +202,7 @@ test("another server is asked for in an empty field, and the passkey is then cre
 
 test("a vault that is made for the server that was found, locked and opened with its passkey sends the one request for the settings", async () => {
   const device = new DeviceWithPasskeys();
+  const { made, end } = endOfTheMaking();
   drawTheSetupWithAPasskey(
     $("#setup"),
     device.pages.way(),
@@ -199,12 +210,13 @@ test("a vault that is made for the server that was found, locked and opened with
       const drawn = await device.drawAVault(passkeyDomain);
       assert.ok(drawn.isDrawn);
       device.put(drawn.vault);
+      end();
     },
   );
   buttonOf("패스키로 금고 만들기").click();
   await send("vault.company.example");
   buttonOf("패스키 만들기").click();
-  await answered();
+  await made;
 
   assert.deepEqual(await device.openByAPasskey(), { isOpen: true });
   assert.deepEqual(linesOf(device.fake.asked), ["GET /api/settings"]);

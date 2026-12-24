@@ -1,0 +1,38 @@
+[package]
+name = "vault"
+version = "0.1.0"
+edition = "2021"
+description = "Keeps logins and keys in an encrypted file of this computer"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+base64 = "0.23"
+if-addrs = "0.16"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+socket2 = { version = "0.6", features = ["all"] }
+time = { version = "0.3", features = ["local-offset"] }
+vault-file = { path = "../vault-file" }
+vault-update = { path = "../vault-update" }
+zeroize = "1"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "system", "termios"] }
+signal-hook = { version = "0.4", default-features = false, features = ["iterator"] }
+
+[target.'cfg(windows)'.dependencies]
+crossterm_winapi = "0.9"
+ctrlc = "3.5"
+winapi-easy = { version = "0.3", default-features = false, features = ["ui"] }
+winsafe = { version = "0.0.29", features = ["advapi"] }
+
+[dev-dependencies]
+aws-lc-rs = "1"
+rcgen = "0.14"
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+unicode-normalization = "0.1"
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+flate2 = "1"
+tar = { version = "0.4", default-features = false }

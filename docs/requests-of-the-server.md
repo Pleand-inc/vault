@@ -1,0 +1,131 @@
+# 금고 서버의 요청
+
+금고 서버는 한 사람의 기기들과 데이터베이스 사이에 선다. 암호문, 감싼 키, 기기의 공개 키를 옮기기만 하고 아무것도 풀지 않는다. 서버는 이 저장소에 없다.
+
+이 문서는 기기가 서버에 보내는 요청과, 서버가 그 요청에 하는 답을 적는다. 금고 서버를 직접 운영하는 사람은 이 요청들에 답하는 서버를 둔다.
+
+서버의 주소는 확장을 빌드할 때 `VAULT_SERVER_ADDRESS` 로 준다.
+
+## 요청
+
+| 요청 | 누가 | 하는 일 |
+| --- | --- | --- |
+| `POST /api/codes` `{ email }` | 누구나 | 회사 주소면 로그인이 코드를 메일로 보낸다. 어느 주소든 202 |
+| `POST /api/tickets` `{ email, code }` | 누구나 | 맞는 코드면 10분짜리 티켓 `{ ticket }` |
+| `GET /api/keys` | 티켓 또는 기기 | `{ keys: [{ id, kind, salt, wrappedKey }], hasProof }`. `kind` 가 `admission` 이면 일회용 키로 감싼 키이고, `id` 는 그것을 둔 기기의 id. `kind` 가 `passkey` 이면 패스키로 감싼 키이고, `credential` 과 `rpId` 가 더 있다 |
+| `POST /api/devices` `{ proof, encryptionPublicKey, signaturePublicKey, description, seal }` | 티켓 | 기기를 더한다. `{ person, device }` |
+| `GET /api/entries` | 기기 | 모든 항목의 `{ id, version, deleted, changedAt }` |
+| `GET /api/entries?id=<id>&id=<id>` | 기기 | 40개까지, 암호문 `ciphertext` 와 함께 |
+| `PUT /api/entries/<id>` `{ version, deleted, ciphertext }` | 기기 | 다음 버전을 쓴다 |
+| `PUT /api/keys/recovery` `{ replaces, salt, wrappedKey }` | 기기 | 복구 키로 감싼 키를 `replaces` 가 가리키는 것과 바꾼다. 처음이면 `replaces: null` |
+| `PUT /api/keys/admission` `{ salt, wrappedKey }` | 기기 | 일회용 키로 감싼 키를 둔다. 기기마다 하나이고, 10분이 지나거나 계정에 기기가 더해지면 끝난다 |
+| `DELETE /api/keys/admission` | 기기 | 그 기기가 둔, 일회용 키로 감싼 키를 거둔다 |
+| `POST /api/keys/passkeys` `{ credential, rpId, salt, wrappedKey }` | 기기 | 패스키로 감싼 키를 더한다. 201 `{ id }`. 그 사람에게 그 `credential` 의 것이 이미 있으면 바꾸지 않고 200 과 그 `id` |
+| `DELETE /api/keys/passkeys/<id>` | 기기 | 패스키로 감싼 키를 지운다. 그런 것이 없어도 200, `id` 가 UUID 가 아니면 404 |
+| `GET /api/devices` | 기기 | 기기 목록 |
+| `POST /api/devices/<id>/end` | 기기 | 기기를 끝낸다 |
+
+바이트는 모두 패딩 없는 base64url 로 오간다. 시각은 ISO 8601 이다. 말할 것이 없는 200 과 201 은 본문이 없다.
+
+`/api/keys/admission` 의 두 요청은 서명한 시각의 차례로 듣는다. 서명한 시각이 그 기기가 보낸 둘 중 마지막으로 들은 것보다 늦지 않으면, 서버는 200 으로 답하고 아무것도 바꾸지 않는다.
+
+`credential` 은 패스키의 id 로 1~1023바이트이고, `rpId` 는 그 패스키를 만든 도메인이다. `salt` 와 `wrappedKey` 는 각각 1~1024바이트다.
+
+## 회사의 요청
+
+기기가 서명한 요청이고, `/api/companies` 를 뺀 나머지는 그 회사의 구성원만 부른다. 아래 표는 `/api/companies/<회사>` 뒤의 경로를 적는다. 회사, 기기, 권한, 항목의 id 는 UUID 이고, 서버는 소문자로 바꿔 읽는다. 서명하는 글의 id 도 소문자다.
+
+| 요청 | 하는 일 |
+| --- | --- |
+| `GET /api/companies` | 그 사람이 구성원인 회사. `{ companies: [{ id, name, mayManage }] }`. `mayManage` 는 구성원을 관리하는 권한이 있는지 |
+| `GET` (회사 자체) | 회사의 상태. `{ devices, grants, newest, wrappings }` |
+| `POST root` `{ signature, grant: { id, signature }, wrapping }` | 이 기기가 승인하는 첫 기기가 된다. 회사에 승인하는 기기가 없어진 뒤에 새로 되는 것이면 `wrapping: null`. 201 |
+| `PUT devices/<기기>` `{ signature }` | `null` 이면 자기 기기를 서명 없이 기다리게 한다. 서명이면 그 기기의 지금 상태에 따라 다르고, 아래에 적는다 |
+| `POST devices/<기기>/end` | 그 회사에서 기기를 끝낸다 |
+| `PUT grants/<권한>` `{ device, signature }` | 관리하는 사람의 서명된 기기에 승인할 권한을 준다. 제삼의 기기가 준 권한이 그 기기에 있으면 그것을 끝내고 새것을 더한다 |
+| `POST wrappings` `{ generation, wrappings: [{ device, wrappedKey, signature }] }` | 가장 새 세대의 키를 감싼 것을 기기마다 하나씩 둔다 |
+| `POST generations` `{ generation, wrappings }` | 다음 세대의 키를 더한다. `wrappings` 에 보낸 기기의 것이 있어야 한다. 201 `{ addedAt }` |
+| `GET entries` | 모든 항목의 `{ id, version, deleted, generation, changedAt }` |
+| `GET entries?id=<id>&id=<id>` | 40개까지, 암호문 `ciphertext` 와 함께 |
+| `PUT entries/<id>` `{ version, deleted, generation, ciphertext }` | 다음 버전을 쓴다. `{ version, deleted }` |
+
+서명을 보내는 `PUT devices/<기기>` 는 그 기기의 상태마다 이렇게 듣는다.
+
+| 그 기기 | 누가 보낼 수 있나 | 하는 일 |
+| --- | --- | --- |
+| 그 회사에 없는, 자기 계정의 기기 | 그 회사에 서명된 기기. 누가 언제 한 서명이든 된다 | 서명된 기기로 더한다 |
+| 기다리는 기기 | 승인할 권한을 가진 기기 | 서명한다 |
+| 서명이 있는 기기 | 승인할 권한을 가진 기기 | 서명을 새것으로 바꾼다. 자기가 한 서명은 가장 새 첫 기기의 권한보다 오래된 것만 바꾼다 |
+
+상태의 부분은 이렇다.
+
+| 이름 | 한 줄 |
+| --- | --- |
+| `devices` | `{ person, address, isMember, mayManage, device, encryptionPublicKey, signaturePublicKey, enrolledAt, endedAt, signer: { person, device }, signature, hasTheNewestKey }`. 끝난 기기와 나간 사람의 기기도 들어 있다. 기다리는 기기는 `signer` 와 `signature` 가 `null` 이고, `address` 는 서버가 모르면 `null` |
+| `grants` | `{ id, person, device, signer: { person, device }, signature, addedAt, endedAt }` |
+| `newest` | `{ generation, addedAt }`, 키가 없으면 `null` |
+| `wrappings` | 묻는 기기의 것만. `{ generation, wrappedKey, writer: { person, device }, signature }` |
+
+`wrappedKey` 는 126바이트로, `1 ‖ 임시 공개 키 65 ‖ 벡터 12 ‖ 암호문과 태그 48` 이다.
+
+이 기기들이 서명하는 글은 셋이고, 줄을 `\n` 으로 잇는다. 서명은 요청의 서명과 같은 방식이다.
+
+| 서명하는 것 | 글의 줄 |
+| --- | --- |
+| 기기 (`devices`, `root`) | `pleand-vault/company/enrollment/v1`, 회사, 사람, 기기, `encryptionPublicKey`, `signaturePublicKey`, 서명하는 사람, 서명하는 기기 |
+| 권한 (`grants`, `root`) | `pleand-vault/company/grant/v1`, 회사, 권한의 id, 사람, 기기, `encryptionPublicKey`, `signaturePublicKey`, 서명하는 사람, 서명하는 기기 |
+| 감싼 키 (`wrappings`, `generations`, `root`) | `pleand-vault/company/wrapping/v1`, 회사, 세대, 받는 사람, 받는 기기, 쓰는 사람, 쓰는 기기, `wrappedKey` 바이트의 SHA-256 을 base64url 로 |
+
+회사의 요청이 거부되는 차례는 413, 401, 회사가 UUID 가 아닌 400, 구성원이 아닌 404, 나머지 400 이다. 서명이 맞지 않는 400 만은 403, 404, 409 의 뒤에 온다.
+
+| 상태 | `reason` | 언제 |
+| --- | --- | --- |
+| 403 | `may-not-manage` | 관리하는 권한이 없는 사람의 `root`, 권한을 가진 기기가 아닌데 기다리거나 서명이 있는 기기에 서명하거나 권한을 줄 때, 남의 기기를 끝낼 때 |
+| 403 | `not-signed` | 그 회사에 서명된 기기가 아닌데 항목을 읽거나 쓸 때 |
+| 403 | `has-no-key` | 서명된 기기인데 그 기기를 위해 감싼 가장 새 키가 없는데 `wrappings` 를 쓸 때 |
+| 404 | `not-found` | 구성원이 아니거나, 그런 회사나 기기가 없을 때 |
+| 409 | `another-state` | 회사의 상태가 요청과 맞지 않을 때. `PUT devices/<기기>` 는 그 기기의 사람이 이제 구성원이 아닐 때도, `PUT grants/<권한>` 은 끝나지 않은 권한을 가진 그 기기에 그것을 준 것이 묻는 기기나 그 기기 자신일 때도 이것이다 |
+| 409 | `another-version` | 항목의 버전이 다음 것이 아닐 때. 데이터베이스의 `version`, `deleted` 와 함께 |
+| 409 | `another-generation` | 버전은 맞는데 세대가 가장 새 것이 아닐 때. 가장 새 `generation` 과 함께 |
+
+`wrappings` 와 `generations` 의 본문은 1 MiB 까지다. 다른 요청은 아래의 128 KiB 다.
+
+## 거부
+
+거부는 상태와 `reason` 으로 온다.
+
+| 상태 | `reason` |
+| --- | --- |
+| 400 | `does-not-fit` |
+| 401 | `not-recognized`, 그리고 서버의 시각 `time` (유닉스 초) |
+| 403 | `another-proof` |
+| 404 | `not-found` |
+| 409 | `another-version` 과 데이터베이스의 `version`, `deleted` / `another-wrapping` / `keys-are-taken` / `taken-away` (지운 지 10분이 안 된 `credential` 로 패스키로 감싼 키를 더할 때) |
+| 413 | `too-large` (본문이 128 KiB 를 넘음) |
+| 429 | `asked-too-often` |
+| 503 | `a-service-is-away`. 쓰는 요청이면 쓰였을 수도 있으니 읽고 나서 다시 쓴다 |
+
+## 티켓과 기기의 서명
+
+티켓은 `authorization: Bearer <ticket>` 로 보낸다.
+
+기기는 요청마다 네 헤더를 붙인다.
+
+| 헤더 | 값 |
+| --- | --- |
+| `vault-person` | 사람의 id |
+| `vault-device` | 기기의 id |
+| `vault-time` | 서명한 시각, 유닉스 초. 서버의 시계와 5분 넘게 어긋나면 401 |
+| `vault-signature` | 아래 글에 대한 P-256 ECDSA SHA-256 서명, `r ‖ s` 64바이트를 base64url 로 |
+
+서명하는 글은 다섯 줄을 `\n` 으로 이은 것이다.
+
+```text
+<서버의 주소, 예: https://vault.company.example>
+<메서드>
+<경로와 쿼리, 예: /api/entries?id=…>
+<vault-time 의 값>
+<본문 바이트의 SHA-256 을 base64url 로, 본문이 없으면 빈 바이트의 것>
+```
+
+`signaturePublicKey` 는 압축하지 않은 P-256 점 65바이트(`0x04 ‖ x ‖ y`)다. `proof` 는 금고의 키에서 HKDF 로 만든 32바이트이고, 서버는 그 SHA-256 만 둔다.

@@ -1,0 +1,233 @@
+#![cfg(test)]
+
+use crate::host_process::HostProcess;
+use crate::support::{fields_in, refusal, said_by, Said, World, PROGRAM};
+use std::process::Command;
+
+const HOW_TO_APPLY: &str = "사용법: vault update --apply <파일> <latest.json>  (vault update 가 관리자 권한으로 실행합니다)";
+
+const COMMANDS_OF_THE_HELP: [&str; 14] = [
+    "init",
+    "add",
+    "list",
+    "rm",
+    "passwd",
+    "recover",
+    "recovery-key",
+    "where",
+    "use",
+    "connect-chrome",
+    "disconnect-chrome",
+    "version",
+    "update",
+    "update-source",
+];
+
+fn command_of(line: &str) -> Option<&str> {
+    line.strip_prefix("  vault ")?.split(' ').next()
+}
+
+fn help() -> String {
+    let world = World::new();
+    said_by(&mut world.command(&["help"])).output
+}
+
+#[test]
+fn each_way_to_the_help_prints_a_line_for_each_command() {
+    let world = World::new();
+    for line in [
+        &[][..],
+        &["help"],
+        &["add", "--help"],
+        &["list", "-h"],
+        &["show", "--help"],
+    ] {
+        let said = said_by(&mut world.command(line));
+
+        assert_eq!((said.status, said.error.as_str()), (0, ""), "{line:?}");
+        for command in COMMANDS_OF_THE_HELP {
+            assert!(
+                said.output
+                    .lines()
+                    .any(|line| command_of(line) == Some(command)),
+                "{line:?}: {command}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_help_names_the_options_at_their_commands() {
+    let help = help();
+    let lines: Vec<&str> = help.lines().collect();
+    let text_at = |command: &str| {
+        lines
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| command_of(line) == Some(command))
+            .flat_map(|(start, first)| {
+                lines[start + 1..]
+                    .iter()
+                    .take_while(|line| line.starts_with("     "))
+                    .chain([first])
+            })
+            .copied()
+            .collect::<String>()
+    };
+    for (command, options) in [
+        (
+            "add",
+            &["--url", "--key", "--environment", "--asked", "--open"][..],
+        ),
+        ("rm", &["--environment"]),
+        ("recover", &["--key-file"]),
+        ("connect-chrome", &["--dir"]),
+        ("update", &["--check", "--yes"]),
+        ("update-source", &["--token"]),
+    ] {
+        for option in options {
+            assert!(text_at(command).contains(option), "{command} {option}");
+        }
+    }
+}
+
+#[test]
+fn a_command_and_an_option_that_are_not_known_are_named() {
+    let world = World::new();
+    for (line, sentence) in [
+        (
+            &["show", "Mail"][..],
+            "알 수 없는 명령 \"show\". vault help 를 보세요.",
+        ),
+        (
+            &["add", "Mail", "--password", "old"],
+            "알 수 없는 옵션: --password",
+        ),
+    ] {
+        assert_eq!(said_by(&mut world.command(line)), refusal(64, sentence));
+    }
+}
+
+#[test]
+fn an_option_without_its_value_is_named() {
+    let world = World::new();
+    for (command, option) in [
+        ("add", "--url"),
+        ("add", "--key"),
+        ("rm", "--environment"),
+        ("connect-chrome", "--dir"),
+        ("recover", "--key-file"),
+    ] {
+        let said = said_by(&mut world.command(&[command, option]));
+
+        assert_eq!(said.status, 64, "{option}");
+        assert!(
+            said.error.starts_with(&format!("vault: {option} ")),
+            "{}",
+            said.error
+        );
+        assert!(said.error.contains("필요합니다"), "{}", said.error);
+    }
+}
+
+#[test]
+fn a_folder_and_a_file_are_not_taken_in_the_second_form() {
+    let world = World::new();
+    for (line, option) in [
+        (["connect-chrome", "--dir=hosts"], "--dir=hosts"),
+        (["recover", "--key-file=key.txt"], "--key-file=key.txt"),
+    ] {
+        assert_eq!(
+            said_by(&mut world.command(&line)),
+            refusal(64, &format!("알 수 없는 옵션: {option}"))
+        );
+    }
+    assert!(!world.folder.join("hosts").exists());
+}
+
+#[test]
+fn an_update_and_a_source_take_no_other_count_of_words() {
+    let world = World::new();
+    for (line, sentence) in [
+        (
+            &["update", "extra"][..],
+            "사용법: vault update [--check] [--yes]",
+        ),
+        (
+            &["update-source", "a", "b"],
+            "사용법: vault update-source [github:소유자/저장소 | https://…/ | default] [--token]",
+        ),
+        (&["update", "--apply", "a"], HOW_TO_APPLY),
+        (&["update", "--apply", "a", "b", "c"], HOW_TO_APPLY),
+    ] {
+        assert_eq!(said_by(&mut world.command(line)), refusal(64, sentence));
+    }
+}
+
+#[test]
+fn a_word_and_an_option_that_a_command_without_a_terminal_does_not_use_count_for_nothing() {
+    let world = World::new();
+    let commands: &[&str] = if cfg!(windows) {
+        &["where", "version"]
+    } else {
+        &["where", "version", "connect-chrome", "disconnect-chrome"]
+    };
+    for command in commands {
+        let said = said_by(&mut world.command(&[command, "extra", "--url", "x"]));
+        assert_eq!(said, said_by(&mut world.command(&[command])));
+        assert_eq!(said.status, 0);
+    }
+}
+
+#[test]
+fn a_build_holds_the_version_the_source_and_the_token_that_it_was_given() {
+    let world = World::new();
+    let target = world.folder.join("target");
+    let built = Command::new(env!("CARGO"))
+        .args(["build", "--locked", "--quiet", "--package", "vault"])
+        .arg("--manifest-path")
+        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"))
+        .arg("--target-dir")
+        .arg(&target)
+        .env("VAULT_BUILD_VERSION", "1.1.7")
+        .env("VAULT_UPDATE_SOURCE", "https://updates.example.com/")
+        .env("VAULT_UPDATE_ACCESS_TOKEN", "name:secret")
+        .status()
+        .unwrap();
+    assert!(built.success());
+    let program = target
+        .join("debug")
+        .join(format!("vault{}", std::env::consts::EXE_SUFFIX));
+    let mut host = HostProcess::of_the_program(program.to_str().unwrap(), &world);
+    assert_eq!(
+        host.ask(r#"{"type":"ping"}"#),
+        fields_in(r#"{"ok":true,"version":"1","build":"1.1.7"}"#)
+    );
+    drop(host);
+
+    for (program, version, source) in [
+        (
+            program.to_str().unwrap(),
+            "1.1.7\n",
+            "업데이트 출처: https://updates.example.com/ (기본값)\n토큰: 이 빌드에 들어 있음 (기본 출처용)\n",
+        ),
+        (
+            PROGRAM,
+            "dev\n",
+            "업데이트 출처: 없음\n토큰: 없음 (출처가 막혀 있으면 vault update-source --token)\n",
+        ),
+    ] {
+        for (command, output) in [("version", version), ("update-source", source)] {
+            let mut program = Command::new(program);
+            world.surround(&mut program);
+            assert_eq!(
+                said_by(program.arg(command).env_remove("VAULT_UPDATE_TOKEN")),
+                Said {
+                    status: 0,
+                    output: output.to_owned(),
+                    error: String::new(),
+                }
+            );
+        }
+    }
+}

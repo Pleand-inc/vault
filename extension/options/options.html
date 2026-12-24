@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chrome Vault 설정</title>
+    <link rel="icon" href="../icons/icon32.png" />
+    <link rel="stylesheet" href="../src/ui.css" />
+    <link rel="stylesheet" href="options.css" />
+    <script type="module" src="options.js"></script>
+  </head>
+  <body>
+    <header class="page-head">
+      <div class="brand">
+        <img src="../icons/icon48.png" alt="" width="28" height="28" />
+        <h1>Chrome Vault</h1>
+      </div>
+      <div class="head-right">
+        <span class="status" id="status"></span>
+        <button class="btn btn-sm" id="btn-lock-now" hidden>지금 잠그기</button>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <p class="hint location" id="location"></p>
+      <div id="page-msg" class="msg"></div>
+
+      <!-- vault 앱과 연결 안 됨 -->
+      <section class="card" id="card-connect" data-show="disconnected">
+        <h2>vault 앱과 연결되지 않았어요</h2>
+        <p class="muted">
+          금고 파일은 vault 앱이 관리하고, 이 확장은 앱을 거쳐 암호화된 파일을
+          읽고 써요. 터미널에서 아래 명령을 한 번 실행한 뒤 다시 확인해 주세요
+        </p>
+        <pre class="cmd">vault connect-chrome</pre>
+        <p class="hint" id="connect-detail"></p>
+        <button class="btn btn-primary" id="btn-reconnect">다시 확인</button>
+      </section>
+
+      <!-- 예전 버전이 브라우저 안에 두던 금고 -->
+      <section class="card card-emphasis" id="card-legacy" hidden>
+        <h2>브라우저 안에 예전 금고가 있어요</h2>
+        <p class="muted" id="legacy-intro"></p>
+        <div class="row">
+          <button class="btn btn-primary" id="btn-legacy-move">
+            금고 파일로 옮기기
+          </button>
+          <button class="btn" id="btn-legacy-export">
+            백업 파일로 내려받기
+          </button>
+          <button class="btn btn-danger" id="btn-legacy-remove">
+            브라우저 사본 지우기
+          </button>
+        </div>
+        <div id="legacy-msg" class="msg"></div>
+      </section>
+
+      <!-- 복구 키 확인 (생성 · 복구 · 재발급 공용). 확인하기 전에는 아무것도 저장하지 않는다. -->
+      <section class="card card-emphasis" id="card-pending" hidden>
+        <h2 id="pending-title">복구 키를 보관해 주세요</h2>
+        <p id="pending-intro"></p>
+        <div class="recovery-key" id="pending-key"></div>
+        <div class="row">
+          <button class="btn" id="btn-pending-copy">복사</button>
+          <button class="btn" id="btn-pending-download">
+            폴더를 골라 파일로 저장…
+          </button>
+        </div>
+        <ul class="bullets">
+          <li>
+            이 키가 있으면 <strong>마스터 비밀번호 없이도</strong> 금고를 열 수
+            있어요. 비밀번호만큼 안전하게 보관해 주세요
+          </li>
+          <li>
+            이 화면을 닫으면 다시 볼 수 없어요. 잃어버리면 새로 발급할 수
+            있지만, 비밀번호까지 잊으면 데이터를 복구할 수 없어요
+          </li>
+        </ul>
+        <label class="check"
+          ><input type="checkbox" id="pending-ack" /> 복구 키를 안전한 곳에
+          보관했어요</label
+        >
+        <div id="pending-msg" class="msg"></div>
+        <div class="row end">
+          <button class="btn" id="btn-pending-cancel">취소</button>
+          <button class="btn btn-primary" id="btn-pending-confirm" disabled>
+            완료
+          </button>
+        </div>
+      </section>
+
+      <!-- 금고 없음 -->
+      <section class="card" id="card-setup" data-show="none">
+        <h2>새 금고 만들기</h2>
+        <p class="muted">
+          저장하는 모든 계정은 이 비밀번호로 만든 키로 암호화해요. 비밀번호는
+          어디에도 저장하지 않아요. 터미널에서 <code>vault init</code> 으로
+          만들어도 같아요
+        </p>
+        <form id="form-setup">
+          <label class="field"
+            ><span>마스터 비밀번호 (10자 이상)</span
+            ><input
+              type="password"
+              id="setup-pw"
+              autocomplete="new-password"
+              required
+          /></label>
+          <label class="field"
+            ><span>마스터 비밀번호 확인</span
+            ><input
+              type="password"
+              id="setup-pw2"
+              autocomplete="new-password"
+              required
+          /></label>
+          <div id="setup-msg" class="msg"></div>
+          <button class="btn btn-primary" id="btn-setup" type="submit">
+            금고 만들기
+          </button>
+        </form>
+        <div class="row" id="setup-with-a-passkey" hidden>
+          <button class="btn" id="btn-setup-passkey" type="button">
+            패스키로 금고 만들기
+          </button>
+        </div>
+        <div id="setup-passkey-msg" class="msg" role="status"></div>
+      </section>
+
+      <!-- 잠김 -->
+      <section class="card" id="card-unlock" data-show="locked">
+        <h2>잠금 해제</h2>
+        <p class="muted" data-show="locked-with-password">
+          비밀번호 변경과 복구 키 재발급은 잠금을 해제한 뒤에 할 수 있어요
+        </p>
+        <form id="form-unlock" class="row" data-show="locked-with-password">
+          <input
+            type="password"
+            id="unlock-pw"
+            placeholder="마스터 비밀번호"
+            autocomplete="current-password"
+            aria-label="마스터 비밀번호"
+            required
+          />
+          <button class="btn btn-primary" id="btn-unlock" type="submit">
+            잠금 해제
+          </button>
+        </form>
+        <button class="btn" id="btn-open-passkey" type="button" hidden>
+          패스키로 열기
+        </button>
+        <div data-show="locked-without-password">
+          <p id="no-usable-passkey" hidden>
+            이 버전에서 쓸 수 있는 패스키가 없어요. 복구 키로 마스터 비밀번호를
+            만들어 주세요
+          </p>
+        </div>
+        <div id="unlock-msg" class="msg"></div>
+      </section>
+
+      <!-- 열림 -->
+      <section class="card" id="card-passkeys" hidden>
+        <h2>패스키</h2>
+        <p class="muted" id="passkeys-open-the-vault" hidden>
+          지문이나 얼굴, 기기 암호로 금고를 열 수 있어요
+        </p>
+        <ul id="passkeys-list" class="devices passkeys"></ul>
+        <p id="passkeys-none"></p>
+        <div id="passkeys-msg" class="msg" role="status"></div>
+        <div class="row" id="passkeys-actions" hidden>
+          <button class="btn" id="btn-add-passkey" type="button">
+            패스키 추가
+          </button>
+          <div data-show="unlocked-with-password">
+            <button
+              class="btn btn-danger"
+              id="btn-remove-password"
+              type="button"
+              hidden
+            >
+              마스터 비밀번호 없애기
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section
+        class="card"
+        id="card-recover"
+        data-show="locked unlocked-without-password"
+      >
+        <h2 id="recover-title"></h2>
+        <p class="muted">
+          금고를 만들 때 받은 복구 키로 새 마스터 비밀번호를 정해요. 저장한
+          계정은 그대로 있어요. 입력한 복구 키는 더 쓸 수 없고, 새 복구 키를
+          받아요
+        </p>
+        <form id="form-recover">
+          <label class="field"
+            ><span>복구 키</span
+            ><input
+              type="text"
+              id="recover-key"
+              class="mono"
+              placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
+              autocomplete="off"
+              spellcheck="false"
+              required
+          /></label>
+          <label class="field"
+            ><span>새 마스터 비밀번호 (10자 이상)</span
+            ><input
+              type="password"
+              id="recover-pw"
+              autocomplete="new-password"
+              required
+          /></label>
+          <label class="field"
+            ><span>새 마스터 비밀번호 확인</span
+            ><input
+              type="password"
+              id="recover-pw2"
+              autocomplete="new-password"
+              required
+          /></label>
+          <div id="recover-msg" class="msg"></div>
+          <button
+            class="btn btn-primary"
+            id="btn-recover"
+            type="submit"
+          ></button>
+        </form>
+      </section>
+
+      <section
+        class="card"
+        id="card-change-pw"
+        data-show="unlocked-with-password"
+      >
+        <h2>마스터 비밀번호 변경</h2>
+        <form id="form-change-pw">
+          <label class="field"
+            ><span>현재 비밀번호</span
+            ><input
+              type="password"
+              id="change-current"
+              autocomplete="current-password"
+              required
+          /></label>
+          <label class="field"
+            ><span>새 비밀번호 (10자 이상)</span
+            ><input
+              type="password"
+              id="change-pw"
+              autocomplete="new-password"
+              required
+          /></label>
+          <label class="field"
+            ><span>새 비밀번호 확인</span
+            ><input
+              type="password"
+              id="change-pw2"
+              autocomplete="new-password"
+              required
+          /></label>
+          <p class="hint">
+            이미 내려받은 백업 파일은 그때의 비밀번호로 계속 열려요. 변경한 뒤
+            새 백업을 받아 주세요
+          </p>
+          <div id="change-msg" class="msg"></div>
+          <button class="btn btn-primary" id="btn-change" type="submit">
+            비밀번호 변경
+          </button>
+        </form>
+      </section>
+
+      <section class="card" id="card-rotate" data-show="unlocked">
+        <h2>복구 키 재발급</h2>
+        <p class="muted">
+          복구 키를 잃어버렸거나 다른 사람이 보았으면 새로 발급해 주세요. 이전
+          복구 키는 바로 쓸 수 없게 돼요
+        </p>
+        <form id="form-rotate" class="row">
+          <input
+            type="password"
+            id="rotate-pw"
+            placeholder="현재 마스터 비밀번호"
+            autocomplete="current-password"
+            aria-label="현재 마스터 비밀번호"
+            data-show="unlocked-with-password"
+            required
+          />
+          <button class="btn" id="btn-rotate" type="submit">
+            새 복구 키 발급
+          </button>
+        </form>
+        <p class="hint">이미 내려받은 백업 파일은 이전 복구 키로 계속 열려요</p>
+        <div id="rotate-msg" class="msg" role="status"></div>
+      </section>
+
+      <!-- 백업 -->
+      <section class="card" id="card-backup" data-show="locked unlocked">
+        <h2>백업 내보내기</h2>
+        <p class="muted">
+          암호화된 상태 그대로 파일로 저장해요. 다른 PC에서, 또는 브라우저를
+          다시 설치한 뒤에 복원할 수 있어요. 파일을 열려면 그때의 마스터
+          비밀번호나 복구 키가 필요해요
+        </p>
+        <button class="btn" id="btn-export">백업 파일 내려받기</button>
+        <p class="hint" id="export-meta"></p>
+      </section>
+
+      <section class="card" id="card-restore" data-show="none locked unlocked">
+        <h2>백업에서 복원</h2>
+        <form id="form-restore">
+          <label class="field"
+            ><span>백업 파일 (.json)</span
+            ><input
+              type="file"
+              id="restore-file"
+              accept="application/json,.json"
+              required
+          /></label>
+          <p class="hint" id="restore-meta"></p>
+          <label class="field"
+            ><span id="restore-secret-of-either"
+              >백업의 마스터 비밀번호 또는 복구 키</span
+            ><span id="restore-secret-of-recovery" hidden>백업의 복구 키</span
+            ><input
+              type="password"
+              id="restore-secret"
+              autocomplete="off"
+              required
+          /></label>
+          <label class="check" id="restore-overwrite-wrap" hidden>
+            <input type="checkbox" id="restore-overwrite" /> 지금 금고 파일을 이
+            백업으로 덮어써요 (터미널의 vault 도 같은 파일을 써요)
+          </label>
+          <div id="restore-msg" class="msg"></div>
+          <button class="btn btn-primary" id="btn-restore" type="submit">
+            복원
+          </button>
+        </form>
+      </section>
+
+      <!-- 다른 기기: 한 번 연결(코드 확인)해 두면 그 뒤로는 팝업에서 기기 이름만 눌러 보낸다. 받는 쪽은 금고가 열려 있는 동안
+           늘 받는 상태이고 받은 항목은 바로 저장된다 (src/share-agent.ts). -->
+      <section class="card" id="card-devices" data-show="unlocked">
+        <h2>다른 기기</h2>
+        <p class="muted">
+          같은 네트워크의 다른 PC와 한 번 연결해 두면, 그 뒤로는 팝업에서 항목을
+          고르고 기기 이름을 눌러 보낼 수 있어요. 받는 쪽은 아무것도 누르지
+          않아도 돼요. 금고가 열려 있는 동안 받아서 바로 저장하고, 도구 모음
+          아이콘에 받은 개수를 보여 줘요
+        </p>
+        <form class="row" id="form-device-name">
+          <label class="field narrow name-field">
+            <span>다른 기기에 보이는 이 PC 의 이름</span>
+            <input
+              type="text"
+              id="device-name"
+              maxlength="40"
+              placeholder="비우면 컴퓨터 이름"
+              autocomplete="off"
+            />
+          </label>
+          <button class="btn" type="submit" id="btn-device-name">저장</button>
+        </form>
+        <p class="hint" id="devices-status"></p>
+        <div id="devices-list" class="devices"></div>
+
+        <h3 class="sub">기기 연결</h3>
+        <p class="muted">
+          두 PC 중 한쪽이 <strong>연결 요청 받기</strong>를 누르고, 다른 쪽이
+          <strong>연결 요청 보내기</strong>로 그 PC를 골라요. 받는 쪽 화면의
+          코드 6자리를 보내는 쪽 사람이 입력하고, 받는 쪽이 허용하면 연결돼요.
+          이 확인은 처음 한 번만 해요
+        </p>
+        <div class="row">
+          <button class="btn btn-primary" id="btn-pairing-start">
+            연결 요청 받기
+          </button>
+          <button class="btn" id="btn-pair-open">연결 요청 보내기</button>
+        </div>
+
+        <!-- 응답자: 요청 받기 -->
+        <div id="pairing" class="pairing" hidden>
+          <p id="pairing-status"></p>
+          <div class="recovery-key" id="pairing-code" hidden></div>
+          <div id="pairing-request" hidden>
+            <p>
+              <strong id="pairing-peer"></strong> 쪽에서 코드를 입력하고 연결을
+              요청했어요. 그 사람이 위 코드를 맞게 넣었을 때만 허용해 주세요
+            </p>
+            <div class="row">
+              <button class="btn btn-primary" id="btn-pairing-allow">
+                허용
+              </button>
+              <button class="btn" id="btn-pairing-deny">거절</button>
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn" id="btn-pairing-stop">그만</button>
+          </div>
+        </div>
+
+        <!-- 개시자: 요청 보내기 -->
+        <div id="pair" class="pairing" hidden>
+          <p class="muted">
+            상대 PC에서 먼저 <strong>연결 요청 받기</strong>를 눌러야 목록에
+            보여요
+          </p>
+          <div class="row" id="pair-discover-row">
+            <button class="btn" id="btn-pair-discover">주변 기기 찾기</button>
+            <div id="pair-peers" class="peers"></div>
+          </div>
+          <form id="form-pair-manual" class="row">
+            <input
+              type="text"
+              id="pair-manual"
+              placeholder="보이지 않으면 상대 화면의 주소 입력: 10.0.0.7:51234"
+              autocomplete="off"
+              aria-label="상대 주소"
+            />
+            <button class="btn" type="submit" id="btn-pair-manual">연결</button>
+          </form>
+          <form id="form-pair-code" hidden>
+            <label class="field narrow">
+              <span
+                >상대(<span id="pair-peer-name"></span>) 화면에 뜬 코드
+                6자리</span
+              >
+              <input
+                type="text"
+                id="pair-code"
+                class="mono"
+                inputmode="numeric"
+                autocomplete="off"
+                placeholder="000 000"
+              />
+            </label>
+            <p class="hint">
+              코드가 같을 때만 연결해요. 다르면 중간에 다른 기기가 끼어든 것이니
+              연결하지 말아 주세요
+            </p>
+            <button class="btn btn-primary" type="submit" id="btn-pair-code">
+              연결
+            </button>
+          </form>
+          <div id="pair-status" class="msg"></div>
+          <div class="row">
+            <button class="btn" id="btn-pair-close">닫기</button>
+          </div>
+        </div>
+        <div id="devices-msg" class="msg"></div>
+      </section>
+
+      <!-- 앱 업데이트: 확인·내려받기·서명 검사·설치는 vault 앱이 한다 (src/app-update.ts, vault-update). -->
+      <section
+        class="card"
+        id="card-app-update"
+        data-show="none locked unlocked"
+      >
+        <h2>앱 업데이트</h2>
+        <p id="app-update-summary"></p>
+        <p class="hint" id="app-update-meta"></p>
+        <div id="app-update-token" hidden>
+          <p class="hint">
+            업데이트를 받는 저장소가 비공개라 읽기 토큰이 필요해요. 터미널에서
+            아래 명령을 한 번 실행해 주세요 (입력은 화면에 보이지 않아요)
+          </p>
+          <pre class="cmd">vault update-source --token</pre>
+        </div>
+        <div class="row">
+          <button class="btn" id="btn-app-update-check" type="button">
+            지금 확인
+          </button>
+          <button
+            class="btn btn-primary"
+            id="btn-app-update-apply"
+            type="button"
+            hidden
+          >
+            설치
+          </button>
+        </div>
+        <p class="hint">
+          설치하면 관리자 확인 창(macOS 암호 창, Windows UAC)이 한 번 열려요.
+          서명이 맞는 파일만 설치하고, 확장은 다음에 쓸 때 스스로 새 버전으로
+          바뀌어요 (그때 금고가 잠겨요)
+        </p>
+        <div id="app-update-msg" class="msg"></div>
+      </section>
+
+      <section class="card" id="card-autolock" data-show="locked unlocked">
+        <h2>자동 잠금</h2>
+        <label class="field narrow">
+          <span>마지막으로 쓴 뒤 이 시간이 지나면 잠가요</span>
+          <select id="autolock">
+            <option value="1">1분</option>
+            <option value="5">5분</option>
+            <option value="15">15분</option>
+            <option value="30">30분</option>
+            <option value="60">1시간</option>
+            <option value="180">3시간</option>
+            <option value="480">8시간</option>
+            <option value="1440">24시간</option>
+            <option value="0">브라우저를 닫을 때까지</option>
+          </select>
+        </label>
+        <p class="hint">컴퓨터 화면이 잠기면 시간과 관계없이 함께 잠겨요</p>
+      </section>
+
+      <p id="way-to-the-account" hidden></p>
+    </main>
+    <dialog class="question" id="question" aria-labelledby="question-text">
+      <form method="dialog">
+        <div class="question-text" id="question-text"></div>
+        <div class="actions">
+          <button
+            class="btn btn-primary"
+            id="question-confirm"
+            value="confirm"
+          ></button>
+          <button
+            class="btn"
+            id="question-cancel"
+            value="cancel"
+            autofocus
+          ></button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

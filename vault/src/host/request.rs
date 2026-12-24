@@ -1,0 +1,107 @@
+use serde::de::DeserializeOwned;
+use serde_json::value::RawValue;
+use vault_file::fields::{Failure, Fields};
+
+const NOTHING: &str = "null";
+
+pub struct Request {
+    pub kind: String,
+    pub vault: Option<Box<RawValue>>,
+    pub base_revision: Option<String>,
+    pub address: String,
+    pub port: i64,
+    pub data: String,
+    pub milliseconds_to_wait: i64,
+    pub name: String,
+    pub id_of_a_device: String,
+    pub asks_again: bool,
+}
+
+fn value_or_none<Value: DeserializeOwned>(
+    fields: &Fields,
+    name: &str,
+) -> Result<Option<Value>, Failure> {
+    fields.value_if_any(name).map(Option::flatten)
+}
+
+fn value_or_default<Value: DeserializeOwned + Default>(
+    fields: &Fields,
+    name: &str,
+) -> Result<Value, Failure> {
+    value_or_none(fields, name).map(Option::unwrap_or_default)
+}
+
+impl Request {
+    pub fn read(fields: &Fields) -> Result<Self, Failure> {
+        Ok(Self {
+            kind: value_or_default(fields, "type")?,
+            vault: fields
+                .raw("vault")
+                .filter(|vault| vault.get() != NOTHING)
+                .map(ToOwned::to_owned),
+            base_revision: value_or_none(fields, "baseRevision")?,
+            address: value_or_default(fields, "addr")?,
+            port: value_or_default(fields, "port")?,
+            data: value_or_default(fields, "data")?,
+            milliseconds_to_wait: value_or_default(fields, "waitMs")?,
+            name: value_or_default(fields, "name")?,
+            id_of_a_device: value_or_default(fields, "deviceId")?,
+            asks_again: value_or_default(fields, "refresh")?,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Request;
+    use vault_file::fields::{Failure, Fields};
+
+    fn read(text: &str) -> Result<Request, Failure> {
+        Request::read(&Fields::read(text.as_bytes()).unwrap())
+    }
+
+    #[test]
+    fn a_field_that_is_null_counts_as_one_that_is_not_there() {
+        let request = read(
+            r#"{"type":null,"vault":null,"baseRevision":null,"addr":null,"port":null,"data":null,"waitMs":null,"name":null,"deviceId":null,"refresh":null}"#,
+        )
+        .unwrap();
+
+        assert!(request.vault.is_none());
+        assert_eq!(request.base_revision, None);
+        assert_eq!((request.port, request.milliseconds_to_wait), (0, 0));
+        assert!(!request.asks_again);
+        assert_eq!(
+            [
+                request.kind,
+                request.address,
+                request.data,
+                request.name,
+                request.id_of_a_device
+            ],
+            [const { String::new() }; 5]
+        );
+    }
+
+    #[test]
+    fn a_field_of_another_kind_is_refused_in_each_request() {
+        for (name, value) in [
+            ("type", "5"),
+            ("baseRevision", "true"),
+            ("addr", "[]"),
+            ("port", "1.5"),
+            ("data", "{}"),
+            ("waitMs", "\"300\""),
+            ("name", "1"),
+            ("deviceId", "false"),
+            ("refresh", "\"yes\""),
+        ] {
+            let read = read(&format!("{{\"{name}\":{value}}}"));
+
+            assert!(
+                matches!(&read, Err(Failure::OfAnotherKind(told, _)) if told == name),
+                "{name}"
+            );
+        }
+    }
+}

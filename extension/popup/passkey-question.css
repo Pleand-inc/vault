@@ -1,0 +1,109 @@
+#passkey-question {
+  position: fixed;
+  inset: 0;
+  overflow: hidden auto;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+}
+
+.whole {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+
+#passkey-question .btn {
+  min-height: 2.75rem;
+}
+
+#passkey-question h1 {
+  font-size: 18px;
+}
+
+#passkey-question p {
+  margin: 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.facts .account-of-the-page {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#passkey-question .field {
+  margin: 0;
+}
+
+#passkey-question .field > label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+#passkey-question select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.accounts {
+  display: grid;
+  gap: 8px;
+}
+
+.account {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  text-align: start;
+  cursor: pointer;
+}
+
+.account:hover {
+  background: var(--surface-2);
+}
+
+.account-name {
+  font-weight: 600;
+}
+
+.account-place {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ways {
+  display: grid;
+  gap: 8px;
+}
+
+#passkey-question [role="alert"]:empty {
+  display: none;
+}
+
+#passkey-question [role="alert"] {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--warn-soft);
+  color: var(--warn);
+}

@@ -1,0 +1,184 @@
+#![cfg(test)]
+
+use crate::new_recovery_keys::files_of_keys_in;
+use crate::support::{list_of, vault_with, World, MAIL, SHOP};
+use crate::terminal::{Terminal, QUESTION_FOR_A_FOLDER};
+use std::fs;
+use std::path::PathBuf;
+use vault_file::changing::NewVault;
+
+const NEW_PASSWORD: &str = "another long secret";
+const ANOTHER_VAULT: &str =
+    "vault: 그 사이 금고 파일이 다른 금고로 바뀌었습니다. 다시 실행하세요.\r\n";
+const NOT_OPENED: &str =
+    "vault: 금고 데이터를 복호화할 수 없습니다. 데이터가 손상되었을 수 있습니다\r\n";
+
+struct CommandThatWaits {
+    arguments: &'static [&'static str],
+    wait: fn(&mut Terminal, &NewVault),
+    answer: fn(&mut Terminal),
+    said_at_another_vault: &'static str,
+}
+
+fn save_into_the_folder(terminal: &mut Terminal) {
+    terminal.type_line("y");
+}
+
+fn wait_for_the_folder(terminal: &mut Terminal) {
+    terminal.see_the_new_recovery_key();
+    terminal.type_line("");
+    terminal.answer(QUESTION_FOR_A_FOLDER, "~/keys");
+    terminal.expect("저장할까요? (y/N) ");
+}
+
+const COMMANDS: [CommandThatWaits; 5] = [
+    CommandThatWaits {
+        arguments: &["add", "New"],
+        wait: |terminal, _| {
+            terminal.unlock();
+            terminal.answer("이메일: ", "");
+            terminal.answer("비밀번호: ", "new-secret-1");
+            terminal.expect("비밀번호 확인: ");
+        },
+        answer: |terminal| terminal.type_line("new-secret-1"),
+        said_at_another_vault: NOT_OPENED,
+    },
+    CommandThatWaits {
+        arguments: &["rm", "Mail"],
+        wait: |terminal, _| {
+            terminal.unlock();
+            terminal.expect("(y/N) ");
+        },
+        answer: |terminal| terminal.type_line("y"),
+        said_at_another_vault: NOT_OPENED,
+    },
+    CommandThatWaits {
+        arguments: &["passwd"],
+        wait: |terminal, _| {
+            terminal.unlock();
+            terminal.answer("새 마스터 비밀번호: ", NEW_PASSWORD);
+            terminal.expect("새 마스터 비밀번호 확인: ");
+        },
+        answer: |terminal| terminal.type_line(NEW_PASSWORD),
+        said_at_another_vault: ANOTHER_VAULT,
+    },
+    CommandThatWaits {
+        arguments: &["recover"],
+        wait: |terminal, made| {
+            terminal.answer("복구 키 (입력은 화면에 보이지 않음): ", &made.recovery_key);
+            terminal.answer_twice("새 마스터 비밀번호", NEW_PASSWORD);
+            wait_for_the_folder(terminal);
+        },
+        answer: save_into_the_folder,
+        said_at_another_vault: ANOTHER_VAULT,
+    },
+    CommandThatWaits {
+        arguments: &["recovery-key"],
+        wait: |terminal, _| {
+            terminal.unlock();
+            wait_for_the_folder(terminal);
+        },
+        answer: save_into_the_folder,
+        said_at_another_vault: ANOTHER_VAULT,
+    },
+];
+
+fn after_a_change_of_another_program(
+    command: &CommandThatWaits,
+    change: impl FnOnce(&World, &NewVault),
+) -> (World, NewVault, Terminal) {
+    let (world, made) = World::with_a_vault_of(&list_of(&[MAIL]));
+    let mut terminal = world.runs(command.arguments);
+    (command.wait)(&mut terminal, &made);
+    change(&world, &made);
+    (command.answer)(&mut terminal);
+    (world, made, terminal)
+}
+
+#[test]
+fn an_entry_that_came_meanwhile_stays() {
+    for (command, titles) in COMMANDS.iter().zip([
+        &["Mail", "Shop", "New"][..],
+        &["Shop"],
+        &["Mail", "Shop"],
+        &["Mail", "Shop"],
+        &["Mail", "Shop"],
+    ]) {
+        let (world, made, mut terminal) =
+            after_a_change_of_another_program(command, |world, made| {
+                world.save_as_another_program(&made.key, &list_of(&[MAIL, SHOP]));
+            });
+        terminal.ends_with(0);
+        assert_eq!(world.titles(&made.key), titles, "{:?}", command.arguments);
+        let has_a_new_password = matches!(command.arguments[0], "passwd" | "recover");
+        assert_eq!(
+            world.opens_with_the_password(NEW_PASSWORD),
+            has_a_new_password
+        );
+        let has_a_new_key = matches!(command.arguments[0], "recovery-key" | "recover");
+        assert_eq!(
+            world.opens_with_the_recovery_key(&made.recovery_key),
+            !has_a_new_key
+        );
+    }
+}
+
+#[test]
+fn a_new_recovery_key_opens_a_vault_that_got_an_entry_meanwhile() {
+    for arguments in [["recovery-key"], ["recover"]] {
+        let (world, made) = World::with_a_vault_of(&list_of(&[MAIL]));
+        let mut terminal = world.runs(&arguments);
+        if arguments[0] == "recover" {
+            terminal.answer("복구 키 (입력은 화면에 보이지 않음): ", &made.recovery_key);
+            terminal.answer_twice("새 마스터 비밀번호", NEW_PASSWORD);
+        } else {
+            terminal.unlock();
+        }
+        let key = terminal.see_the_new_recovery_key();
+        world.save_as_another_program(&made.key, &list_of(&[MAIL, SHOP]));
+        terminal.type_line("");
+        terminal.save_the_recovery_key_into("~/keys");
+        terminal.ends_with(0);
+        assert!(world.opens_with_the_recovery_key(&key));
+        assert_eq!(world.titles(&made.key), ["Mail", "Shop"]);
+    }
+}
+
+#[test]
+fn another_vault_that_came_meanwhile_stays_and_no_file_of_a_new_key_is_left() {
+    for command in &COMMANDS {
+        let another = vault_with("[]").vault;
+        let (world, _made, mut terminal) =
+            after_a_change_of_another_program(command, |world, _| world.write(&another));
+        terminal.expect(command.said_at_another_vault);
+        terminal.ends_with(1);
+        assert_eq!(
+            String::from_utf8(world.bytes()).unwrap(),
+            another.text().unwrap()
+        );
+        assert_eq!(
+            files_of_keys_in(&world.home().join("keys")),
+            Vec::<PathBuf>::new()
+        );
+    }
+}
+
+#[test]
+fn a_file_that_went_meanwhile_is_not_made_again_and_no_file_of_a_new_key_is_left() {
+    for command in &COMMANDS {
+        let (world, _made, mut terminal) =
+            after_a_change_of_another_program(command, |world, _| {
+                fs::remove_file(world.vault_file()).unwrap();
+            });
+        terminal.expect(&format!(
+            "vault: 금고가 없습니다: {}\r\n먼저 vault init 을 실행하세요.\r\n",
+            world.vault_file().display()
+        ));
+        terminal.ends_with(1);
+        assert!(!world.vault_file().exists());
+        assert_eq!(
+            files_of_keys_in(&world.home().join("keys")),
+            Vec::<PathBuf>::new()
+        );
+    }
+}

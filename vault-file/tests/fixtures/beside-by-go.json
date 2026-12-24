@@ -1,0 +1,4 @@
+{
+  "password": "correct horse battery",
+  "recoveryKey": "51NC-4BZE-W03B-GPXP-B1BE-QKG9-PS2F-NNKM",
+  "entries": [{"createdAt":"2026-12-24T01:02:03.004Z","favorite":true,"id":"0f0a2d5e-6f0b-4c3a-9d5e-1c2b3a4d5e6f","notes":"메모 🙂","password":"S3cret!pw","title":"회사 메일","updatedAt":"2026-12-24T01:02:03.004Z","url":"https://mail.example.com","username":"alice@example.com"}]}

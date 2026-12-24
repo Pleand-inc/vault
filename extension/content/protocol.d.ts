@@ -1,0 +1,149 @@
+interface VaultCandidate {
+  id: string;
+  title: string;
+  username: string;
+  fillsTheNewPassword?: true;
+}
+
+type VaultInlineState =
+  | "locked"
+  | "ready"
+  | "none"
+  | "disconnected"
+  | "unsupported"
+  | "reloading"
+  | "error";
+
+type VaultInlineMessage =
+  | { type: "inline-status" }
+  | { type: "inline-fill"; entryId: string; withTheNewPassword?: true }
+  | { type: "inline-unlock" };
+
+interface VaultInlineStatus {
+  ok: boolean;
+  state: VaultInlineState;
+  candidates?: VaultCandidate[];
+}
+
+interface VaultInlineResult {
+  ok: boolean;
+  state?: VaultInlineState;
+  reason?: string;
+  error?: string;
+}
+
+interface VaultPasskeyExtensions {
+  credProps: boolean;
+  prf: boolean;
+  largeBlob?: { support?: string; read: boolean; write: boolean };
+  appid: boolean;
+  payment: boolean;
+}
+
+type VaultPasskeyCall =
+  | {
+      kind: "creation";
+      rpId?: string;
+      challenge: string;
+      extensions: VaultPasskeyExtensions;
+      userHandle: string;
+      userName: string;
+      parameters: { type: string; alg: unknown }[];
+      hints: string[];
+      attachment?: string;
+      excluded: string[];
+    }
+  | {
+      kind: "sign-in";
+      rpId?: string;
+      challenge: string;
+      extensions: VaultPasskeyExtensions;
+      allowed?: string[];
+    };
+
+interface VaultPasskeyResults {
+  credProps?: { rk: boolean };
+  prf?: { enabled?: boolean };
+  largeBlob?: { supported?: boolean; written?: boolean };
+  appid?: boolean;
+}
+
+type VaultPasskeyAnswer =
+  | {
+      kind: "creation";
+      id: string;
+      results: VaultPasskeyResults;
+      clientDataJSON: string;
+      authenticatorData: string;
+      publicKey: string;
+      attestationObject: string;
+    }
+  | {
+      kind: "sign-in";
+      id: string;
+      results: VaultPasskeyResults;
+      clientDataJSON: string;
+      authenticatorData: string;
+      signature: string;
+      userHandle: string;
+    };
+
+type VaultPasskeyError =
+  | "NotAllowedError"
+  | "InvalidStateError"
+  | "OperationError"
+  | "AbortError";
+
+type VaultPasskeyOutcome =
+  | { kind: "browser" }
+  | { kind: "answer"; answer: VaultPasskeyAnswer }
+  | { kind: "error"; error: VaultPasskeyError };
+
+type VaultNumberOfACall =
+  import("chrome-vault/src/kinds-of-numbers").NumberOfACall;
+
+type VaultMessageOfThePage =
+  | {
+      type: "call";
+      number: VaultNumberOfACall;
+      call: VaultPasskeyCall;
+      timeout?: unknown;
+    }
+  | { type: "abort"; number: VaultNumberOfACall }
+  | { type: "can-answer"; number: VaultNumberOfACall };
+
+type VaultMessageToThePage =
+  | {
+      type: "outcome";
+      number: VaultNumberOfACall;
+      outcome: VaultPasskeyOutcome;
+    }
+  | { type: "can-answer"; number: VaultNumberOfACall; canAnswer: boolean };
+
+type VaultMessageOfTheCaller =
+  | {
+      type: "begin";
+      token: string;
+      call: unknown;
+      isShown: boolean;
+      isStanding: boolean;
+    }
+  | { type: "visibility"; isShown: boolean }
+  | { type: "end"; by: "abort" | "time" | "removal" | "escape" };
+
+type VaultMessageToTheCaller =
+  | { type: "show" }
+  | { type: "drawn" }
+  | { type: "settled"; outcome: VaultPasskeyOutcome };
+
+interface VaultMessageToTheQuestion {
+  token: string;
+  pixelRatio: import("chrome-vault/src/kinds-of-numbers").PixelRatio;
+}
+
+declare var vaultChooseCandidate: (
+  candidates: VaultCandidate[],
+  pageText: string,
+) => VaultCandidate | null;
+
+declare var vaultInlineStarted: boolean | undefined;

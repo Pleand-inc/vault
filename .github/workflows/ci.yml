@@ -1,0 +1,323 @@
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: extension/.node-version
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+        working-directory: extension
+      - run: npm test
+        working-directory: extension
+      - name: Test every crate
+        if: runner.os == 'macOS'
+        run: cargo test --locked
+      - name: Test the crates that Windows builds
+        if: runner.os == 'Windows'
+        run: cargo test --locked --no-fail-fast -p vault-file -p vault-update -p vault-release -p vault
+      - name: Install the packages of code-checks
+        if: runner.os == 'macOS'
+        run: |
+          npm install --global pnpm@12.26.0
+          pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: code-checks
+      - name: Fail when the lint reports a finding in the extension
+        if: runner.os == 'macOS'
+        run: npm run lint
+        working-directory: extension
+      - name: Fail when a file of the extension is not in the format of Oxfmt
+        if: runner.os == 'macOS'
+        run: npm run format:check
+        working-directory: extension
+      - name: Fail when a file of the extension holds a comment
+        if: runner.os == 'macOS'
+        run: node code-checks/scripts/find-comments.ts --root extension
+      - name: Fail when a check of the extension lets a fault through
+        if: runner.os == 'macOS'
+        run: npm run test:checks
+        working-directory: extension
+      - name: Fail when install.ps1 does not prepare what it says
+        if: runner.os == 'Windows'
+        run: node --test test/checks/install-scripts.test.ts
+        working-directory: extension
+      - name: Install into folders of the runner with install.sh
+        if: runner.os == 'macOS'
+        run: |
+          export VAULT_SUDO= VAULT_BIN_DIR="$RUNNER_TEMP/bin" VAULT_EXT_DIR="$RUNNER_TEMP/ext" VAULT_HOST_DIR="$RUNNER_TEMP/hosts" VAULT_CODE_DIR="$RUNNER_TEMP/code folder"
+          ./scripts/install.sh
+          test -x "$RUNNER_TEMP/bin/vault"
+          grep -q '"version_name"' "$RUNNER_TEMP/ext/manifest.json"
+          test -f "$RUNNER_TEMP/hosts/com.pleand.vault.json"
+          "$RUNNER_TEMP/bin/vault" where
+          test "$(stat -f %Lp "$RUNNER_TEMP/bin")" = 755
+          for program in vault vault-key vault-key-presence; do
+            test "$(stat -f %Lp "$RUNNER_TEMP/bin/$program")" = 755
+          done
+          for program in vault-key vault-key-presence; do
+            codesign -dv "$RUNNER_TEMP/bin/$program" 2>&1 | grep -q 'flags=0x10002(adhoc,runtime)'
+          done
+          test "$(stat -f %Lp "$RUNNER_TEMP/code folder")" = 755
+          for program in vault-key vault-key-code; do
+            test "$(stat -f %Lp "$RUNNER_TEMP/code folder/$program")" = 755
+            test "$(stat -f %u "$RUNNER_TEMP/code folder/$program")" = "$(id -u)"
+            codesign -dv "$RUNNER_TEMP/code folder/$program" 2>&1 | grep -q 'flags=0x10002(adhoc,runtime)'
+          done
+          cmp "$RUNNER_TEMP/bin/vault-key" "$RUNNER_TEMP/code folder/vault-key"
+          VAULT_STAGE_ONLY="$RUNNER_TEMP/stage" ./scripts/install.sh
+          test -x "$RUNNER_TEMP/stage/vault"
+          test ! -e "$RUNNER_TEMP/stage/vault-key"
+          test ! -e "$RUNNER_TEMP/stage/vault-key-presence"
+          test ! -e "$RUNNER_TEMP/stage/vault-key-code"
+      - name: Install into the places of the Mac with install.sh
+        if: runner.os == 'macOS'
+        run: |
+          extension="/Library/Application Support/vault/extension"
+          sudo mkdir -p "$extension/src"
+          sudo touch "$extension/src/earlier.js"
+          ./scripts/install.sh
+          test ! -e "$extension/src/earlier.js"
+          test -f "$extension/manifest.json"
+          test "$(stat -f %Su:%Sg:%Lp /usr/local/bin/vault)" = root:wheel:755
+          test -z "$(find "$extension" \( ! -user root -o -perm +022 \))"
+          grep -q '"path": "/usr/local/bin/vault"' "$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json"
+      - name: Install into a folder of the runner with install.ps1
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = "$env:RUNNER_TEMP\vault"
+          $env:VAULT_INSTALL_DIR = $app
+          $env:VAULT_NO_ELEVATE = '1'
+          New-Item -ItemType Directory -Force -Path "$app\extension\src" | Out-Null
+          Set-Content "$app\extension\src\earlier.js" ''
+          .\scripts\install.ps1
+          .\scripts\install.ps1
+          if (Test-Path "$app\extension\src\earlier.js") { throw 'a file of the earlier extension stayed' }
+          $manifest = Get-Content -Raw "$app\extension\manifest.json" | ConvertFrom-Json
+          if (-not $manifest.version_name) { throw 'the extension has no version_name' }
+          $built = (& "$app\vault.exe" version | Out-String).Trim()
+          if ($built -ne $manifest.version) { throw "vault version prints $built, and the extension has $($manifest.version)" }
+          $registration = (Get-ItemProperty 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.pleand.vault').'(default)'
+          if (-not (Test-Path $registration)) { throw "the registry names a file that is not there: $registration" }
+          $inThePath = @([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' | Where-Object { $_ -eq $app })
+          if ($inThePath.Count -ne 1) { throw "the PATH holds the folder $($inThePath.Count) times" }
+          & "$app\vault.exe" where
+          & "$app\vault.exe" list
+          if ($LASTEXITCODE -ne 2) { throw "vault list without a terminal ended with $LASTEXITCODE" }
+          & "$app\vault.exe" disconnect-chrome
+          if (Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.pleand.vault') { throw 'the registration stayed after disconnect-chrome' }
+          exit 0
+      - name: Install into Program Files with install.ps1
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:ProgramFiles 'vault'
+          New-Item -ItemType Directory -Force -Path "$app\extension\src" | Out-Null
+          Set-Content "$app\extension\src\earlier.js" ''
+          .\scripts\install.ps1
+          .\scripts\install.ps1
+          foreach ($file in 'vault.exe', 'extension\manifest.json') {
+            if (-not (Test-Path (Join-Path $app $file))) { throw "$file is not there" }
+          }
+          if (Test-Path "$app\extension\src\earlier.js") { throw 'a file of the earlier extension stayed' }
+          $registration = (Get-ItemProperty 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.pleand.vault').'(default)'
+          $program = (Get-Content -Raw $registration | ConvertFrom-Json).path
+          if ($program -ne "$app\vault.exe") { throw "the registration names $program" }
+          $inThePath = @([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' | Where-Object { $_ -eq $app })
+          if ($inThePath.Count -ne 1) { throw "the PATH holds the folder $($inThePath.Count) times" }
+          exit 0
+
+  vault-key:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: extension/.node-version
+      - name: Install the packages of code-checks
+        run: |
+          npm install --global pnpm@12.26.0
+          pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: code-checks
+      - run: cargo fmt --check
+      - run: node code-checks/scripts/lint-rust.ts --manifest-path Cargo.toml
+      - run: node code-checks/scripts/lint-swift.ts --sources vault-key-presence
+      - run: node code-checks/scripts/find-comments.ts --root vault
+      - run: node code-checks/scripts/find-comments.ts --root vault-file
+      - run: node code-checks/scripts/find-comments.ts --root vault-key
+      - run: node code-checks/scripts/find-comments.ts --root vault-key-code
+      - run: node code-checks/scripts/find-comments.ts --root vault-key-presence
+      - run: node code-checks/scripts/find-comments.ts --root vault-release
+      - run: node code-checks/scripts/find-comments.ts --root vault-update
+      - run: node code-checks/scripts/find-comments.ts --root units
+      - run: cargo build --release --locked --manifest-path spec-units/Cargo.toml
+      - run: spec-units/target/release/spec-units check
+
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: extension/.node-version
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - name: Install Inno Setup
+        run: choco upgrade innosetup -y --no-progress
+      - name: Build the installer
+        shell: pwsh
+        run: .\scripts\build-installer.ps1
+      - name: Install it twice without questions
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem build\vault-setup-*.exe | Select-Object -First 1).FullName
+          foreach ($time in 1, 2) {
+            $log = "$env:RUNNER_TEMP\setup-$time.log"
+            $installer = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$log" -Wait -PassThru
+            if ($installer.ExitCode -ne 0) { Get-Content $log; throw "the installer ended with $($installer.ExitCode)" }
+          }
+          $app = Join-Path $env:ProgramFiles 'vault'
+          foreach ($file in 'com.pleand.vault.json', 'extension\manifest.json', 'extension\src\background.js', 'unins000.exe') {
+            if (-not (Test-Path (Join-Path $app $file))) { throw "$file is not there" }
+          }
+          $notices = Get-ChildItem "$app\THIRD-PARTY-NOTICES.txt", 'build\stage\THIRD-PARTY-NOTICES.txt' | Get-FileHash
+          if ($notices[0].Hash -ne $notices[1].Hash) { throw 'the installed notices are not those of the build' }
+          $manifest = Get-Content -Raw "$app\extension\manifest.json" | ConvertFrom-Json
+          if (-not $manifest.version_name) { throw 'the extension has no version_name' }
+          $registration = (Get-ItemProperty 'HKLM:\SOFTWARE\Google\Chrome\NativeMessagingHosts\com.pleand.vault').'(default)'
+          if ($registration -ne "$app\com.pleand.vault.json") { throw "the registry names $registration" }
+          $inThePath = @([Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';' | Where-Object { $_ -eq $app })
+          if ($inThePath.Count -ne 1) { throw "the PATH holds the folder $($inThePath.Count) times" }
+          $built = (& "$app\vault.exe" version | Out-String).Trim()
+          if ($built -ne $manifest.version) { throw "vault version prints $built, and the extension has $($manifest.version)" }
+          & "$app\vault.exe" where
+          & "$app\vault.exe" list
+          if ($LASTEXITCODE -ne 2) { throw "vault list without a terminal ended with $LASTEXITCODE" }
+          exit 0
+      - name: Fail when vault.exe loads a library that is no part of Windows
+        shell: pwsh
+        run: |
+          $start = [Diagnostics.ProcessStartInfo]::new("$env:ProgramFiles\vault\vault.exe", 'chrome-extension://edabhbnanfaficofdkiibfopdoodgjhc/')
+          $start.UseShellExecute = $false
+          $start.CreateNoWindow = $true
+          $start.RedirectStandardInput = $true
+          $start.RedirectStandardOutput = $true
+          $holder = [Diagnostics.Process]::Start($start)
+          Start-Sleep -Seconds 1
+          $libraries = @($holder.Modules | Where-Object { $_.ModuleName -ne 'vault.exe' })
+          $holder.Kill()
+          $libraries | ForEach-Object { $_.FileName }
+          if ($libraries.Count -eq 0) { throw 'no library was listed' }
+          $others = @($libraries | Where-Object { -not $_.FileName.StartsWith($env:SystemRoot, 'OrdinalIgnoreCase') -or $_.ModuleName -match '^(vcruntime|msvcp|concrt)' })
+          if ($others.Count -gt 0) { throw "no part of Windows: $($others.ModuleName -join ', ')" }
+      - run: npm ci
+        working-directory: extension
+      - name: Fail when Chrome does not start the installed host
+        run: node test/e2e/installed-host.ts
+        working-directory: extension
+      - name: Remove it without questions, and install it again
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:ProgramFiles 'vault'
+          $setup = (Get-ChildItem build\vault-setup-*.exe | Select-Object -First 1).FullName
+          $vault = "$env:RUNNER_TEMP\another folder\vault.json"
+          New-Item -ItemType Directory -Force -Path (Split-Path $vault), "$app\update\1" | Out-Null
+          Set-Content $vault 'the file of the vault'
+          Set-Content "$app\update\1\setup.log" 'an earlier update'
+          & "$app\vault.exe" use $vault
+          if ($LASTEXITCODE -ne 0) { throw "vault use ended with $LASTEXITCODE" }
+          $kept = @(Get-ChildItem -Recurse -File "$env:APPDATA\vault") + (Get-Item $vault)
+          $before = @($kept | Get-FileHash)
+          Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
+          for ($i = 0; $i -lt 60 -and (Test-Path $app); $i++) { Start-Sleep -Seconds 1 }
+          if (Test-Path $app) { Get-ChildItem -Recurse $app; throw 'the folder stayed after the removal' }
+          if (Test-Path 'HKLM:\SOFTWARE\Google\Chrome\NativeMessagingHosts\com.pleand.vault') { throw 'the registration stayed after the removal' }
+          if (([Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';') -contains $app) { throw 'the PATH holds the folder after the removal' }
+          $after = @($kept.FullName | Get-FileHash)
+          if (Compare-Object $before.Hash $after.Hash) { throw 'the removal changed the file or the configuration of the vault' }
+          $installer = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($installer.ExitCode -ne 0) { throw "the installer ended with $($installer.ExitCode)" }
+          $where = & "$app\vault.exe" where | Out-String
+          if (-not $where.Contains($vault)) { throw "vault where after the second install: $where" }
+          exit 0
+
+  bundle-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: extension/.node-version
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: rustup target add x86_64-apple-darwin
+      - run: softwareupdate --install-rosetta --agree-to-license
+      - name: Build the bundles and the installer
+        run: scripts/bundle-macos.sh build
+      - name: Install the files of each bundle into a folder
+        run: |
+          for bundle in build/vault-*-darwin-*.tar.gz; do
+            test "$(tar -tzf "$bundle" | cut -d / -f 1 | sort -u | tr '\n' ' ')" = 'extension vault '
+            if tar -tzf "$bundle" | grep -E '(^|/)\._'; then exit 1; fi
+            VAULT_TEST_BUNDLE="$PWD/$bundle" cargo test --locked -p vault-update --test bundle_of_a_build -- --ignored
+          done
+      - name: Install the installer twice, as a browser downloaded it
+        run: |
+          package=$(ls build/vault-setup-*.pkg)
+          extension="/Library/Application Support/vault/extension"
+          registration=/Library/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json
+          xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Google Chrome;" "$package"
+          sudo mkdir -p /usr/local/bin
+          sudo chown "$(id -un)" /usr/local/bin
+          sudo installer -pkg "$package" -target /
+          sudo touch "$extension/src/earlier.js"
+          sudo installer -pkg "$package" -target /
+          test ! -e "$extension/src/earlier.js"
+          test "$(stat -f %Su /usr/local/bin)" = "$(id -un)"
+          for file in /usr/local/bin/vault "$extension/manifest.json" "$extension/src/background.js" "$registration"; do
+            test "$(stat -f %Su:%Sg "$file")" = root:wheel
+            case $(stat -f %Sp "$file") in ?????w*|????????w*) echo "others can write $file"; exit 1;; esac
+            if xattr -p com.apple.quarantine "$file" 2>/dev/null; then echo "$file carries the mark of a download"; exit 1; fi
+          done
+          test -z "$(find "/Library/Application Support/vault" ! -user root)"
+          test -z "$(find "$extension" -name '._*')"
+          test "$(lipo -archs /usr/local/bin/vault)" = 'x86_64 arm64'
+          grep -q '"path": "/usr/local/bin/vault"' "$registration"
+          tar -xzf build/vault-*-darwin-arm64.tar.gz -C "$RUNNER_TEMP" extension/THIRD-PARTY-NOTICES.txt
+          cmp "$RUNNER_TEMP/extension/THIRD-PARTY-NOTICES.txt" "$extension/THIRD-PARTY-NOTICES.txt"
+          version=$(sed -n -E 's/^ *"version": "([^"]+)".*/\1/p' "$extension/manifest.json")
+          for processor in arm64 x86_64; do
+            test "$(arch "-$processor" /usr/local/bin/vault version)" = "$version"
+          done
+          /usr/local/bin/vault where
+          status=0
+          /usr/local/bin/vault list || status=$?
+          test "$status" = 2
+      - run: npm ci
+        working-directory: extension
+      - name: Fail when Chrome does not start the installed host
+        run: node test/e2e/installed-host.ts
+        working-directory: extension

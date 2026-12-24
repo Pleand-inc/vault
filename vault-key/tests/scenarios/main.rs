@@ -1,0 +1,31 @@
+#![cfg(test)]
+
+mod asking_for_a_key;
+mod asking_the_helper;
+mod ending_an_older_process;
+mod enrolling;
+mod entries_of_other_programs;
+mod finding_places;
+mod folder_of_a_test;
+mod forwarding;
+mod holding;
+mod keeping_the_record;
+mod naming_an_environment;
+mod naming_more_keys;
+mod older_process;
+mod opening;
+mod program;
+mod reading_keys;
+mod recording;
+mod refusing;
+mod running;
+mod secrets;
+mod sending_again;
+mod serving_an_older_vault_key;
+mod showing_the_record;
+mod standing;
+mod starting_to_stand;
+mod support;
+mod telling_the_state;
+mod vault_on_disk;
+mod vaults_without_a_master_password;

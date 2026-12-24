@@ -1,0 +1,4 @@
+{
+  "password": "마스터 비밀번호입니다",
+  "recoveryKey": "E6QS-679V-3PA9-96JD-AS86-9EXT-W3MD-8E4E",
+  "entries": [{"createdAt":"2026-12-24T01:02:03.004Z","favorite":true,"id":"0f0a2d5e-6f0b-4c3a-9d5e-1c2b3a4d5e6f","notes":"메모 🙂","password":"S3cret!pw","title":"회사 메일","updatedAt":"2026-12-24T01:02:03.004Z","url":"https://mail.example.com","username":"alice@example.com"}]}

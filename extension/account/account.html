@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>회사 계정</title>
+    <link rel="icon" href="../icons/icon32.png" />
+    <link rel="stylesheet" href="../src/ui.css" />
+    <link rel="stylesheet" href="account.css" />
+    <script type="module" src="account.js"></script>
+  </head>
+  <body>
+    <main class="account">
+      <div class="said" id="said">
+        <p id="result" role="status"></p>
+        <div class="left-companies" id="left-companies" role="status"></div>
+      </div>
+      <h1 id="heading" tabindex="-1"></h1>
+      <div id="step"></div>
+      <p class="waiting" id="waiting" role="status"></p>
+    </main>
+    <dialog class="question" id="question" aria-labelledby="question-text">
+      <form method="dialog">
+        <div class="question-text" id="question-text"></div>
+        <div class="actions">
+          <button
+            class="btn btn-primary"
+            id="question-confirm"
+            value="confirm"
+          ></button>
+          <button
+            class="btn"
+            id="question-cancel"
+            value="cancel"
+            autofocus
+          ></button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

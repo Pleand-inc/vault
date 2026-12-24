@@ -1,0 +1,20 @@
+[package]
+name = "vault-file"
+version = "0.1.0"
+edition = "2021"
+description = "Reads and writes the file of a vault, and finds its place"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+aes-gcm = "0.11"
+base64 = "0.23"
+getrandom = "0.4"
+hkdf = "0.13"
+pbkdf2 = "0.13"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+sha2 = "0.11"
+time = "0.3"
+unicode-normalization = "0.1"
+zeroize = { version = "1", features = ["serde"] }

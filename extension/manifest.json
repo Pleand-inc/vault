@@ -1,0 +1,74 @@
+{
+  "manifest_version": 3,
+  "name": "Chrome Vault",
+  "version": "1.1.0",
+  "description": "ID/비밀번호를 이 브라우저 안에서 암호화해 보관하고, 로그인 폼에 채워 넣습니다.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAj1AvM2KaS2rAPKziaALmSefNli1ZbdJShWdfW5soyR1ZfGzxvtJ5F1BDwO370nsxivLMwdrO/qznMXhcLNae5SOSeiu6mcPP/L13yEq7Y+/5Up893WQygOA5LmJkKHAubUYHJcgo6liimaSUU4ODK3cggAUK3teqKDS94A39RD7dGTw+CJI19OKIFrx5OQbaAzcxxP8DRwYYOSgWj0Twx2apYzodEH8tGAlwFPJrFujqUy7jLzC4xSQISFu63C1HxyNUUXzeQzcGqrAjsAtIov2bwnlPgqaLose9C/lEZc9+9wNNKTVaeBdwWtUsWAoMx5n/Sb5s/eQvTfEAYbsmnQIDAQAB",
+  "minimum_chrome_version": "120",
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Chrome Vault",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "alarms",
+    "idle",
+    "nativeMessaging"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'"
+  },
+  "host_permissions": [
+    "https://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+      "js": ["content/choose.js", "content/inline.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://*/*", "http://localhost/*"],
+      "js": ["content/passkey-calls.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": ["https://*/*", "http://localhost/*"],
+      "js": ["content/passkey-page.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["popup/passkey-question.html"],
+      "matches": ["https://*/*", "http://localhost/*"],
+      "use_dynamic_url": true
+    }
+  ]
+}

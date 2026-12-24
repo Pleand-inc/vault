@@ -1,0 +1,409 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import { tab as numberOfATab } from "chrome-vault/src/kinds-of-numbers";
+import type { Tab } from "chrome-vault/src/kinds-of-numbers";
+import {
+  longestTimeOfAStep,
+  timeBetweenTwoLooks,
+} from "chrome-vault/src/steps-of-a-change";
+import {
+  createVault,
+  readEntries,
+  validateVault,
+  writeEntries,
+} from "chrome-vault/src/vault";
+import type { Entry } from "chrome-vault/src/vault";
+import {
+  folderOfTheBuild,
+  serverOfABuild,
+} from "chrome-vault/test/copied-extension";
+import { siteOfTheTests } from "chrome-vault/test/e2e/changing-site";
+import {
+  buildTheProgramIn,
+  programIn,
+} from "chrome-vault/test/e2e/program-of-the-vault";
+import { fileOfTheWordsIn } from "chrome-vault/test/recipes-of-the-tests";
+import { kindOf, plain } from "code-checks/values/kind";
+import type { Kind } from "code-checks/values/kind";
+import { finite } from "code-checks/values/sets";
+import { milliseconds } from "code-checks/values/time";
+import type { Milliseconds } from "code-checks/values/time";
+import puppeteer, { TargetType } from "puppeteer-core";
+import type { Browser, EvaluateFunc, Page } from "puppeteer-core";
+
+export const pixelsOfAPage = kindOf(["pixelsOfAPage"], finite);
+
+export type PixelsOfAPage = Kind<typeof pixelsOfAPage>;
+
+const passwordOfTheVault = "master pw of the changes";
+const endOfTheScript = "/src/background.js";
+const longerThanAStep = milliseconds.of(longestTimeOfAStep + 1000);
+const waitsOfOneStep = 3;
+
+export const sleep = (length: Milliseconds) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, plain(length));
+  });
+
+const longestWait = 15_000;
+export const longestWaitForAStep = longestTimeOfAStep + longestWait;
+
+export async function waitUntil(
+  what: string,
+  holds: () => Promise<boolean> | boolean,
+  limit = longestWait,
+) {
+  const end = Date.now() + limit;
+  while (Date.now() < end) {
+    if (await holds()) return;
+    await sleep(milliseconds.of(50));
+  }
+  throw new Error(`not in time: ${what}`);
+}
+
+export function findChrome() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  const root = path.join(os.homedir(), ".cache/puppeteer/chrome");
+  const found = fs
+    .readdirSync(root)
+    .toSorted()
+    .toReversed()
+    .flatMap((build) => [
+      path.join(
+        root,
+        build,
+        "chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+      ),
+      path.join(root, build, "chrome-linux64/chrome"),
+    ])
+    .find((candidate) => fs.existsSync(candidate));
+  assert.ok(found, "no Chrome for Testing");
+  return found;
+}
+
+export class ChangingBrowser {
+  readonly folder = fs.mkdtempSync(path.join(os.tmpdir(), "vault-change-"));
+  readonly extension = path.join(this.folder, "extension");
+  readonly linesOfTheConsole = new Array<string>();
+  readonly errors = new Array<string>();
+  private readonly program = programIn(this.folder);
+  private readonly file = path.join(this.folder, "data", "vault.json");
+  private readonly profile = path.join(this.folder, "profile");
+  private readonly env = { ...process.env, VAULT_FILE: this.file };
+  private readonly made = createVault(passwordOfTheVault, []);
+  private running: Browser | undefined;
+  private id = "";
+
+  prepare() {
+    buildTheProgramIn(this.folder);
+    const built = folderOfTheBuild({
+      ...serverOfABuild,
+      VAULT_WORDS_FILE: fileOfTheWordsIn(this.folder),
+    });
+    fs.cpSync(built, this.extension, { recursive: true });
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    execFileSync(
+      this.program,
+      [
+        "connect-chrome",
+        "--dir",
+        path.join(this.profile, "NativeMessagingHosts"),
+      ],
+      { env: this.env },
+    );
+  }
+
+  get browser() {
+    assert.ok(this.running);
+    return this.running;
+  }
+
+  async start(...further: string[]) {
+    this.running = await puppeteer.launch({
+      executablePath: findChrome(),
+      headless: !process.env.HEADFUL,
+      pipe: true,
+      userDataDir: this.profile,
+      enableExtensions: [this.extension],
+      args: [
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable",
+        "--host-resolver-rules=MAP www.example.com:80 127.0.0.1:47318, MAP www.example.com:443 127.0.0.1:9",
+        ...further,
+      ],
+      env: this.env,
+    });
+    const script = await this.script();
+    this.id = new URL(script.url()).host;
+    await waitUntil("the script of the extension runs", () =>
+      script.evaluate(() => typeof chrome !== "undefined"),
+    );
+    return script;
+  }
+
+  async end() {
+    await this.running?.close();
+    this.running = undefined;
+  }
+
+  async remove() {
+    await this.end();
+    fs.rmSync(this.folder, { recursive: true, force: true });
+  }
+
+  address(file: string) {
+    return `chrome-extension://${this.id}/${file}` as const;
+  }
+
+  async script() {
+    const target = await this.browser.waitForTarget(
+      (each) =>
+        each.type() === TargetType.SERVICE_WORKER &&
+        each.url().endsWith(endOfTheScript),
+    );
+    const worker = await target.worker();
+    assert.ok(worker);
+    return worker;
+  }
+
+  async recordItsReloadInPlaceOfReloading() {
+    const script = await this.script();
+    await script.evaluate(() => {
+      Object.assign(chrome.runtime, {
+        reload: () => Object.assign(globalThis, { hasReloaded: true }),
+      });
+    });
+  }
+
+  async hasReloaded() {
+    const script = await this.script();
+    return script.evaluate(() => "hasReloaded" in globalThis);
+  }
+
+  async listenToTheConsole() {
+    const script = await this.script();
+    script.on("console", (message) =>
+      this.linesOfTheConsole.push(message.text()),
+    );
+  }
+
+  async letTheDebuggerMeetATabBeforeItIsClosed() {
+    const script = await this.script();
+    await script.evaluate(() => {
+      const remove = chrome.tabs.remove.bind(chrome.tabs);
+      Object.assign(chrome.tabs, {
+        remove: async (id: Tab) => {
+          await new Promise((resolve) => {
+            setTimeout(resolve, 100);
+          });
+          await remove(Number(id));
+        },
+      });
+    });
+  }
+
+  async letTheClockBeMoved() {
+    const script = await this.script();
+    await script.evaluate(() => {
+      if ("aheadOfTheClock" in globalThis) return;
+      const real = Date.now.bind(Date);
+      Object.assign(globalThis, { aheadOfTheClock: 0 });
+      Date.now = () =>
+        real() + Number(Reflect.get(globalThis, "aheadOfTheClock"));
+    });
+    await script.evaluate((timeOfAWait: Milliseconds) => {
+      if ("waitsOfTheSteps" in globalThis) return;
+      const wait = setTimeout;
+      Object.assign(globalThis, {
+        waitsOfTheSteps: 0,
+        setTimeout: (run: () => void, length?: Milliseconds) => {
+          if (length === timeOfAWait)
+            Object.assign(globalThis, {
+              waitsOfTheSteps:
+                Number(Reflect.get(globalThis, "waitsOfTheSteps")) + 1,
+            });
+          return wait(run, length === undefined ? undefined : Number(length));
+        },
+      });
+    }, milliseconds.of(timeBetweenTwoLooks));
+  }
+
+  private async waitsOfTheSteps() {
+    const script = await this.script();
+    return script.evaluate(() =>
+      Number(Reflect.get(globalThis, "waitsOfTheSteps")),
+    );
+  }
+
+  private async hasLoadedTheTabOfTheChange() {
+    const [id] = await this.numbersOfTheTabs();
+    if (id === undefined) return false;
+    const script = await this.script();
+    return script.evaluate(
+      async (tab: Tab) =>
+        (await chrome.tabs.get(Number(tab))).status === "complete",
+      id,
+    );
+  }
+
+  async skipTheStepThatWaits() {
+    await waitUntil("the tab of the change is loaded", () =>
+      this.hasLoadedTheTabOfTheChange(),
+    );
+    const before = await this.waitsOfTheSteps();
+    await waitUntil(
+      "a step of the change waits",
+      async () => (await this.waitsOfTheSteps()) >= before + waitsOfOneStep,
+    );
+    await this.skip(longerThanAStep);
+  }
+
+  async skip(length: Milliseconds) {
+    const script = await this.script();
+    await script.evaluate((added: Milliseconds) => {
+      const before = Number(Reflect.get(globalThis, "aheadOfTheClock"));
+      Object.assign(globalThis, { aheadOfTheClock: before + Number(added) });
+    }, length);
+  }
+
+  async alarm() {
+    const script = await this.script();
+    await script.evaluate(() =>
+      chrome.alarms.create("change-passwords", { delayInMinutes: 0.001 }),
+    );
+  }
+
+  async numbersOfTheTabs() {
+    const script = await this.script();
+    const numbers = await script.evaluate(async () => {
+      const name = "tabs-of-the-changes";
+      const { [name]: stored } = await chrome.storage.session.get(name);
+      return Array.isArray(stored) ? stored.map(Number) : [];
+    });
+    return numbers.map((number) => numberOfATab.of(number));
+  }
+
+  async tabs() {
+    const script = await this.script();
+    return script.evaluate(async () =>
+      (await chrome.tabs.query({})).map(({ id, active, windowId }) => ({
+        id,
+        active,
+        windowId,
+      })),
+    );
+  }
+
+  bytes() {
+    return fs.readFileSync(this.file, "utf8");
+  }
+
+  async hold(entries: Entry[]) {
+    const { vault, dek } = await this.made;
+    const latest = fs.existsSync(this.file)
+      ? validateVault(JSON.parse(this.bytes()))
+      : vault;
+    fs.writeFileSync(
+      this.file,
+      JSON.stringify(await writeEntries(latest, dek, entries)),
+      { mode: 0o600 },
+    );
+  }
+
+  async entries() {
+    const { dek } = await this.made;
+    return readEntries(validateVault(JSON.parse(this.bytes())), dek);
+  }
+
+  async login(id: string) {
+    const found = (await this.entries()).find((entry) => entry.id === id);
+    assert.ok(found);
+    return found;
+  }
+
+  watch(page: Page) {
+    page.on("pageerror", (error: unknown) =>
+      this.errors.push(`${page.url()}: ${String(error)}` as const),
+    );
+    return page;
+  }
+
+  async pageAt(address: string) {
+    const page = this.watch(await this.browser.newPage());
+    await page.goto(address);
+    return page;
+  }
+
+  async popupOver(tab: Page) {
+    await tab.bringToFront();
+    const installed = (await this.browser.extensions()).get(this.id);
+    assert.ok(installed);
+    const address = this.address("popup/popup.html");
+    const [target] = await Promise.all([
+      this.browser.waitForTarget((each) => each.url() === address, {
+        timeout: 5000,
+      }),
+      tab.triggerExtensionAction(installed),
+    ]);
+    const popup = this.watch(await target.asPage());
+    await shows(popup, () =>
+      [...document.querySelectorAll<HTMLElement>(".screen")].some(
+        (screen) => !screen.hidden,
+      ),
+    );
+    return popup;
+  }
+
+  async unlock() {
+    const site = await this.pageAt(`${siteOfTheTests}/elsewhere`);
+    const popup = await this.popupOver(site);
+    await popup.type("#unlock-password", passwordOfTheVault);
+    await popup.click("#btn-unlock");
+    await popup.waitForSelector("#screen-list:not([hidden])");
+    await popup.close();
+    await site.close();
+  }
+
+  async editOver(tab: Page, id: string) {
+    const popup = await this.popupOver(tab);
+    await popup.waitForSelector("#screen-list:not([hidden])");
+    await popup.locator(`.entry[data-id="${id}"] .entry-main`).click();
+    await popup.waitForSelector("#screen-edit:not([hidden])");
+    return popup;
+  }
+
+  async editInATabBeside(tab: Page, id: string, width: PixelsOfAPage) {
+    const page = this.watch(await this.browser.newPage());
+    const address = this.address("popup/popup.html");
+    await waitUntil("the popup is open in a tab", () =>
+      page.goto(address).then(
+        () => page.url() === address,
+        () => false,
+      ),
+    );
+    await page.setViewport({ width: plain(width), height: 600 });
+    await tab.bringToFront();
+    await page.reload();
+    const main = `.entry[data-id="${id}"] .entry-main` as const;
+    await shows(page, (at) => document.querySelector(at) !== null, main);
+    await page.$eval(main, (button) => {
+      if (button instanceof HTMLElement) button.click();
+    });
+    await shows(
+      page,
+      () => document.querySelector("#screen-edit:not([hidden])") !== null,
+    );
+    return page;
+  }
+}
+
+export const shows = <Params extends unknown[]>(
+  page: Page,
+  holds: EvaluateFunc<Params>,
+  ...args: Params
+) => page.waitForFunction(holds, { polling: 100, timeout: 15_000 }, ...args);

@@ -1,0 +1,199 @@
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px max(16px, calc((100vw - 640px) / 2));
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand h1 {
+  font-size: 18px;
+}
+
+.head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.status[data-state="unlocked"] {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.status[data-state="locked"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.wrap {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow);
+  scroll-margin-top: 16px;
+}
+
+.card h2 {
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+
+.card > p {
+  margin: 0 0 12px;
+}
+
+.card-emphasis {
+  border: 2px solid var(--accent);
+}
+
+.card-danger h2 {
+  color: var(--danger);
+}
+
+.card.flash {
+  animation: flash 1.2s ease-out;
+}
+
+@keyframes flash {
+  from {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+
+.row input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.row.end {
+  justify-content: flex-end;
+}
+
+.narrow {
+  max-width: 280px;
+}
+
+.mono {
+  font-family: var(--mono);
+  letter-spacing: 0.03em;
+}
+
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+  font-weight: 500;
+}
+
+.bullets {
+  margin: 12px 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.bullets li + li {
+  margin-top: 4px;
+}
+
+input[type="file"] {
+  padding: 6px 0;
+}
+
+.location {
+  margin: 0 0 12px;
+  word-break: break-all;
+}
+
+/* 다른 기기 */
+.card h3.sub {
+  font-size: 14px;
+  margin: 18px 0 6px;
+}
+
+.name-field {
+  margin: 0;
+  flex: 1;
+}
+
+.devices {
+  margin: 8px 0 4px;
+}
+
+.device {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 6px;
+}
+
+.device-main .hint {
+  margin: 0;
+}
+
+.passkeys {
+  padding: 0;
+  list-style: none;
+}
+
+.passkeys:empty,
+#passkeys-none:empty {
+  display: none;
+}
+
+.pairing {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+
+.pairing > p:first-child {
+  margin-top: 0;
+}
+
+.peers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

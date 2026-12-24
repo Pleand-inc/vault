@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  macOS 설치 파일의 화면 구성 (productbuild 가 읽는다: scripts/macos/build-pkg.sh). 설치할 내용은 vault.pkg 의 설치 단계
+  (scripts/macos/postinstall)가 놓는다. 아래 pkg-ref 의 version 은 build-pkg.sh 가 채운다.
+  hostArchitectures 에 arm64 가 없으면 Apple 실리콘 맥에서 설치 단계가 Rosetta 로 돌고, Rosetta 가 없는 맥은 그것부터 설치하라고 한다.
+-->
+<installer-gui-script minSpecVersion="2">
+    <title>vault</title>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+    <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+    <choices-outline>
+        <line choice="com.pleand.vault"/>
+    </choices-outline>
+    <choice id="com.pleand.vault" title="vault" visible="false">
+        <pkg-ref id="com.pleand.vault"/>
+    </choice>
+    <pkg-ref id="com.pleand.vault" version="@VERSION@" onConclusion="none">vault.pkg</pkg-ref>
+</installer-gui-script>

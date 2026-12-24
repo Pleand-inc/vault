@@ -1,0 +1,25 @@
+vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니다
+
+  vault init                     새 금고 만들기 (마스터 비밀번호 + 복구 키)
+  vault add <이름> [--url 주소]  항목 추가·수정 (이메일·비밀번호는 입력 프롬프트로 받음)
+  vault add <이름> --key 방식 --url 주소 [--environment 환경] [--asked | --open]
+                                 키 추가·수정 (방식: x-api-key, apikey-and-bearer, sigv4, bearer. 값은 입력 프롬프트로 받음)
+                                 --environment 는 이 값의 환경 (production, staging 등. 같은 이름에 환경마다 값 하나)
+                                 --asked 는 쓸 때마다 인증을 묻는 키, --open 은 묻지 않는 키 (새 production 키는 묻는 키가 됨)
+  vault list                     항목 이름과 사이트, 키의 환경
+  vault rm <이름> [--environment 환경]
+                                 항목 삭제 (환경을 주면 그 환경의 키)
+  vault passwd                   마스터 비밀번호 변경 (마스터 비밀번호가 없는 금고에는 만들기)
+  vault recover [--key-file 파일] 복구 키로 마스터 비밀번호 재설정 (복구 키 파일을 바로 쓸 수 있음)
+  vault recovery-key             복구 키 재발급
+  vault where                    금고 파일 위치와 그 설정이 어디서 왔는지
+  vault use <경로>               금고 파일 위치를 설정 파일에 기록
+  vault connect-chrome           Chrome 확장이 이 금고 파일을 쓰도록 연결 (--dir 로 위치 지정)
+  vault disconnect-chrome        연결 해제
+  vault version                  이 vault 의 버전
+  vault update [--check] [--yes] 새 버전 확인(--check)·설치. 서명을 확인한 뒤 관리자 확인 창이 한 번 뜹니다
+  vault update-source [출처] [--token]
+                                 업데이트 출처(github:소유자/저장소, https://…/, default)와 비공개 저장소의 읽기 토큰
+
+저장된 이메일·비밀번호를 꺼내는 명령은 없습니다. 값은 브라우저 확장이 로그인 폼에 채울 때만 씁니다.
+마스터 비밀번호와 복구 키는 터미널에서만 입력받습니다. 마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.

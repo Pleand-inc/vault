@@ -1,0 +1,23 @@
+[package]
+name = "vault-key-code"
+version = "0.1.0"
+edition = "2021"
+description = "Opens the keys of vault-key with a one-time code of an authenticator app"
+license = "Apache-2.0"
+publish = false
+
+[features]
+stand-ins = []
+
+[dependencies]
+base64 = "0.23"
+hmac = "0.13"
+qrcodegen = "1.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = { version = "0.11", default-features = false }
+vault-key = { path = "../vault-key" }
+zeroize = { version = "1", features = ["serde"] }
+
+[dev-dependencies]
+vault-key-code = { path = ".", features = ["stand-ins"] }

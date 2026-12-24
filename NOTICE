@@ -1,0 +1,5 @@
+vault
+Copyright 2026 Pleand Inc.
+
+extension/public_suffix_list.dat is the list of https://publicsuffix.org and is
+licensed under the Mozilla Public License 2.0, as the notice in that file says.

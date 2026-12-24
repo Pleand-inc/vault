@@ -1,0 +1,311 @@
+body {
+  width: 360px;
+  min-height: 220px;
+  max-height: 580px;
+}
+
+@media (min-width: 280px) and (max-width: 359px) {
+  body {
+    width: auto;
+  }
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.bar-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.screen {
+  padding: 14px 12px;
+}
+
+.screen h2 {
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+
+#btn-passkey {
+  margin-top: 8px;
+}
+
+.center {
+  text-align: center;
+}
+
+.site-bar {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.site-bar strong {
+  color: var(--text);
+}
+
+.list-tools {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.list-tools input {
+  flex: 1;
+}
+
+.group-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 12px 2px 6px;
+}
+
+.group-label:first-child {
+  margin-top: 0;
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  margin-bottom: 6px;
+}
+
+.entry.match {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+}
+
+.entry-main {
+  min-width: 0;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.entry-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry-sub {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.entry-marks .mark-to-change {
+  color: var(--warn);
+}
+
+#edit-passkey p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.field > label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.field > .hint {
+  margin: 0;
+}
+
+#edit-change-state {
+  color: var(--text);
+}
+
+.kept-until {
+  font-weight: 400;
+}
+
+.unsure {
+  margin-bottom: 12px;
+  padding: 10px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+}
+
+.unsure p {
+  margin: 0 0 10px;
+}
+
+.unsure .field {
+  margin-bottom: 10px;
+}
+
+.unsure p:last-child {
+  margin-bottom: 0;
+}
+
+.unsure-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.unsure-choices .btn {
+  flex: 1 1 auto;
+}
+
+.entry-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.empty {
+  text-align: center;
+  color: var(--muted);
+  padding: 24px 8px;
+}
+
+/* 보기로 띄운 비밀번호. 선택되지 않게 해 클립보드로 나가는 길을 두지 않는다. */
+.saved-password {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+  user-select: none;
+}
+
+.edit-actions,
+.edit-ends {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.edit-actions {
+  flex-wrap: wrap;
+}
+
+.edit-ends {
+  margin-left: auto;
+}
+
+/* 앱 업데이트 띠 */
+.update-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.update-bar span {
+  flex: 1;
+}
+
+/* 받은 항목 표시 (어느 기기에서 왔는지) */
+.tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* 여러 항목 보내기 */
+.entry .pick {
+  width: 16px;
+  height: 16px;
+  margin: 0 2px 0 0;
+  accent-color: var(--accent);
+}
+
+.entry:has(.pick) {
+  grid-template-columns: auto 1fr;
+}
+
+.send-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 8px -12px -14px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.send-count {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.send-devices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  flex: 1;
+}
+
+.send-devices .hint {
+  margin: 0;
+}
+
+.share-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+}

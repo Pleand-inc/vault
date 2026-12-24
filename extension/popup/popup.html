@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <title>Chrome Vault</title>
+    <link rel="stylesheet" href="../src/ui.css" />
+    <link rel="stylesheet" href="popup.css" />
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <div class="brand">
+        <img src="../icons/icon32.png" alt="" width="20" height="20" /> Chrome
+        Vault
+      </div>
+      <div class="bar-actions">
+        <button class="btn btn-sm" id="btn-lock" hidden>잠금</button>
+        <button class="btn btn-sm" id="btn-settings" title="설정 · 백업 · 복구">
+          설정
+        </button>
+      </div>
+    </header>
+
+    <!-- 앱 업데이트: 서명된 새 버전이 있을 때만 보인다 (src/app-update.ts). 설치는 서비스 워커가 끝까지 진행한다. -->
+    <div class="update-bar" id="update-bar" hidden>
+      <span id="update-text"></span>
+      <button class="btn btn-sm btn-primary" id="btn-app-update" type="button">
+        설치
+      </button>
+    </div>
+
+    <main>
+      <!-- vault 앱과 연결 안 됨 -->
+      <section id="screen-connect" class="screen" hidden>
+        <h2>vault 앱과 연결되지 않았어요</h2>
+        <p class="muted">
+          금고 파일은 vault 앱이 관리해요. 터미널에서 아래 명령을 한 번 실행해
+          주세요
+        </p>
+        <pre class="cmd">vault connect-chrome</pre>
+        <p class="hint" id="connect-detail"></p>
+        <button class="btn btn-primary btn-block" id="btn-reconnect">
+          다시 확인
+        </button>
+      </section>
+
+      <!-- 금고 파일 없음 -->
+      <section id="screen-empty" class="screen center" hidden>
+        <h2>금고가 아직 없어요</h2>
+        <p class="muted">
+          마스터 비밀번호와 복구 키를 만들어야 계정을 저장할 수 있어요.
+          터미널에서 <code>vault init</code> 으로 만들어도 돼요
+        </p>
+        <button class="btn btn-primary btn-block" id="btn-setup">
+          금고 만들기
+        </button>
+        <p class="hint">
+          백업 파일이 있다면
+          <button class="btn-link" id="btn-restore">백업에서 복원</button>
+        </p>
+      </section>
+
+      <!-- 잠김 -->
+      <section id="screen-locked" class="screen" hidden>
+        <form id="form-unlock">
+          <label class="field" id="unlock-field">
+            <span>마스터 비밀번호</span>
+            <input
+              type="password"
+              id="unlock-password"
+              autocomplete="current-password"
+              required
+              autofocus
+            />
+          </label>
+          <div id="unlock-msg" class="msg"></div>
+          <button
+            class="btn btn-primary btn-block"
+            id="btn-unlock"
+            type="submit"
+          >
+            잠금 해제
+          </button>
+        </form>
+        <button class="btn btn-block" id="btn-passkey" type="button" hidden>
+          패스키로 열기
+        </button>
+        <p id="no-usable-passkey" hidden>
+          이 버전에서 쓸 수 있는 패스키가 없어요. 복구 키로 마스터 비밀번호를
+          만들어 주세요
+        </p>
+        <p class="hint center">
+          <button class="btn-link" id="btn-recover" type="button"></button>
+        </p>
+      </section>
+
+      <!-- 목록 -->
+      <section id="screen-list" class="screen" hidden>
+        <div class="site-bar" id="site-bar"></div>
+        <div class="list-tools">
+          <input
+            type="search"
+            id="search"
+            placeholder="검색 (이름, 아이디, 사이트)"
+            aria-label="검색"
+          />
+          <button
+            class="btn"
+            id="btn-select"
+            title="여러 항목을 골라 연결된 다른 기기로 보내요"
+            hidden
+          >
+            보내기
+          </button>
+          <button class="btn btn-primary" id="btn-add">+ 추가</button>
+        </div>
+        <div id="list"></div>
+        <!-- 여러 항목 보내기: 항목을 고른 뒤 연결된 기기를 누르면 서비스 워커가 끝까지 보낸다 (src/share-agent.ts). -->
+        <div class="send-bar" id="send-bar" hidden>
+          <span class="send-count" id="send-count"></span>
+          <div class="send-devices" id="send-devices"></div>
+          <button class="btn btn-sm" id="btn-select-cancel" type="button">
+            취소
+          </button>
+        </div>
+      </section>
+
+      <!-- 추가 · 편집 -->
+      <section id="screen-edit" class="screen" hidden>
+        <form id="form-edit" autocomplete="off">
+          <h2 id="edit-title">새 항목</h2>
+          <div id="edit-unsure" class="unsure" hidden></div>
+          <div class="field" id="edit-place-field" hidden>
+            <label for="edit-place" id="edit-place-label"></label>
+            <select id="edit-place" aria-describedby="edit-place-hint"></select>
+            <p class="hint" id="edit-place-hint"></p>
+          </div>
+          <label class="field">
+            <span>이름</span>
+            <input type="text" id="edit-name" placeholder="예: 회사 메일" />
+          </label>
+          <label class="field">
+            <span>사이트 주소</span>
+            <input
+              type="text"
+              id="edit-url"
+              placeholder="예: mail.example.com"
+              inputmode="url"
+            />
+          </label>
+          <label class="field">
+            <span>아이디</span>
+            <input type="text" id="edit-username" autocomplete="off" />
+          </label>
+          <!-- 저장된 비밀번호는 보기를 누르면 아래 칸에 들어가고, 숨기기를 누르거나 화면을 떠나면 빠진다. 입력란에는 넣지 않고, 복사 버튼은 없다. -->
+          <div class="field" id="edit-saved" hidden>
+            <span>저장된 비밀번호</span>
+            <div class="input-group">
+              <span id="edit-saved-password" class="saved-password"></span>
+              <button class="btn btn-sm" type="button" id="btn-reveal">
+                보기
+              </button>
+            </div>
+          </div>
+          <div id="edit-kept"></div>
+          <label class="field">
+            <span>비밀번호</span>
+            <input
+              type="password"
+              id="edit-password"
+              autocomplete="new-password"
+            />
+          </label>
+          <label class="field">
+            <span>비밀번호 확인</span>
+            <input
+              type="password"
+              id="edit-password2"
+              autocomplete="new-password"
+            />
+          </label>
+          <div class="field" id="edit-change-field" hidden>
+            <label for="edit-change">비밀번호 자동 변경</label>
+            <select
+              id="edit-change"
+              aria-describedby="edit-change-hint edit-change-state"
+            >
+              <option value="off">안 함</option>
+              <option value="30">30일마다</option>
+              <option value="90">90일마다</option>
+            </select>
+            <p class="hint" id="edit-change-hint">
+              금고가 열려 있을 때 사이트에서 새 비밀번호로 바꿔요
+            </p>
+            <p class="hint" id="edit-change-state" hidden></p>
+          </div>
+          <div class="field" id="edit-passkey" hidden></div>
+          <label class="field">
+            <span>메모</span>
+            <textarea id="edit-notes" rows="2"></textarea>
+          </label>
+          <div id="edit-msg" class="msg"></div>
+          <div class="edit-actions">
+            <button class="btn btn-danger" type="button" id="btn-delete" hidden>
+              삭제
+            </button>
+            <button
+              class="btn btn-danger"
+              type="button"
+              id="btn-delete-with-its-passkey"
+              hidden
+            >
+              삭제
+            </button>
+            <button
+              class="btn"
+              type="button"
+              id="btn-share"
+              hidden
+              title="연결된 다른 PC에 이 항목을 보내요"
+            >
+              다른 기기로 보내기
+            </button>
+            <span class="edit-ends">
+              <button class="btn" type="button" id="btn-cancel">취소</button>
+              <button class="btn btn-primary" type="submit" id="btn-save">
+                저장
+              </button>
+            </span>
+          </div>
+          <!-- 연결된 기기를 고르면 바로 보낸다. 코드 입력은 기기를 처음 연결할 때 한 번뿐이다 (설정 → 다른 기기). -->
+          <div class="share-panel" id="share-panel" hidden>
+            <span class="muted">보낼 기기:</span>
+            <div class="send-devices" id="share-panel-devices"></div>
+          </div>
+        </form>
+      </section>
+    </main>
+    <dialog class="question" id="question" aria-labelledby="question-text">
+      <form method="dialog">
+        <div class="question-text" id="question-text"></div>
+        <div class="actions">
+          <button
+            class="btn btn-danger"
+            id="question-confirm"
+            value="confirm"
+          ></button>
+          <button
+            class="btn"
+            id="question-cancel"
+            value="cancel"
+            autofocus
+          ></button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

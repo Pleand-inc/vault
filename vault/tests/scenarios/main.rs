@@ -1,0 +1,61 @@
+#[cfg(target_os = "macos")]
+mod applying_updates;
+#[cfg(target_os = "macos")]
+mod changing_secrets;
+mod checking_for_updates;
+mod command_lines;
+#[cfg(target_os = "macos")]
+mod commands_as_in_go;
+mod computer;
+#[cfg(windows)]
+mod console_of_windows;
+mod downloading_updates;
+#[cfg(target_os = "macos")]
+mod entries_of_other_programs;
+mod folders_of_updates;
+mod host_of_the_extension;
+mod host_process;
+#[cfg(target_os = "macos")]
+mod hosts_as_in_go;
+#[cfg(target_os = "macos")]
+mod installation;
+#[cfg(target_os = "macos")]
+mod installing_updates;
+#[cfg(target_os = "macos")]
+mod keys;
+#[cfg(target_os = "macos")]
+mod known_outcomes;
+#[cfg(target_os = "macos")]
+mod logins;
+#[cfg(target_os = "macos")]
+mod making_a_vault;
+#[cfg(target_os = "macos")]
+mod meanwhile;
+#[cfg(target_os = "macos")]
+mod new_recovery_keys;
+#[cfg(target_os = "macos")]
+mod opening;
+mod place_of_the_file;
+mod registration;
+#[cfg(windows)]
+mod registry_of_windows;
+mod releases_of_github;
+mod sending_between_devices;
+mod servers;
+mod sources_of_updates;
+mod status_of_updates;
+mod support;
+#[cfg(target_os = "macos")]
+mod terminal;
+#[cfg(target_os = "macos")]
+mod token_of_updates;
+#[cfg(target_os = "macos")]
+mod typing;
+#[cfg(target_os = "macos")]
+mod updates_as_in_go;
+#[cfg(target_os = "macos")]
+mod without_a_master_password;
+#[cfg(target_os = "macos")]
+mod without_a_terminal;
+#[cfg(target_os = "macos")]
+mod writing_the_file;

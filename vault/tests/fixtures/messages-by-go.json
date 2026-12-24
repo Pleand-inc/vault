@@ -1,0 +1,111 @@
+{
+  "the answers of a host that holds a connection": [
+    "{\"id\":1,\"ok\":true,\"addr\":\"127.0.0.1:<port>\"}",
+    "{\"id\":2,\"ok\":false,\"error\":\"busy\",\"message\":\"이미 연결되어 있거나 받는 중이에요\"}",
+    "{\"id\":3,\"ok\":false,\"error\":\"bad-request\",\"message\":\"보낼 내용의 형식이 달라요\"}",
+    "{\"id\":4,\"ok\":true}",
+    "[0, 0, 0, 5, 104, 101, 108, 108, 111]",
+    "{\"event\":\"share-data\",\"ok\":true,\"data\":\"d29ybGQ=\"}",
+    "{\"event\":\"share-data\",\"ok\":true}",
+    "{\"event\":\"share-closed\",\"ok\":true}"
+  ],
+  "the answers to the messages of the extension": [
+    {
+      "error": "",
+      "file": "{\n  \"format\": \"chrome-vault\",\n  \"version\": 1,\n  \"id\": \"/Upw0PR+lEehZc07puFBCw==\",\n  \"createdAt\": \"2026-12-24T03:16:20.152Z\",\n  \"updatedAt\": \"2026-12-24T03:16:20.782Z\",\n  \"password\": {\n    \"kdf\": \"PBKDF2-SHA256\",\n    \"iterations\": 600000,\n    \"salt\": \"WzlCzxZ0YrGRYKnmFENrUA==\",\n    \"wrapped\": {\n      \"iv\": \"371+z3NDhv8/lWQM\",\n      \"ct\": \"SHDAViWiOmi/vcQdf2yda0N1x7OSZkLYO61gaQ3o1T6uTLjhNTYVMufY/myTDu9M\"\n    }\n  },\n  \"recovery\": {\n    \"kdf\": \"HKDF-SHA256\",\n    \"salt\": \"hRDdTBUg3qle97Ok9WcjBA==\",\n    \"wrapped\": {\n      \"iv\": \"hmc808E93uQWS+a2\",\n      \"ct\": \"EG0uksRaDkrSLcnbjrSESEkaxX938HNY9NSM7PzsJAxD+U3MDdO+ie/tSVLYnLGX\"\n    }\n  },\n  \"data\": {\n    \"iv\": \"Lye7HeMNw0BXxYOr\",\n    \"ct\": \"R9NYMlTm86MNu8b0LRApaQSaTxYGvQmqtVlpVK2/A7P24E4x2XKuv+42zUeoOm+0XrAuRYUpoYXJC5lOwnq5Pem67Rxjz45tkYvdQN2PNpDj3rnuV9jwVIHjzyyqfkuMry6Ov3FswuggSe72Hnacezcend7Ah9R2oavfcQPwirreRNVVHX3eUdJ020PjD0QYWRWnSnbH5sDD6Ob072hF/xsUKAtrhqwyZtdeBdS4h5glIeOrTg8Ymj/fancQ9rK4EWXLSw+RhaIUkk1sGMatSf71nXYxFjz9/1Aazcv0PJCFb9n/v7osxMlg7Ex7ptQ1O8/hoTnm0Tc8avnNjibhv0dkNzuK17AdVZOLLEtpTFnHJW8d2OSt6GHX9WeQVGIxuPU=\"\n  }\n}\n",
+      "messages": [],
+      "status": 0
+    },
+    {
+      "error": "",
+      "file": "{\n  \"format\": \"chrome-vault\",\n  \"version\": 1,\n  \"id\": \"/Upw0PR+lEehZc07puFBCw==\",\n  \"createdAt\": \"2026-12-24T03:16:20.152Z\",\n  \"updatedAt\": \"2026-12-24T03:16:20.782Z\",\n  \"password\": {\n    \"kdf\": \"PBKDF2-SHA256\",\n    \"iterations\": 600000,\n    \"salt\": \"WzlCzxZ0YrGRYKnmFENrUA==\",\n    \"wrapped\": {\n      \"iv\": \"371+z3NDhv8/lWQM\",\n      \"ct\": \"SHDAViWiOmi/vcQdf2yda0N1x7OSZkLYO61gaQ3o1T6uTLjhNTYVMufY/myTDu9M\"\n    }\n  },\n  \"recovery\": {\n    \"kdf\": \"HKDF-SHA256\",\n    \"salt\": \"hRDdTBUg3qle97Ok9WcjBA==\",\n    \"wrapped\": {\n      \"iv\": \"hmc808E93uQWS+a2\",\n      \"ct\": \"EG0uksRaDkrSLcnbjrSESEkaxX938HNY9NSM7PzsJAxD+U3MDdO+ie/tSVLYnLGX\"\n    }\n  },\n  \"data\": {\n    \"iv\": \"Lye7HeMNw0BXxYOr\",\n    \"ct\": \"R9NYMlTm86MNu8b0LRApaQSaTxYGvQmqtVlpVK2/A7P24E4x2XKuv+42zUeoOm+0XrAuRYUpoYXJC5lOwnq5Pem67Rxjz45tkYvdQN2PNpDj3rnuV9jwVIHjzyyqfkuMry6Ov3FswuggSe72Hnacezcend7Ah9R2oavfcQPwirreRNVVHX3eUdJ020PjD0QYWRWnSnbH5sDD6Ob072hF/xsUKAtrhqwyZtdeBdS4h5glIeOrTg8Ymj/fancQ9rK4EWXLSw+RhaIUkk1sGMatSf71nXYxFjz9/1Aazcv0PJCFb9n/v7osxMlg7Ex7ptQ1O8/hoTnm0Tc8avnNjibhv0dkNzuK17AdVZOLLEtpTFnHJW8d2OSt6GHX9WeQVGIxuPU=\"\n  }\n}\n",
+      "messages": [
+        "{\"id\":\"a\",\"ok\":true,\"version\":\"1\",\"build\":\"dev\"}",
+        "{\"ok\":true,\"version\":\"1\",\"build\":\"dev\"}"
+      ],
+      "status": 0
+    },
+    {
+      "error": "",
+      "file": "{\n  \"format\": \"chrome-vault\",\n  \"version\": 1,\n  \"id\": \"/Upw0PR+lEehZc07puFBCw==\",\n  \"createdAt\": \"2026-12-24T03:16:20.152Z\",\n  \"updatedAt\": \"2026-12-24T03:16:20.782Z\",\n  \"password\": {\n    \"kdf\": \"PBKDF2-SHA256\",\n    \"iterations\": 600000,\n    \"salt\": \"WzlCzxZ0YrGRYKnmFENrUA==\",\n    \"wrapped\": {\n      \"iv\": \"371+z3NDhv8/lWQM\",\n      \"ct\": \"SHDAViWiOmi/vcQdf2yda0N1x7OSZkLYO61gaQ3o1T6uTLjhNTYVMufY/myTDu9M\"\n    }\n  },\n  \"recovery\": {\n    \"kdf\": \"HKDF-SHA256\",\n    \"salt\": \"hRDdTBUg3qle97Ok9WcjBA==\",\n    \"wrapped\": {\n      \"iv\": \"hmc808E93uQWS+a2\",\n      \"ct\": \"EG0uksRaDkrSLcnbjrSESEkaxX938HNY9NSM7PzsJAxD+U3MDdO+ie/tSVLYnLGX\"\n    }\n  },\n  \"data\": {\n    \"iv\": \"Lye7HeMNw0BXxYOr\",\n    \"ct\": \"R9NYMlTm86MNu8b0LRApaQSaTxYGvQmqtVlpVK2/A7P24E4x2XKuv+42zUeoOm+0XrAuRYUpoYXJC5lOwnq5Pem67Rxjz45tkYvdQN2PNpDj3rnuV9jwVIHjzyyqfkuMry6Ov3FswuggSe72Hnacezcend7Ah9R2oavfcQPwirreRNVVHX3eUdJ020PjD0QYWRWnSnbH5sDD6Ob072hF/xsUKAtrhqwyZtdeBdS4h5glIeOrTg8Ymj/fancQ9rK4EWXLSw+RhaIUkk1sGMatSf71nXYxFjz9/1Aazcv0PJCFb9n/v7osxMlg7Ex7ptQ1O8/hoTnm0Tc8avnNjibhv0dkNzuK17AdVZOLLEtpTFnHJW8d2OSt6GHX9WeQVGIxuPU=\"\n  }\n}\n",
+      "messages": [
+        "{\"id\":3,\"ok\":false,\"error\":\"unknown-type\",\"message\":\"vault 앱이 모르는 요청이에요: \\\"open-everything\\\"\"}",
+        "{\"id\":4,\"ok\":false,\"error\":\"unknown-type\",\"message\":\"vault 앱이 모르는 요청이에요: \\\"\\\"\"}",
+        "{\"ok\":false,\"error\":\"bad-request\",\"message\":\"요청의 형식이 달라요\"}",
+        "{\"ok\":false,\"error\":\"bad-request\",\"message\":\"요청의 형식이 달라요\"}",
+        "{\"id\":\"x\",\"ok\":false,\"error\":\"bad-request\",\"message\":\"요청의 형식이 달라요\"}",
+        "{\"id\":1,\"ok\":true,\"vault\":{\"format\":\"chrome-vault\",\"version\":1,\"id\":\"/Upw0PR+lEehZc07puFBCw==\",\"createdAt\":\"2026-12-24T03:16:20.152Z\",\"updatedAt\":\"2026-12-24T03:16:20.782Z\",\"password\":{\"kdf\":\"PBKDF2-SHA256\",\"iterations\":600000,\"salt\":\"WzlCzxZ0YrGRYKnmFENrUA==\",\"wrapped\":{\"iv\":\"371+z3NDhv8/lWQM\",\"ct\":\"SHDAViWiOmi/vcQdf2yda0N1x7OSZkLYO61gaQ3o1T6uTLjhNTYVMufY/myTDu9M\"}},\"recovery\":{\"kdf\":\"HKDF-SHA256\",\"salt\":\"hRDdTBUg3qle97Ok9WcjBA==\",\"wrapped\":{\"iv\":\"hmc808E93uQWS+a2\",\"ct\":\"EG0uksRaDkrSLcnbjrSESEkaxX938HNY9NSM7PzsJAxD+U3MDdO+ie/tSVLYnLGX\"}},\"data\":{\"iv\":\"Lye7HeMNw0BXxYOr\",\"ct\":\"R9NYMlTm86MNu8b0LRApaQSaTxYGvQmqtVlpVK2/A7P24E4x2XKuv+42zUeoOm+0XrAuRYUpoYXJC5lOwnq5Pem67Rxjz45tkYvdQN2PNpDj3rnuV9jwVIHjzyyqfkuMry6Ov3FswuggSe72Hnacezcend7Ah9R2oavfcQPwirreRNVVHX3eUdJ020PjD0QYWRWnSnbH5sDD6Ob072hF/xsUKAtrhqwyZtdeBdS4h5glIeOrTg8Ymj/fancQ9rK4EWXLSw+RhaIUkk1sGMatSf71nXYxFjz9/1Aazcv0PJCFb9n/v7osxMlg7Ex7ptQ1O8/hoTnm0Tc8avnNjibhv0dkNzuK17AdVZOLLEtpTFnHJW8d2OSt6GHX9WeQVGIxuPU=\"}},\"revision\":\"cb75b8b8815dcef1f68cb6ba7a68f88909726e2cab0719ac136a3c086e2f7e6f\",\"location\":\"<folder>/vault.json\"}"
+      ],
+      "status": 0
+    },
+    {
+      "error": "",
+      "file": "{\n  \"format\": \"chrome-vault\",\n  \"version\": 1,\n  \"id\": \"MBiibQnheYC49l5/NtlsGA==\",\n  \"createdAt\": \"2026-12-24T03:16:22.949Z\",\n  \"updatedAt\": \"2026-12-24T03:16:23.577Z\",\n  \"password\": {\n    \"kdf\": \"PBKDF2-SHA256\",\n    \"iterations\": 600000,\n    \"salt\": \"qoCAZmgvUCWMFaDrfwl3FA==\",\n    \"wrapped\": {\n      \"iv\": \"kgBXHwiBGYlpcKek\",\n      \"ct\": \"d801zfSdFES9oJST+APH/TcM5i4u9VGKuGYqvD1x9pKMsO1qK1w27tPwrd7MM6Vm\"\n    }\n  },\n  \"recovery\": {\n    \"kdf\": \"HKDF-SHA256\",\n    \"salt\": \"HXpdnq8rL2X7h9ZBuzb7yA==\",\n    \"wrapped\": {\n      \"iv\": \"3E1/mhkuankLDpZe\",\n      \"ct\": \"YulgxcfMBOX93XIs8/qklB8jjq3EVu2itif3Uj591ZkeGnyNQ2hPjw0FJq6f6qw0\"\n    }\n  },\n  \"data\": {\n    \"iv\": \"9rjuBrhwOp4IAq5j\",\n    \"ct\": \"lun1hUTfbktAMjb9iQ0yFQcpU8jDtqwahuNdWwZuB0MSuTC3lQXg7XUw1QAMDDQb8qFCB6edBssbA/YRMlHmP3DWul/yJpKaLrQarBAjwMfagGvS3ArkQT73NgDnx/QkYLZayI0RSqp6E3oCWaE16Hnbusn+CzBsGJo0NnsAFG/XRlg63nk42/D1o+Dg1H3PRQ2jL8qYyc5vkxk6vMwHL9S+rqyWmhV0Wel/zMzHROjAEIvOEKUHPlFbUNZ810102SmxW2au3yPtPTL1TrYYhJs/gtFIGFIA7Fllxegh/oJ4vgzBgSrSADdZ4YoooUhJgeB0gfFomw0ZkYkmGWINX4dc4TbHn0WxWoSuYu52KJ/zXQVghHAPXJIVUZj654bCseQ=\"\n  }\n}\n",
+      "messages": [
+        "{\"id\":1,\"ok\":true,\"vault\":{\"format\":\"chrome-vault\",\"version\":1,\"id\":\"/Upw0PR+lEehZc07puFBCw==\",\"createdAt\":\"2026-12-24T03:16:20.152Z\",\"updatedAt\":\"2026-12-24T03:16:20.782Z\",\"password\":{\"kdf\":\"PBKDF2-SHA256\",\"iterations\":600000,\"salt\":\"WzlCzxZ0YrGRYKnmFENrUA==\",\"wrapped\":{\"iv\":\"371+z3NDhv8/lWQM\",\"ct\":\"SHDAViWiOmi/vcQdf2yda0N1x7OSZkLYO61gaQ3o1T6uTLjhNTYVMufY/myTDu9M\"}},\"recovery\":{\"kdf\":\"HKDF-SHA256\",\"salt\":\"hRDdTBUg3qle97Ok9WcjBA==\",\"wrapped\":{\"iv\":\"hmc808E93uQWS+a2\",\"ct\":\"EG0uksRaDkrSLcnbjrSESEkaxX938HNY9NSM7PzsJAxD+U3MDdO+ie/tSVLYnLGX\"}},\"data\":{\"iv\":\"Lye7HeMNw0BXxYOr\",\"ct\":\"R9NYMlTm86MNu8b0LRApaQSaTxYGvQmqtVlpVK2/A7P24E4x2XKuv+42zUeoOm+0XrAuRYUpoYXJC5lOwnq5Pem67Rxjz45tkYvdQN2PNpDj3rnuV9jwVIHjzyyqfkuMry6Ov3FswuggSe72Hnacezcend7Ah9R2oavfcQPwirreRNVVHX3eUdJ020PjD0QYWRWnSnbH5sDD6Ob072hF/xsUKAtrhqwyZtdeBdS4h5glIeOrTg8Ymj/fancQ9rK4EWXLSw+RhaIUkk1sGMatSf71nXYxFjz9/1Aazcv0PJCFb9n/v7osxMlg7Ex7ptQ1O8/hoTnm0Tc8avnNjibhv0dkNzuK17AdVZOLLEtpTFnHJW8d2OSt6GHX9WeQVGIxuPU=\"}},\"revision\":\"cb75b8b8815dcef1f68cb6ba7a68f88909726e2cab0719ac136a3c086e2f7e6f\",\"location\":\"<folder>/vault.json\"}",
+        "{\"id\":2,\"ok\":true,\"revision\":\"29a526e294d0ce55e793bd487555b296a9ba00015de27b3ab5515e86cb2545c5\",\"location\":\"<folder>/vault.json\"}",
+        "{\"id\":1,\"ok\":true,\"vault\":{\"format\":\"chrome-vault\",\"version\":1,\"id\":\"MBiibQnheYC49l5/NtlsGA==\",\"createdAt\":\"2026-12-24T03:16:22.949Z\",\"updatedAt\":\"2026-12-24T03:16:23.577Z\",\"password\":{\"kdf\":\"PBKDF2-SHA256\",\"iterations\":600000,\"salt\":\"qoCAZmgvUCWMFaDrfwl3FA==\",\"wrapped\":{\"iv\":\"kgBXHwiBGYlpcKek\",\"ct\":\"d801zfSdFES9oJST+APH/TcM5i4u9VGKuGYqvD1x9pKMsO1qK1w27tPwrd7MM6Vm\"}},\"recovery\":{\"kdf\":\"HKDF-SHA256\",\"salt\":\"HXpdnq8rL2X7h9ZBuzb7yA==\",\"wrapped\":{\"iv\":\"3E1/mhkuankLDpZe\",\"ct\":\"YulgxcfMBOX93XIs8/qklB8jjq3EVu2itif3Uj591ZkeGnyNQ2hPjw0FJq6f6qw0\"}},\"data\":{\"iv\":\"9rjuBrhwOp4IAq5j\",\"ct\":\"lun1hUTfbktAMjb9iQ0yFQcpU8jDtqwahuNdWwZuB0MSuTC3lQXg7XUw1QAMDDQb8qFCB6edBssbA/YRMlHmP3DWul/yJpKaLrQarBAjwMfagGvS3ArkQT73NgDnx/QkYLZayI0RSqp6E3oCWaE16Hnbusn+CzBsGJo0NnsAFG/XRlg63nk42/D1o+Dg1H3PRQ2jL8qYyc5vkxk6vMwHL9S+rqyWmhV0Wel/zMzHROjAEIvOEKUHPlFbUNZ810102SmxW2au3yPtPTL1TrYYhJs/gtFIGFIA7Fllxegh/oJ4vgzBgSrSADdZ4YoooUhJgeB0gfFomw0ZkYkmGWINX4dc4TbHn0WxWoSuYu52KJ/zXQVghHAPXJIVUZj654bCseQ=\"}},\"revision\":\"29a526e294d0ce55e793bd487555b296a9ba00015de27b3ab5515e86cb2545c5\",\"location\":\"<folder>/vault.json\"}",
+        "{\"id\":2,\"ok\":false,\"error\":\"conflict\",\"message\":\"그 사이 금고 파일이 바뀌었어요. 다시 시도해 주세요\",\"revision\":\"29a526e294d0ce55e793bd487555b296a9ba00015de27b3ab5515e86cb2545c5\"}",
+        "{\"id\":\"first\",\"ok\":false,\"error\":\"conflict\",\"message\":\"그 사이 금고 파일이 바뀌었어요. 다시 시도해 주세요\",\"revision\":\"29a526e294d0ce55e793bd487555b296a9ba00015de27b3ab5515e86cb2545c5\"}"
+      ],
+      "status": 0
+    },
+    {
+      "error": "",
+      "file": "{\n  \"later\": {\n    \"b\": [\n      1,\n      2.50,\n      true\n    ],\n    \"a\": \"kept\"\n  },\n  \"format\": \"chrome-vault\",\n  \"version\": 1,\n  \"id\": \"MBiibQnheYC49l5/NtlsGA==\",\n  \"createdAt\": \"2026-12-24T03:16:22.949Z\",\n  \"updatedAt\": \"2026-12-24T03:16:23.577Z\",\n  \"password\": {\n    \"kdf\": \"PBKDF2-SHA256\",\n    \"iterations\": 600000,\n    \"salt\": \"qoCAZmgvUCWMFaDrfwl3FA==\",\n    \"wrapped\": {\n      \"iv\": \"kgBXHwiBGYlpcKek\",\n      \"ct\": \"d801zfSdFES9oJST+APH/TcM5i4u9VGKuGYqvD1x9pKMsO1qK1w27tPwrd7MM6Vm\"\n    }\n  },\n  \"recovery\": {\n    \"kdf\": \"HKDF-SHA256\",\n    \"salt\": \"HXpdnq8rL2X7h9ZBuzb7yA==\",\n    \"wrapped\": {\n      \"iv\": \"3E1/mhkuankLDpZe\",\n      \"ct\": \"YulgxcfMBOX93XIs8/qklB8jjq3EVu2itif3Uj591ZkeGnyNQ2hPjw0FJq6f6qw0\"\n    }\n  },\n  \"data\": {\n    \"iv\": \"9rjuBrhwOp4IAq5j\",\n    \"ct\": \"lun1hUTfbktAMjb9iQ0yFQcpU8jDtqwahuNdWwZuB0MSuTC3lQXg7XUw1QAMDDQb8qFCB6edBssbA/YRMlHmP3DWul/yJpKaLrQarBAjwMfagGvS3ArkQT73NgDnx/QkYLZayI0RSqp6E3oCWaE16Hnbusn+CzBsGJo0NnsAFG/XRlg63nk42/D1o+Dg1H3PRQ2jL8qYyc5vkxk6vMwHL9S+rqyWmhV0Wel/zMzHROjAEIvOEKUHPlFbUNZ810102SmxW2au3yPtPTL1TrYYhJs/gtFIGFIA7Fllxegh/oJ4vgzBgSrSADdZ4YoooUhJgeB0gfFomw0ZkYkmGWINX4dc4TbHn0WxWoSuYu52KJ/zXQVghHAPXJIVUZj654bCseQ=\"\n  }\n}\n",
+      "messages": [
+        "{\"id\":2,\"ok\":true,\"revision\":\"0ba00a2732dfd09366ae2a243b5876f1bc7836a0a26e8347339b2b1887d76e1d\",\"location\":\"<folder>/vault.json\"}",
+        "{\"id\":1,\"ok\":true,\"vault\":{\"later\":{\"b\":[1,2.50,true],\"a\":\"kept\"},\"format\":\"chrome-vault\",\"version\":1,\"id\":\"MBiibQnheYC49l5/NtlsGA==\",\"createdAt\":\"2026-12-24T03:16:22.949Z\",\"updatedAt\":\"2026-12-24T03:16:23.577Z\",\"password\":{\"kdf\":\"PBKDF2-SHA256\",\"iterations\":600000,\"salt\":\"qoCAZmgvUCWMFaDrfwl3FA==\",\"wrapped\":{\"iv\":\"kgBXHwiBGYlpcKek\",\"ct\":\"d801zfSdFES9oJST+APH/TcM5i4u9VGKuGYqvD1x9pKMsO1qK1w27tPwrd7MM6Vm\"}},\"recovery\":{\"kdf\":\"HKDF-SHA256\",\"salt\":\"HXpdnq8rL2X7h9ZBuzb7yA==\",\"wrapped\":{\"iv\":\"3E1/mhkuankLDpZe\",\"ct\":\"YulgxcfMBOX93XIs8/qklB8jjq3EVu2itif3Uj591ZkeGnyNQ2hPjw0FJq6f6qw0\"}},\"data\":{\"iv\":\"9rjuBrhwOp4IAq5j\",\"ct\":\"lun1hUTfbktAMjb9iQ0yFQcpU8jDtqwahuNdWwZuB0MSuTC3lQXg7XUw1QAMDDQb8qFCB6edBssbA/YRMlHmP3DWul/yJpKaLrQarBAjwMfagGvS3ArkQT73NgDnx/QkYLZayI0RSqp6E3oCWaE16Hnbusn+CzBsGJo0NnsAFG/XRlg63nk42/D1o+Dg1H3PRQ2jL8qYyc5vkxk6vMwHL9S+rqyWmhV0Wel/zMzHROjAEIvOEKUHPlFbUNZ810102SmxW2au3yPtPTL1TrYYhJs/gtFIGFIA7Fllxegh/oJ4vgzBgSrSADdZ4YoooUhJgeB0gfFomw0ZkYkmGWINX4dc4TbHn0WxWoSuYu52KJ/zXQVghHAPXJIVUZj654bCseQ=\"}},\"revision\":\"0ba00a2732dfd09366ae2a243b5876f1bc7836a0a26e8347339b2b1887d76e1d\",\"location\":\"<folder>/vault.json\"}"
+      ],
+      "status": 0
+    },
+    {
+      "error": "",
+      "file": "{\n  \"format\": \"chrome-vault\",\n  \"version\": 1,\n  \"id\": \"MBiibQnheYC49l5/NtlsGA==\",\n  \"createdAt\": \"2026-12-24T03:16:22.949Z\",\n  \"updatedAt\": \"2026-12-24T03:16:23.577Z\",\n  \"password\": {\n    \"kdf\": \"PBKDF2-SHA256\",\n    \"iterations\": 600000,\n    \"salt\": \"qoCAZmgvUCWMFaDrfwl3FA==\",\n    \"wrapped\": {\n      \"iv\": \"kgBXHwiBGYlpcKek\",\n      \"ct\": \"d801zfSdFES9oJST+APH/TcM5i4u9VGKuGYqvD1x9pKMsO1qK1w27tPwrd7MM6Vm\"\n    }\n  },\n  \"recovery\": {\n    \"kdf\": \"HKDF-SHA256\",\n    \"salt\": \"HXpdnq8rL2X7h9ZBuzb7yA==\",\n    \"wrapped\": {\n      \"iv\": \"3E1/mhkuankLDpZe\",\n      \"ct\": \"YulgxcfMBOX93XIs8/qklB8jjq3EVu2itif3Uj591ZkeGnyNQ2hPjw0FJq6f6qw0\"\n    }\n  },\n  \"data\": {\n    \"iv\": \"9rjuBrhwOp4IAq5j\",\n    \"ct\": \"lun1hUTfbktAMjb9iQ0yFQcpU8jDtqwahuNdWwZuB0MSuTC3lQXg7XUw1QAMDDQb8qFCB6edBssbA/YRMlHmP3DWul/yJpKaLrQarBAjwMfagGvS3ArkQT73NgDnx/QkYLZayI0RSqp6E3oCWaE16Hnbusn+CzBsGJo0NnsAFG/XRlg63nk42/D1o+Dg1H3PRQ2jL8qYyc5vkxk6vMwHL9S+rqyWmhV0Wel/zMzHROjAEIvOEKUHPlFbUNZ810102SmxW2au3yPtPTL1TrYYhJs/gtFIGFIA7Fllxegh/oJ4vgzBgSrSADdZ4YoooUhJgeB0gfFomw0ZkYkmGWINX4dc4TbHn0WxWoSuYu52KJ/zXQVghHAPXJIVUZj654bCseQ=\"\n  }\n}\n",
+      "messages": [
+        "{\"id\":1,\"ok\":true,\"vault\":null,\"location\":\"<folder>/vault.json\"}",
+        "{\"id\":2,\"ok\":false,\"error\":\"conflict\",\"message\":\"금고 파일이 사라졌어요. 이 화면을 닫고 다시 열어 주세요\"}",
+        "{\"id\":\"first\",\"ok\":true,\"revision\":\"29a526e294d0ce55e793bd487555b296a9ba00015de27b3ab5515e86cb2545c5\",\"location\":\"<folder>/vault.json\"}",
+        "{\"id\":1,\"ok\":true,\"vault\":{\"format\":\"chrome-vault\",\"version\":1,\"id\":\"MBiibQnheYC49l5/NtlsGA==\",\"createdAt\":\"2026-12-24T03:16:22.949Z\",\"updatedAt\":\"2026-12-24T03:16:23.577Z\",\"password\":{\"kdf\":\"PBKDF2-SHA256\",\"iterations\":600000,\"salt\":\"qoCAZmgvUCWMFaDrfwl3FA==\",\"wrapped\":{\"iv\":\"kgBXHwiBGYlpcKek\",\"ct\":\"d801zfSdFES9oJST+APH/TcM5i4u9VGKuGYqvD1x9pKMsO1qK1w27tPwrd7MM6Vm\"}},\"recovery\":{\"kdf\":\"HKDF-SHA256\",\"salt\":\"HXpdnq8rL2X7h9ZBuzb7yA==\",\"wrapped\":{\"iv\":\"3E1/mhkuankLDpZe\",\"ct\":\"YulgxcfMBOX93XIs8/qklB8jjq3EVu2itif3Uj591ZkeGnyNQ2hPjw0FJq6f6qw0\"}},\"data\":{\"iv\":\"9rjuBrhwOp4IAq5j\",\"ct\":\"lun1hUTfbktAMjb9iQ0yFQcpU8jDtqwahuNdWwZuB0MSuTC3lQXg7XUw1QAMDDQb8qFCB6edBssbA/YRMlHmP3DWul/yJpKaLrQarBAjwMfagGvS3ArkQT73NgDnx/QkYLZayI0RSqp6E3oCWaE16Hnbusn+CzBsGJo0NnsAFG/XRlg63nk42/D1o+Dg1H3PRQ2jL8qYyc5vkxk6vMwHL9S+rqyWmhV0Wel/zMzHROjAEIvOEKUHPlFbUNZ810102SmxW2au3yPtPTL1TrYYhJs/gtFIGFIA7Fllxegh/oJ4vgzBgSrSADdZ4YoooUhJgeB0gfFomw0ZkYkmGWINX4dc4TbHn0WxWoSuYu52KJ/zXQVghHAPXJIVUZj654bCseQ=\"}},\"revision\":\"29a526e294d0ce55e793bd487555b296a9ba00015de27b3ab5515e86cb2545c5\",\"location\":\"<folder>/vault.json\"}"
+      ],
+      "status": 0
+    },
+    {
+      "error": "",
+      "file": "{\n  \"format\": \"chrome-vault\",\n  \"version\": 1,\n  \"id\": \"/Upw0PR+lEehZc07puFBCw==\",\n  \"createdAt\": \"2026-12-24T03:16:20.152Z\",\n  \"updatedAt\": \"2026-12-24T03:16:20.782Z\",\n  \"password\": {\n    \"kdf\": \"PBKDF2-SHA256\",\n    \"iterations\": 600000,\n    \"salt\": \"WzlCzxZ0YrGRYKnmFENrUA==\",\n    \"wrapped\": {\n      \"iv\": \"371+z3NDhv8/lWQM\",\n      \"ct\": \"SHDAViWiOmi/vcQdf2yda0N1x7OSZkLYO61gaQ3o1T6uTLjhNTYVMufY/myTDu9M\"\n    }\n  },\n  \"recovery\": {\n    \"kdf\": \"HKDF-SHA256\",\n    \"salt\": \"hRDdTBUg3qle97Ok9WcjBA==\",\n    \"wrapped\": {\n      \"iv\": \"hmc808E93uQWS+a2\",\n      \"ct\": \"EG0uksRaDkrSLcnbjrSESEkaxX938HNY9NSM7PzsJAxD+U3MDdO+ie/tSVLYnLGX\"\n    }\n  },\n  \"data\": {\n    \"iv\": \"Lye7HeMNw0BXxYOr\",\n    \"ct\": \"R9NYMlTm86MNu8b0LRApaQSaTxYGvQmqtVlpVK2/A7P24E4x2XKuv+42zUeoOm+0XrAuRYUpoYXJC5lOwnq5Pem67Rxjz45tkYvdQN2PNpDj3rnuV9jwVIHjzyyqfkuMry6Ov3FswuggSe72Hnacezcend7Ah9R2oavfcQPwirreRNVVHX3eUdJ020PjD0QYWRWnSnbH5sDD6Ob072hF/xsUKAtrhqwyZtdeBdS4h5glIeOrTg8Ymj/fancQ9rK4EWXLSw+RhaIUkk1sGMatSf71nXYxFjz9/1Aazcv0PJCFb9n/v7osxMlg7Ex7ptQ1O8/hoTnm0Tc8avnNjibhv0dkNzuK17AdVZOLLEtpTFnHJW8d2OSt6GHX9WeQVGIxuPU=\"\n  }\n}\n",
+      "messages": [
+        "{\"id\":5,\"ok\":false,\"error\":\"bad-request\",\"message\":\"저장할 금고가 요청에 없어요\"}",
+        "{\"id\":6,\"ok\":false,\"error\":\"invalid\",\"message\":\"금고 파일이 아닙니다\"}"
+      ],
+      "status": 0
+    },
+    {
+      "error": "",
+      "file": "{\"format\":\"another\"}",
+      "messages": [
+        "{\"id\":1,\"ok\":false,\"error\":\"invalid\",\"message\":\"금고 파일 형식이 올바르지 않아요 (<folder>/vault.json): 금고 파일이 아닙니다\"}"
+      ],
+      "status": 0
+    },
+    {
+      "error": "",
+      "file": "{\n  \"format\": \"chrome-vault\",\n  \"version\": 1,\n  \"id\": \"/Upw0PR+lEehZc07puFBCw==\",\n  \"createdAt\": \"2026-12-24T03:16:20.152Z\",\n  \"updatedAt\": \"2026-12-24T03:16:20.782Z\",\n  \"password\": {\n    \"kdf\": \"PBKDF2-SHA256\",\n    \"iterations\": 600000,\n    \"salt\": \"WzlCzxZ0YrGRYKnmFENrUA==\",\n    \"wrapped\": {\n      \"iv\": \"371+z3NDhv8/lWQM\",\n      \"ct\": \"SHDAViWiOmi/vcQdf2yda0N1x7OSZkLYO61gaQ3o1T6uTLjhNTYVMufY/myTDu9M\"\n    }\n  },\n  \"recovery\": {\n    \"kdf\": \"HKDF-SHA256\",\n    \"salt\": \"hRDdTBUg3qle97Ok9WcjBA==\",\n    \"wrapped\": {\n      \"iv\": \"hmc808E93uQWS+a2\",\n      \"ct\": \"EG0uksRaDkrSLcnbjrSESEkaxX938HNY9NSM7PzsJAxD+U3MDdO+ie/tSVLYnLGX\"\n    }\n  },\n  \"data\": {\n    \"iv\": \"Lye7HeMNw0BXxYOr\",\n    \"ct\": \"R9NYMlTm86MNu8b0LRApaQSaTxYGvQmqtVlpVK2/A7P24E4x2XKuv+42zUeoOm+0XrAuRYUpoYXJC5lOwnq5Pem67Rxjz45tkYvdQN2PNpDj3rnuV9jwVIHjzyyqfkuMry6Ov3FswuggSe72Hnacezcend7Ah9R2oavfcQPwirreRNVVHX3eUdJ020PjD0QYWRWnSnbH5sDD6Ob072hF/xsUKAtrhqwyZtdeBdS4h5glIeOrTg8Ymj/fancQ9rK4EWXLSw+RhaIUkk1sGMatSf71nXYxFjz9/1Aazcv0PJCFb9n/v7osxMlg7Ex7ptQ1O8/hoTnm0Tc8avnNjibhv0dkNzuK17AdVZOLLEtpTFnHJW8d2OSt6GHX9WeQVGIxuPU=\"\n  }\n}\n",
+      "messages": [
+        "{\"ok\":false,\"error\":\"not-connected\",\"message\":\"연결된 기기가 없어요\"}",
+        "{\"ok\":false,\"error\":\"bad-request\",\"message\":\"상대 기기의 주소와 포트가 요청에 없어요\"}",
+        "{\"ok\":false,\"error\":\"bad-request\",\"message\":\"상대 기기의 주소와 포트가 요청에 없어요\"}",
+        "{\"id\":7,\"ok\":true}",
+        "{\"id\":8,\"ok\":true}"
+      ],
+      "status": 0
+    },
+    {
+      "error": "vault: 요청이 너무 큽니다: 16777217바이트\n",
+      "file": "{\n  \"format\": \"chrome-vault\",\n  \"version\": 1,\n  \"id\": \"/Upw0PR+lEehZc07puFBCw==\",\n  \"createdAt\": \"2026-12-24T03:16:20.152Z\",\n  \"updatedAt\": \"2026-12-24T03:16:20.782Z\",\n  \"password\": {\n    \"kdf\": \"PBKDF2-SHA256\",\n    \"iterations\": 600000,\n    \"salt\": \"WzlCzxZ0YrGRYKnmFENrUA==\",\n    \"wrapped\": {\n      \"iv\": \"371+z3NDhv8/lWQM\",\n      \"ct\": \"SHDAViWiOmi/vcQdf2yda0N1x7OSZkLYO61gaQ3o1T6uTLjhNTYVMufY/myTDu9M\"\n    }\n  },\n  \"recovery\": {\n    \"kdf\": \"HKDF-SHA256\",\n    \"salt\": \"hRDdTBUg3qle97Ok9WcjBA==\",\n    \"wrapped\": {\n      \"iv\": \"hmc808E93uQWS+a2\",\n      \"ct\": \"EG0uksRaDkrSLcnbjrSESEkaxX938HNY9NSM7PzsJAxD+U3MDdO+ie/tSVLYnLGX\"\n    }\n  },\n  \"data\": {\n    \"iv\": \"Lye7HeMNw0BXxYOr\",\n    \"ct\": \"R9NYMlTm86MNu8b0LRApaQSaTxYGvQmqtVlpVK2/A7P24E4x2XKuv+42zUeoOm+0XrAuRYUpoYXJC5lOwnq5Pem67Rxjz45tkYvdQN2PNpDj3rnuV9jwVIHjzyyqfkuMry6Ov3FswuggSe72Hnacezcend7Ah9R2oavfcQPwirreRNVVHX3eUdJ020PjD0QYWRWnSnbH5sDD6Ob072hF/xsUKAtrhqwyZtdeBdS4h5glIeOrTg8Ymj/fancQ9rK4EWXLSw+RhaIUkk1sGMatSf71nXYxFjz9/1Aazcv0PJCFb9n/v7osxMlg7Ex7ptQ1O8/hoTnm0Tc8avnNjibhv0dkNzuK17AdVZOLLEtpTFnHJW8d2OSt6GHX9WeQVGIxuPU=\"\n  }\n}\n",
+      "messages": [
+        "{\"ok\":true,\"version\":\"1\",\"build\":\"dev\"}"
+      ],
+      "status": 1
+    }
+  ]
+}

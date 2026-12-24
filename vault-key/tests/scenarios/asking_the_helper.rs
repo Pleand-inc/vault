@@ -1,0 +1,154 @@
+#![cfg(test)]
+
+use crate::support::World;
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
+use p256::{PublicKey, SecretKey};
+use std::fs::{self, Permissions};
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+use vault_key::enclave::{
+    secret_from_what_two_keys_agree_on, Agreement, Enclave, Failure, HelperProgram,
+};
+
+const KEY_OF_THE_FIXTURE: &str = "XeS56Y73tYi6dqjvhZGxZ3QVGRSZyWhhGQVYc1Fy244=";
+const PUBLIC_KEY_OF_ITS_PEER: &str =
+    "BJ3WOCBLKed3M4qL1GoYpxAZrtHzFdP1kD4/JiEfJ1NpukqgCzugE0YyY0S7Gi45jfLGPi7avenNgkaPjfvo0WE=";
+const SECRET_THAT_CRYPTOKIT_DERIVES_FROM_THE_TWO: &str =
+    "xGi/ba2m6PuKitoMfhB7DMkbP6Cw3M+cBBbIcOfmwqA=";
+
+const HELPER: &str = r#"#!/bin/sh
+here=$(dirname "$0")
+case "$1" in
+  make)
+    printf '{"key":"aGFuZGxl","publicKey":"cHVibGlj"}'
+    ;;
+  agree)
+    cat > "$here/asked"
+    if [ -e "$here/answer" ]; then
+      cat "$here/answer"
+    else
+      printf '{"secret":"c2hhcmVk"}'
+    fi
+    if [ -e "$here/status" ]; then
+      if [ ! -e "$here/silent" ]; then
+        echo "the helper says why" >&2
+      fi
+      exit "$(cat "$here/status")"
+    fi
+    ;;
+esac
+"#;
+
+struct Helper {
+    world: World,
+    program: HelperProgram,
+}
+
+fn helper() -> Helper {
+    let world = World::new();
+    let program = world.folder.join("helper");
+    fs::write(&program, HELPER).unwrap();
+    fs::set_permissions(&program, Permissions::from_mode(0o700)).unwrap();
+    Helper {
+        world,
+        program: HelperProgram { program },
+    }
+}
+
+fn agreement() -> Agreement {
+    Agreement {
+        handle: b"handle".to_vec(),
+        public_key_of_the_peer: b"peer".to_vec(),
+        reason: String::from("the reason"),
+    }
+}
+
+#[test]
+fn the_secret_of_two_keys_is_the_one_that_cryptokit_derives_from_them() {
+    let own = SecretKey::from_slice(&STANDARD.decode(KEY_OF_THE_FIXTURE).unwrap()).unwrap();
+    let peer =
+        PublicKey::from_sec1_bytes(&STANDARD.decode(PUBLIC_KEY_OF_ITS_PEER).unwrap()).unwrap();
+
+    let secret =
+        secret_from_what_two_keys_agree_on(own.diffie_hellman(&peer).raw_secret_bytes().as_slice())
+            .unwrap();
+
+    assert_eq!(
+        STANDARD.encode(secret.as_slice()),
+        SECRET_THAT_CRYPTOKIT_DERIVES_FROM_THE_TWO
+    );
+}
+
+#[test]
+fn a_new_key_is_the_handle_and_the_public_key_that_the_helper_prints() {
+    let key = helper().program.new_key().unwrap();
+
+    assert_eq!(key.handle, b"handle");
+    assert_eq!(key.public_key, b"public");
+}
+
+#[test]
+fn the_helper_is_asked_on_its_input_and_its_secret_is_given_back() {
+    let helper = helper();
+
+    let secret = helper.program.shared_secret(&agreement()).unwrap();
+
+    assert_eq!(secret.as_slice(), b"shared");
+    assert_eq!(
+        fs::read_to_string(helper.world.folder.join("asked")).unwrap(),
+        r#"{"key":"aGFuZGxl","publicKeyOfThePeer":"cGVlcg==","reason":"the reason"}"#
+    );
+}
+
+#[test]
+fn the_status_3_of_the_helper_is_a_refusal_and_another_status_is_its_failure() {
+    let helper = helper();
+
+    fs::write(helper.world.folder.join("status"), "3").unwrap();
+    let refused = helper.program.shared_secret(&agreement()).unwrap_err();
+    fs::write(helper.world.folder.join("status"), "1").unwrap();
+    let failed = helper.program.shared_secret(&agreement()).unwrap_err();
+
+    assert!(matches!(refused, Failure::Refused));
+    assert!(matches!(&failed, Failure::HelperFailed(message) if message == "the helper says why"));
+}
+
+#[test]
+fn a_helper_that_fails_without_a_word_is_reported_with_its_status_and_what_to_do() {
+    let helper = helper();
+    fs::write(helper.world.folder.join("status"), "1").unwrap();
+    fs::write(helper.world.folder.join("silent"), "").unwrap();
+
+    let failed = helper.program.shared_secret(&agreement()).unwrap_err();
+
+    assert_eq!(
+        failed.to_string(),
+        "인증 도우미가 실패했습니다: 이유를 말하지 않고 끝났습니다 (exit status: 1). vault 를 다시 설치하세요"
+    );
+}
+
+#[test]
+fn an_answer_of_another_form_is_a_failure() {
+    let helper = helper();
+
+    fs::write(helper.world.folder.join("answer"), "no json").unwrap();
+    let not_read = helper.program.shared_secret(&agreement()).unwrap_err();
+    fs::write(helper.world.folder.join("answer"), r#"{"secret":"*"}"#).unwrap();
+    let not_base64 = helper.program.shared_secret(&agreement()).unwrap_err();
+
+    assert!(matches!(not_read, Failure::AnswerNotRead(_)));
+    assert!(matches!(not_base64, Failure::AnswerNotBase64(_)));
+}
+
+#[test]
+fn a_helper_that_is_not_there_is_a_failure() {
+    let program = HelperProgram {
+        program: PathBuf::from("/no/such/helper"),
+    };
+
+    assert!(matches!(
+        program.new_key().err(),
+        Some(Failure::HelperNotStarted(_))
+    ));
+}

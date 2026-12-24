@@ -1,0 +1,7 @@
+[workspace]
+members = ["vault", "vault-file", "vault-key", "vault-key-code", "vault-release", "vault-update"]
+exclude = ["spec-units"]
+resolver = "3"
+
+[profile.dev.package."*"]
+opt-level = 3

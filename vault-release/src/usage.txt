@@ -1,0 +1,4 @@
+사용법:
+  release keygen --out <비밀키 파일>
+  release manifest --version 1.1.N --asset <플랫폼>=<파일> … [--key-file <비밀키 파일>]
+  release verify [--pubkey <base64>] <latest.json>

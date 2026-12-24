@@ -1,0 +1,28 @@
+{
+  "format": "chrome-vault",
+  "version": 1,
+  "id": "5w+A/Gq1iPqiWYsCqXPYjw==",
+  "createdAt": "2026-12-14T06:24:05.166Z",
+  "updatedAt": "2026-12-14T06:24:05.243Z",
+  "password": {
+    "kdf": "PBKDF2-SHA256",
+    "iterations": 600000,
+    "salt": "gOHF7KKsm58lLCuX/WCDcg==",
+    "wrapped": {
+      "iv": "uVgT2gNGFoQiWQuz",
+      "ct": "axs15pSBgXk33xXgW38iKRNbnDJAESzLAZauK0DM+5WiEMVgclLI7zZ6O/iEL3La"
+    }
+  },
+  "recovery": {
+    "kdf": "HKDF-SHA256",
+    "salt": "nq78OZ0X/Pz6yOjPjvZ4AA==",
+    "wrapped": {
+      "iv": "7dOrdoVcTVblGSdR",
+      "ct": "vPRR1RZS7P8KiARGeWCQ6XiTOp+YwsrpZzyu41U/feEvGG73/YDD/BGONtwwfsKI"
+    }
+  },
+  "data": {
+    "iv": "wBQTN0FjtaPADDoe",
+    "ct": "+LRm+zQ5ZlwwOjgsivH/w8bi2YIbnVXbYX4fYsQ7a7rpg4OwZ1D/c86V6k2cEUix346ztXJCnmdjTpVqYzSCPRZykh5tFHt9STvdXg+QlI5qMCCPxtMKbNbJK6RfADCEayPg36L/wThKZ1AHNVXpqXCYlxw8F2GWygI6aNxqD2yH03PeArfSf+ke4nZ/ataeBkfHNZXNzuufU1aNNxKflldlL5Ma/RK0lfXvqtQffEYa7jptpjiv66n1sj17EOVWp3/5CKEp4JulfQQ4U2C4FCI/JYP7t/FVb6Unnp8x6XPzTdExIjSBK7xC17yWNu8YqHH9eKtiCphDpwQub1eJ0E3n7n2mXE//XBm7bWF/cWM/814xDAz3Ets+KdGj2YvDQGHwIESfbKjEHeftbclN990Sq1HE7KtIY2BKAz+n15/h6lMZEq2PTg0rOCszAxp6D+E3IWmLKk31coiaYdb6YnEv8GzC3LSuOoj83g+jFRv6lIlh87/V3fZSoIpbQNH2tAH2zviTA7pgsp6myb+a0xCs9wz/LhjlxeagiTKpi1yeCU8dhaFJdYyUaX6ozC4UcyF7oGT/frIs/Lj8rx0GwgryRQma2c4v6Mud1NE0dwnzAowM0Z+/uYt6IjBAQzE6NuZE4D9oF9oZryoqYosGZnoxLxE1SI2NwLXrVDaqQQASwpdvNnUOgmGADvUbugCefEtRGN6hnZUE/ZRkPYUWGU2g8nf7nHI="
+  }
+}

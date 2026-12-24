@@ -1,0 +1,50 @@
+{
+  "name": "chrome-vault",
+  "version": "1.0.0",
+  "private": true,
+  "description": "vault 금고로 로그인 폼을 채우는 Chrome 확장 (TypeScript, dist/ 를 로드)",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./src/*": "./src/*.ts",
+    "./test/*": "./test/*.ts",
+    "./popup/*": "./popup/*.ts",
+    "./options/*": "./options/*.ts",
+    "./account/*": "./account/*.ts",
+    "./content/*": "./content/*.ts",
+    "./scripts/*": "./scripts/*.ts"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint --deny-warnings",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test": "npm run typecheck && node --disable-warning=ExperimentalWarning --test test/*.test.ts",
+    "test:checks": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 test/checks/*.test.ts",
+    "test:e2e": "node test/e2e/run.ts",
+    "test:update": "node test/e2e/update.ts",
+    "test:share": "node test/e2e/share.ts",
+    "test:account": "node test/e2e/account.ts",
+    "test:passkey": "node test/e2e/passkey.ts",
+    "test:change": "node test/e2e/change.ts",
+    "test:service-passkeys": "node test/e2e/service-passkeys.ts",
+    "test:without-a-server": "node test/e2e/without-a-server.ts",
+    "icons": "node scripts/make-icons.ts",
+    "public-suffixes": "node scripts/public-suffixes.ts"
+  },
+  "dependencies": {
+    "code-checks": "file:../code-checks",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.0",
+    "@types/node": "^22.20.4",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "puppeteer-core": "^24.0.0",
+    "rolldown": "1.5.1",
+    "tsrs": "7.1.0-rc.1",
+    "typescript": "^7.0.2"
+  }
+}

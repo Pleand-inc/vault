@@ -1,0 +1,10 @@
+# Inno Setup 이 읽는 파일은 체크아웃할 때 CRLF 로 둔다 (안내문이 Windows 창에서 줄바꿈되도록).
+*.iss text eol=crlf
+scripts/windows/*.txt text eol=crlf
+extension/public_suffix_list.dat -text
+extension/src/recovery-readme.md text eol=lf
+vault-file/tests/fixtures/*.json -text
+vault-key/tests/fixtures/*.json -text
+vault-release/tests/fixtures/*.txt -text
+vault-update/tests/fixtures/*.json -text
+vault/tests/fixtures/*.json -text

@@ -1,0 +1,22 @@
+{
+  "hosts": ["localhost:47318"],
+  "password": {
+    "length": 20,
+    "sets": ["lower", "upper", "digits"],
+    "symbols": "!-_"
+  },
+  "steps": [
+    { "open": "http://localhost:47318/sign-in" },
+    { "fill": "userName", "selector": "#user" },
+    { "fill": "presentPassword", "selector": "#password" },
+    { "press": "#sign-in" },
+    { "waitFor": { "selector": "#signed-in" } },
+    { "open": "http://localhost:47318/password" },
+    { "waitFor": { "text": "새 비밀번호를 정해 주세요" } },
+    { "fill": "newPassword", "selector": "#new-password" },
+    { "fill": "newPassword", "selector": "#repeated-password" },
+    { "press": "#change", "sendsNewPassword": true },
+    { "expect": { "text": "비밀번호를 바꿨어요" } },
+    { "expect": { "selector": "#changed" } }
+  ]
+}

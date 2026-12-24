@@ -1,0 +1,9 @@
+{
+  "vaultId": "the-vault-of-the-fixture",
+  "enclaveKey": "XeS56Y73tYi6dqjvhZGxZ3QVGRSZyWhhGQVYc1Fy244=",
+  "publicKeyOfTheWrapping": "BJ3WOCBLKed3M4qL1GoYpxAZrtHzFdP1kD4/JiEfJ1NpukqgCzugE0YyY0S7Gi45jfLGPi7avenNgkaPjfvo0WE=",
+  "wrapped": {
+    "iv": "IcmWMLN+3bzkmm9E",
+    "ct": "6UReSa3ZRzhsm4W5Lqc6JbE37Xd5M/JCAXAOYbZZP5fIDdOQN5aaVjSUx19qws4U"
+  }
+}

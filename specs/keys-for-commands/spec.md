@@ -1,0 +1,1815 @@
+# keys-for-commands
+
+## Purpose
+
+States what a key of the vault holds, how a person puts one in, what the extension does with one, how a person enrolls a Mac, when the presence of a person is asked and for how long the keys stay open, what a command that `vault-key run` starts receives, which requests are sent on and how the value of a key is attached to them, and what is refused.
+
+## Requirements
+
+### Requirement: A key is an entry of the vault with a kind, an address and a scheme
+
+An entry of the vault is a key when its `kind` is `key`, its `url` is an `https` address with a host, and its `scheme` is one of `x-api-key`, `apikey-and-bearer`, `sigv4` and `bearer`. Its `title` is the name that a run gives for it. An address without a path has the path `/`. A key may hold an `environment`, which is a word of 1 to 32 characters, each a lower-case letter, a digit or a hyphen, and a `level`, whose one value is `asked`. A key with that level is an asked key. An entry that is no key holds neither. `vault-key` takes every other entry as no key: an entry without `kind`, and an entry with `kind: key` whose address, scheme, `environment` or `level` is not of this form.
+
+#### Scenario: An entry without a kind
+
+- **WHEN** `vault-key` reads a vault whose entry has a title, an address and a password and no `kind`
+- **THEN** no run finds a key by the title of that entry
+
+#### Scenario: A key of each scheme
+
+- **WHEN** `vault-key` reads a vault that holds four entries with `kind: key` and an `https` address, one with each of the schemes `x-api-key`, `apikey-and-bearer`, `sigv4` and `bearer`
+- **THEN** a run finds each of the four by its title
+
+#### Scenario: An address without a path
+
+- **WHEN** `vault-key` reads a vault whose key has the address `https://api.anthropic.com`
+- **THEN** a run finds the key by its title, and a request of that run with the path `/v1/messages`, and one with the path `/api/hello`, is sent on
+
+#### Scenario: A key with an address or a scheme of another form
+
+- **WHEN** `vault-key` reads a vault whose entry has `kind: key` and an address that starts with `http://`, or an address `https:///v1/` without a host, or a scheme that is not one of the four
+- **THEN** no run finds a key by the title of that entry
+
+#### Scenario: An entry of another kind, or a key without an address
+
+- **WHEN** `vault-key` reads a vault whose entry has `kind: login`, an `https` address and the scheme `bearer`, or `kind: key`, the scheme `bearer` and no `url`
+- **THEN** no run finds a key by the title of that entry
+
+#### Scenario: A key with an environment and a level
+
+- **WHEN** `vault-key` reads a vault whose keys have the environments `production`, `a`, `eu-1` and one of 32 letters, the first with `level: asked`
+- **THEN** a run finds each by its title and its environment
+
+#### Scenario: A key with an environment or a level of another form
+
+- **WHEN** `vault-key` reads a vault whose entry is of the form of a key but has the `environment` `Production`, an empty one or one of 33 letters, or has the `level` `open` or `high`
+- **THEN** no run finds a key by the title of that entry
+
+#### Scenario: An entry that is no key
+
+- **WHEN** a person adds a login with `vault add`, and saves another in the extension
+- **THEN** neither entry has an `environment` or a `level`
+
+### Requirement: `vault add` writes a key when it is given a scheme
+
+`vault add <name> --key <scheme> --url <address>` writes an entry with `kind: key`, the name as its title, the address and the scheme. It asks for the value at the prompt of the terminal and shows no character of it, and with the scheme `sigv4` it asks for the access key id before the value. The access key id is the username of the entry, and an entry with another scheme has no username. When a key has the name and the environment that the command gives, or has the name and no environment for a command that gives none, it changes that key after the person confirmed, as it does for a login, and the question names the environment of the key. When there is no such key and a login has the name, it changes the login after the person confirmed, and the login becomes a key, but a login with a passkey, which it refuses as the spec `passkeys-of-services` says. In every other case it adds an entry, and leaves a key of that name with another environment as it is. It refuses a scheme that is not one of the four, an address that is not `https` with a host, an empty access key id and an empty value, and writes nothing then.
+
+#### Scenario: A key with a scheme that attaches a header
+
+- **WHEN** a person runs `vault add measuring-1 --key x-api-key --url https://api.anthropic.com/v1/`, or `vault add works --key apikey-and-bearer --url https://example.supabase.co/rest/v1/`, or `vault add subscription-1 --key bearer --url https://api.anthropic.com/`, in a terminal and types the master password and a value
+- **THEN** the vault holds an entry with `kind: key`, that name as its title, that address, that scheme, the value as its password and no username, and the terminal showed no character of the value
+
+#### Scenario: A key that signs
+
+- **WHEN** a person runs `vault add records --key sigv4 --url https://example.r2.cloudflarestorage.com/records/` and types the master password, an access key id and a value
+- **THEN** the vault holds an entry with `kind: key`, the scheme `sigv4`, the access key id as its username and the value as its password
+
+#### Scenario: A name that an entry has
+
+- **WHEN** a person runs `vault add measuring-1 --key x-api-key --url https://api.anthropic.com/v1/` on a vault that holds a login `measuring-1` with an email, confirms, and types a value
+- **THEN** the vault holds one entry `measuring-1`, with `kind: key`, that address, that scheme, the new value and no username
+
+#### Scenario: A person who does not confirm
+
+- **WHEN** a person runs `vault add measuring-1 --key x-api-key --url https://api.anthropic.com/v1/` on a vault that holds a login `measuring-1`, and does not confirm
+- **THEN** the command asks for no value and does not end with 0, and the vault file is as it was
+
+#### Scenario: A key that signs without an access key id
+
+- **WHEN** a person runs `vault add records --key sigv4 --url https://example.r2.cloudflarestorage.com/records/` and types nothing for the access key id
+- **THEN** the command ends with 1, its message says that the access key id is needed, and the vault file is as it was
+
+#### Scenario: A key without a value
+
+- **WHEN** a person runs `vault add measuring-1 --key x-api-key --url https://api.anthropic.com/v1/` and types nothing for the value each of the three times it is asked
+- **THEN** the command ends with 1, and the vault file is as it was
+
+#### Scenario: A scheme that is not one of the four
+
+- **WHEN** a person runs `vault add measuring-1 --key basic --url https://api.anthropic.com/v1/`
+- **THEN** the command ends with 1, its message names the four schemes, and the vault file is as it was
+
+#### Scenario: An address that is not https with a host
+
+- **WHEN** a person runs `vault add measuring-1 --key x-api-key` with `--url http://api.anthropic.com/v1/`, with `--url https:///v1/`, or without an address
+- **THEN** the command ends with 1, its message says that the address of a key starts with `https://` and names a host, and the vault file is as it was
+
+#### Scenario: A key with the name and the environment
+
+- **WHEN** a person runs `vault add records --key bearer --url https://api.example.com/v2/ --environment staging` on a vault that holds the key `records` for `production`, listed first, for `staging` and without an environment, confirms, and types a value
+- **THEN** the question held `records` and `staging`, the key of `staging` has the new address and the new value, the other two are as they were, and the vault holds no further entry
+
+#### Scenario: A key with the name and no environment
+
+- **WHEN** a person runs `vault add records --key bearer --url https://api.example.com/v2/` on a vault that holds the key `records` for `production`, listed first, and without an environment, confirms, and types a value
+- **THEN** the key without an environment has the new address and the new value, the key of `production` is as it was, and the vault holds no further entry
+
+#### Scenario: A change of a key that is not confirmed
+
+- **WHEN** a person runs `vault add records --key bearer --url https://api.example.com/v2/ --environment staging` on a vault that holds the key `records` for `staging`, and does not confirm
+- **THEN** the command asks for no value and does not end with 0, and the vault file is as it was
+
+#### Scenario: A key beside one of another environment
+
+- **WHEN** a person runs `vault add records --key bearer --url https://api.example.com/ --environment staging` on a vault that holds the key `records` for `production` alone, and types a value
+- **THEN** the command asks to confirm no change, the vault holds a further key `records` with the environment `staging`, and the key of `production` is as it was
+
+### Requirement: `vault add` without a scheme does not change a key
+
+`vault add <name>` without `--key`, for a name that a key has, changes nothing: its prompts would take an email and a password in the place of the access key id and the value of the key. Its message names `--key` with the scheme of that key, and `--environment` with its environment when it has one, for each key of that name.
+
+#### Scenario: The name of a key without a scheme
+
+- **WHEN** a person runs `vault add measuring-1 --url api.anthropic.com` on a vault that holds a key `measuring-1` with the scheme `x-api-key`, and on one that holds it with the scheme `sigv4`
+- **THEN** the command ends with 1, its message names `--key x-api-key` for the first and `--key sigv4` for the second, and the vault file is as it was
+
+#### Scenario: The name of two keys
+
+- **WHEN** a person runs `vault add records` on a vault that holds the key `records` for `production` with the scheme `bearer` and for `staging` with the scheme `x-api-key`
+- **THEN** the command ends with 1, its message names `--key bearer --environment production` and `--key x-api-key --environment staging`, and the vault file is as it was
+
+### Requirement: A key keeps its kind, its scheme, its environment and its level when the vault file is written
+
+When `vault` or the extension writes the vault file for a change of another entry or of no entry, and when the extension saves the key itself from its edit screen, each key of the vault has the `kind`, the `scheme`, the `environment` and the `level` that it had, and no `environment` and no `level` when it had none.
+
+#### Scenario: The Go code writes another entry
+
+- **WHEN** a person adds a login with `vault add` to a vault that holds a key with an environment and a level, and one with neither
+- **THEN** each key has its `kind` and its `scheme`, the first has its `environment` and its `level`, and the second has neither
+
+#### Scenario: The extension writes another entry
+
+- **WHEN** a person saves a login in the extension, in a vault that holds a key with an environment and a level, and one with neither
+- **THEN** each key has its `kind` and its `scheme`, the first has its `environment` and its `level`, and the second has neither
+
+#### Scenario: The extension saves the key
+
+- **WHEN** a person saves the edit screen of a key with an environment and a level after typing another title and another note
+- **THEN** the saved entry has the new title, the new note, and the `kind`, the `scheme`, the `environment` and the `level` that it had
+
+#### Scenario: The extension saves a key with neither
+
+- **WHEN** a person saves the edit screen of a key without an environment and without a level after typing another title
+- **THEN** the saved entry has the new title, the `kind` and the `scheme` that it had, no `environment` and no `level`
+
+#### Scenario: The vault file is written for a change of no entry
+
+- **WHEN** a person sets another master password with `vault passwd` and in the extension, makes a new recovery key with `vault recovery-key` and in the extension, and adds a passkey and takes one out in the extension, on a vault that holds a key with an environment and a level, and one with neither
+- **THEN** after each of these the first key has the `environment` and the `level` that it had, and the second has neither
+
+### Requirement: `vault list` marks a key
+
+`vault list` prints a key with its name, its environment when it has one, its address and the mark of a key, and an asked key with a second mark. It prints a login without a mark.
+
+#### Scenario: A list with a key and a login
+
+- **WHEN** a person runs `vault list` on a vault that holds one login and one key
+- **THEN** the line of the key holds its name, its address and the mark, and the line of the login holds no mark
+
+#### Scenario: A list with two environments of one name
+
+- **WHEN** a person runs `vault list` on a vault that holds the key `records` for `production` with `level: asked`, and for `staging` without a level
+- **THEN** each of the two has a line with `records`, its environment, its address and the mark of a key, and the line of `production` alone holds the mark of an asked key
+
+### Requirement: The extension gives no value of a key
+
+No screen of the extension has a control that shows the value of a key or that copies it. The edit screen of a key changes neither its address nor its username: the address is saved as it was written, with its path, and the username, which is the access key id of a key that signs, is shown and not changed.
+
+#### Scenario: The screens of a key
+
+- **WHEN** a person opens the list and the edit screen of an entry with `kind: key`
+- **THEN** neither screen holds a control that shows the saved value or that copies it
+
+#### Scenario: A key is saved from the edit screen
+
+- **WHEN** a person saves the edit screen of a key with the scheme `sigv4`, the address `https://example.r2.cloudflarestorage.com/records/` and an access key id, after typing another username
+- **THEN** the saved entry has that address with its path, and the access key id that it had
+
+### Requirement: The extension fills no form with a key
+
+The extension offers no key to fill a form.
+
+#### Scenario: A page on the host of a key
+
+- **WHEN** a person opens a page with a login form on the host of the address of a key
+- **THEN** the extension offers no entry for that form because of the key
+
+### Requirement: An entry that is sent to another device keeps its kind, its scheme, its environment and its level
+
+When the extension sends an entry to another device, the entry that the other device saves has the `kind`, the `scheme`, the `environment` and the `level` of the entry that was sent.
+
+#### Scenario: A key is sent
+
+- **WHEN** the extension sends an entry with `kind: key` and the scheme `sigv4` to another device
+- **THEN** the entry that the other device saves has `kind: key` and the scheme `sigv4`
+
+#### Scenario: A login is sent
+
+- **WHEN** the extension sends an entry without `kind`
+- **THEN** the entry that the other device saves has no `kind`, no `scheme`, no `environment` and no `level`
+
+#### Scenario: An asked key is sent
+
+- **WHEN** the extension sends a key with the environment `production` and `level: asked`, and a key with neither, to another device
+- **THEN** the first entry that the other device saves has the environment `production` and `level: asked`, and the second has neither
+
+### Requirement: `vault-key enroll` wraps the key of the vault for the presence of a person
+
+`vault-key enroll` reads the master password, or for a vault without a master password its recovery key with the prompt `복구 키: `, from the controlling terminal alone. With the right one it wraps the key of the vault so that it is unwrapped only with the presence of a person, and writes the result into the presence file, readable by its owner alone, with the id of the vault. The presence file is beside the vault file, and its path is the path of the vault file with `.presence` after it.
+
+#### Scenario: The right password
+
+- **WHEN** a person runs `vault-key enroll` in a terminal and types the master password of the vault
+- **THEN** the command ends with 0, the presence file exists with the mode 0600 and holds the id of the vault, and a run after it opens the keys after presence was given and not before
+
+#### Scenario: The recovery key of a vault without a master password
+
+- **WHEN** a person runs `vault-key enroll` in a terminal on a vault with a passkey and no master password, and types its recovery key in lower case with spaces in place of the hyphens
+- **THEN** the terminal showed `복구 키: ` and no prompt for a master password, the command ends with 0, the presence file holds the id of the vault, and a run after it opens the keys after presence was given and not before
+
+#### Scenario: A wrong password
+
+- **WHEN** a person runs `vault-key enroll` in a terminal and types a password that does not open the vault
+- **THEN** the command ends with 1, and no presence file is written or changed
+
+#### Scenario: A wrong recovery key
+
+- **WHEN** a person types, for a vault without a master password, the recovery key of another vault, and the master password that the vault had before
+- **THEN** each time the command ends with 1, and no presence file is written or changed
+
+#### Scenario: No terminal
+
+- **WHEN** `vault-key enroll` is started without a controlling terminal, with a password on its standard input
+- **THEN** the command ends with 2 and reads nothing from its standard input
+
+#### Scenario: A password as an argument
+
+- **WHEN** `vault-key enroll` is run with a word after `enroll`
+- **THEN** the command ends with 2, shows how it is used, and writes no presence file
+
+#### Scenario: A Mac that was enrolled before
+
+- **WHEN** a person runs `vault-key enroll` where a presence file exists, and types the right password
+- **THEN** the presence file holds a newly wrapped key, and a run opens the keys with it
+
+### Requirement: The presence is asked by the program beside `vault-key`
+
+`vault-key` makes and uses the key that asks for presence through one program, `vault-key-presence` in the folder that holds the file of `vault-key` itself, which is the folder of that file and not of a link to it. It starts no program of that name from another folder. When that program ends with 3 the person cancelled the prompt, and with another status than 0 the keys are not opened. A message of `vault-key` that tells a person to run `vault-key enroll` gives the path of the file of `vault-key`.
+
+#### Scenario: The key is made
+
+- **WHEN** `vault-key` asks the program for a new key
+- **THEN** it starts the program with `make`, and the key is the handle and the public key that the program prints
+
+#### Scenario: A program of that name earlier in the path
+
+- **WHEN** a run is started on an enrolled Mac with a folder first in `PATH` that holds another program named `vault-key-presence`, and no such program is beside `vault-key`
+- **THEN** the run ends with 1, and the other program was not started
+
+#### Scenario: A link to `vault-key` in another folder
+
+- **WHEN** a run is started through a symbolic link to `vault-key`, in a folder that holds another program named `vault-key-presence`, and no such program is beside the file of `vault-key`
+- **THEN** the run ends with 1, and the other program was not started
+
+#### Scenario: The program fails without a word
+
+- **WHEN** `vault-key-presence` ends with 1 and writes nothing to its standard error
+- **THEN** the message of the failure gives the status of the program and says to install `vault` again
+
+#### Scenario: The program ends with 3
+
+- **WHEN** `vault-key-presence` ends with 3 when it is asked to use the key
+- **THEN** the keys are not opened, and the message of the run says that the keys were not opened
+
+#### Scenario: The program fails
+
+- **WHEN** `vault-key-presence` ends with 1 when it is asked to use the key
+- **THEN** the keys are not opened
+
+### Requirement: A run asks for the presence of a person when the keys are not open
+
+When `vault-key run` is started and no process holds the keys open, macOS is made to ask for the presence of a person, with a reason that names the key that the run asked for, and the environment when the run asked for one. The command of the run starts only after the presence was given, and a run waits for it as long as macOS shows its prompt. A run without a presence file for the vault in use, a run that the person refuses, and a run whose presence file no longer opens the vault end without starting the command.
+
+#### Scenario: The keys are not open and the person is present
+
+- **WHEN** `vault-key run measuring-1 ADDRESS TOKEN -- <command>` is started, no process holds the keys open, and the person gives their presence
+- **THEN** presence was asked once with a reason that holds `measuring-1`, and the command is started
+
+#### Scenario: A prompt that waits
+
+- **WHEN** a run is started, no process holds the keys open, and the person gives their presence 5 minutes after the prompt appeared
+- **THEN** the run was going on until then, presence was asked once, and the command is started after it
+
+#### Scenario: The person refuses
+
+- **WHEN** a run is started, no process holds the keys open, and the person cancels the prompt
+- **THEN** the run ends with 1, its message says that the keys were not opened, and the command is not started
+
+#### Scenario: The Mac is not enrolled
+
+- **WHEN** a run is started and no presence file holds the id of the vault in use
+- **THEN** the run ends with 1 without asking for presence, its message names `vault-key enroll` and the path of the file of `vault-key`, and the command is not started
+
+#### Scenario: The presence file does not open the vault
+
+- **WHEN** a run is started, the person gives their presence, and the key that the presence file unwraps does not open the vault file
+- **THEN** the run ends with 1, its message names `vault-key enroll`, and the command is not started
+
+#### Scenario: A run that asks for an environment
+
+- **WHEN** `vault-key run records --in staging ADDRESS TOKEN -- <command>` is started, no process holds the keys open, and the person gives their presence
+- **THEN** presence was asked once with a reason that holds `records` and `staging`, and the command is started
+
+### Requirement: After one presence the keys stay open for the window
+
+After the presence that opened the keys was given, every key of the vault that is not an asked key is open to runs until the window ends, counted from the moment of that presence and not from a later run or from an approval of an asked key. The window is 480 minutes, or the number that `keyMinutes` of the settings file gives, from 1 to 1440. Its length is the one that the settings file gave at the presence, and a later change of the file does not move its end. It is counted on the clock of the day, so the minutes in which the Mac sleeps count. The settings file is `vault-key.json` in the folder that holds `config.json` of `vault`. A run of such a key within the window asks for no presence. A run after the window asks again.
+
+#### Scenario: A second run within the window
+
+- **WHEN** presence was given for a run of `measuring-1`, and a run of another key, `records`, is started 10 minutes later, with no `keyMinutes` in the settings file
+- **THEN** no presence is asked and the command is started
+
+#### Scenario: A run after the window
+
+- **WHEN** a run is started 470 minutes after the presence was given, and another 481 minutes after it, with no `keyMinutes` in the settings file
+- **THEN** the first asks for no presence, and the second asks before its command is started
+
+#### Scenario: A window from the settings file
+
+- **WHEN** the settings file holds `keyMinutes: 5` and a run is started 4 minutes after the presence was given and another 6 minutes after it, or it holds `keyMinutes: 600` and a run is started 599 minutes after the presence and another 601 minutes after it
+- **THEN** the first run of each asks for no presence, and the second asks before its command is started
+
+#### Scenario: The ends of the range of the window
+
+- **WHEN** the settings file holds `keyMinutes: 1` and a run is started 30 seconds after the presence was given and another 61 seconds after it, or it holds `keyMinutes: 1440` and a run is started 1439 minutes after the presence and another 1441 minutes after it
+- **THEN** the first run of each asks for no presence, and the second asks before its command is started
+
+#### Scenario: The settings file is changed while the keys are open
+
+- **WHEN** presence was given with no `keyMinutes` in the settings file, the file is given `keyMinutes: 1440`, and a run is started 481 minutes after the presence
+- **THEN** presence is asked again before the command is started
+
+#### Scenario: The Mac slept
+
+- **WHEN** the Mac sleeps for 9 hours after the presence was given, with no `keyMinutes` in the settings file, and a run is started when it wakes
+- **THEN** presence is asked again before the command is started
+
+#### Scenario: A window outside its range
+
+- **WHEN** the settings file holds `keyMinutes: 0`, or `keyMinutes: 1441`, and a run is started
+- **THEN** the run ends with 1 without asking for presence, and its message names `keyMinutes` and the range from 1 to 1440
+
+#### Scenario: An approval within the window
+
+- **WHEN** the keys were opened by a presence, with no `keyMinutes` in the settings file, an asked key is approved 475 minutes after it, and a run of a key that is not asked is started 481 minutes after the presence that opened the keys
+- **THEN** presence is asked again before the command is started
+
+### Requirement: The end of the window closes the keys for a run that is going on
+
+When the window ends while the command of a run is still going, a request that the command sends after that is not sent on: the command receives 403, with a body that says that the keys are closed. No presence is asked for it.
+
+#### Scenario: A request after the window ended
+
+- **WHEN** the command of a run sends a request 481 minutes after the presence was given, with no `keyMinutes` in the settings file
+- **THEN** the command receives 403, the service receives no request, and no presence is asked
+
+### Requirement: The open keys are those that the vault held at the presence
+
+A key that is put into the vault, changed or taken out while the keys are open is, until the keys are opened again, what it was at the presence.
+
+#### Scenario: A key that was added after the presence
+
+- **WHEN** a key is put into the vault while the keys are open, and a run names that key within the window
+- **THEN** the run ends with 1, its message says that the key is not among the open keys and names `vault-key lock`, and the command is not started
+
+#### Scenario: A key that was changed or taken out after the presence
+
+- **WHEN** the value of an open key is changed in the vault, or the key is taken out, and the command of a run of that key sends a request within the window
+- **THEN** the service receives the value that the key had at the presence
+
+### Requirement: `vault-key lock` closes the keys
+
+`vault-key lock` ends the process that holds the keys open, and with it each address of a run and each connection that a command had opened to one. It ends with 0 also when no process holds the keys. A program that speaks to the process has 5 seconds to send its request, and holds a `vault-key lock` off no longer than that. The time in which the process answers, in which macOS may show a prompt, is not counted in the 5 seconds. A request of more than 64 KiB gets no answer.
+
+#### Scenario: The keys are open
+
+- **WHEN** a person runs `vault-key lock` within the window, and a run is started after it
+- **THEN** presence is asked again before the command of that run is started
+
+#### Scenario: A run is going on
+
+- **WHEN** `vault-key lock` is run while the command of a run is still going
+- **THEN** a request that the command sends to its address after that gets no answer from a service
+
+#### Scenario: A connection that was opened before
+
+- **WHEN** the command of a run opens a connection to its address, `vault-key lock` is run, and the command sends a request on that connection
+- **THEN** the command receives no answer, the service receives no request, and the process has ended
+
+#### Scenario: A program that sends its request slowly
+
+- **WHEN** a program opens a connection to the process and sends a part of a request every 2 seconds, and `vault-key lock` is run
+- **THEN** `vault-key lock` ends within 7 seconds
+
+#### Scenario: A prompt that is answered late
+
+- **WHEN** a run asks for the presence of a person, and the person answers the prompt after 6 seconds
+- **THEN** the run is given its address and its token
+
+#### Scenario: A request over 64 KiB
+
+- **WHEN** a program sends the process a request of 64 KiB, and another program one that is a byte longer
+- **THEN** the first gets an answer, the second gets none, and the record of the process says that the request was too long
+
+#### Scenario: No process holds the keys
+
+- **WHEN** a person runs `vault-key lock` and no process holds the keys open
+- **THEN** the command ends with 0
+
+### Requirement: A run gives its command an address and a token, and not the value
+
+`vault-key run <name> <variable of the address> <variable of the token> -- <command>` starts the command with the environment of the run and two more variables: the first holds an `http` address on `127.0.0.1` with a port that this run alone has, and the second holds a token that is made for this run.
+
+#### Scenario: The two variables
+
+- **WHEN** `vault-key run measuring-1 ADDRESS TOKEN -- <command>` is started with `OTHER=1` in its environment
+- **THEN** `ADDRESS` of the command starts with `http://127.0.0.1:`, `TOKEN` is not the value of the key, and `OTHER` of the command is `1`
+
+#### Scenario: Two runs at one time
+
+- **WHEN** two runs of the same key are going at one time
+- **THEN** their addresses have different ports, and their tokens differ
+
+### Requirement: A run ends with the status of its command
+
+`vault-key run` ends when its command ends, with the status of the command, also when the keys were closed while the command was going.
+
+#### Scenario: The status of the command
+
+- **WHEN** the command of a run ends with 7
+- **THEN** the run has ended within one second after it, with 7
+
+#### Scenario: The keys were closed while the command was going
+
+- **WHEN** `vault-key lock` is run while the command of a run is going, and the command ends 2 seconds later with 0
+- **THEN** the run does not end before its command, and ends with 0
+
+### Requirement: A run names one open key
+
+A run names an open key by its name and its environment, and without an environment the open key of that name that has none. A run refuses a name that no open key has, and a name that two open keys of the same environment, or without one, have.
+
+#### Scenario: A name that no key has
+
+- **WHEN** a run names `absent` and no open key has that title
+- **THEN** the run ends with 1, its message names `absent`, and the command is not started
+
+#### Scenario: A name that two keys have
+
+- **WHEN** a run names `measuring-1` and two open keys without an environment have that title, or a run names `measuring-1 --in staging` and two open keys of `staging` have that title
+- **THEN** the run ends with 1, its message says that two keys have the name, and the command is not started
+
+#### Scenario: A key without an environment beside one with an environment
+
+- **WHEN** the vault holds the key `measuring-1` for `production` and without an environment, each with a value of its own, and the command of a run of `measuring-1` without `--in` sends a request
+- **THEN** the service receives the value of the key without an environment
+
+#### Scenario: A key with an environment beside one without
+
+- **WHEN** the vault holds the same two keys, and the command of a run of `measuring-1 --in production` sends a request
+- **THEN** the service receives the value of the key of `production`
+
+### Requirement: A request of the run is sent on to the host of the key
+
+A request that reaches the address of a run with the token of that run in the place of its scheme, and a path that starts with the path of the address of the key, is sent to the host of the key over `https` with the same method, path, query and body, and with each header of the command other than `host`, the header of its token, `authorization` and the headers that hold for one connection alone, such as `connection`. The status, the headers and the body of the answer are returned to the command as the service gave them, a part at a time. When the service gives no answer, the command receives 502 and the keys stay open.
+
+#### Scenario: A request with a query, a header and a body
+
+- **WHEN** the command of a run sends `POST /v1/messages?beta=true` with the header `anthropic-version: 2023-06-01`, a body and its token, and the service answers 200 with the header `request-id: 7` and a body
+- **THEN** the service receives `POST /v1/messages?beta=true` with that header and the same body, and the command receives 200, `request-id: 7` and the body of the service
+
+#### Scenario: An answer that comes in parts
+
+- **WHEN** the service answers a request of the command with a body that it sends in parts over 5 seconds
+- **THEN** the command receives the first part before the service sent the last
+
+#### Scenario: A service that gives no answer
+
+- **WHEN** the host of a key accepts no connection, and the command of a run sends a request and then starts a second run
+- **THEN** the command receives 502, and the second run asks for no presence
+
+### Requirement: A request whose body has no length is not sent on
+
+The address of a run answers 411, and sends nothing to a service, for a request with a `transfer-encoding`, for a request whose `content-length` is no number and for a request with two `content-length` headers: `vault-key` sends a body on with its length.
+
+#### Scenario: A body in chunks
+
+- **WHEN** the command of a run sends a request with `transfer-encoding: chunked`, with `content-length: many`, or with the two headers `content-length: 0` and `content-length: 4`, and its token
+- **THEN** the command receives 411, and the service receives no request
+
+#### Scenario: A body with its length
+
+- **WHEN** the command of a run sends a request with a body of 23 bytes and `content-length: 23`
+- **THEN** the service receives the body with `content-length: 23`
+
+### Requirement: The value is attached by the scheme of the key
+
+The value of a key is its `password`. The place of the token in a request of the command, and what the request that is sent on holds in its place:
+
+- `x-api-key`: the token is the header `x-api-key`, and the request that is sent on has the value in that header.
+- `apikey-and-bearer`: the token is the header `apikey`, and the request that is sent on has the value in `apikey` and in `authorization` after `Bearer `.
+- `sigv4`: the token is the access key id in the credential of the header `authorization`, and the request that is sent on is signed with the `username` of the key as the access key id and with the value, for the region `auto` and the service `s3`.
+- `bearer`: the token is the header `authorization` after `Bearer `, and the request that is sent on has the value in `authorization` after `Bearer `.
+
+No header of the command that holds its token, and no `authorization` of the command, is sent on.
+
+#### Scenario: A key in one header
+
+- **WHEN** the command of a run of a key with the scheme `x-api-key` sends a request with its token in `x-api-key` and an `authorization` of its own
+- **THEN** the service receives the password of the key in `x-api-key`, and no header of that request holds the token or the `authorization` of the command
+
+#### Scenario: A key in two headers
+
+- **WHEN** the command of a run of a key with the scheme `apikey-and-bearer` sends a request with its token in `apikey` and in `authorization`
+- **THEN** the service receives the password of the key in `apikey` and `Bearer ` with it in `authorization`, and no header of that request holds the token
+
+#### Scenario: A key that signs
+
+- **WHEN** the command of a run of a key with the scheme `sigv4` sends `PUT /records/abc` with a body and an `authorization` whose credential starts with its token
+- **THEN** the credential of the `authorization` that the service receives holds the username of the key, `auto` and `s3`, its signature is the one that the password of the key gives for that method, path, host, time and body, and no header of that request holds the token
+
+#### Scenario: A key after Bearer
+
+- **WHEN** the command of a run of a key with the scheme `bearer` sends a request with `authorization: Bearer ` and its token, and with the header `anthropic-beta: oauth-2025-04-20`
+- **THEN** the service receives `Bearer ` with the password of the key in `authorization` and that `anthropic-beta`, and no header of that request holds the token
+
+#### Scenario: A token of a bearer key in another place
+
+- **WHEN** the command of a run of a key with the scheme `bearer` sends a request with its token in `x-api-key` and no `authorization`, or with `authorization: Basic ` and its token
+- **THEN** the command receives 403, and the service receives no request
+
+#### Scenario: The token in a second header
+
+- **WHEN** the command of a run of a key with the scheme `bearer` sends a request with `authorization: Bearer ` and its token, and with its token in the header `x-api-key` too
+- **THEN** the service receives `Bearer ` with the password of the key in `authorization` and no header `x-api-key`, and no header of that request holds the token
+
+### Requirement: A signed request signs its body and each header of the service that is sent on
+
+A request that is sent on with the scheme `sigv4` holds in `x-amz-content-sha256` the SHA-256 of its body, which is signed. Each `x-amz-` header of the command that is sent on is among the signed headers, and so are `host` and `content-type`.
+
+#### Scenario: A body and its type are signed
+
+- **WHEN** the command sends `PUT` with a body and `content-type: application/json` through a run of a key with the scheme `sigv4`
+- **THEN** `x-amz-content-sha256` of the request that the service receives is the SHA-256 of that body, and `x-amz-content-sha256`, `host` and `content-type` are among its signed headers
+
+#### Scenario: A header of the service from the command
+
+- **WHEN** the command sends `x-amz-meta-run: 3` with its request
+- **THEN** the request that the service receives holds `x-amz-meta-run: 3`, and `x-amz-meta-run` is among its signed headers
+
+### Requirement: A request that cannot be signed whole is not sent on
+
+With the scheme `sigv4`, a request whose `content-encoding` holds `aws-chunked`, and a request whose body is longer than 64 MiB, is not sent on.
+
+#### Scenario: A chunked upload
+
+- **WHEN** the command sends a request with `content-encoding: aws-chunked`
+- **THEN** the command receives 400, and the service receives no request
+
+#### Scenario: A body over the limit
+
+- **WHEN** the command sends a body of 64 MiB and one byte
+- **THEN** the command receives 413, and the service receives no request
+
+### Requirement: A request that is not of the run is refused
+
+The address of a run answers 403, and sends nothing to a service, for a request without the token of that run in the place of its scheme, for a request whose `host` is not the address of the run, for a request whose path does not start with the path of the address of the key, and for a request whose path holds a part `.` or `..`, written as it is or with `%2e`.
+
+#### Scenario: A request without the token
+
+- **WHEN** a program other than the command sends a request to the address of a run with another value in the place of the token, or with none
+- **THEN** it receives 403, and the service receives no request
+
+#### Scenario: A request with another host
+
+- **WHEN** a request reaches the address of a run with the token and with `host: example.com`
+- **THEN** it receives 403, and the service receives no request
+
+#### Scenario: A path outside the address of the key
+
+- **WHEN** the command of a run of a key whose address is `https://api.anthropic.com/v1/` sends `GET /api/hello` with its token
+- **THEN** the command receives 403, and the service receives no request
+
+#### Scenario: A path that climbs out of the address of the key
+
+- **WHEN** the command of a run of a key whose address is `https://api.anthropic.com/v1/` sends `GET /v1/../api/hello`, or `GET /v1/%2e%2e/api/hello`, with its token
+- **THEN** the command receives 403, and the service receives no request
+
+### Requirement: The address of a run ends with its command
+
+After the command of a run ended, the address of that run accepts no connection.
+
+#### Scenario: After the command ended
+
+- **WHEN** the command of a run ended, and a program connects to the address that the run had
+- **THEN** the connection is refused
+
+### Requirement: A request is sent to the host of the key and to no other
+
+A request is sent on to the host of the address of the key, over TLS that is checked against the roots that `vault-key` was built with. `vault-key` follows no redirect: an answer that redirects is returned to the command as it is. It reads no proxy and no certificate from the environment. It refuses a request whose target is a full address, and the method `CONNECT`.
+
+#### Scenario: An answer that redirects
+
+- **WHEN** the service answers a request with 307 and a `location` on another host
+- **THEN** the command receives the 307 with that `location`, and the other host receives no request
+
+#### Scenario: A proxy in the environment
+
+- **WHEN** a run is started with `HTTPS_PROXY` and `ALL_PROXY` set to the address of a listening program, and its command sends a request
+- **THEN** that program receives no connection
+
+#### Scenario: A certificate file in the environment
+
+- **WHEN** a run is started with `SSL_CERT_FILE` set to the certificate of a program that answers in the place of the service with a certificate of its own
+- **THEN** the request fails, and that program receives no value of a key
+
+#### Scenario: A full address as the target
+
+- **WHEN** a request reaches the address of a run with the token and with the target `https://example.com/v1/messages`, or with the method `CONNECT`
+- **THEN** it receives 400, and no host receives a request
+
+### Requirement: Nothing that `vault-key` prints or answers holds a secret
+
+No command of `vault-key` prints the value of a key, the key of the vault, the master password or the recovery key, to its standard output or its standard error. No answer that `vault-key` itself makes, to a command of a run or to a program that speaks to the process which holds the keys, holds one of them.
+
+#### Scenario: The output of the commands
+
+- **WHEN** a person runs `vault-key enroll` and types the master password, a run of a key is started and ends, and `vault-key lock` is run
+- **THEN** the output of the three commands holds no part of 8 characters or more of the master password, of the key of the vault in base64 or in hexadecimal, or of the value of the key
+
+#### Scenario: The output of an enrollment with a recovery key
+
+- **WHEN** a person runs `vault-key enroll` on a vault without a master password with a wrong recovery key, and then with the right one
+- **THEN** the output of the two commands holds no part of 8 characters or more of either key, with its hyphens and without them, or of the key of the vault in base64 or in hexadecimal
+
+#### Scenario: The answers that `vault-key` makes
+
+- **WHEN** the command of a run sends one request of each kind that is refused, and a program sends the process which holds the keys each request that it answers and one that it does not know
+- **THEN** no answer holds a part of 8 characters or more of the master password, of the key of the vault in base64 or in hexadecimal, or of the value of a key
+
+### Requirement: The process that holds the keys answers five requests alone
+
+The process that holds the keys open answers a program that speaks to it five requests: to open the keys, to give a run its address and its token, to end that run with a status, to say whether the keys are open and when the window ends, with the end of the asked keys when a code opened them, and to close. It takes the request to end a run on the connection alone on which it gave the run its address, and answers whether the end was recorded. It answers every other request that it does not know it.
+
+#### Scenario: The three requests
+
+- **WHEN** a program asks the process to open the keys, then for the address and the token of a run of an open key, then to close
+- **THEN** the first answer says that the keys are open, the second holds an address and a token, and after the third the process has ended
+
+#### Scenario: The request for the state
+
+- **WHEN** a program asks the process whether the keys are open, once while they are and once after the window ended
+- **THEN** the first answer says that they are open and holds the end of the window, the second says that they are closed, and neither made the process ask for presence
+
+#### Scenario: The request to end a run
+
+- **WHEN** a program was given the address of a run, and tells the status 7 on the same connection
+- **THEN** the answer says that the end was recorded, the line of the end holds 7, and the address of the run accepts no connection after it
+
+#### Scenario: A request that the process does not know
+
+- **WHEN** a program sends the process a request other than the five
+- **THEN** the process answers that it does not know the request
+
+### Requirement: `scripts/install.sh` installs `vault-key` beside `vault`
+
+`scripts/install.sh` builds `vault-key`, `vault-key-presence` and `vault-key-code`, signs each with an ad hoc signature and the hardened runtime, and installs `vault-key` and `vault-key-presence` into the folder that it installs `vault` into, with the owner and the mode that it gives `vault`: the mode 0755, owned by root, or by the user who runs the script when `VAULT_SUDO` is empty. The folder has the same owner and the mode 0755 after the script. It installs `vault-key-code` and a second copy of `vault-key` into the code folder, which is `/Library/Application Support/vault/code`, or the folder that `VAULT_CODE_DIR` names, with that owner and that mode for the two files and for the folder. When `VAULT_CODE_DIR` is not set, it gives the folder `/Library/Application Support/vault` that owner and that mode too, whether the folder existed or not. With `VAULT_STAGE_ONLY`, which makes the files of the signed update, it builds none of the three.
+
+#### Scenario: An install
+
+- **WHEN** `scripts/install.sh` is run on a Mac
+- **THEN** `vault`, `vault-key`, `vault-key-presence` and the folder that holds the three are owned by root and have the mode 0755, and `codesign -dv` of each of the two names `adhoc` and `runtime`
+
+#### Scenario: The code folder of an install
+
+- **WHEN** `scripts/install.sh` is run on a Mac where `/Library/Application Support/vault` belongs to the user who runs it
+- **THEN** `/Library/Application Support/vault`, the folder `code` in it, and `vault-key-code` and `vault-key` in that folder are owned by root and have the mode 0755
+
+#### Scenario: An install without sudo
+
+- **WHEN** `scripts/install.sh` is run with `VAULT_SUDO` empty and `VAULT_BIN_DIR` set to a folder of the user
+- **THEN** `vault`, `vault-key` and `vault-key-presence` are in that folder, the three and the folder are owned by that user and have the mode 0755, and `codesign -dv` of each of the two names `adhoc` and `runtime`
+
+#### Scenario: The code folder
+
+- **WHEN** `scripts/install.sh` is run with `VAULT_SUDO` empty and `VAULT_CODE_DIR` set to a folder of the user
+- **THEN** that folder holds `vault-key-code` and `vault-key`, the two and the folder are owned by that user and have the mode 0755, `codesign -dv` of each names `adhoc` and `runtime`, and the file `vault-key` there has the bytes of the one beside `vault`
+
+#### Scenario: The files of the signed update
+
+- **WHEN** `scripts/install.sh` is run with `VAULT_STAGE_ONLY` set to a folder
+- **THEN** that folder holds `vault` and the extension, and none of `vault-key`, `vault-key-presence` and `vault-key-code`
+
+### Requirement: `vault-key hold` opens the keys with the key of the vault from its standard input
+
+`vault-key hold` reads one line from its standard input, the key of the vault in base64, and reads nothing from a terminal. When that key opens the vault file in use, it holds the keys of the vault that are not asked keys open for the window, counted from that moment and with the length that the settings file gives then, writes one line to its standard output that says that the keys are open, closes its standard output, and serves runs as the process that a run starts does. It asks for no presence. When the process that holds the socket is from before the environments and the levels of keys, `vault-key hold` ends it as a run does, says so in the line on its standard error that a run writes, and goes on. It ends with 1, without holding a key, when the line is no key of the vault, when the key does not open the vault file, when another process of this `vault-key` holds the socket of the keys, when `keyMinutes` is outside its range, and when `askedMinutes` is outside its range or no whole number.
+
+#### Scenario: A key that opens the vault
+
+- **WHEN** `vault-key hold` is started with the key of the vault in use on its standard input, and a run of a key of that vault is started after its line appeared
+- **THEN** the line says that the keys are open, no presence is asked, and the command of the run is started
+
+#### Scenario: A key that does not open the vault
+
+- **WHEN** `vault-key hold` is started with 32 bytes in base64 that are not the key of the vault in use
+- **THEN** it ends with 1, its message says that the key does not open the vault, and a run after it asks for presence
+
+#### Scenario: A line that is no key
+
+- **WHEN** `vault-key hold` is started with an empty standard input, with a line that is no base64, or with a line of 16 bytes in base64
+- **THEN** it ends with 1, and no process holds the keys
+
+#### Scenario: A terminal and an empty standard input
+
+- **WHEN** `vault-key hold` is started in a terminal with an empty standard input
+- **THEN** it ends with 1, and nothing was asked at or read from the terminal
+
+#### Scenario: What reads the line
+
+- **WHEN** a program starts `vault-key hold` with the key of the vault and reads its standard output to the end
+- **THEN** the program reads the one line and reaches the end while `hold` goes on
+
+#### Scenario: Another process holds the socket
+
+- **WHEN** `vault-key hold` is started with the key of the vault while a process holds the keys open
+- **THEN** it ends with 1, its message names `vault-key lock`, and the keys of the other process stay open
+
+#### Scenario: A process from before the environments and the levels holds the socket
+
+- **WHEN** `vault-key hold` is started with the key of the vault while a process that knows no environment holds the keys open, and a run of a key is started after its line appeared
+- **THEN** that process has ended, the standard error of `vault-key hold` holds one line that says that the keys were closed because `vault-key` was updated, its standard output holds the line that says that the keys are open, no presence is asked, and the command of the run is started
+
+#### Scenario: The window of a hold
+
+- **WHEN** `vault-key hold` opened the keys, with no `keyMinutes` in the settings file, and a run is started 470 minutes after its line and another 481 minutes after it
+- **THEN** the first asks for no presence, and the second asks before its command is started
+
+#### Scenario: A window from the settings file
+
+- **WHEN** the settings file holds `keyMinutes: 60` when `vault-key hold` opens the keys and is changed to `keyMinutes: 600` after its line, and a run is started 59 minutes after the line and another 61 minutes after it
+- **THEN** the first asks for no presence, and the second asks before its command is started
+
+#### Scenario: A window outside its range
+
+- **WHEN** the settings file holds `keyMinutes: 0` or `keyMinutes: 1441`, and `vault-key hold` is started with the key of the vault
+- **THEN** it ends with 1, and its message names `keyMinutes` and the range from 1 to 1440
+
+#### Scenario: Minutes of an asked key outside their range
+
+- **WHEN** the settings file holds `askedMinutes: 0`, `askedMinutes: 481`, `askedMinutes: "60"` or `askedMinutes: 1.5`, and `vault-key hold` is started with the key of the vault
+- **THEN** it ends with 1, no process holds the keys, and its message names `askedMinutes` and the range from 1 to 480
+
+### Requirement: `vault-key hold` takes no word after it
+
+`vault-key hold` with a word after `hold` ends before it reads its standard input.
+
+#### Scenario: A key as an argument
+
+- **WHEN** `vault-key hold` is run with a word after `hold`, and a key of the vault on its standard input
+- **THEN** the command ends with 2, shows how it is used, nothing was read from its standard input, and no process holds the keys
+
+### Requirement: `vault-key state` says whether the keys are open, and asks for no presence
+
+`vault-key state` writes whether the keys are open. When they are, it writes the time of the day at which the window ends, with the date before it when the window ends on another day than today, and ends with 0. When a code opened the keys and an asked key is among them, it writes one more line, which says until when the asked keys are open, in the same form, or, after that, that the asked keys are closed and that a new code opens them. When a presence opened the keys, it says nothing of asked keys. When no process holds the socket of the keys, and when the process that holds it has no key open, it ends with 3. When that process was started by a `vault-key` from before the environments and the levels of keys, it ends with 3 too, and writes that the next run closes those keys because `vault-key` was updated. It starts no process, ends none and makes macOS ask for nothing.
+
+#### Scenario: The keys are open
+
+- **WHEN** the keys were opened at 09:00 with no `keyMinutes` in the settings file, and `vault-key state` is run at 10:00
+- **THEN** the command ends with 0, and its output says that the keys are open until 17:00
+
+#### Scenario: A window that ends on another day
+
+- **WHEN** the keys were opened at 09:00 on 2026-12-21 with `keyMinutes: 1440` in the settings file, and `vault-key state` is run at 10:00 of that day
+- **THEN** its output says that the keys are open until 2026-12-22 09:00
+
+#### Scenario: Asked keys that a code opened
+
+- **WHEN** `vault-key hold` opened the keys of a vault that holds an asked key at 09:00, with no `keyMinutes` and no `askedMinutes` in the settings file, and `vault-key state` is run at 09:10 and at 09:20
+- **THEN** each time it ends with 0 and writes two lines, the first of which says that the keys are open until 17:00, and the second says at 09:10 that the asked keys are open until 09:15, and at 09:20 that they are closed and that a new code opens them
+
+#### Scenario: A code opened a vault without an asked key
+
+- **WHEN** `vault-key hold` opened the keys of a vault that holds no asked key, and `vault-key state` is run
+- **THEN** it ends with 0 and writes the one line that says until when the keys are open
+
+#### Scenario: Asked keys where a presence opened the keys
+
+- **WHEN** a presence opened the keys, an asked key was approved, and `vault-key state` is run
+- **THEN** it ends with 0, and its output says nothing of asked keys
+
+#### Scenario: No process holds the keys
+
+- **WHEN** `vault-key state` is run and no process holds the socket of the keys
+- **THEN** the command ends with 3, its output says that the keys are closed, no process holds the socket after it, and no presence was asked
+
+#### Scenario: The window ended
+
+- **WHEN** the keys were opened, the command of a run is still going 481 minutes later with no `keyMinutes` in the settings file, and `vault-key state` is run
+- **THEN** the command ends with 3, and no presence was asked
+
+#### Scenario: A process from before the environments and the levels
+
+- **WHEN** `vault-key state` is run while a process that knows no environment holds the keys open, once one that answers a request for the state and once one that does not know that request
+- **THEN** each time the command ends with 3, its output says that the next run closes the keys because `vault-key` was updated, no presence was asked, and the process still holds the keys
+
+### Requirement: A run may name more keys, each after `--then`
+
+`vault-key run <name> --then <name> <variable of the address> <variable of the token> -- <command>` names the keys of a run in their order, with `--then` and a name as many times as there are more keys. Each name is one open key, as the name of a run with one key is. A run refuses two names of one key, and keys whose hosts, whose paths or whose schemes differ, and starts no command then.
+
+#### Scenario: A run with three keys
+
+- **WHEN** `vault-key run first --then second --then third ADDRESS TOKEN -- <command>` is started and the three are open keys with the scheme `bearer` and the address `https://api.anthropic.com/`
+- **THEN** the command is started with one address in `ADDRESS` and one token in `TOKEN`, and its first request is sent with the value of `first`
+
+#### Scenario: A later name that no key has
+
+- **WHEN** a run names `first --then absent` and no open key has the title `absent`
+- **THEN** the run ends with 1, its message names `absent`, and the command is not started
+
+#### Scenario: A later name that two keys have
+
+- **WHEN** a run names `first --then second` and two open keys have the title `second`
+- **THEN** the run ends with 1, its message says that two keys have the name, and the command is not started
+
+#### Scenario: One key named twice
+
+- **WHEN** a run names `first --then first`
+- **THEN** the run ends with 1, its message says that `first` is named twice, and the command is not started
+
+#### Scenario: Keys that differ
+
+- **WHEN** a run names `first --then other`, and `other` has another host than `first`, or another path, or another scheme
+- **THEN** the run ends with 1, its message says that the keys of a run have one address and one scheme, and the command is not started
+
+#### Scenario: A `--then` without a name
+
+- **WHEN** `vault-key run first --then -- <command>` is started
+- **THEN** the run ends with 2 and the command is not started
+
+### Requirement: A run ends a process from before the environments and the levels and goes on
+
+A process that holds the keys and was started by a `vault-key` from before the environments and the levels of keys knows a key by its name alone and asks for no approval, so it serves no run and no standing address of this `vault-key`. `vault-key run` and `vault-key stand` that meet such a process, whether a presence or a code opened it, end it as `vault-key lock` does and wait until it has ended. They say in one line on their standard error that the keys were closed because `vault-key` was updated, and go on as they do when no process holds the keys. They end no process of this `vault-key`, also when another run started it in the meantime.
+
+#### Scenario: A process from before this change
+
+- **WHEN** `vault-key run first --then second ADDRESS TOKEN -- <command>` is started while a process that answers a run with the name `first` alone, and no other kind of run, holds the keys, and the person gives their presence
+- **THEN** that process has ended, the standard error of the run holds one line that says that the keys were closed because `vault-key` was updated, presence was asked once with a reason that holds `first`, and the command is started after it
+
+#### Scenario: A run with one name and a process from before this change
+
+- **WHEN** `vault-key run first ADDRESS TOKEN -- <command>` is started while such a process holds the keys, and the person gives their presence
+- **THEN** that process has ended, the run says so in the same line, presence was asked once, and the command is started after it
+
+#### Scenario: A process that knows the names after `--then` and the standing address
+
+- **WHEN** `vault-key run first --in production ADDRESS TOKEN -- <command>` is started while a process that answers a run with one name, a run with more names and a standing address, and knows no environment, holds the keys, a run that it serves is going on, and the person gives their presence
+- **THEN** that process has ended, a request of the run that it served gets no answer, presence was asked once with a reason that holds `first` and `production`, and the command is started after it
+
+#### Scenario: A standing address
+
+- **WHEN** `vault-key stand first` is started while such a process holds the keys, and the person gives their presence
+- **THEN** that process has ended, the standard error of `vault-key stand` holds that line, presence was asked once, and a request to the standing address is sent on
+
+#### Scenario: A process that a code opened
+
+- **WHEN** a run is started while a process from before the environments and the levels, which `vault-key hold` started, holds the keys, on a Mac whose presence file holds the id of the vault in use, and the person gives their presence
+- **THEN** that process has ended, the run says so in that line, presence was asked once, and the command is started after it
+
+#### Scenario: The person refuses after the update
+
+- **WHEN** a run is started while such a process holds the keys, and the person cancels the prompt
+- **THEN** that process has ended, the run ends with 1 after that line, its message says that the keys were not opened, and the command is not started
+
+#### Scenario: Two runs at one time
+
+- **WHEN** two runs are started at one time while such a process holds the keys, and the person gives their presence
+- **THEN** presence was asked once, and the command of each is started
+
+### Requirement: A request that is answered with 429 is sent again with the next key of the run
+
+A run has a current key, which is at its start the key named first. A request is sent with the current key. When the service answers 429, `vault-key` sends the same request at once, without waiting for a time that the answer names, with the same method, path, query, headers and body, with the key that follows in the order of the run, the first following the last, until an answer is not 429 or each key of the run was tried once for that request. The command receives the last answer alone, and no part of an answer before it. The key of an answer that is not 429 becomes the current key when that request found the current key full, and not when another request moved the run on in the meantime. When each key was answered with 429, the current key stays as it was. When the service gives no answer to a try, no further key is tried, the command receives 502 as it does for a request of a run with one key, and the current key stays as it was. When the keys were closed after a try, by the end of the window or by `vault-key lock`, no further key is tried, and the command receives no part of the 429: after the end of the window it receives 403 as a request that is sent after it does, and after `vault-key lock` its connection is ended as each connection of a run is. When the keys are open and an approval of an asked key of the run ended after a try, so that the run is served no longer, no further key is tried, and the command receives the 429 as the service gave it.
+
+#### Scenario: The first key is full
+
+- **WHEN** the command of a run of `first --then second` sends `POST /v1/messages?beta=true` with a body, and the service answers 429 to the value of `first` and 200 to the value of `second`
+- **THEN** the service received `POST /v1/messages?beta=true` twice with the same body and headers other than the value, once with each value, and the command receives the 200 and its body and no byte of the 429
+
+#### Scenario: The run goes on with the key that was answered
+
+- **WHEN** the first request of a run of `first --then second` was answered 429 for `first` and 200 for `second`, and the command sends a second request
+- **THEN** the service receives the second request once, with the value of `second`
+
+#### Scenario: The order goes round
+
+- **WHEN** the current key of a run of `first --then second --then third` is `second`, and the service answers 429 to the values of `second` and `third` and 200 to the value of `first`
+- **THEN** the service received the request with the values of `second`, `third` and `first` in that order, the command receives the 200, and its next request is sent with the value of `first`
+
+#### Scenario: Each key is full
+
+- **WHEN** the command of a run of `first --then second` sends a request, and the service answers 429 to both values, with the header `retry-after: 60` for each
+- **THEN** the service received the request once with each value within 5 seconds, the command receives 429 with `retry-after: 60`, and its next request is sent with the value of `first` before any other
+
+#### Scenario: A key that gives no answer after a full one
+
+- **WHEN** the command of a run of `first --then second --then third` sends a request, the service answers 429 to the value of `first`, and the connection of the try with the value of `second` is dropped without an answer
+- **THEN** the command receives 502 and no byte of the 429, the service received no request with the value of `third`, and the next request of the command is sent with the value of `first` before any other
+
+#### Scenario: The window ended during a try
+
+- **WHEN** the command of a run of `first --then second` sends a request, and the window ends while the service holds the try with the value of `first`, which it then answers with 429
+- **THEN** the service received no request with the value of `second`, and the command receives 403 with a body that says that the keys are closed
+
+#### Scenario: The approval of an asked key ended during a try
+
+- **WHEN** the command of a run of `first --then second`, two asked keys, sends a request, and within the window the approval of `first`, and in another run that of `second`, ends while the service holds the try with the value of `first`, which it then answers with 429 and `retry-after: 60`
+- **THEN** each time the service received no request with the value of `second`, and the command receives the 429 with `retry-after: 60`
+
+#### Scenario: The keys were locked during a try
+
+- **WHEN** the command of a run of `first --then second` sends a request, and `vault-key lock` is run while the service holds the try with the value of `first`, which it then answers with 429
+- **THEN** the service received no request with the value of `second`, and the connection of the command is ended without a byte of the 429
+
+#### Scenario: The current key after each key was full
+
+- **WHEN** the current key of a run of `first --then second` is `second`, the service answers 429 to both values for one request, and the command sends another request
+- **THEN** the service receives that other request with the value of `second` before any other
+
+#### Scenario: A slow answer of a key that the run has left
+
+- **WHEN** a request of a run of `first --then second --then third` that was sent with the value of `first` is answered 200 after another request found `first` and `second` full and moved the run to `third`
+- **THEN** the next request of the command is sent with the value of `third`
+
+#### Scenario: A run with one key
+
+- **WHEN** the command of a run of one key sends a request and the service answers 429
+- **THEN** the service received the request once, and the command receives the 429 as the service gave it
+
+#### Scenario: Another status
+
+- **WHEN** the command of a run of `first --then second` sends a request and the service answers 401, 500 or 529 to the value of `first`
+- **THEN** the service received the request once, the command receives that answer, and its next request is sent with the value of `first`
+
+#### Scenario: Two requests at one time
+
+- **WHEN** the command of a run of `first --then second` sends two requests at one time, and the service answers 429 to the value of `first` and 200 to the value of `second`
+- **THEN** the command receives 200 for both, and the service received each of the two with the value of `first` once at most
+
+### Requirement: `vault-key stand` serves the keys it names at the address of the settings file
+
+`vault-key stand <name> --in <environment> --then <name>` names its keys as a run does, without `--in` and without names after `--then` too, and refuses what a run refuses of them. Each word after the first name is `--then` or the name that follows one, or `--in` or the environment that follows it. It ends with 2 for any other word, and for an `--in` for which a run ends with 2. It starts no command. It serves requests at `http://127.0.0.1:<port>`, with the port that `standing.port` of the settings file gives and with the text of `standing.token` as its token, and each request to that address is judged, sent on and sent again with the next key as a request of a run is. It asks for the presence of a person at its start as a run does when the keys are not open, and ends as a run does when the keys are not opened. It prints the address and never the token.
+
+#### Scenario: A request to the standing address
+
+- **WHEN** the settings file holds `standing` with the port 18100 and a token of 32 characters, `vault-key stand first --then second` is started while the keys are open, and a program sends a request to `http://127.0.0.1:18100` with that token in the place of the scheme of `first`
+- **THEN** the service receives the request with the value of `first`, and what `vault-key stand` printed holds `http://127.0.0.1:18100` and not the token
+
+#### Scenario: A full key at the standing address
+
+- **WHEN** a program sends a request to the standing address of `first --then second` and the service answers 429 to the value of `first` and 200 to the value of `second`
+- **THEN** the program receives the 200, and its next request is sent with the value of `second`
+
+#### Scenario: A request without the token of the settings file
+
+- **WHEN** a program sends a request to the standing address with another value in the place of the token, or with none
+- **THEN** it receives 403, and the service receives no request
+
+#### Scenario: A request that a run refuses
+
+- **WHEN** a program sends to the standing address of a key whose address is `https://api.anthropic.com/v1/`, with the token, a request with `host: example.com`, or `GET /api/hello`, or `GET /v1/../api/hello`, or a request with `transfer-encoding: chunked`
+- **THEN** it receives 403 for the first three and 411 for the last, and the service receives no request
+
+#### Scenario: A name that no key has
+
+- **WHEN** `vault-key stand absent` is started and no open key has the title `absent`
+- **THEN** it ends with 1, its message names `absent`, and nothing listens at the port
+
+#### Scenario: Names that a run refuses
+
+- **WHEN** `vault-key stand` is started with `first` while two open keys have that title, or with `first --then first`, or with `first --then other` while `other` has another host than `first`
+- **THEN** it ends with 1 with the message that a run gives for those names, and nothing listens at the port
+
+#### Scenario: The keys are not open at the start
+
+- **WHEN** `vault-key stand first` is started, no process holds the keys open, and the person gives their presence
+- **THEN** presence was asked once with a reason that holds `first`, and a request to the standing address is sent on after it
+
+#### Scenario: The keys are not opened at the start
+
+- **WHEN** `vault-key stand first` is started while no process holds the keys open, and the person cancels the prompt, or no presence file holds the id of the vault in use, or the presence file does not open the vault file
+- **THEN** it ends with 1 with the message that a run gives for that, and nothing listens at the port
+
+#### Scenario: Another word after a name
+
+- **WHEN** `vault-key stand first second` is started, or `vault-key stand first --then`, or `vault-key stand first ADDRESS TOKEN -- <command>`
+- **THEN** it ends with 2, nothing listens at the port, and no command is started
+
+#### Scenario: The keys of an environment
+
+- **WHEN** the vault holds the keys `first` and `second`, each for `staging` and without an environment, no process holds the keys, `vault-key stand first --in staging --then second` is started, the person gives their presence, and the service answers 429 to the first request to the standing address
+- **THEN** presence was asked once with a reason that holds `first` and `staging`, and the service receives the value of `first` of `staging` and then the value of `second` of `staging`
+
+#### Scenario: An environment that the name does not have
+
+- **WHEN** the one open key of the name `records` is of `production`, and `vault-key stand records --in staging` is started, and `vault-key stand records`
+- **THEN** each ends with 1 with the message that a run gives for that, and nothing listens at the port
+
+#### Scenario: An `--in` that names no environment
+
+- **WHEN** `vault-key stand first --in` is started, or `vault-key stand first --in staging --in production`, or `vault-key stand first --in Production`
+- **THEN** it ends with 2 without asking for presence, and nothing listens at the port
+
+### Requirement: `vault-key stand` starts only with a port and a token of the settings file
+
+`vault-key stand` ends with 1 without asking for presence, and with a message that names `standing`, when the settings file holds no `standing`, when `standing.port` is absent or is no number from 1024 to 65535, and when `standing.token` is absent or is no text of 32 characters or more. It ends with 1 without asking for presence, with a message that names the settings file, when another user than its owner can read that file. It ends with 1, with a message that names the port, when another program listens at the port.
+
+#### Scenario: No standing in the settings file
+
+- **WHEN** `vault-key stand first` is started with a settings file without `standing`, or without a settings file
+- **THEN** it ends with 1 without asking for presence, and its message names `standing`
+
+#### Scenario: A port of another form
+
+- **WHEN** `vault-key stand first` is started and `standing` of the settings file holds a token of 32 characters and no `port`, or `port: 80`, or `port: 70000`, or `port: "18100"`
+- **THEN** it ends with 1 without asking for presence, and its message names `standing`
+
+#### Scenario: A token of another form
+
+- **WHEN** `vault-key stand first` is started and `standing` of the settings file holds the port 18100 and no `token`, or a `token` of 31 characters, or `token: 12345678901234567890123456789012`
+- **THEN** it ends with 1 without asking for presence, its message names `standing`, and nothing listens at the port
+
+#### Scenario: A settings file that another user can read
+
+- **WHEN** `vault-key stand first` is started and the settings file has the mode 0644, or 0640
+- **THEN** it ends with 1 without asking for presence, and its message names the settings file
+
+#### Scenario: The port is in use
+
+- **WHEN** `vault-key stand first` is started while another program listens at the port of the settings file
+- **THEN** it ends with 1, and its message names the port
+
+### Requirement: A standing address goes on until it is ended, and asks for the keys again when they close
+
+After it began to stand, `vault-key stand` ends by itself in one case alone, which is that it can no longer take connections at the port, and then with 1. It holds the port from that moment until it ends, so that no other program listens there in between. When the keys close while it stands, by the end of the window or by `vault-key lock`, it asks for the keys again as it does at its start, with the same reason: presence is asked once, however many requests arrive, and after it the address serves again with the same port and the same token. When a process holds the keys closed, as one does while a run of a command goes on after the window, it closes them with what `vault-key lock` does before it asks. From the closing until that presence no request to the address is sent on, and a program that sends one receives 503 with the header `retry-after` within 5 seconds, while a prompt is shown and between two prompts alike. An answer that is being returned when the keys close is ended within 5 seconds, also when the service has not answered and when the connection to the service is not made yet. At its start it raises the limit of open files of its process, and of the process that holds the keys, to the most that the Mac allows them, and at least 200 requests that the service has not answered go on at once. A connection that cannot be taken for want of an open file is refused alone: it closes no keys and ends neither process. When that prompt ends without a presence, as it does with the status 3 of the program of presence for a cancel by the person and for one by macOS alike, it does not end: it asks again 60 seconds after the prompt ended, and again after each prompt that ends so. When the keys are open again and a run is refused for a key that it names, as for one that is no longer in the vault, it does not end either: it writes the refusal to its standard error, answers as while the keys are closed, and tries again every 60 seconds without a further presence. The vault is read at an opening of the keys, so that a key that is put back serves after a `vault-key lock` and a presence. It goes on when nobody reads its standard output or its standard error. A process that it started and that has ended is not left in the table of processes. It ends within 5 seconds when it receives the signal SIGINT or SIGTERM, also while a request has no answer, and nothing listens at the port after that.
+
+#### Scenario: The window ended while it stands
+
+- **WHEN** `vault-key stand first` stands, 1441 minutes pass after the presence with `keyMinutes: 1440` in the settings file, a program sends two requests while the prompt is shown, and the person then gives their presence
+- **THEN** presence was asked once more and no more, without a new start, with a reason that holds `first`; each of the two requests was not sent on and received 503 with `retry-after` within 5 seconds; and a request that is sent after the presence to the same address with the same token is sent on
+
+#### Scenario: The keys were locked while it stands
+
+- **WHEN** `vault-key lock` is run while `vault-key stand first` stands, a program sends a request while the prompt is shown, and the person then gives their presence
+- **THEN** presence was asked again, the request before the presence was not sent on and received 503 with `retry-after` within 5 seconds, and a request that is sent after it to the same address with the same token is sent on
+
+#### Scenario: Another program wants the port while the keys are closed
+
+- **WHEN** the keys close while `vault-key stand first` stands, and another program tries to listen at the port while the prompt is shown, and again in the 60 seconds after a prompt that ended without a presence
+- **THEN** that program cannot listen at the port either time, and a request that is sent after the presence is sent on by `vault-key stand`
+
+#### Scenario: An answer that the service holds when the keys close
+
+- **WHEN** a program has sent a request through the standing address, the service has not answered it, and `vault-key lock` is run, or the window ends
+- **THEN** the connection of the program is ended within 5 seconds, presence is asked again, and after it a request to the same address is sent on
+
+#### Scenario: A connection to the service that is not made when the keys close
+
+- **WHEN** a program has sent a request through the standing address for a key whose service takes no connection, and `vault-key lock` is run before that connection is made or refused
+- **THEN** the connection of the program is ended within 5 seconds, a request that is sent then receives 503 with `retry-after` within 5 seconds, and presence is asked again
+
+#### Scenario: Many connections at once
+
+- **WHEN** `vault-key stand first` is started with a limit of 256 open files, and 200 programs, one after another, each send a request through the standing address that the service takes and does not answer
+- **THEN** the service holds the 200 requests at once, no program has an answer before the service ends its connection, and each has the 502 of a service that did not answer after that
+
+#### Scenario: More connections than open files
+
+- **WHEN** `vault-key stand first` stands and programs open connections to the address until one is refused for want of an open file, and then close them
+- **THEN** the keys are not closed, no presence is asked, and a request that is sent after that is sent on
+
+#### Scenario: A process that holds the keys closed
+
+- **WHEN** `vault-key stand first` stands, the window ends while the command of a `vault-key run` is still going, so that a process still holds the socket of the keys, and the person gives their presence at the prompt
+- **THEN** presence was asked, the address of that run is ended as after a `vault-key lock`, and a request that is sent to the standing address after the presence is sent on
+
+#### Scenario: The prompt ends without a presence
+
+- **WHEN** the keys close while `vault-key stand first` stands, the program of presence ends with 3 at the first prompt and at the second, a program sends a request between the first prompt and the second, and the person gives their presence at the third
+- **THEN** it did not end, the second prompt was asked 60 seconds after the first ended and the third 60 seconds after the second ended, the request between the prompts received 503 with `retry-after` within 5 seconds, no process that it started and that ended is left in the table of processes, and a request that is sent after the presence is sent on
+
+#### Scenario: A key that is gone after a closing
+
+- **WHEN** `first` is taken out of the vault while `vault-key stand first` stands, the keys close, the person gives their presence, a program sends a request, `first` is then put back, and `vault-key lock` and a presence follow
+- **THEN** it did not end, the request received 503 with `retry-after` within 5 seconds, no presence was asked between the first presence after the closing and the lock, and a request that is sent after the last presence is sent on
+
+#### Scenario: Nobody reads what it writes
+
+- **WHEN** `vault-key stand first` stands, the reading ends of its standard output and of its standard error are closed, and the keys close
+- **THEN** it does not end, presence is asked, and a request that is sent while the keys are closed receives 503
+
+#### Scenario: A signal
+
+- **WHEN** `vault-key stand first` stands and receives SIGTERM, or SIGINT, with no request going on, or with a request that the service has not answered
+- **THEN** it ends within 5 seconds, and a connection to the port is refused after that
+
+### Requirement: `vault add` writes the environment of a key
+
+`vault add <name> --key <scheme> --url <address> --environment <word>` writes the word as the `environment` of the key. The word is of 1 to 32 characters, each a lower-case letter, a digit or a hyphen. A command without `--environment` writes a key without an `environment`. The command refuses a word of another form, and `--environment` without `--key`, before it asks for the master password, and writes nothing then.
+
+#### Scenario: One name with a value for each environment
+
+- **WHEN** a person runs `vault add records --key bearer --url https://api.example.com/` three times on a vault without an entry `records`, once with `--environment production`, once with `--environment staging` and once without `--environment`, and types another value each time
+- **THEN** no command asks to confirm a change, and the vault holds three keys with the title `records`, one with the environment `production`, one with `staging` and one without `environment`, each with the value that was typed for it
+
+#### Scenario: The forms that a word may have
+
+- **WHEN** a person adds one key with `--environment 7`, one with `--environment eu-1` and one with a word of 32 letters
+- **THEN** each key has the word as its `environment`
+
+#### Scenario: A word of another form
+
+- **WHEN** a person runs `vault add records --key bearer --url https://api.example.com/` with `--environment Production`, with `--environment pro_duction`, with an empty word, or with a word of 33 letters
+- **THEN** the command ends with 1 and asks for no password, its message says which characters and how many an environment has, and the vault file is as it was
+
+#### Scenario: An environment for a login
+
+- **WHEN** a person runs `vault add work-mail --environment production`
+- **THEN** the command ends with 1 and asks for no password, its message says that an environment belongs to a key and names `--key`, and the vault file is as it was
+
+### Requirement: `vault add` gives a key its level
+
+`vault add <name> --key <scheme> --url <address>` writes `level: asked` when it is given `--asked`, and no `level` when it is given `--open`. Given neither, it writes a key that it adds, or that a login becomes, with `level: asked` when the environment is `production`, and without a `level` for another environment and for none. The last message of the command says that each use of the key is asked for when it wrote or left `level: asked`. The command refuses `--asked` and `--open` together, and either of them without `--key`, before it asks for the master password, and writes nothing then.
+
+#### Scenario: A key of production without a word on its level
+
+- **WHEN** a person adds the key `records` with `--environment production` and neither `--asked` nor `--open`
+- **THEN** the key has `level: asked`, and the last message of the command says that each use of the key is asked for
+
+#### Scenario: A key of production that is open
+
+- **WHEN** a person adds the key `records` with `--environment production` and `--open`
+- **THEN** the key has no `level`
+
+#### Scenario: A key of another environment
+
+- **WHEN** a person adds one key with `--environment staging`, and one without `--environment`
+- **THEN** neither key has a `level`
+
+#### Scenario: A key that is asked for
+
+- **WHEN** a person adds one key with `--environment staging` and `--asked`, and one with `--asked` and no `--environment`
+- **THEN** each of the two has `level: asked`, and the last message of each command says that each use of the key is asked for
+
+#### Scenario: A change that names the level
+
+- **WHEN** a person changes a key that has `level: asked` with `--open`, and one that has no `level` with `--asked`
+- **THEN** the first has no `level`, and the second has `level: asked`
+
+#### Scenario: A login that becomes a key of production
+
+- **WHEN** a person runs `vault add records --key bearer --url https://api.example.com/ --environment production` on a vault that holds a login `records` and no key of that name, confirms, and types a value
+- **THEN** the vault holds one entry `records`, with `kind: key`, the environment `production` and `level: asked`
+
+#### Scenario: A login that becomes a key of another environment
+
+- **WHEN** a person makes a key of one login with `vault add records --key bearer --url https://api.example.com/ --environment staging`, and of another with `vault add works --key bearer --url https://api.example.com/`, confirms, and types a value
+- **THEN** neither key has a `level`
+
+#### Scenario: Flags that do not go together
+
+- **WHEN** a person runs `vault add records --key bearer --url https://api.example.com/ --asked --open`, or `vault add work-mail --asked`, or `vault add work-mail --open`
+- **THEN** the command ends with 1 and asks for no password, its message names the flags that do not go together or says that a level belongs to a key, and the vault file is as it was
+
+### Requirement: A change of a key without a word on its level keeps the level
+
+When `vault add` changes a key and is given neither `--asked` nor `--open`, the key has the level that it had, also when its environment is `production`.
+
+#### Scenario: A change without a word on the level
+
+- **WHEN** a person changes a key of the environment `production` that has no `level`, and one of the environment `staging` that has `level: asked`, each with its name and environment and with neither `--asked` nor `--open`
+- **THEN** the first has no `level`, the second has `level: asked`, and the last message of the second command alone says that each use of the key is asked for
+
+### Requirement: `vault add` says how a changed level counts at once
+
+When `vault add` changes a key and gives it another level than it had, its last message says that the new level counts from the next opening of the keys, and that `vault-key lock` makes it count at once.
+
+#### Scenario: A change of the level
+
+- **WHEN** a person changes a key that has `level: asked` with `--open`, and one that has no `level` with `--asked`
+- **THEN** the last message of each command says so and names `vault-key lock`
+
+#### Scenario: A change that keeps the level
+
+- **WHEN** a person changes a key that has `level: asked` with `--asked`, and one that has no `level` with neither `--asked` nor `--open`
+- **THEN** no message of the two commands names `vault-key lock`
+
+### Requirement: A level counts as it was read at the opening of the keys
+
+The process that holds the keys takes the level of each key from the vault file when it opens the keys, and at no other time. A key whose level is changed after that keeps, for each run and each standing address, the level that it had, until the keys are opened again.
+
+#### Scenario: A key that becomes an asked key while the keys are open
+
+- **WHEN** the keys were opened by a presence, the key `first` without a level is given `level: asked` in the vault, a run of `first` is started, `vault-key lock` is run, the person gives their presence for a run of `second`, a key that is not asked, and another run of `first` is started
+- **THEN** the first run of `first` starts its command without a presence, and the second asks for the presence of a person for `first`
+
+#### Scenario: A key that is no longer an asked key while the keys are open
+
+- **WHEN** the keys are open, the level of an asked key without an approval is taken away in the vault, a run of the key is started and the person cancels the prompt, `vault-key lock` is run, the person gives their presence for a run of another key, and a second run of the key is started
+- **THEN** the first run of the key ends with 1, and the second starts its command without a presence
+
+#### Scenario: A standing address
+
+- **WHEN** the keys are open, `first` is given `level: asked` in the vault, `vault-key stand first` is started, and a program sends a request
+- **THEN** no presence is asked, and the request is sent on
+
+### Requirement: `vault rm` takes out the key of one environment
+
+`vault rm <name> --environment <word>` takes out the key with that name and that environment, after the person confirmed a question that names both. `vault rm <name>` takes out the entry of that name that has no environment. When the name has keys and none of them is the one that the command names, it takes out nothing, and its message names the environments that the name has.
+
+#### Scenario: One of two environments
+
+- **WHEN** a person runs `vault rm records --environment staging` on a vault that holds the key `records` for `production` and for `staging`, and confirms
+- **THEN** the question held `records` and `staging`, and the vault holds the key `records` of `production` with its value and no other entry `records`
+
+#### Scenario: The entry without an environment
+
+- **WHEN** a person runs `vault rm records` on a vault that holds the key `records` for `production`, listed first, and a key `records` without an environment, and confirms
+- **THEN** the vault holds the key `records` of `production` and no other entry `records`
+
+#### Scenario: A person who does not confirm a removal
+
+- **WHEN** a person runs `vault rm records --environment staging` on a vault that holds that key, and does not confirm
+- **THEN** the command does not end with 0, and the vault file is as it was
+
+#### Scenario: An environment that the name does not have
+
+- **WHEN** a person runs `vault rm records`, or `vault rm records --environment staging`, on a vault that holds the key `records` for `production` alone, or `vault rm records --environment preview` on one that holds it for `production` and for `staging`
+- **THEN** the command ends with 1 and asks for no confirmation, its message names `--environment` and each environment that the name has, and the vault file is as it was
+
+### Requirement: `vault add` and `vault rm` change no key when two keys have the name and the environment
+
+When two keys of the vault have the name that `vault add <name> --key <scheme>` or `vault rm <name>` gives, and both have the environment that it gives, or both have none for a command that gives none, the command ends with 1 and changes nothing. Its message says that two keys have that name, and that one of them is to be deleted in the extension.
+
+#### Scenario: Two keys of one environment
+
+- **WHEN** the vault holds two keys `records` of `staging`, and a person runs `vault add records --key bearer --url https://api.example.com/ --environment staging`, and `vault rm records --environment staging`
+- **THEN** each command ends with 1 with that message, asks for no confirmation and no value of a key, and the vault file is as it was
+
+#### Scenario: Two keys without an environment
+
+- **WHEN** the vault holds two keys `records` without an environment, and a person runs `vault add records --key bearer --url https://api.example.com/`, and `vault rm records`
+- **THEN** each command ends with 1 with that message, asks for no confirmation and no value of a key, and the vault file is as it was
+
+### Requirement: A run with `--in` names the key of that environment
+
+`vault-key run <name> --in <environment> <variable of the address> <variable of the token> -- <command>` names the key that has the name and that environment. `--in` stands once, after the name and before the variables, and before or after the names that follow `--then`. It holds for each name of the run. A run ends with 2, before a presence is asked, when `--in` has no word after it, stands twice, or has a word after it that is not of the form of an environment.
+
+#### Scenario: Two environments of one name
+
+- **WHEN** the vault holds the key `records` for `production` and for `staging`, each with a value of its own, and `vault-key run records --in staging ADDRESS TOKEN -- <command>` is started and its command sends a request
+- **THEN** the service receives the value of `staging`
+
+#### Scenario: More keys of one environment
+
+- **WHEN** the vault holds the keys `first` and `second`, each for `staging` and without an environment, and a run is started with `first --in staging --then second`, and another with `first --then second --in staging`, and the service answers 429 to the first request of each
+- **THEN** the service receives, for each run, the value of `first` of `staging` and then the value of `second` of `staging`
+
+#### Scenario: An `--in` that names no environment
+
+- **WHEN** a run is started with `records --in -- <command>`, with `records --in staging --in production` before its variables, or with `records --in Production` before its variables
+- **THEN** the run ends with 2, no presence is asked, and the command is not started
+
+### Requirement: A run is refused when its name has no key for its environment
+
+When an open key has a name that the run gives, and none of the open keys with that name has the environment that the run asks for, the run ends with 1 and its command is not started. For a run without `--in` that is a name whose keys all have an environment. The message holds that name and each environment that the open keys of that name have, says so when one of them has none, names `--in` when the run was given none, and names `vault-key lock`, after which a key that was just added is among the open keys. No request is sent with the value of another environment.
+
+#### Scenario: An environment that the name does not have
+
+- **WHEN** the open keys of the name `records` are one for `production` and one for `staging`, and a run names `records --in preview`
+- **THEN** the run ends with 1, its message names `records`, `preview`, `production`, `staging` and `vault-key lock`, and the command is not started
+
+#### Scenario: No environment is asked for
+
+- **WHEN** the one open key of the name `records` is of `production`, and a run names `records` without `--in`
+- **THEN** the run ends with 1, its message names `records`, `production` and `--in`, and the command is not started
+
+#### Scenario: A key without an environment
+
+- **WHEN** the one open key of the name `records` has no environment, and a run names `records --in production`
+- **THEN** the run ends with 1, its message says that the key `records` has no environment, and the command is not started
+
+#### Scenario: A later name without the environment
+
+- **WHEN** `first` is an open key of `staging`, the one open key of the name `second` is of `production`, and a run names `first --in staging --then second`
+- **THEN** the run ends with 1, its message names `second` and `production`, and the command is not started
+
+### Requirement: A run of an asked key asks for the presence of a person for that key
+
+When a run names an asked key that has no approval, macOS is made to ask for the presence of a person, with a reason that names the key and its environment, also while the keys are open. The presence is the approval of that key and of no other. A run that names more than one such key asks for each by itself, in the order of the run. The command starts only after each approval was given. A run whose names are refused while the keys are open asks for nothing. The process that holds the keys asks, whichever program speaks to it.
+
+#### Scenario: An asked key while the keys are open
+
+- **WHEN** the keys were opened by a presence for `measuring-1`, and a run of `records --in production`, an asked key, is started 10 minutes later and the person gives their presence
+- **THEN** presence was asked once more, with a reason that holds `records` and `production`, and the command is started after it
+
+#### Scenario: Another key of the same name
+
+- **WHEN** the asked key `records` of `production` was approved, and a run of the asked key `records` of `staging` is started 1 minute later
+- **THEN** presence is asked with a reason that holds `records` and `staging` before the command is started
+
+#### Scenario: Two asked keys in one run
+
+- **WHEN** the keys are open, and a run names `first --then second --then third`, of which `first` and `third` are asked keys without an approval, and the person gives their presence each time
+- **THEN** presence was asked twice, first with a reason that holds `first` and then with one that holds `third`, and the command is started after the second
+
+#### Scenario: Names that are refused
+
+- **WHEN** the keys are open, and a run names an asked key and then `--then absent`, a name that no open key has
+- **THEN** the run ends with 1, and no presence was asked
+
+#### Scenario: A program that speaks to the process itself
+
+- **WHEN** the keys are open, and a program other than `vault-key run` asks the process that holds the keys for the address and the token of a run of an asked key without an approval
+- **THEN** presence is asked for that key, and the program is given an address and a token only after it was given
+
+### Requirement: Other programs wait while the prompt for an asked key is shown
+
+While macOS shows the prompt for an asked key, the process that holds the keys answers no other program, as while the keys are being opened: a run, a `vault-key state` and a `vault-key lock` that are started then wait until the prompt has ended. A request of a run that is going on does not wait.
+
+#### Scenario: Commands that are started during the prompt
+
+- **WHEN** the keys are open, the prompt for an asked key is shown, a run of a key that is not asked and `vault-key state` are started, and the person gives their presence 10 seconds later
+- **THEN** neither the command of that run is started nor `vault-key state` ends before the presence, and both go on as they do while the keys are open after it
+
+#### Scenario: A lock during the prompt
+
+- **WHEN** the keys are open, the prompt for an asked key is shown, `vault-key lock` is started, and the person gives their presence 10 seconds later
+- **THEN** `vault-key lock` ends with 0 after the presence and not before, and no process holds the keys after it
+
+#### Scenario: A request of a run that is going on
+
+- **WHEN** the command of a run of a key that is not asked sends a request while the prompt for an asked key is shown
+- **THEN** the request is sent on, and the command receives its answer before the prompt has ended
+
+### Requirement: An asked key that was not approved ends its run and leaves the keys open
+
+When the keys are open and the person refuses the prompt for an asked key, no presence file holds the id of the vault in use, the presence file no longer opens the vault, or the program that asks for the presence fails, the run ends as a run does for the same when the keys are not open. The keys stay open, and an approval that was given before holds.
+
+#### Scenario: The person refuses
+
+- **WHEN** the keys are open, a run names `first --then second`, two asked keys without an approval, and the person gives their presence for `first` and cancels the prompt for `second`
+- **THEN** the run ends with 1 with the message of a run whose prompt was cancelled while the keys were not open, the command is not started, a run of a key that is not asked starts its command without a presence, and so does a run of `first`
+
+#### Scenario: No presence can be given
+
+- **WHEN** the keys are open, a run of an asked key without an approval is started where the presence file was taken away, and another where the key that the presence file unwraps does not open the vault file
+- **THEN** each run ends with 1, its message names `vault-key enroll`, its command is not started, the first asks for no presence and names the path of the file of `vault-key` too, and a run of a key that is not asked starts its command without a presence
+
+#### Scenario: The program that asks for the presence fails
+
+- **WHEN** the keys are open, and a run of an asked key without an approval is started where the program that asks for the presence cannot be started, and another where it ends with a failure of its own
+- **THEN** each run ends with 1, its message says what failed, its command is not started, and a run of a key that is not asked starts its command without a presence
+
+### Requirement: An approval of an asked key holds for `askedMinutes`
+
+An approval holds for 15 minutes, or for the number that `askedMinutes` of the settings file gives, from 1 to 480, counted from the moment at which it was given, on the clock of the day. Its length is the one that the settings file gave at that moment, and a later change of the file does not move its end. It ends before that when the keys close. A run of that key while its approval holds asks for no presence and does not lengthen it. A run after it asks again.
+
+#### Scenario: Within the approval and after it
+
+- **WHEN** an asked key was approved, no `askedMinutes` is in the settings file, and a run of the key is started 14 minutes after the approval and another 16 minutes after it
+- **THEN** the first asks for no presence, and the second asks before its command is started
+
+#### Scenario: Minutes from the settings file
+
+- **WHEN** the settings file holds `askedMinutes: 60`, an asked key is approved, the file is then given `askedMinutes: 480`, and a run of the key is started 59 minutes after the approval and another 61 minutes after it
+- **THEN** the first asks for no presence, and the second asks before its command is started
+
+#### Scenario: The ends of the range of the minutes
+
+- **WHEN** an asked key is approved with `askedMinutes: 1` in the settings file and a run of it is started 30 seconds after the approval and another 61 seconds after it, and with `askedMinutes: 480` and `keyMinutes: 1440` and a run is started 479 minutes after the approval and another 481 minutes after it
+- **THEN** the first of each asks for no presence, and the second asks before its command is started
+
+#### Scenario: The Mac slept within the approval
+
+- **WHEN** the Mac sleeps for 20 minutes after an asked key was approved, with no `askedMinutes` in the settings file, and a run of the key is started when it wakes
+- **THEN** presence is asked again before the command is started
+
+#### Scenario: The keys close before the approval ends
+
+- **WHEN** an asked key was approved, `vault-key lock` is run, and a run of the key is started 1 minute after the approval; or the settings file holds `keyMinutes: 5`, and a run of an asked key is started 6 minutes after the presence that opened the keys and approved it
+- **THEN** each asks for presence before its command is started
+
+### Requirement: The presence that opens the keys approves the asked key that it named
+
+When a run asked for the presence that opened the keys, with a reason that names an asked key and its environment, that presence is the approval of that key. An asked key that the reason did not name is asked for by itself.
+
+#### Scenario: A run of an asked key while no process holds the keys
+
+- **WHEN** no process holds the keys, and a run of an asked key is started, and the person gives their presence
+- **THEN** presence was asked once, the command is started, and a run of a key that is not asked asks for no presence 60 minutes later
+
+#### Scenario: A later name that is asked for
+
+- **WHEN** no process holds the keys, a run names `first --then second`, of which `second` alone is an asked key, and the person gives their presence each time
+- **THEN** presence was asked twice, first with a reason that holds `first` and then with one that holds `second`
+
+### Requirement: The end of an approval closes a run of the key that is going on
+
+A run that names an asked key is served until the first of the approvals of its asked keys ends, as they stood when the run was given its address. A request that its command sends after that is answered as one that is sent after the window ended: the command receives 403 with a body that says that the keys are closed, whichever key of the run is the current one, and no presence is asked. The answer to a request that was sent on before that is given to the command to its end. A later approval of the key does not open that run again. Other runs go on.
+
+#### Scenario: A request after the approval ended
+
+- **WHEN** the command of a run of an asked key, and the command of a run of a key that is not asked, each send a request 16 minutes after the asked key was approved, with no `askedMinutes` in the settings file
+- **THEN** the first receives 403 with a body that says that the keys are closed, its service receives no request, no presence is asked, and the request of the second is sent on
+
+#### Scenario: An answer that goes on when the approval ends
+
+- **WHEN** the approval of the asked key of a run ends while the service sends the answer to a request of its command, and, for another request, after the request was sent on and before the service began its answer of 200
+- **THEN** the command receives each answer whole
+
+#### Scenario: Two approvals that end at different times
+
+- **WHEN** `second` was approved 10 minutes before `first`, a run of `first --then second` was then started, and its command sends a request 16 minutes after the approval of `second`, with no `askedMinutes` in the settings file
+- **THEN** the command receives 403, and the service receives no request
+
+#### Scenario: A new approval while the run goes on
+
+- **WHEN** the approval of an asked key ended while the command of a run of it is going, another run of the key is approved, and the command of the first run sends a request
+- **THEN** the command of the first run receives 403, and a request of the second is sent on
+
+### Requirement: An asked key that a code opened is open for `askedMinutes` after the code
+
+A process that `vault-key hold` started asks for no presence. The moment at which it opened the keys is the approval of each asked key of the vault, for the minutes that `askedMinutes` of the settings file gives then. After them a run of an asked key ends with 1 without asking for presence, its message says to open the keys with a new code of the authenticator app, and its command is not started, while the keys that are not asked stay open until the window ends. A new code is a new start of `vault-key hold`, and so a new approval of each asked key.
+
+#### Scenario: Within the minutes and after them
+
+- **WHEN** `vault-key hold` opened the keys, with no `keyMinutes` and no `askedMinutes` in the settings file, a run of an asked key is started 14 minutes after its line and another 16 minutes after it, and a run of a key that is not asked is started 16 minutes after it
+- **THEN** no presence is asked, the first and the third start their commands, and the second ends with 1, its message says to give a new code, and its command is not started
+
+#### Scenario: Minutes from the settings file for the keys of a code
+
+- **WHEN** the settings file holds `askedMinutes: 60` when `vault-key hold` opens the keys and is given `askedMinutes: 480` after its line, and runs of two asked keys, `first` and `second`, are started 59 minutes after the line and again 61 minutes after it
+- **THEN** both runs at 59 minutes start their commands, and both at 61 minutes end with 1 with a message that says to give a new code
+
+#### Scenario: A new code
+
+- **WHEN** the minutes of the asked keys ended, `vault-key lock` is run, `vault-key hold` is started again with the key of the vault, and a run of an asked key is started
+- **THEN** the command is started and no presence is asked
+
+### Requirement: `askedMinutes` outside its range opens no key and approves none
+
+When `askedMinutes` of the settings file is less than 1, more than 480 or no whole number, a run that would open the keys, and a run of an asked key that has no approval, end with 1 without asking for presence, and the message names `askedMinutes` and the range from 1 to 480. A run of a key that is open is started as before.
+
+#### Scenario: The keys are not open
+
+- **WHEN** the settings file holds `askedMinutes: 0`, or `askedMinutes: 481`, no process holds the keys, and a run of a key is started
+- **THEN** the run ends with 1 without asking for presence, and its message names `askedMinutes` and the range from 1 to 480
+
+#### Scenario: Minutes that are no whole number
+
+- **WHEN** the settings file holds `askedMinutes: "60"`, or `askedMinutes: 1.5`, and a run of a key is started while no process holds the keys, and a run of an asked key without an approval while the keys are open
+- **THEN** each run ends with 1 without asking for presence, and its message names `askedMinutes` and the range from 1 to 480
+
+#### Scenario: The keys are open
+
+- **WHEN** the settings file is given `askedMinutes: 481` while the keys are open, and a run of an asked key without an approval is started, a run of an asked key whose approval holds, and a run of a key that is not asked
+- **THEN** the first ends with 1 without asking for presence, and its message names `askedMinutes` and the range from 1 to 480, and the second and the third start their commands without a presence
+
+### Requirement: `vault-key stand` refuses an asked key
+
+When an asked key is among the keys that `vault-key stand` names, it ends with 1, its message names that key and says to use it with `vault-key run`, and nothing listens at the port. It asks for no approval of the key, also when the key has one. The process that holds the keys refuses it, whichever program asks for a standing address. A key that became an asked key while the address stands is refused when the keys are opened again, as a key is that is no longer in the vault.
+
+#### Scenario: The keys are open
+
+- **WHEN** the keys are open, and `vault-key stand` is started with an asked key without an approval, with one that was approved 1 minute before, and with `first --then second`, of which `second` alone is an asked key
+- **THEN** each ends with 1 without asking for presence, its message names the asked key and `vault-key run`, and nothing listens at the port
+
+#### Scenario: The keys are not open
+
+- **WHEN** no process holds the keys, `vault-key stand` is started with an asked key, the person gives their presence, and a run of that key is started 1 minute later
+- **THEN** presence was asked once before `vault-key stand` ended with 1 with that message, nothing listens at the port, and presence is asked again before the command of the run is started
+
+#### Scenario: Another program asks for a standing address
+
+- **WHEN** the keys are open, and a program other than `vault-key stand` asks the process that holds the keys for a standing address of an asked key that was approved 1 minute before
+- **THEN** the program is given no address, and no presence is asked
+
+#### Scenario: A key that became an asked key while the address stands
+
+- **WHEN** `vault-key stand first` stands, `first` is given `level: asked` in the vault, a program sends a request, `vault-key lock` is run, the person gives their presence, and the program sends a second request
+- **THEN** the first request was sent on, `vault-key stand` did not end, it wrote the refusal to its standard error, the second request received 503 with `retry-after`, and no further presence was asked
+
+### Requirement: A run on a Mac without a presence file says to give a new code when it ended an older process
+
+When `vault-key run` or `vault-key stand` ended a process from before the environments and the levels, and no presence file holds the id of the vault in use, no presence can be asked. It ends with 1, and its message says to open the keys with a new code of the authenticator app, beside what it says of `vault-key enroll`.
+
+#### Scenario: A code opened the keys and no presence can be asked
+
+- **WHEN** a process from before the environments and the levels, which `vault-key hold` started, holds the keys, no presence file holds the id of the vault in use, and a run is started, and in another case `vault-key stand first`
+- **THEN** each ends with 1 without asking for presence, its message says that the keys were closed because `vault-key` was updated and to give a new code, and names `vault-key enroll`, no command is started, nothing listens at the port of the standing address, and the process has ended
+
+#### Scenario: A new code after the update
+
+- **WHEN** a process from before the environments and the levels, which `vault-key hold` started, holds the keys, `vault-key lock` is run, `vault-key hold` is started with the key of the vault, and a run of a key is started
+- **THEN** `vault-key lock` ends with 0, the command of the run is started, no presence is asked, and the run says nothing of an update
+
+### Requirement: An older process that does not end ends the run
+
+When a process from before the environments and the levels has not ended within 10 seconds after `vault-key run`, `vault-key stand` or `vault-key hold` told it to close, that command ends with 1 without asking for presence, its message says that the older process still holds the keys and to start again, and no command is started.
+
+#### Scenario: A process that ends late
+
+- **WHEN** a run is started while a process holds the keys that knows no environment and ends 8 seconds after it was told to close, and the person gives their presence
+- **THEN** presence was asked after that process had ended, and the command is started
+
+#### Scenario: A process that goes on
+
+- **WHEN** a run, and in other cases `vault-key stand first` and `vault-key hold` with the key of the vault, is started while a process holds the keys that knows no environment and goes on after it was told to close
+- **THEN** each ends with 1 within 15 seconds, its message says so, no presence was asked, no command is started, and nothing listens at the port of the standing address
+
+### Requirement: A request of an older `vault-key` is served as one without an environment
+
+The process that holds the keys serves a `vault-key` from before the environments and the levels, such as a `vault-key stand` that was started before an install and goes on after it, as it serves a run or a standing address that asks for no environment. The level of a key holds for it.
+
+#### Scenario: A run of an older `vault-key`
+
+- **WHEN** a `vault-key` from before the environments asks for a run of `records`, once with one name and once with a further name, while each name has an open key of `production` and one without an environment, and the one of `records` without an environment is an asked key without an approval
+- **THEN** presence is asked for `records` once, and each run is given the keys without an environment
+
+#### Scenario: A name whose keys all have an environment
+
+- **WHEN** a `vault-key` from before the environments asks for a run of `records`, whose one open key is of `production`
+- **THEN** the run is refused, and it is given no address and no token
+
+#### Scenario: A standing address of an older `vault-key`
+
+- **WHEN** a `vault-key stand` from before the environments asks for the keys again, once with a name that has an open key without an environment and once with one whose key is an asked key
+- **THEN** the first stands with the key without an environment, and the second is refused
+
+### Requirement: Each run leaves a line in the record file before its first request
+
+The process that holds the keys appends a line to the record file for each run that it lets through and for each run that it refuses, whichever program asked it. It writes the line of a run that it lets through before it gives the run its address and its token, and the line of a refused run before it answers the refusal. The record file is `vault-key-record.jsonl` in the folder of the settings file.
+
+#### Scenario: A run that is let through
+
+- **WHEN** a run of a key is started, and its command reads the record file before it sends a request
+- **THEN** the command finds one more line than before the run, and that line is the one of this run
+
+#### Scenario: A run that was refused
+
+- **WHEN** a run names `absent` and no open key has that name, and another run is started whose prompt the person cancels
+- **THEN** the record file holds one more line when the first has ended, and one more when the second has ended
+
+#### Scenario: A program that speaks to the process itself
+
+- **WHEN** a program other than `vault-key run` asks the process for the address and the token of a run of an open key, and receives them
+- **THEN** the record file holds one more line than before, without a program
+
+### Requirement: The end of a run leaves a second line
+
+When a run that was let through ends, the process that holds the keys appends a line of its end to the record file. `vault-key run` tells the process the status of the run and waits for that line before it ends. A program that closes its connection without telling a status ends its run with that. When the keys are closed by `vault-key lock` while a run goes on, it writes the line then, and no further one when the command ends. A process that is killed writes no line of the end.
+
+#### Scenario: A run that was served
+
+- **WHEN** the command of a run ends, and the run with it
+- **THEN** the record file holds two lines of the run, and it held one while the command was going
+
+#### Scenario: A run that goes on past the end of the window
+
+- **WHEN** the command of a run sends one request within the window and goes on until 10 minutes after the window ended
+- **THEN** the record file holds one line of the run when the window ended, and the line of its end with 1 request when the run has ended
+
+#### Scenario: The keys are locked while a run goes on
+
+- **WHEN** the command of a run sent one request that was sent on, and `vault-key lock` is run while the command goes on
+- **THEN** the record file holds the line of the end of that run when the process that held the keys has ended, with 1 request and without a status, and no third line of the run after the command ended
+
+#### Scenario: A program that closes its connection
+
+- **WHEN** a program other than `vault-key run` was given the address and the token of a run, and closes its connection without telling a status
+- **THEN** the record file holds the line of the end of that run within one second, without a status
+
+#### Scenario: The process is killed
+
+- **WHEN** the process that holds the keys receives SIGKILL while a run goes on
+- **THEN** the record file holds the first line of the run and no line of its end
+
+### Requirement: A line of an end that cannot be written is told and changes no status
+
+When the line of the end of a run cannot be written, the process that holds the keys tells `vault-key run` so. `vault-key run` then writes one line to its standard error, which says that the end of the run was not recorded and names the record file, and ends with the status that it ends with when the line is written. For the line of the end of a standing address it tells `vault-key stand`, which writes the same line to its standard error, and goes on or ends as it does when the line is written.
+
+#### Scenario: A record file that can no longer be written
+
+- **WHEN** the record file is made one that cannot be written while the command of a run goes, and the command ends with 0, and in another run with 7
+- **THEN** the first run ends with 0 and the second with 7, each with one line on its standard error that names the path of the record file
+
+#### Scenario: A record file that can no longer be written while an address stands
+
+- **WHEN** the record file is made one that cannot be written while `vault-key stand first` stands, and `vault-key lock` is run, and in another case `vault-key stand` receives SIGTERM
+- **THEN** each time the standard error of `vault-key stand` holds one line that says that the end was not recorded and names the path of the record file, and it does not end in the first case and ends within 5 seconds in the second
+
+### Requirement: The first line of a run says which keys it uses, how and for which program
+
+The line that is written when a run is let through or refused is one JSON object with these fields:
+
+- `id`: the identifier of the run, 16 hexadecimal digits, which no other run has and which is no part of the token of the run.
+- `time`: when the process let the run through or refused it, in UTC, in the form `2026-12-22T09:00:00Z`.
+- `act`: `run`, or `stand` for a standing address.
+- `environment`: the environment that the run asked for, or null when it asked for none.
+- `keys`: an object for each name of the run, in its order, with `name`, `level`, which is `asked` or `open`, and `by`, which is `code` when a code opened the keys, and else `presence` for an asked key and `window` for another. In the line of a refused run `level` and `by` are null.
+- `refused`: null, or one word for the reason of the refusal.
+- `program`: the file name of the program that the run starts, or was to start when it was refused, without its folder and without an argument, or null when the process was not told one.
+
+#### Scenario: A run of an asked key
+
+- **WHEN** a run of the asked key `records` of `production` is let through at 09:00:00 UTC on 2026-12-22 after a presence, and starts `/usr/bin/curl` with arguments
+- **THEN** its first line holds an `id` of 16 hexadecimal digits, the time `2026-12-22T09:00:00Z`, `run`, the environment `production`, one key with the name `records`, the level `asked` and `presence`, null for `refused`, and the program `curl`
+
+#### Scenario: Keys that are not asked for
+
+- **WHEN** a run of `first --then second`, two keys without an environment and without a level, is let through while the keys are open by a presence
+- **THEN** its first line holds null for `environment`, and the keys `first` and `second` in that order, each with the level `open` and `window`
+
+#### Scenario: Keys that a code opened
+
+- **WHEN** `vault-key hold` opened the keys, and a run of an asked key and a run of another key are started
+- **THEN** the first line of each holds `code` for its key
+
+#### Scenario: A standing address and a program that tells no name
+
+- **WHEN** `vault-key stand first` begins to serve, and a program other than `vault-key run` is given the address and the token of a run without telling the name of a program
+- **THEN** the first line of the standing address holds `stand` and that of the run holds `run`, and each holds null for `program`
+
+#### Scenario: The time of a refusal
+
+- **WHEN** a run is started at 09:00:00 UTC on 2026-12-22 while the keys are not open, and the person cancels the prompt at 09:00:20
+- **THEN** its line holds the time `2026-12-22T09:00:20Z`
+
+#### Scenario: The word of each refusal
+
+- **WHEN** runs are refused, one after another, because no presence file holds the id of the vault, the person cancelled the prompt, the presence file does not open the vault file, no open key has the name, the name has no key for the environment, two open keys have the name, a name is given twice, the keys of the run differ in their address, the minutes of an asked key that a code opened have ended, `keyMinutes` or `askedMinutes` is outside its range, the program of the presence failed, a program other than `vault-key run` asked for a run while the keys were not open, and `vault-key stand` named an asked key
+- **THEN** their lines hold in that order `not-enrolled`, `presence-refused`, `presence-stale`, `no-key`, `no-key-for-the-environment`, `two-keys`, `named-twice`, `keys-differ`, `new-code-needed`, `minutes-out-of-range`, `trouble`, `keys-not-open` and `asked-key`, each with null for the `level` and the `by` of each key, each but the last two with the file name of the program that `vault-key run` was to start, and the record file holds no line of an end of one of them
+
+### Requirement: The line of an end says how many requests were sent on and with which status the run ended
+
+The line of the end of a run is one JSON object with these fields:
+
+- `id`: the identifier that the first line of the run holds.
+- `time`: when the run ended, or when the keys were closed while it went on, in UTC, in the form of the first line.
+- `requests`: how many requests of the run were sent on. A request that is sent again with a further key counts once, and one that is refused does not count.
+- `status`: the status that the run ended with, or null for a standing address and for a run whose status the process was not told.
+
+#### Scenario: A request that is answered and one that is refused
+
+- **WHEN** the command of a run sends one request that the service answers and one that is refused with 403 for its path, and the run ends with 7 at 09:05:00 UTC on 2026-12-22
+- **THEN** the line of its end holds the `id` of its first line, the time `2026-12-22T09:05:00Z`, 1 request and the status 7
+
+#### Scenario: A request that is sent again with a further key
+
+- **WHEN** the service answers 429 to the one request of a run of `first --then second` with the value of `first` and 200 with the value of `second`, and the run ends with 0
+- **THEN** the line of its end holds 1 request and the status 0
+
+#### Scenario: Two runs at a time
+
+- **WHEN** a run is started, a second is started, the first ends with 1, and the second ends with 2
+- **THEN** the two first lines hold two identifiers, the line of an end with the identifier of the first run holds the status 1, and that with the identifier of the second holds 2
+
+### Requirement: A standing address leaves its two lines for each time that it stood
+
+A standing address is recorded as a run is: its first line is written each time before it begins to serve, and the line of its end each time that it closes or ends, with the requests that were sent on since it last began to serve.
+
+#### Scenario: An address that closed and served again
+
+- **WHEN** `vault-key stand first` stands, two requests are sent on, `vault-key lock` is run, the person gives their presence, one request is sent on, and `vault-key stand` is ended by SIGTERM
+- **THEN** the record file holds four more lines, a first line with `stand` and the key `first`, the line of its end with 2 requests and null for `status`, a first line with another `id`, and the line of its end with 1 request and null for `status`
+
+### Requirement: A standing address that is refused again for the same reason adds no line
+
+A refusal of a standing address gets a line. It gets none when the last line of the record file is a refusal of a standing address with the same keys, the same environment and the same reason.
+
+#### Scenario: The same refusal again and again
+
+- **WHEN** the keys close while `vault-key stand first` stands, and the person cancels its prompt three times
+- **THEN** the record file holds one line with `stand` and `presence-refused` for the three
+
+#### Scenario: Another line between two refusals
+
+- **WHEN** a prompt of `vault-key stand first` was cancelled, a run is refused after it, and the next prompt of `vault-key stand first` is cancelled
+- **THEN** the record file holds a line for each of the three
+
+#### Scenario: Refusals that differ
+
+- **WHEN** no presence file holds the id of the vault in use, and `vault-key stand first`, `vault-key stand second` and `vault-key stand second --in staging` are started one after another, a presence file is then written, and the prompt of a second `vault-key stand second --in staging` is cancelled
+- **THEN** the record file holds four more lines, one for each
+
+### Requirement: The record holds no secret, no address of a run and no argument
+
+No line of the record file holds the value of a key, the access key id of a key, the key of the vault, the master password, the token or the address of a run, the token of the settings file, an argument of a command, or a path, a header or a body of a request.
+
+#### Scenario: What a line leaves out
+
+- **WHEN** a run of a key with the scheme `sigv4` starts a command with the argument `an-argument-of-the-command`, the command sends `PUT /records/a-path-of-the-request` with a header and a body of known texts, the run ends, a run that names `absent` is refused with the same command, and a standing address is served and ended
+- **THEN** the record file holds no part of 8 characters or more of the value of a key, of the key of the vault in base64 or in hexadecimal, of the master password, or of the token of the run or of the settings file, and neither the access key id, nor the port of the run, nor any of those texts of the command and of its request
+
+### Requirement: The record file is read by its owner alone
+
+The process that holds the keys gives the record file the mode 0600 each time it writes to it.
+
+#### Scenario: A new record file
+
+- **WHEN** no record file exists, and a run is let through
+- **THEN** the record file has the mode 0600 while the command of the run goes
+
+#### Scenario: A record file that was wider
+
+- **WHEN** the record file is given the mode 0644 while the command of a run goes, and the run ends, and it is given that mode again, and another run is let through
+- **THEN** the record file has the mode 0600 after the end of the first run, and while the command of the second goes
+
+### Requirement: The record file keeps the newest 10,000 lines
+
+When a line, a first one or one of an end, is written to a record file that holds 10,000 lines or more, the oldest lines are taken out, whichever run they are of, so that the file holds 10,000 lines with the new one.
+
+#### Scenario: A full record file
+
+- **WHEN** the record file holds 10,000 lines, and a run is let through and ends
+- **THEN** it holds 10,000 lines, the first is the one that was the third, and the last two are the lines of that run
+
+#### Scenario: One line below the bound
+
+- **WHEN** the record file holds 9,999 lines, and a run is refused
+- **THEN** it holds 10,000 lines, and the first is the one that was the first
+
+#### Scenario: More lines than the bound
+
+- **WHEN** the record file holds 10,500 lines, and a run is refused
+- **THEN** it holds 10,000 lines, the first is the one that was the 502nd, and the last is the line of that run
+
+#### Scenario: A run that is longer than the record
+
+- **WHEN** a run is let through, 10,000 lines are written after its first line, and the run ends
+- **THEN** the record file holds 10,000 lines, the last is the line of its end, and no other line holds its `id`
+
+### Requirement: A run that could not be recorded is not let through
+
+Before it asks for presence, the process that holds the keys opens the record file for writing, and it gives a run or a standing address its address only after it wrote the first line. When it cannot open the file or cannot write that line, it refuses the run or the standing address, whichever program asks, and its answer names the record file. `vault-key run`, and `vault-key stand` at its start, then end with 1 with that message, and no command is started.
+
+#### Scenario: A record file that cannot be opened
+
+- **WHEN** a folder has the name of the record file, or the record file cannot be written, and a run and a `vault-key stand` are started, once while the keys are open and once while no process holds them
+- **THEN** each ends with 1 without asking for presence, its message names the path of the record file, no command is started, and nothing listens at the port of the standing address
+
+#### Scenario: A line that cannot be written
+
+- **WHEN** the record file can be opened for writing and the disk that holds it is full, and a run of an open key is started
+- **THEN** the run ends with 1, its message names the path of the record file, and the command is not started
+
+#### Scenario: Another program asks for a run that cannot be recorded
+
+- **WHEN** the keys are open, the record file cannot be written, and a program other than `vault-key run` asks the process for the address and the token of a run, and for a standing address
+- **THEN** each answer is a refusal that names the path of the record file, and holds no address and no token
+
+### Requirement: `vault-key record` prints the last lines of the record
+
+`vault-key record` writes the last 20 lines of the record file to its standard output, as they stand in the file and in their order, and ends with 0. `vault-key record --last <count>` writes as many as the count says, from 1 to 10,000, or each line when the file holds fewer. When the file does not exist or is empty, it writes nothing to its standard output, says on its standard error that no run is recorded, and ends with 0. When the file exists and cannot be read, it writes nothing to its standard output, names the file on its standard error, and ends with 1. For any other word after `record`, and for a count of another form, it ends with 2. It starts no process and asks for no presence.
+
+#### Scenario: Without a count
+
+- **WHEN** the record file holds 30 lines, and `vault-key record` is run while no process holds the keys
+- **THEN** it ends with 0, its standard output holds the last 20 lines of the file in their order, no process holds the keys after it, and no presence was asked
+
+#### Scenario: With a count
+
+- **WHEN** the record file holds 30 lines, and `vault-key record --last 1`, `vault-key record --last 25` and `vault-key record --last 10000` are run
+- **THEN** the first writes the last line, the second the last 25 lines, and the third the 30
+
+#### Scenario: No record
+
+- **WHEN** no record file exists, or it is empty, and `vault-key record` is run
+- **THEN** it ends with 0, its standard output is empty, and its standard error says that no run is recorded
+
+#### Scenario: A record file that cannot be read
+
+- **WHEN** the record file has the mode 0000, or a folder has its name, and `vault-key record` is run
+- **THEN** it ends with 1, its standard output is empty, and its standard error holds the path of the record file and does not say that no run is recorded
+
+#### Scenario: Another word
+
+- **WHEN** `vault-key record` is run with `--last`, with `--last 0`, with `--last 10001`, with `--last many`, or with `records`
+- **THEN** it ends with 2, shows how it is used, and writes no line of the record
+
+### Requirement: The edit screen of a key shows no control for its environment and its level
+
+The edit screen that the extension shows for a key has no field, no list and no button for the `environment` or the `level` of the key.
+
+#### Scenario: The edit screen of a key with both
+
+- **WHEN** a person opens the edit screen of a key with the environment `production` and `level: asked`, and that of a key with neither
+- **THEN** the two screens have the same controls, and no control of the first has `production` or `asked` as its value

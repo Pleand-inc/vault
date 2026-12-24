@@ -1,0 +1,7 @@
+{
+  "name": "com.pleand.vault",
+  "description": "vault: 브라우저 확장이 금고 파일(암호문)을 읽고 쓰게 한다",
+  "path": "/usr/local/bin/vault",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://edabhbnanfaficofdkiibfopdoodgjhc/"]
+}

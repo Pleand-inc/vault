@@ -1,0 +1,29 @@
+[package]
+name = "vault-key"
+version = "0.1.0"
+edition = "2021"
+description = "Lets a command use a key of the vault without receiving its value"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+base64 = "0.23"
+hkdf = "0.13"
+hmac = "0.13"
+httparse = "1"
+p256 = { version = "0.14", features = ["ecdh"] }
+rpassword = "7"
+rustix = { version = "1", default-features = false, features = ["std", "stdio", "process"] }
+rustls = "0.23"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+signal-hook = { version = "0.4", default-features = false, features = ["iterator"] }
+time = { version = "0.3", features = ["formatting", "local-offset", "macros"] }
+vault-file = { path = "../vault-file" }
+webpki-roots = "1"
+zeroize = { version = "1", features = ["serde"] }
+
+[dev-dependencies]
+pbkdf2 = "0.13"
+rcgen = "0.14"

@@ -11,7 +11,6 @@ import { serverOfAConnection } from "chrome-vault/src/server-settings";
 import { serverOfThisDevice, wayToAServer } from "chrome-vault/src/this-device";
 import {
   addressOfTheTests,
-  addressStep,
   codeStep,
   endEachDeviceOn,
   keyToKeep,
@@ -61,7 +60,7 @@ async function connectTo(server: ServerOfTheTests) {
     settings: server.settings,
   });
   const code = codeStep(
-    await page.askForACode(addressStep(await page.load()), addressOfTheTests),
+    await page.askForACode(await page.atTheAddress(), addressOfTheTests),
   );
   const shown = keyToKeep(
     await page.giveTheCode(code, server.codeMailedTo(code.address) ?? ""),

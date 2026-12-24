@@ -117,7 +117,7 @@ const NAME_OF_A_SECOND_COMPANY_OF_40_CHARACTERS = "두번째로긴회사이름"
   .repeat(5)
   .slice(0, 40);
 const pathOfTheBackground =
-  /^\/api\/(?:(?:entries|companies)(?:[/?].*)?|devices)$/u;
+  /^\/api\/(?:(?:entries|companies)(?:[/?].*)?|devices|words-of-the-shops)$/u;
 const SIZE_OF_THE_POPUP = { width: 360, height: 600 };
 const WIDE = { width: 900, height: 1000 };
 const NARROW = { width: 320, height: 800 };
@@ -2077,7 +2077,7 @@ try {
     "함께 쓰는 항목",
   ]);
   log(
-    "계정 페이지를 닫은 채 팝업에서 회사에 항목을 추가: 백그라운드만 항목, 회사, 기기 목록을 요청하고, 다른 구성원의 기기가 그 항목을 받음",
+    "계정 페이지를 닫은 채 팝업에서 회사에 항목을 추가: 백그라운드만 항목, 회사, 기기 목록, 쇼핑몰의 단어를 요청하고, 다른 구성원의 기기가 그 항목을 받음",
   );
 
   await visit("account/account.html");

@@ -13,6 +13,7 @@ import { b64ToBytes, bytesToB64 } from "chrome-vault/src/crypto";
 import { publicKeysOf } from "chrome-vault/src/device-keys";
 import { ensureDeviceState } from "chrome-vault/src/devices";
 import { nameOfTheDeviceFrom } from "chrome-vault/src/name-of-a-device";
+import { nameOfTheWordsOfTheShopsOf } from "chrome-vault/src/words-of-the-shops";
 import {
   DeviceOfTheTests,
   additionIn,
@@ -544,14 +545,23 @@ test("a device whose connection ended removes the words of the shops, then write
   const fake = serverOfTheTests();
   fake.addresses.push(secondAddressOfTheTests);
   const { device, page } = await deviceThatEnded(fake);
+  const { storage } = device;
+  const nameOfTheWords = nameOfTheWordsOfTheShopsOf("vault-1");
+  storage.data.set(nameOfTheWords, "words");
+  const serverHeld = async () => (await device.held()).server?.address;
+  const serversAtTheRemoval = new Array<string | undefined>();
+  storage.remove = async (name) => {
+    if (name === nameOfTheWords) serversAtTheRemoval.push(await serverHeld());
+    storage.data.delete(name);
+  };
   const serversAtTheAddition = new Array<string | undefined>();
   device.beforeARequest = async (request) => {
     if (request.method === "POST" && request.url.endsWith("/api/devices"))
-      serversAtTheAddition.push((await device.held()).server?.address);
+      serversAtTheAddition.push(await serverHeld());
   };
   const again = await page.askForACode(addressStep(await page.reconnect()), "");
   listOfDevices(await withTheMailedCode(device, page, codeStep(again)));
-  assert.equal(device.wordsForgottenOf.length, 0);
+  assert.equal(storage.data.has(nameOfTheWords), true);
 
   endEachDeviceOn(fake, device.address);
   const elsewhere = device.page({
@@ -566,13 +576,11 @@ test("a device whose connection ended removes the words of the shops, then write
       "",
     ),
   );
-  assert.equal(device.wordsForgottenOf.length, 0);
+  assert.equal(storage.data.has(nameOfTheWords), true);
   listOfDevices(await withTheMailedCode(device, elsewhere, code));
 
-  assert.deepEqual(
-    device.wordsForgottenOf.map(({ held }) => held?.server?.address),
-    [fake.settings.address],
-  );
+  assert.equal(storage.data.has(nameOfTheWords), false);
+  assert.deepEqual(serversAtTheRemoval, [fake.settings.address]);
   assert.deepEqual(serversAtTheAddition, [
     fake.settings.address,
     secondAddressOfTheTests,

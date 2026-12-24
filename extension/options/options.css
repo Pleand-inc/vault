@@ -146,54 +146,12 @@ input[type="file"] {
   overflow-wrap: anywhere;
 }
 
-.setup-with-a-passkey .parts,
-.setup-with-a-passkey .typed-field {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.setup-with-a-passkey label {
-  font-weight: 600;
-}
-
-.setup-with-a-passkey .description {
-  margin: 0;
-  color: var(--muted);
-}
-
-.setup-with-a-passkey input.typed {
-  font-size: 1rem;
-}
-
-.setup-with-a-passkey input.typed[aria-invalid="true"] {
-  border-color: var(--danger);
-}
-
-.setup-with-a-passkey .field-message {
-  margin: 0;
-  color: var(--danger);
-}
-
-.setup-with-a-passkey .waiting {
-  min-height: 1.5em;
-  margin: 0;
-  color: var(--muted);
-}
-
 .setup-with-a-passkey .server {
   margin-top: 1rem;
 }
 
 .setup-with-a-passkey .server:focus {
   outline: none;
-}
-
-.setup-with-a-passkey .server p {
-  margin: 0;
-}
-
-.setup-with-a-passkey .server .name {
-  font-weight: 600;
 }
 
 /* 다른 기기 */

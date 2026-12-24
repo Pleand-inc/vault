@@ -247,6 +247,67 @@ button:focus-visible {
   user-select: all;
 }
 
+.parts {
+  display: grid;
+  gap: 1rem;
+}
+
+.typed-field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.typed-field label {
+  font-weight: 600;
+}
+
+.typed-field .description {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.typed-field input.typed {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  font-size: 1rem;
+}
+
+.typed-field input.typed[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.field-message {
+  min-height: 3em;
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 26rem) {
+  .field-message {
+    min-height: 4.5em;
+  }
+}
+
+.waiting {
+  min-height: 1.5em;
+  margin: 0;
+  color: var(--muted);
+}
+
+.server p {
+  margin: 0;
+}
+
+.server .name {
+  font-weight: 600;
+}
+
 .question {
   width: min(26rem, calc(100vw - 2rem));
   padding: 1.5rem;

@@ -52,7 +52,6 @@ import {
 } from "chrome-vault/src/this-device";
 import { typedField } from "chrome-vault/src/typed-field";
 import { $, download, h, toast } from "chrome-vault/src/ui";
-import { forgetTheWordsOfTheShops } from "chrome-vault/src/words-of-the-shops";
 import { plain } from "code-checks/values/kind";
 import { placed } from "code-checks/values/places";
 import type { Place } from "code-checks/values/places";
@@ -102,7 +101,6 @@ async function startAMatch() {
 const account = new Account({
   way: wayToAServer,
   textOfTheLink: location.hash.slice(1),
-  forgetTheWordsOfTheShops,
   authenticator: authenticatorOfTheBrowser,
   session: storageOf(chrome.storage.session),
   holder,

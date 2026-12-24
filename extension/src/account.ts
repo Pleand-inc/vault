@@ -109,10 +109,7 @@ import {
   stateOf,
 } from "chrome-vault/src/server-of-companies";
 import { serverOfAConnection } from "chrome-vault/src/server-settings";
-import type {
-  ServerOfAConnection,
-  SettingsOfTheServer,
-} from "chrome-vault/src/server-settings";
+import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
 import { withTheRoot } from "chrome-vault/src/standing-of-a-company";
 import type { FoundRoot } from "chrome-vault/src/standing-of-a-company";
 import { isToldToBeInNoCompany } from "chrome-vault/src/state-of-the-companies";
@@ -223,7 +220,6 @@ export type Holder = { kind: "none" } | { kind: "locked" } | OpenVault;
 export interface World {
   way: WayToAServer;
   textOfTheLink: string;
-  forgetTheWordsOfTheShops: (vault: string) => Promise<void>;
   authenticator: Authenticator;
   session: SessionOfTheBrowser;
   holder: () => Promise<Holder>;
@@ -335,14 +331,6 @@ function settingsOfTheServerOf(held: Connection | null) {
     mailDomain: held.address.slice(held.address.lastIndexOf("@") + 1),
   } satisfies SettingsOfTheServer;
 }
-
-const isTheSameServer = (
-  held: ServerOfAConnection | null,
-  server: ServerOfAConnection,
-) =>
-  serverOfAConnection
-    .keyof()
-    .options.every((value) => held?.[value] === server[value]);
 
 const stepOfTheServer = (held: Connection | null, typed: string) =>
   ({
@@ -1103,19 +1091,10 @@ export class Account {
     });
   }
 
-  private async forgetTheWordsOfAnotherServerThan(server: ServerOfAConnection) {
-    const holder = await this.open();
-    const held = await connectionOf(holder);
-    if (held === null || held.state.kind === "connected") return;
-    if (!isTheSameServer(held.server, server))
-      await this.world.forgetTheWordsOfTheShops(holder.vault);
-  }
-
   private async waiting(fresh: KeyOfANewConnection | null) {
     const address = this.pass?.address;
     const server = serverOfAConnection.parse(this.serverOfTheFlow().settings);
     const keyPairs = await newKeyPairs();
-    await this.forgetTheWordsOfAnotherServerThan(server);
     const held = await this.change((before) => {
       if (before === null)
         return fresh === null || address === undefined

@@ -43,6 +43,7 @@ import type {
   ReadEntry,
 } from "chrome-vault/src/match-of-a-place";
 import type { ListedEntry, Send } from "chrome-vault/src/match-plan";
+import { askForTheWordsOfTheShops } from "chrome-vault/src/request-for-the-words-of-the-shops";
 import { ciphertextsOf, entriesOf, putAnEntry } from "chrome-vault/src/server";
 import type {
   OutcomeOfAMatch,
@@ -52,11 +53,7 @@ import { Stopped } from "chrome-vault/src/stopped";
 import type { ReasonToStop } from "chrome-vault/src/stopped";
 import { STATE_OF_THE_MATCH } from "chrome-vault/src/store";
 import type { Entry } from "chrome-vault/src/vault";
-import {
-  askForTheWordsOfTheShops,
-  keepTheWordsOfTheShops,
-  nameOfTheWordsOfTheShopsOf,
-} from "chrome-vault/src/words-of-the-shops";
+import { keepTheWordsOfTheShops } from "chrome-vault/src/words-of-the-shops";
 import type { WordsOfTheShops } from "chrome-vault/src/words-of-the-shops";
 import { plain } from "code-checks/values/kind";
 
@@ -278,13 +275,10 @@ export async function leaveAfterTheEnd(vault: VaultWithCompanies) {
   const held = await connectionOf(vault.holder);
   if (held?.state.kind !== "ended" || held.server === null) return true;
   if (!(await leaveEachCompany(vault))) return false;
-  if (held.endedByItsPerson) {
-    const { storage, vault: identifier } = vault.holder;
-    await storage.remove(nameOfTheWordsOfTheShopsOf(identifier));
+  if (held.endedByItsPerson)
     await changeTheConnection(vault.holder, (now) =>
       now?.state.kind === "ended" && now.endedByItsPerson ? null : now,
     );
-  }
   return true;
 }
 

@@ -8,7 +8,6 @@ import { z } from "chrome-vault/src/schemas";
 import { keepASealedItem } from "chrome-vault/src/sealed-items";
 import type { Entry } from "chrome-vault/src/vault";
 import {
-  forgetTheWordsOfTheShops,
   keepTheWordsOfTheShops,
   nameOfTheWordsOfTheShopsOf,
   wordsOfTheShopsOn,
@@ -282,8 +281,6 @@ test("a device that its person connects to the server of another company holds n
     await page.askForACode(addressStep(await page.takeTheServer(another)), ""),
   );
   listOfDevices(await withTheMailedCode(device.pages, page, code));
-  for (const { vault } of device.pages.wordsForgottenOf)
-    await device.pages.storage.remove(nameOfTheWordsOfTheShopsOf(vault));
   await changes.alarm();
 
   assert.equal((await device.pages.held()).server?.address, another.address);
@@ -300,24 +297,14 @@ async function endedByItsPerson(device: MatchingDevice) {
   await page.endADevice(list, row);
 }
 
-test("a device that its person ends holds no list", async () => {
+test("a device that its person ends holds no list of its vault, and keeps the list of another one", async () => {
   const { device } = await oneDeviceWith();
+  const another = { ...device.holder(), vault: "another" };
+  await keepTheWordsOfTheShops(another, shopsOfTheTests);
 
   await endedByItsPerson(device);
 
   assert.equal(await device.pages.connection(), null);
-  assert.equal(storedListOf(device), undefined);
-});
-
-test("the words of one vault are forgotten in the local storage of the browser, and those of another stay", async () => {
-  const { device } = await oneDeviceWith();
-  const { storage } = device.pages;
-  const another = { ...device.holder(), vault: "another" };
-  await keepTheWordsOfTheShops(another, shopsOfTheTests);
-  Object.assign(globalThis, { chrome: { storage: { local: storage } } });
-
-  await forgetTheWordsOfTheShops(device.holder().vault);
-
   assert.equal(storedListOf(device), undefined);
   assert.deepEqual(await wordsOfTheShopsOn(another), shopsOfTheTests);
 });

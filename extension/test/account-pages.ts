@@ -10,7 +10,7 @@ import type {
 } from "chrome-vault/src/account";
 import type { Wrapping } from "chrome-vault/src/account-keys";
 import { connectionOf } from "chrome-vault/src/connection";
-import type { Connection, OpenVault } from "chrome-vault/src/connection";
+import type { OpenVault } from "chrome-vault/src/connection";
 import { randomBytes } from "chrome-vault/src/crypto";
 import { bytesStoredAs } from "chrome-vault/src/device-keys";
 import { countOfBytes, moment } from "chrome-vault/src/kinds-of-numbers";
@@ -91,10 +91,6 @@ export class DeviceOfTheTests {
   millisecondsAhead = 0;
   matchesStarted = 0;
   textOfTheLink = "";
-  readonly wordsForgottenOf = new Array<{
-    vault: string;
-    held: Connection | null;
-  }>();
   holder: Holder;
   disk: FileOfADevice = {
     file: async () => {
@@ -151,12 +147,6 @@ export class DeviceOfTheTests {
       {
         way,
         textOfTheLink: this.textOfTheLink,
-        forgetTheWordsOfTheShops: async (vault) => {
-          this.wordsForgottenOf.push({
-            vault,
-            held: await this.connection(),
-          });
-        },
         authenticator: this.authenticator.asksOfThePage,
         session: this.session,
         holder: async () => this.holder,

@@ -13,6 +13,7 @@ import {
   nameOfTheCompaniesOf,
   nameOfTheLeftPasskeysOf,
 } from "chrome-vault/src/store";
+import { nameOfTheWordsOfTheShopsOf } from "chrome-vault/src/words-of-the-shops";
 
 const storedKeyPair = z.object({
   publicKey: z.string(),
@@ -96,7 +97,16 @@ const namesThatGoWithTheConnectionOf = (vault: string) => [
   nameOfTheAgreementsOf(vault),
   nameOfTheCompaniesOf(vault),
   nameOfTheAgreementsOfTheCompaniesOf(vault),
+  nameOfTheWordsOfTheShopsOf(vault),
 ];
+
+const isTheSameServer = (
+  one: ServerOfAConnection | null,
+  another: ServerOfAConnection | null,
+) =>
+  serverOfAConnection
+    .keyof()
+    .options.every((value) => one?.[value] === another?.[value]);
 
 const seal = (holder: OpenVault, held: Connection) =>
   keepASealedItem(
@@ -105,16 +115,22 @@ const seal = (holder: OpenVault, held: Connection) =>
     textOfAConnection(held),
   );
 
-async function keep(holder: OpenVault, held: Connection | null) {
-  if (held?.state.kind !== "connected")
+async function keep(
+  holder: OpenVault,
+  held: Connection | null,
+  next: Connection | null,
+) {
+  if (next?.state.kind !== "connected")
     await holder.storage.remove(nameOfTheLeftPasskeysOf(holder.vault));
-  if (held === null) {
+  if (next === null) {
     for (const name of namesThatGoWithTheConnectionOf(holder.vault))
       await holder.storage.remove(name);
     return;
   }
-  if (held.state.kind === "ended") await dropTheKeysOfTheCompanies(holder);
-  await seal(holder, held);
+  if (!isTheSameServer(held?.server ?? null, next.server))
+    await holder.storage.remove(nameOfTheWordsOfTheShopsOf(holder.vault));
+  if (next.state.kind === "ended") await dropTheKeysOfTheCompanies(holder);
+  await seal(holder, next);
 }
 
 export async function giveAServerToTheConnection(
@@ -135,8 +151,9 @@ export async function changeTheConnection(
   change: (held: Connection | null) => Connection | null,
 ) {
   return navigator.locks.request(lockOf(holder.vault), async () => {
-    const next = change(await connectionOf(holder));
-    await keep(holder, next);
+    const held = await connectionOf(holder);
+    const next = change(held);
+    await keep(holder, held, next);
     return next;
   });
 }

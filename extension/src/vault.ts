@@ -203,8 +203,15 @@ export function withoutPasskey(vault: Vault, credential: string) {
   return { ...next, passkeys: others } satisfies Vault;
 }
 
-export const usablePasskeysOf = (vault: Vault, rpId: string | null) =>
+export const rpIdOf = (vault: Vault) => vault.passkeys?.at(-1)?.rpId ?? null;
+
+export const passkeysMadeFor = (vault: Vault, rpId: string) =>
   (vault.passkeys ?? []).filter((slot) => slot.rpId === rpId);
+
+export function usablePasskeysOf(vault: Vault) {
+  const rpId = rpIdOf(vault);
+  return rpId === null ? [] : passkeysMadeFor(vault, rpId);
+}
 
 export const hasMasterPassword = (vault: Vault) => vault.password !== undefined;
 
@@ -213,13 +220,9 @@ export function withoutTheMasterPassword(vault: Vault) {
   return { ...rest, updatedAt: now() } satisfies Vault;
 }
 
-interface SlotToTakeOut extends Pick<PasskeySlot, "credential"> {
-  rpId: string | null;
-}
-
-export const hasToKeep = (vault: Vault, { credential, rpId }: SlotToTakeOut) =>
+export const hasToKeep = (vault: Vault, credential: string) =>
   !hasMasterPassword(vault) &&
-  usablePasskeysOf(vault, rpId).every((slot) => slot.credential === credential);
+  (vault.passkeys ?? []).every((slot) => slot.credential === credential);
 
 async function unwrapDek(kek: CryptoKey, wrapped: Box, boundTo: string) {
   let dek: Bytes;

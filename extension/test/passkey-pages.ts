@@ -6,6 +6,7 @@ import { bytesToB64, randomBytes } from "chrome-vault/src/crypto";
 import type { Bytes } from "chrome-vault/src/crypto";
 import type { HostRequest, HostResponse } from "chrome-vault/src/host";
 import { countOfBytes } from "chrome-vault/src/kinds-of-numbers";
+import { passkeyDomainOfThisDevice } from "chrome-vault/src/passkey-domain";
 import {
   addAPasskey,
   drawANewRecoveryKey,
@@ -39,7 +40,9 @@ import {
   bytesOf,
   domainOfTheTests,
 } from "chrome-vault/test/authenticators";
+import type { AuthenticatorOfTheTests } from "chrome-vault/test/authenticators";
 import { serverOfTheTests } from "chrome-vault/test/fake-server";
+import type { ServerOfTheTests } from "chrome-vault/test/fake-server";
 import { storageArea } from "chrome-vault/test/fakes";
 import type { Minutes } from "code-checks/values/time";
 
@@ -94,8 +97,9 @@ export const slotsOf = (device: DeviceWithPasskeys) =>
 export function assertAnAskFor(
   asked: PublicKeyCredentialRequestOptions | undefined,
   slots: PasskeySlot[],
+  rpId = domainOfTheTests,
 ) {
-  assert.equal(asked?.rpId, domainOfTheTests);
+  assert.equal(asked?.rpId, rpId);
   assert.equal(asked?.userVerification, "required");
   assert.deepEqual(
     asked?.allowCredentials,
@@ -141,10 +145,10 @@ const made = await createVault(passwordOfTheTests, [
 ]);
 
 export class DeviceWithPasskeys {
-  readonly fake = serverOfTheTests();
-  readonly pages = new DeviceOfTheTests(this.fake);
-  readonly authenticator = this.pages.authenticator;
-  readonly local = this.pages.storage;
+  readonly fake: ServerOfTheTests;
+  readonly pages: DeviceOfTheTests;
+  readonly authenticator: AuthenticatorOfTheTests;
+  readonly local: DeviceOfTheTests["storage"];
   readonly session = storageArea();
   readonly messages = new Array<HostRequest>();
   readonly alarms = new Map<string, Minutes>();
@@ -157,14 +161,18 @@ export class DeviceWithPasskeys {
   questions = 0;
   answerToTheQuestion: () => Promise<boolean> = async () => true;
   private locks = 0;
-  private rpId: string | null = domainOfTheTests;
-  private readonly account = new PasskeysOfTheAccount({
-    way: this.pages.way(),
-    storage: this.local,
-    keyOfTheFile: getSessionDek,
-  });
+  private readonly account: PasskeysOfTheAccount;
 
-  constructor() {
+  constructor(fake = serverOfTheTests()) {
+    this.fake = fake;
+    this.pages = new DeviceOfTheTests(fake);
+    this.authenticator = this.pages.authenticator;
+    this.local = this.pages.storage;
+    this.account = new PasskeysOfTheAccount({
+      way: this.pages.way(),
+      storage: this.local,
+      keyOfTheFile: getSessionDek,
+    });
     this.pages.holder = {
       kind: "open",
       keyOfTheFile: this.dek,
@@ -223,10 +231,6 @@ export class DeviceWithPasskeys {
     return slot;
   }
 
-  losesItsServer() {
-    this.rpId = null;
-  }
-
   open() {
     return unlockSession(this.dek);
   }
@@ -239,7 +243,6 @@ export class DeviceWithPasskeys {
   private page() {
     return {
       authenticator: this.authenticator.asksOfThePage,
-      rpId: this.rpId,
       account: this.account,
       vault: async () => {
         const vault = await loadVault();
@@ -269,10 +272,16 @@ export class DeviceWithPasskeys {
     } satisfies PageThatAsksFirst;
   }
 
-  async add() {
+  async addForTheDomainOfTheConnection() {
+    const rpId = await passkeyDomainOfThisDevice();
+    assert.ok(rpId);
+    return this.add(rpId);
+  }
+
+  async add(rpId = domainOfTheTests) {
     const addition = await addAPasskey({
       ...this.openPage(),
-      rpId: domainOfTheTests,
+      rpId,
       keyOfTheFile: this.dek,
       nameOfTheDevice: async () => this.name,
     });
@@ -294,10 +303,10 @@ export class DeviceWithPasskeys {
     return drawANewRecoveryKey(this.openPage());
   }
 
-  drawAVault() {
+  drawAVault(rpId = domainOfTheTests) {
     return drawAVaultWithAPasskey({
       ...this.page(),
-      rpId: domainOfTheTests,
+      rpId,
       nameOfTheDevice: async () => this.name,
     });
   }
@@ -319,8 +328,8 @@ export class DeviceWithPasskeys {
   }
 }
 
-export async function openDevice() {
-  const device = new DeviceWithPasskeys();
+export async function openDevice(fake?: ServerOfTheTests) {
+  const device = new DeviceWithPasskeys(fake);
   await device.open();
   return device;
 }

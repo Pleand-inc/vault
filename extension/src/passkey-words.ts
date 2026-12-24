@@ -2,7 +2,8 @@ import { messages, whenAdded } from "chrome-vault/src/account-words";
 
 export const noPasskeyIsAdded = "추가한 패스키가 없어요";
 export const remove = "지우기";
-export const thePasskeyIsNotUsable = "이 버전에서는 쓸 수 없는 패스키예요";
+export const thePasskeyIsNotUsable =
+  "나중에 추가한 패스키와 도메인이 달라서 지금은 쓸 수 없어요";
 export const thePasskeyIsAdded = "패스키를 추가했어요";
 export const theVaultIsOpen = "금고를 열었어요";
 export const thePasskeyMayBeDeleted =
@@ -28,6 +29,8 @@ export const questionOfAPasskeyToRemove =
 export const thePasskeyIsRemoved = "패스키를 지웠어요";
 export const thePasskeyIsRemovedHereAlone =
   "패스키를 지웠어요. 이 기기의 연결이 끊겨서 회사 계정에는 남아 있어요";
+export const theServerOfThePasskeyIsNotKnown =
+  "회사 서버 주소를 몰라서 지우지 못했어요. '회사 계정'에서 서버 주소를 넣은 뒤에 다시 지워 주세요";
 export const thePasskeyHasToStay =
   "마스터 비밀번호가 없어서 이 패스키는 지울 수 없어요. 마스터 비밀번호를 먼저 만들어 주세요";
 
@@ -44,6 +47,10 @@ export const theRecoveryKeyStays =
 export const theRecoveryKeyStaysOnALockedVault =
   "금고가 잠겨서 복구 키를 그대로 두었어요. 금고를 연 뒤에 다시 시도해 주세요";
 
+export const makeAVaultWithAPasskey = "패스키로 금고 만들기";
+export const nameTheServerFirst =
+  "회사 서버 주소를 먼저 넣어 주세요. 회사 서버가 없으면 위에서 마스터 비밀번호로 금고를 만들어 주세요";
+export const makeThePasskey = "패스키 만들기";
 export const theRecoveryKeyOfAVaultWithAPasskey =
   "패스키를 쓸 수 없을 때 금고를 여는 유일한 방법이에요. 완료를 눌러야 금고가 만들어져요";
 export const theVaultIsMade =
@@ -66,8 +73,6 @@ export const recoveryWithoutAMasterPassword = {
 
 export const theBackupIsRestored =
   "백업을 복원했어요. 패스키나 복구 키로 금고를 열어 주세요";
-export const theBackupIsRestoredWithoutAPasskey =
-  "백업을 복원했어요. 복구 키로 금고를 열어 주세요";
 export const notTheRecoveryKeyOfTheBackup = "이 백업의 복구 키가 아니에요";
 
 export const nameOfTheUserOn = (device: string) => `${device} 금고` as const;

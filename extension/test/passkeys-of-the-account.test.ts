@@ -3,12 +3,14 @@ import { test } from "node:test";
 
 import { messages } from "chrome-vault/src/account-words";
 import { base64UrlOf } from "chrome-vault/src/base64url";
+import { passkeyDomainOfThisDevice } from "chrome-vault/src/passkey-domain";
 import {
   thePasskeyHasToStay,
   thePasskeyIsAdded,
   thePasskeyIsRemoved,
   thePasskeyIsRemovedHereAlone,
 } from "chrome-vault/src/passkey-words";
+import { cardOfThePasskeysOf } from "chrome-vault/src/passkeys";
 import { z } from "chrome-vault/src/schemas";
 import { nameOfTheLeftPasskeysOf } from "chrome-vault/src/store";
 import {
@@ -31,6 +33,7 @@ import {
   listOfDevices,
   lost,
   lostAfterActing,
+  serverStep,
   stepOfTheConnectionKey,
   withTheMailedCode,
 } from "chrome-vault/test/account-pages";
@@ -39,10 +42,22 @@ import {
   bytesOf,
   domainOfTheTests,
 } from "chrome-vault/test/authenticators";
-import { bytesAskedAs } from "chrome-vault/test/fake-server";
+import {
+  statesOfAConnection,
+  takeTheServerOutOfTheConnection,
+} from "chrome-vault/test/connections-of-an-earlier-version";
+import {
+  bytesAskedAs,
+  secondAddressOfTheTests,
+  serverOfTheTests,
+} from "chrome-vault/test/fake-server";
 import type { AskedOfTheFake, Plan } from "chrome-vault/test/fake-server";
 import { wrappingOpenedByNode } from "chrome-vault/test/opened-by-node";
-import { openDevice, slotsOf } from "chrome-vault/test/passkey-pages";
+import {
+  assertAnAskFor,
+  openDevice,
+  slotsOf,
+} from "chrome-vault/test/passkey-pages";
 import type { DeviceWithPasskeys } from "chrome-vault/test/passkey-pages";
 import { kindOf } from "code-checks/values/kind";
 import type { Kind } from "code-checks/values/kind";
@@ -51,6 +66,7 @@ import { count } from "code-checks/values/sets";
 const leaving = "POST /api/keys/passkeys";
 const reading = "GET /api/keys";
 const takingAway = "DELETE /api/keys/passkeys/*";
+const domainOfAnotherServer = "passkeys.other.example";
 const nameOfTheWrapping = "pleand-vault/account/passkey/v1";
 
 const leftIn = z.strictObject({
@@ -89,6 +105,11 @@ const urlFormOf = ({ credential }: PasskeySlot) =>
 
 const storedAsLeftOn = (device: DeviceWithPasskeys) =>
   device.local.data.get(nameOfTheLeftPasskeysOf(device.file.id));
+
+function holderOf({ pages }: DeviceWithPasskeys) {
+  assert.ok(pages.holder.kind === "open");
+  return pages.holder;
+}
 
 async function connect(device: DeviceWithPasskeys) {
   const { page, screen } = await codeGivenOn(device.pages);
@@ -369,10 +390,13 @@ for (const [name, end] of Object.entries({
     const { page, screen } = await end(device);
     assert.equal(storedAsLeftOn(device), undefined);
 
+    const address = addressStep(
+      screen?.kind === "server" ? await page.findTheServer() : screen,
+    );
     const step = await withTheMailedCode(
       device.pages,
       page,
-      codeStep(await page.askForACode(addressStep(screen), addressOfTheTests)),
+      codeStep(await page.askForACode(address, addressOfTheTests)),
     );
     if (step?.kind === "connection-key")
       await page.giveTheConnectionKey(step, key);
@@ -381,18 +405,187 @@ for (const [name, end] of Object.entries({
     assert.equal(timesLeft(device), 2);
   });
 
+async function letTheConnectionWait(device: DeviceWithPasskeys) {
+  device.fake.next("POST /api/devices", lost);
+  device.fake.next("POST /api/devices", lost);
+  await codeGivenOn(device.pages);
+  assert.equal((await device.pages.held()).state.kind, "waits");
+}
+
+async function connectAndEnd(device: DeviceWithPasskeys) {
+  await connect(device);
+  await endTheConnectionOf(device);
+}
+
+for (const [name, prepare] of Object.entries({
+  waits: letTheConnectionWait,
+  "is connected": connect,
+  ended: connectAndEnd,
+}))
+  test(`a passkey that is added on a device whose connection ${name} is made for the domain of the server of that connection`, async () => {
+    const device = await openDevice(
+      serverOfTheTests({ passkeyDomain: domainOfAnotherServer }),
+    );
+    await prepare(device);
+
+    assert.equal((await device.addForTheDomainOfTheConnection()).isAdded, true);
+    assert.equal(
+      device.authenticator.creations[0]?.rp.id,
+      domainOfAnotherServer,
+    );
+    assert.deepEqual(
+      slotsOf(device).map(({ rpId }) => rpId),
+      [domainOfAnotherServer],
+    );
+  });
+
+test("a device without a connection, one whose connection holds no server and one whose vault is locked have no passkey domain", async () => {
+  const device = await openDevice();
+  assert.equal(await passkeyDomainOfThisDevice(), null);
+
+  await connect(device);
+  assert.equal(await passkeyDomainOfThisDevice(), domainOfTheTests);
+  await device.lock();
+  assert.equal(await passkeyDomainOfThisDevice(), null);
+
+  await device.open();
+  await takeTheServerOutOfTheConnection(holderOf(device));
+  assert.equal(await passkeyDomainOfThisDevice(), null);
+});
+
+test("a passkey opens the vault with the domain of its slot after its device ended itself and connected to a server with another domain", async () => {
+  const { device } = await connectedDevice();
+  const slot = await addedOn(device);
+  const page = device.pages.page();
+  const list = listOfDevices(await page.load());
+  const [row] = list.rows;
+  assert.ok(row);
+  await page.endADevice(list, row);
+  const atTheNextServer = new DeviceOfTheTests(
+    serverOfTheTests({
+      address: secondAddressOfTheTests,
+      passkeyDomain: domainOfAnotherServer,
+    }),
+  );
+  atTheNextServer.holder = holderOf(device);
+  const next = await codeGivenOn(atTheNextServer);
+  await next.page.confirmKept(keyToKeep(next.screen), true);
+  assert.equal(await passkeyDomainOfThisDevice(), domainOfAnotherServer);
+
+  await openedOn(device);
+  assertAnAskFor(device.authenticator.asks[0], [slot]);
+});
+
+test("a passkey is asked for with the domain of its slot, and a new one is made for that of the connection, while the storages name another domain in clear", async () => {
+  const { device } = await connectedDevice();
+  const slot = await addedOn(device);
+  const values = {
+    "server.json": domainOfAnotherServer,
+    passkeyDomain: domainOfAnotherServer,
+  };
+  await device.local.set(values);
+  await device.session.set(values);
+
+  assert.equal(await passkeyDomainOfThisDevice(), domainOfTheTests);
+  await openedOn(device);
+  assertAnAskFor(device.authenticator.asks[0], [slot]);
+});
+
+test("a vault that a passkey made shows its passkey as one that can be used after it was connected to the server that gave the domain, and the next passkey has that domain too", async () => {
+  const device = await openDevice(
+    serverOfTheTests({ passkeyDomain: domainOfAnotherServer }),
+  );
+  await device.hold(new CredentialOfTheTests(), domainOfAnotherServer);
+  device.put(withoutTheMasterPassword(device.file));
+  await connect(device);
+
+  const card = cardOfThePasskeysOf(
+    device.file,
+    await passkeyDomainOfThisDevice(),
+    new Date(),
+  );
+  assert.deepEqual(
+    card?.rows.map(({ note }) => note),
+    [null],
+  );
+  assert.equal(card?.offersANewOne, true);
+  await device.addForTheDomainOfTheConnection();
+  assert.deepEqual(
+    slotsOf(device).map(({ rpId }) => rpId),
+    [domainOfAnotherServer, domainOfAnotherServer],
+  );
+});
+
+test("a passkey stays in the file and on the account while the connection names no server, and goes from both after its person gave the address", async () => {
+  const { device } = await connectedDevice();
+  const slot = await addedOn(device);
+  await takeTheServerOutOfTheConnection(holderOf(device));
+  const before = device.file;
+  const from = device.fake.asked.length;
+
+  assert.deepEqual(await device.remove(slot), {
+    isDone: false,
+    reason:
+      "회사 서버 주소를 몰라서 지우지 못했어요. '회사 계정'에서 서버 주소를 넣은 뒤에 다시 지워 주세요",
+  });
+  assert.equal(device.questions, 1);
+  assert.deepEqual(device.file, before);
+  assert.deepEqual(device.fake.asked.slice(from), []);
+  assert.deepEqual(credentialsOnTheAccountOf(device), [urlFormOf(slot)]);
+
+  const page = device.pages.page();
+  serverStep(await page.load());
+  await page.findTheServer();
+  listOfDevices(await page.connectToTheServer());
+  assert.deepEqual(await device.remove(slot), {
+    isDone: true,
+    result: thePasskeyIsRemoved,
+  });
+  assert.deepEqual(slotsOf(device), []);
+  assert.deepEqual(credentialsOnTheAccountOf(device), []);
+});
+
+for (const state of [statesOfAConnection.waits, statesOfAConnection.ended])
+  test(`a passkey goes from the file without a request when the connection names no server and its state is ${state.kind}`, async () => {
+    const { device } = await connectedDevice();
+    const slot = await addedOn(device);
+    await takeTheServerOutOfTheConnection(holderOf(device), state);
+    const from = device.fake.asked.length;
+
+    assert.equal((await device.remove(slot)).isDone, true);
+    assert.deepEqual(slotsOf(device), []);
+    assert.deepEqual(device.fake.asked.slice(from), []);
+  });
+
+test("a connected device asks for the keys of the account alone when a passkey is added, opens the vault and is taken out", async () => {
+  const { device } = await connectedDevice();
+  const from = device.fake.asked.length;
+  const slot = await addedOn(device);
+  await openedOn(device);
+  assert.equal((await device.remove(slot)).isDone, true);
+
+  const paths = device.fake.asked.slice(from).map(({ path }) => path);
+  assert.ok(paths.length > 0);
+  assert.deepEqual(
+    paths.filter((path) => !/^\/api\/keys(?:\/|$)/u.test(path)),
+    [],
+  );
+});
+
+test("a device whose connection names no server sends nothing when a passkey opens its vault and takes the master password out", async () => {
+  const { device } = await deviceWithAPasskeyFromBefore();
+  await takeTheServerOutOfTheConnection(holderOf(device));
+  const from = device.fake.asked.length;
+  await openedOn(device);
+  assert.equal((await device.removeTheMasterPassword()).isDone, true);
+
+  assert.deepEqual(device.fake.asked.slice(from), []);
+});
+
 for (const [name, prepare] of Object.entries({
   "has no connection": async () => undefined,
-  "has a connection that waits": async (device: DeviceWithPasskeys) => {
-    device.fake.next("POST /api/devices", lost);
-    device.fake.next("POST /api/devices", lost);
-    await codeGivenOn(device.pages);
-    assert.equal((await device.pages.held()).state.kind, "waits");
-  },
-  "has a connection that ended": async (device: DeviceWithPasskeys) => {
-    await connect(device);
-    await endTheConnectionOf(device);
-  },
+  "has a connection that waits": letTheConnectionWait,
+  "has a connection that ended": connectAndEnd,
 }))
   test(`a device that ${name} asks the server nothing when a passkey is added, opens the vault, takes the master password out and is taken out`, async () => {
     const device = await openDevice();

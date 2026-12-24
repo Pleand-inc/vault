@@ -4,7 +4,7 @@
 
 States from where `vault` reads a new version of itself: the default source that a build gives it, the source that a person sets in its place, and what a build without a default source does.
 
-A source is a folder at an `https` address that holds `latest.json` and the files that it names, or the releases of a repository of GitHub, written `github:<owner>/<repository>`. The access token of a build is the text that `VAULT_UPDATE_ACCESS_TOKEN` gives the binary, with which a folder behind Cloudflare Access lets it in. A person sets a source and a token of their own with `vault update-source`, which writes them into the configuration file.
+A source is a folder at an `https` address that holds `latest.json` and the files that it names, or the releases of a repository of GitHub, written `github:<owner>/<repository>`. A person sets a source and a token of their own with `vault update-source`, which writes them into the configuration file. A build holds no token.
 
 An install script is `scripts/install.sh` on macOS and `scripts/install.ps1` on Windows. In the scenarios `vault` was built by an install script, which gives it a version, and the configuration file names no source and no token, where a scenario does not say otherwise.
 
@@ -52,30 +52,6 @@ While a build has no default source and the configuration file names none, `vaul
 
 - **WHEN** a person sets a folder with `vault update-source <address>` in that build, and runs `vault update --check`
 - **THEN** it reads `latest.json` from that folder
-
-### Requirement: The access token of a build goes to its default source alone
-
-`vault` SHALL send the access token of the build to the folder that is its default source, whether or not `VAULT_UPDATE_SOURCE` ends with `/`, and to no other source. A token that a person set SHALL take its place.
-
-#### Scenario: The default source
-
-- **WHEN** `vault` was built with an access token and with `VAULT_UPDATE_SOURCE` as the address of a folder of the tests, once with `/` at its end and once without it, and `vault update --check` runs
-- **THEN** each request to the folder carries the token of the build
-
-#### Scenario: A source and a token that a person set
-
-- **WHEN** a person sets another folder in that build and runs `vault update --check`, and then sets a token and runs it again
-- **THEN** the first request carries no token, and the second the token of the person
-
-#### Scenario: A token that a person set for the default source
-
-- **WHEN** a person sets a token in that build and no source, and runs `vault update --check`
-- **THEN** each request to the default source carries the token of the person and not that of the build
-
-#### Scenario: A build with a token and no default source
-
-- **WHEN** `vault` was built with an access token and without `VAULT_UPDATE_SOURCE`, a person sets a folder, and `vault update --check` runs
-- **THEN** the request to the folder carries no token
 
 ### Requirement: `vault update-source` sets, shows and takes away a source
 
@@ -140,27 +116,27 @@ When the configuration file is no JSON, `vault update-source` SHALL change nothi
 
 #### Scenario: The other commands
 
-- **WHEN** a build with a token, a configuration file with another and `VAULT_UPDATE_TOKEN` with a third one run `vault update --check`, `vault update --yes`, `vault update-source` and `vault where`, and the host gets `update-status` and `update-apply`, while the source answers 403 and while it answers with a new version
-- **THEN** no output, no answer and no file but the program and the configuration file holds one of the three tokens
+- **WHEN** `vault update --check`, `vault update --yes`, `vault update-source` and `vault where` run with a token in the configuration file and another in `VAULT_UPDATE_TOKEN`, and the host gets `update-status` and `update-apply`, while the source answers 403 and while it answers with a new version
+- **THEN** no output, no answer and no file but the configuration file holds one of the two tokens
 
 ### Requirement: `vault update-source` says which token is used
 
-`vault` SHALL use the token of `VAULT_UPDATE_TOKEN` of its environment, else that of the configuration file, else, at the default source, that of the build, and `vault update-source` SHALL say from where the token comes, and that there is none.
+`vault` SHALL use the token of `VAULT_UPDATE_TOKEN` of its environment, else that of the configuration file, and no other one, and `vault update-source` SHALL say from where the token comes, and that there is none. An install script SHALL give the binary no token.
 
 #### Scenario: No token
 
-- **WHEN** `vault update-source` is run in a build without a token, with none in the configuration file and none in the environment
-- **THEN** it says `토큰: 없음`
+- **WHEN** `vault update-source` is run with no token in the configuration file and none in the environment, in a build that was made with `VAULT_UPDATE_ACCESS_TOKEN` as `build:1`
+- **THEN** it says `토큰: 없음`, and the program does not hold the text `build:1`
 
 #### Scenario: Each token
 
-- **WHEN** `vault update-source` is run in a build with a token and a default source, then with a token in the configuration file, then with `VAULT_UPDATE_TOKEN` as well
-- **THEN** it says `토큰: 이 빌드에 들어 있음 (기본 출처용)`, `토큰: 있음`, and `토큰: VAULT_UPDATE_TOKEN 환경변수`
+- **WHEN** `vault update-source` is run with a token in the configuration file, and then with `VAULT_UPDATE_TOKEN` as well
+- **THEN** it says `토큰: 있음`, and `토큰: VAULT_UPDATE_TOKEN 환경변수`
 
 #### Scenario: The token that a request carries
 
-- **WHEN** `vault update --check` is run at the default source in a build with the token `build:1`, then with `file:2` in the configuration file, then with `VAULT_UPDATE_TOKEN` as `environment:3` as well
-- **THEN** the requests carry `build:1`, `file:2` and `environment:3`, each one alone
+- **WHEN** `vault update --check` is run at a default source that is a folder without a token, then with `file:2` in the configuration file, then with `VAULT_UPDATE_TOKEN` as `environment:3` as well
+- **THEN** the first request carries no token, and the others `file:2` and `environment:3`, each one alone
 
 ### Requirement: A folder is read without following it elsewhere
 
@@ -239,7 +215,12 @@ From `github:<owner>/<repository>` `vault` SHALL read `latest.json` and the file
 
 ### Requirement: A token of GitHub goes to its API alone
 
-For `github:<owner>/<repository>` a token SHALL go to `api.github.com` alone, also when GitHub sends the download to another host, and a file whose address is not of that API SHALL not be asked for.
+For `github:<owner>/<repository>` a token SHALL go to `api.github.com` alone, also when GitHub sends the download to another host, and a file whose address is not of that API SHALL not be asked for. A token of the form `<identifier>:<secret>`, which is one of a folder, SHALL not be sent to GitHub, and the repository SHALL be read as without a token.
+
+#### Scenario: A token of a folder
+
+- **WHEN** a person set the token `name:secret` while the default source was a folder, the program is replaced by a build whose default source is `github:example/vault`, and `vault update --check` and `vault update --yes` run
+- **THEN** no request to GitHub carries a token, and the release is read and installed
 
 #### Scenario: A download that GitHub sends to another host
 

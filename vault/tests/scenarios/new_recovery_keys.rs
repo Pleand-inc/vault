@@ -18,6 +18,19 @@ const SAYS_THAT_THE_NOTICE_IS_THERE: &str =
 const SAYS_THAT_NO_NOTICE_WAS_WRITTEN: &str =
     "이 폴더에는 이미 다른 README.md 가 있어 AI 접근 금지 안내문을 쓰지 않았습니다.";
 
+pub type CommandThatShowsANewKey = (&'static str, fn(&mut Terminal, &str));
+
+pub const COMMANDS_THAT_SHOW_A_NEW_KEY: [CommandThatShowsANewKey; 3] = [
+    ("recovery-key", |terminal, _| terminal.unlock()),
+    ("recover", |terminal, key| {
+        terminal.answer("복구 키 (입력은 화면에 보이지 않음): ", key);
+        terminal.answer_twice("새 마스터 비밀번호", PASSWORD);
+    }),
+    ("init", |terminal, _| {
+        terminal.answer_twice("마스터 비밀번호 (10자 이상)", PASSWORD);
+    }),
+];
+
 fn vault_with_mail() -> (World, NewVault) {
     World::with_a_vault_of(&list_of(&[MAIL]))
 }
@@ -70,19 +83,8 @@ fn holds_the_key_on_the_other_screen_alone(world: &World, terminal: &Terminal, k
 #[test]
 fn a_new_key_is_on_the_other_screen_alone_which_is_cleared_before_it_closes() {
     let (world, made) = vault_with_mail();
-    let with_the_password: fn(&mut Terminal, &str) = |terminal, _| terminal.unlock();
-    let with_the_recovery_key: fn(&mut Terminal, &str) = |terminal, key| {
-        terminal.answer("복구 키 (입력은 화면에 보이지 않음): ", key);
-        terminal.answer_twice("새 마스터 비밀번호", PASSWORD);
-    };
-    let to_make_a_vault: fn(&mut Terminal, &str) =
-        |terminal, _| terminal.answer_twice("마스터 비밀번호 (10자 이상)", PASSWORD);
     let mut last_key = made.recovery_key.to_string();
-    for (command, answers) in [
-        ("recovery-key", with_the_password),
-        ("recover", with_the_recovery_key),
-        ("init", to_make_a_vault),
-    ] {
+    for (command, answers) in COMMANDS_THAT_SHOW_A_NEW_KEY {
         if command == "init" {
             fs::remove_file(world.vault_file()).unwrap();
         }

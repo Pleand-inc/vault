@@ -1,14 +1,25 @@
 #![cfg(test)]
 
+use crate::new_recovery_keys::{CommandThatShowsANewKey, COMMANDS_THAT_SHOW_A_NEW_KEY};
 use crate::support::{list_of, World, MAIL, PASSWORD, PROGRAM};
 use crate::terminal::{
-    Terminal, ARROW_TO_THE_LEFT, BACKSPACE, CTRL_C, CTRL_D, CTRL_U, OTHER_SCREEN, PROMPT,
+    Terminal, ARROW_TO_THE_LEFT, BACKSPACE, CLEARED, CTRL_C, CTRL_D, CTRL_U, OTHER_SCREEN, PROMPT,
+    QUESTION_FOR_A_FOLDER, SCREEN_OF_BEFORE,
 };
 use std::fs;
 use std::process::Command;
 
 const CANCELLED: &str = "취소했습니다.";
 const PASSWORD_OF_SEVERAL_SCRIPTS: &str = "Latin 한글 🙂 password";
+const SIGNALS: [&str; 3] = ["-INT", "-TERM", "-HUP"];
+
+fn send(signal: &str, process: &str) {
+    let sent = Command::new("/bin/kill")
+        .args([signal, process])
+        .status()
+        .unwrap();
+    assert!(sent.success());
+}
 
 fn vault_with_mail() -> World {
     World::with_a_vault_of(&list_of(&[MAIL])).0
@@ -146,13 +157,9 @@ fn ctrl_c_and_the_end_of_the_input_at_a_prompt_that_shows_what_is_typed_cancel_t
 #[test]
 fn a_signal_of_another_program_cancels_the_command() {
     let world = vault_with_mail();
-    for signal in ["-INT", "-TERM", "-HUP"] {
+    for signal in SIGNALS {
         is_cancelled_by(&world, &ASKING_FOR_A_NEW_PASSWORD, |_, process| {
-            let sent = Command::new("/bin/kill")
-                .args([signal, process])
-                .status()
-                .unwrap();
-            assert!(sent.success());
+            send(signal, process);
         });
     }
 }
@@ -185,21 +192,92 @@ fn a_password_that_was_typed_in_full_is_not_taken_when_the_terminal_closes_befor
     assert!(before == world.bytes());
 }
 
+struct ShownKey {
+    world: World,
+    terminal: Terminal,
+    process: String,
+    key: String,
+}
+
+impl ShownKey {
+    fn of((command, answer): CommandThatShowsANewKey) -> Self {
+        let (world, made) = World::with_a_vault_of(&list_of(&[MAIL]));
+        if command == "init" {
+            fs::remove_file(world.vault_file()).unwrap();
+        }
+        let mut terminal = world.runs_in_a_terminal_that_stays(&[command]);
+        let process = terminal.process_of_the_program();
+        answer(&mut terminal, &made.recovery_key);
+        Self {
+            key: terminal.see_the_new_recovery_key(),
+            world,
+            terminal,
+            process,
+        }
+    }
+
+    fn leaves_the_screen_after(mut self, end: impl FnOnce(&mut Terminal, &str)) {
+        let before = fs::read(self.world.vault_file()).ok();
+
+        end(&mut self.terminal, &self.process);
+
+        self.terminal
+            .expect(&format!("{CLEARED}{SCREEN_OF_BEFORE}"));
+        self.terminal.expect(CANCELLED);
+        self.terminal.goes_on_after(130);
+        let afterwards = self.terminal.screen_after(SCREEN_OF_BEFORE);
+        assert!(self.key.split('-').all(|group| !afterwards.contains(group)));
+        assert!(!afterwards.contains(QUESTION_FOR_A_FOLDER));
+        assert_eq!(self.terminal.screen().matches(OTHER_SCREEN).count(), 1);
+        assert_eq!(before, fs::read(self.world.vault_file()).ok());
+    }
+}
+
 #[test]
-fn ctrl_c_on_the_screen_of_a_recovery_key_goes_back_to_the_screen_before() {
+fn ctrl_c_and_ctrl_d_on_the_screen_of_a_recovery_key_clear_it_and_go_back_and_a_letter_does_not() {
+    let [recovery_key, ..] = COMMANDS_THAT_SHOW_A_NEW_KEY;
+    for key in [CTRL_C, CTRL_D] {
+        ShownKey::of(recovery_key).leaves_the_screen_after(|terminal, _| {
+            terminal.press("x");
+            terminal.press(key);
+        });
+    }
+}
+
+#[test]
+fn a_signal_on_the_screen_of_a_recovery_key_clears_it_and_goes_back_to_the_screen_before() {
+    for (command, signal) in COMMANDS_THAT_SHOW_A_NEW_KEY.into_iter().zip(SIGNALS) {
+        ShownKey::of(command).leaves_the_screen_after(|_, process| send(signal, process));
+    }
+}
+
+#[test]
+fn a_signal_before_the_screen_of_a_recovery_key_and_after_it_clears_no_screen() {
     let world = vault_with_mail();
     let before = world.bytes();
-    let mut terminal = world.runs_in_a_terminal_that_stays(&["recovery-key"]);
-    terminal.unlock();
-    terminal.see_the_new_recovery_key();
+    let before_that_screen: fn(&mut Terminal) = |_| {};
+    let after_that_screen: fn(&mut Terminal) = |terminal| {
+        terminal.unlock();
+        terminal.see_the_new_recovery_key();
+        terminal.type_line("");
+    };
+    for (signal, go_there, prompt) in [
+        ("-HUP", before_that_screen, PROMPT),
+        ("-INT", after_that_screen, QUESTION_FOR_A_FOLDER),
+    ] {
+        let mut terminal = world.runs_in_a_terminal_that_stays(&["recovery-key"]);
+        let process = terminal.process_of_the_program();
+        go_there(&mut terminal);
+        terminal.expect(prompt);
 
-    terminal.press(CTRL_C);
+        send(signal, &process);
 
-    terminal.expect("\u{1b}[?1049l");
-    terminal.expect(CANCELLED);
-    terminal.goes_on_after(130);
-    assert_eq!(terminal.screen().matches(OTHER_SCREEN).count(), 1);
-    assert!(before == world.bytes());
+        terminal.expect(CANCELLED);
+        terminal.goes_on_after(130);
+        let afterwards = terminal.screen_after(prompt);
+        assert!(!afterwards.contains(CLEARED) && !afterwards.contains(SCREEN_OF_BEFORE));
+        assert!(before == world.bytes());
+    }
 }
 
 #[test]

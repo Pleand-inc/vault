@@ -77,6 +77,13 @@ test("the password of a shop of a customer is never changed, also with a recipe 
       [
         { username: shop },
         { username: `${shop.toUpperCase()}@example.com` },
+        { title: `관리자 ${shop.toUpperCase()}` },
+        { notes: `첫 줄\n${shop} 관리자` },
+        {
+          notes: shop.toUpperCase(),
+          change: { recipe: "test-site", days: 90 },
+          passwordToChangeSince: agoFromTheStart(timeAgo.of(oneHour)),
+        },
         {
           url: `https://${shop}.example.com`,
           change: { recipe: "of-a-shop", days: 30 },

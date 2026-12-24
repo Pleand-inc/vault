@@ -4,6 +4,7 @@ mod connection_with_chrome;
 mod console;
 mod host;
 mod on_the_terminal;
+mod other_screen;
 mod place_of_the_file;
 mod registration;
 mod secret_line;

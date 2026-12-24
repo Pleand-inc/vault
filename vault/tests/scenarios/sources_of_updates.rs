@@ -130,15 +130,9 @@ fn a_configuration_file_that_is_broken_stays_as_it_is() {
 
 #[test]
 fn the_token_that_is_used_is_told_with_its_place() {
-    let mut computer = computer_with_a_default_source();
+    let computer = computer_with_a_default_source();
     let default = "https://default.example.com/ (기본값)";
     assert_eq!(computer.said(&["update-source"]), shown(default, NO_TOKEN));
-
-    computer.build.access_token = Some(String::from("build:1"));
-    assert_eq!(
-        computer.said(&["update-source"]),
-        shown(default, "토큰: 이 빌드에 들어 있음 (기본 출처용)")
-    );
 
     computer
         .world

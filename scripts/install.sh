@@ -18,10 +18,6 @@ case "${VAULT_GOARCH:-}" in
     exit 1
     ;;
 esac
-case "${VAULT_WORDS_FILE:-}" in
-  "" | /*) ;;
-  *) export VAULT_WORDS_FILE="$PWD/$VAULT_WORDS_FILE" ;;
-esac
 built=${CARGO_TARGET_DIR:-target}
 
 git submodule update --init code-checks

@@ -63,43 +63,8 @@ fn the_source_of_a_person_is_asked_and_the_default_one_is_not() {
 }
 
 #[test]
-fn the_token_of_the_build_goes_to_its_default_source_alone() {
-    let (of_the_build, mut computer) = server_with_a_release();
-    computer.build.access_token = Some(String::from("build:1"));
-    for end in ["/", ""] {
-        computer.build.default_source = Some(format!("https://{}{end}", of_the_build.host()));
-        check_with(&computer, &[]);
-        assert_eq!(tokens_that(&of_the_build), [Some("build:1".to_owned())]);
-    }
-
-    let of_the_person = Server::that_answers(computer.release("1.1.9").answers());
-    computer.trust(&of_the_person);
-    computer.set_the_source(&of_the_person);
-    check_with(&computer, &[]);
-    set_the_token(&computer, "person:2");
-    check_with(&computer, &[]);
-    assert_eq!(
-        tokens_that(&of_the_person),
-        [None, Some("person:2".to_owned())]
-    );
-}
-
-#[test]
-fn the_token_of_a_build_without_a_default_source_goes_nowhere() {
-    let (server, mut computer) = server_with_a_release();
-    computer.build.access_token = Some(String::from("build:1"));
-    computer.build.default_source = None;
-    computer.set_the_source(&server);
-
-    check_with(&computer, &[]);
-
-    assert_eq!(tokens_that(&server), [None]);
-}
-
-#[test]
-fn a_request_carries_the_nearest_token_alone() {
-    let (server, mut computer) = server_with_a_release();
-    computer.build.access_token = Some(String::from("build:1"));
+fn a_request_carries_the_nearest_token_of_a_person_alone() {
+    let (server, computer) = server_with_a_release();
 
     check_with(&computer, &[]);
     set_the_token(&computer, "file:2");
@@ -108,7 +73,7 @@ fn a_request_carries_the_nearest_token_alone() {
 
     assert_eq!(
         tokens_that(&server),
-        ["build:1", "file:2", "environment:3"].map(|token| Some(token.to_owned()))
+        [None, Some("file:2"), Some("environment:3")].map(|token| token.map(str::to_owned))
     );
 }
 

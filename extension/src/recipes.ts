@@ -67,6 +67,8 @@ export type Recipes = NonNullable<RecipesOfABuild>["recipes"];
 
 export type SiteOfALogin = Pick<Entry, "url" | "username">;
 
+type TextsOfALogin = Pick<Entry, "title" | "url" | "username" | "notes">;
+
 export async function recipesOfTheBuild() {
   const file = await fetch(chrome.runtime.getURL(fileOfTheRecipes), {
     cache: "no-store",
@@ -80,11 +82,12 @@ export function namesAShopOfACustomer(text: string, shops: string[]) {
 }
 
 export const isOfAShopOfACustomer = (
-  { url, username }: SiteOfALogin,
+  { title, url, username, notes }: TextsOfALogin,
   shops: string[],
 ) =>
-  namesAShopOfACustomer(url ?? "", shops) ||
-  namesAShopOfACustomer(username ?? "", shops);
+  [title, url, username, notes].some((text) =>
+    namesAShopOfACustomer(text ?? "", shops),
+  );
 
 export const isASafeAddress = ({ protocol, hostname }: URL) =>
   protocol === "https:" ||

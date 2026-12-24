@@ -1,5 +1,7 @@
 #![cfg(test)]
 
+use crate::entries_of_other_programs::with;
+use crate::keys::{give_a_value, key_of};
 use crate::new_recovery_keys::files_of_keys_in;
 use crate::support::{list_of, vault_with, World, MAIL, SHOP};
 use crate::terminal::{Terminal, QUESTION_FOR_A_FOLDER};
@@ -8,6 +10,7 @@ use std::path::PathBuf;
 use vault_file::changing::NewVault;
 
 const NEW_PASSWORD: &str = "another long secret";
+const ADDRESS_OF_A_KEY: &str = "https://api.example.com/";
 const ANOTHER_VAULT: &str =
     "vault: 그 사이 금고 파일이 다른 금고로 바뀌었습니다. 다시 실행하세요.\r\n";
 const NOT_OPENED: &str =
@@ -181,4 +184,95 @@ fn a_file_that_went_meanwhile_is_not_made_again_and_no_file_of_a_new_key_is_left
             Vec::<PathBuf>::new()
         );
     }
+}
+
+struct ConfirmedChange {
+    entry: String,
+    arguments: &'static [&'static str],
+    answer: fn(&mut Terminal),
+}
+
+impl ConfirmedChange {
+    fn is_refused_after(&self, entries: &str, sentence: &str) {
+        let (world, made) = World::with_a_vault_of(&list_of(&[&self.entry]));
+        let mut terminal = world.runs(self.arguments);
+        terminal.unlock();
+        terminal.answer("수정할까요? (y/N) ", "y");
+        world.save_as_another_program(&made.key, entries);
+        let before = world.bytes();
+        (self.answer)(&mut terminal);
+        terminal.expect(&format!("vault: {sentence}\r\n"));
+        terminal.ends_with(1);
+        assert!(before == world.bytes());
+    }
+}
+
+fn change_of_mail(answer: fn(&mut Terminal)) -> ConfirmedChange {
+    ConfirmedChange {
+        entry: MAIL.to_owned(),
+        arguments: &["add", "Mail"],
+        answer,
+    }
+}
+
+fn give_another_email_and_password(terminal: &mut Terminal) {
+    terminal.answer("이메일 (Enter: 기존 값 유지): ", "bob@example.com");
+    terminal.answer("비밀번호 (Enter: 기존 값 유지): ", "new-secret-1");
+    terminal.answer("비밀번호 확인: ", "new-secret-1");
+}
+
+#[test]
+fn a_login_that_went_after_its_change_was_confirmed_is_not_made_again() {
+    for change in [
+        change_of_mail(|terminal| {
+            terminal.answer("이메일 (Enter: 기존 값 유지): ", "");
+            terminal.answer("비밀번호 (Enter: 기존 값 유지): ", "");
+        }),
+        change_of_mail(|terminal| {
+            terminal.answer("이메일 (Enter: 기존 값 유지): ", "bob@example.com");
+            terminal.answer("비밀번호 (Enter: 기존 값 유지): ", "");
+        }),
+        change_of_mail(give_another_email_and_password),
+        ConfirmedChange {
+            entry: MAIL.to_owned(),
+            arguments: &["add", "Mail", "--key", "bearer", "--url", ADDRESS_OF_A_KEY],
+            answer: |terminal| give_a_value(terminal, "new-value-1"),
+        },
+    ] {
+        change.is_refused_after(
+            &list_of(&[SHOP]),
+            "그 사이 \"Mail\" 항목이 없어졌습니다. 다시 실행하세요.",
+        );
+    }
+}
+
+#[test]
+fn a_key_that_went_after_its_change_was_confirmed_is_not_made_again() {
+    ConfirmedChange {
+        entry: key_of("staging", "asked"),
+        arguments: &[
+            "add",
+            "records",
+            "--key",
+            "bearer",
+            "--url",
+            ADDRESS_OF_A_KEY,
+            "--environment",
+            "staging",
+        ],
+        answer: |terminal| give_a_value(terminal, "new-value-1"),
+    }
+    .is_refused_after(
+        &list_of(&[SHOP]),
+        "그 사이 \"records\" (staging) 항목이 없어졌습니다. 다시 실행하세요.",
+    );
+}
+
+#[test]
+fn a_login_that_became_a_key_after_its_change_was_confirmed_gets_no_email_and_no_password() {
+    let as_a_key = with(MAIL, &[r#""kind":"key""#, r#""scheme":"bearer""#]);
+    change_of_mail(give_another_email_and_password).is_refused_after(
+        &list_of(&[&as_a_key]),
+        "\"Mail\" 은 키입니다. 값을 바꾸려면 --key bearer --url <주소> 를 함께 주세요.",
+    );
 }

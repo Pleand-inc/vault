@@ -105,6 +105,7 @@ const ADDRESS_THAT_KEEPS_A_PASSKEY = "keeps-a-passkey@company.example";
 const ADDRESS_OF_A_SECOND_MEMBER = "second-member@company.example";
 const ALICE = "alice@example.com";
 const BOB = "bob@example.com";
+const CAROL = "carol@example.com";
 const NAME_OF_64_CHARACTERS = "사무실에서쓰는긴이름의컴퓨터"
   .repeat(5)
   .slice(0, 64);
@@ -118,6 +119,10 @@ const NAME_OF_A_SECOND_COMPANY_OF_40_CHARACTERS = "두번째로긴회사이름"
   .slice(0, 40);
 const pathOfTheBackground =
   /^\/api\/(?:(?:entries|companies)(?:[/?].*)?|devices|words-of-the-shops)$/u;
+const pathOfTheBackgroundWithoutACompany =
+  /^\/api\/(?:entries(?:[/?].*)?|companies|words-of-the-shops)$/u;
+const LOGIN_FORM =
+  '<form><input type="email" name="email"><input type="password" name="password"></form>';
 const SIZE_OF_THE_POPUP = { width: 360, height: 600 };
 const WIDE = { width: 900, height: 1000 };
 const NARROW = { width: 320, height: 800 };
@@ -218,10 +223,10 @@ httpServer.on("request", (request, response) => {
 });
 
 const service = http
-  .createServer((_request, response) =>
+  .createServer((request, response) =>
     response
       .writeHead(200, { "content-type": "text/html; charset=utf-8" })
-      .end(pageWith("")),
+      .end(pageWith(request.url === "/login" ? LOGIN_FORM : "")),
   )
   .listen(0, "127.0.0.1");
 await new Promise((r) => service.once("listening", r));
@@ -986,6 +991,34 @@ async function visitOn({ browser }: Device) {
   await page.goto(ADDRESS_OF_THE_SERVICE);
   await page.bringToFront();
   return new Visit(page);
+}
+
+async function popupOver({ browser }: Device, page: Page) {
+  const [installed] = (await browser.extensions()).values();
+  assert.ok(installed);
+  const [target] = await Promise.all([
+    browser.waitForTarget((each) => each.url().endsWith("/popup/popup.html")),
+    page.triggerExtensionAction(installed),
+  ]);
+  return watch(await target.asPage());
+}
+
+async function fillTheFormOn(device: Device) {
+  const form = watch(await device.browser.newPage());
+  await form.goto(`${ADDRESS_OF_THE_SERVICE}login`);
+  await form.bringToFront();
+  const popup = await popupOver(device, form);
+  const fill = '.entry.match [data-action="fill"]';
+  await popup.waitForSelector(fill);
+  await popup.click(fill);
+  await until(
+    form,
+    (password: string) =>
+      document.querySelector<HTMLInputElement>("input[type=password]")
+        ?.value === password,
+    PASSWORD_OF_AN_ENTRY,
+  );
+  await form.close();
 }
 
 async function registeredOn(device: Device, name: string) {
@@ -1889,6 +1922,26 @@ try {
   await visit("account/account.html");
   await settled(pageOfTheThird);
   await toTheStepOfTheCode(pageOfTheThird, ADDRESS_WITH_A_PASSKEY);
+  fake.next("POST /api/devices", away);
+  fake.next("POST /api/devices", away);
+  await withTheCode(pageOfTheThird, ADDRESS_WITH_A_PASSKEY);
+  await pageOfTheThird.reload();
+  await settled(pageOfTheThird);
+  assert.match(
+    await textOf(pageOfTheThird),
+    new RegExp(`${ADDRESS_WITH_A_PASSKEY}로 코드를 보내요`),
+  );
+  assert.equal(await pageOfTheThird.$("input"), null);
+  assert.deepEqual(await serverShownOn(pageOfTheThird), [
+    fake.settings.name,
+    ADDRESS_OF_THE_SERVER,
+  ]);
+  await fitsANarrowWindow(pageOfTheThird, "address-of-a-waiting-connection");
+  log(
+    "서버의 답을 받지 못해 기다리는 연결: 다시 불러온 페이지가 서버와 메일 주소를 글로만 보이고, 좁은 창에서 옆으로 스크롤되지 않음",
+  );
+
+  await pressAndSettle(pageOfTheThird, "코드 받기");
   await withTheCode(pageOfTheThird, ADDRESS_WITH_A_PASSKEY);
   await untilTheHeadingIs(pageOfTheThird, "연결 키를 보관해 주세요");
   await visit("options/options.html");
@@ -2498,6 +2551,54 @@ try {
   );
   log(
     "계정 페이지가 열린 채 서비스의 패스키를 맞추기: 페이지의 메시지와 문서와 저장소에 비밀 키 없음",
+  );
+
+  await beside.page.close();
+  await holdInTheFile(beside.device, beside.dek, [
+    ...(await entriesOf(beside.device, beside.dek)),
+    entryWith(undefined, {
+      url: ADDRESS_OF_THE_SERVICE,
+      username: CAROL,
+      password: PASSWORD_OF_AN_ENTRY,
+    }),
+  ]);
+  const askedBeforeTheUse = fake.asked.length;
+  const requestsOfPagesBeforeTheUse = requestsOfPages.length;
+  const keptBeforeTheUse = lastingOnTheAccount(
+    ADDRESS_THAT_KEEPS_A_PASSKEY,
+  ).length;
+  const optionsAway = await beside.device.open("options/options.html");
+  await untilTheOptionsAre(optionsAway, "unlocked");
+  const lockInThePopup = async () => {
+    const opened = await beside.device.open("popup/popup.html");
+    await opened.waitForSelector("#btn-lock", { visible: true });
+    await opened.click("#btn-lock");
+    await untilTheOptionsAre(optionsAway, "locked");
+    return opened;
+  };
+  const popupAway = await lockInThePopup();
+  await popupAway.waitForSelector("#unlock-password", { visible: true });
+  await openByTheMasterPassword(popupAway, "#unlock-password");
+  await popupAway.waitForSelector("#btn-add", { visible: true });
+  await popupAway.close();
+  await addInThePopupOf(beside.device, "페이지를 닫고 더한 항목");
+  await fillTheFormOn(beside.device);
+  await untilTheTestSees(
+    () =>
+      lastingOnTheAccount(ADDRESS_THAT_KEEPS_A_PASSKEY).length ===
+      keptBeforeTheUse + 2,
+  );
+  await lockInThePopup();
+  assert.deepEqual(requestsOfPages.slice(requestsOfPagesBeforeTheUse), []);
+  assert.deepEqual(
+    fake.asked
+      .slice(askedBeforeTheUse)
+      .map(({ path: asked }) => asked)
+      .filter((asked) => !pathOfTheBackgroundWithoutACompany.test(asked)),
+    [],
+  );
+  log(
+    "회사가 없는 연결된 기기에서 계정 페이지를 닫은 채 마스터 비밀번호로 열고, 항목을 더하고, 양식을 채우고, 잠그기: 백그라운드만 항목, 회사 목록, 쇼핑몰의 단어를 요청함",
   );
 
   const shared = fake.companies.add("패스키를 함께 쓰는 회사");

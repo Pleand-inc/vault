@@ -492,65 +492,10 @@ async function linesOfTheStatusInANarrowWindow(page: Page) {
   return lines;
 }
 
-buildTheProgramIn(tmp);
-buildTheExtension({});
-writeTheFile(vaultAtFirst);
-
-const browser = await puppeteer.launch({
-  executablePath: findChrome(),
-  headless: !process.env.HEADFUL,
-  pipe: true,
-  userDataDir: PROFILE,
-  enableExtensions: [EXTENSION],
-  args: ["--no-first-run", "--no-default-browser-check"],
-  env: ENV,
-});
-
-const pageErrors = new Array<string>();
-const requestsOutside = new Array<string>();
-const settingsAsked = `${settingsOfTheCompany.address}/api/settings` as const;
-let timesTheServerWasNamed = 0;
-
-try {
-  execFileSync(
-    VAULT_BIN,
-    ["connect-chrome", "--dir", path.join(PROFILE, "NativeMessagingHosts")],
-    { env: ENV },
-  );
-  const target = await browser.waitForTarget(
-    (t) =>
-      t.type() === TargetType.SERVICE_WORKER &&
-      t.url().endsWith("/src/background.js"),
-  );
-  const origin = `chrome-extension://${new URL(target.url()).host}` as const;
-  const pageOfTheOptions = `${origin}/options/options.html` as const;
-  const pageOfTheAccount = `${origin}/account/account.html` as const;
-  const downloads = await browser.target().createCDPSession();
-  await downloads.send("Browser.setDownloadBehavior", {
-    behavior: "allow",
-    downloadPath: DOWNLOADS,
-  });
-  const recordedPage = async () => {
-    const page = await browser.newPage();
-    page.on("pageerror", (e: unknown) =>
-      pageErrors.push(e instanceof Error ? e.message : String(e)),
-    );
-    page.on(
-      "console",
-      (m) => m.type() === "error" && pageErrors.push(m.text()),
-    );
-    page.on("request", (request) => {
-      if (/^https?:/u.test(request.url())) requestsOutside.push(request.url());
-    });
-    await page.evaluateOnNewDocument(recordThePage);
-    await page.setViewport(WIDE);
-    return page;
-  };
-
-  const options = await recordedPage();
-  const webAuthn = await options.createCDPSession();
+async function authenticatorsOn(page: Page) {
+  const webAuthn = await page.createCDPSession();
   await webAuthn.send("WebAuthn.enable", { enableUI: false });
-  const authenticatorWith = async ({ hasPrf }: { hasPrf: boolean }) => {
+  return async ({ hasPrf }: { hasPrf: boolean }) => {
     const { authenticatorId } = await webAuthn.send(
       "WebAuthn.addVirtualAuthenticator",
       {
@@ -586,6 +531,149 @@ try {
         }),
     };
   };
+}
+
+async function refuseThePersonOn(page: Page) {
+  const authenticatorWith = await authenticatorsOn(page);
+  await (await authenticatorWith({ hasPrf: true })).refuseThePerson();
+}
+
+const connectTheHostIn = (profile: string) =>
+  execFileSync(
+    VAULT_BIN,
+    ["connect-chrome", "--dir", path.join(profile, "NativeMessagingHosts")],
+    { env: ENV },
+  );
+
+function extensionThatRecordsFromItsStart() {
+  const folder = path.join(tmp, "extension-that-records");
+  fs.cpSync(folderOfTheBuild({}), folder, { recursive: true });
+  fs.writeFileSync(
+    path.join(folder, "options", "recorder.js"),
+    `(${recordThePage.toString()})();` as const,
+  );
+  const page = path.join(folder, "options", "options.html");
+  const markup = fs.readFileSync(page, "utf8");
+  assert.ok(markup.includes("<head>"));
+  fs.writeFileSync(
+    page,
+    markup.replace("<head>", '<head><script src="recorder.js"></script>'),
+  );
+  return folder;
+}
+
+async function theBrowserRestoresTheTab(pageOfTheOptions: string) {
+  const extension = extensionThatRecordsFromItsStart();
+  const profile = path.join(tmp, "profile-that-is-restored");
+  connectTheHostIn(profile);
+  const start = (...more: string[]) =>
+    puppeteer.launch({
+      executablePath: findChrome(),
+      headless: !process.env.HEADFUL,
+      pipe: true,
+      userDataDir: profile,
+      enableExtensions: true,
+      args: [
+        `--load-extension=${extension}`,
+        `--disable-extensions-except=${extension}`,
+        "--no-first-run",
+        "--no-default-browser-check",
+        ...more,
+      ],
+      env: ENV,
+    });
+
+  const browserThatEnds = await start();
+  try {
+    await browserThatEnds.waitForTarget((t) =>
+      t.url().endsWith("/src/background.js"),
+    );
+    const page = await browserThatEnds.newPage();
+    await refuseThePersonOn(page);
+    await page.goto(`${pageOfTheOptions}#passkey`);
+    await untilTheTextIs(page, "#unlock-msg", stillLocked);
+    assert.deepEqual(
+      (await recordOf(page)).asks.map(({ address }) => address),
+      [pageOfTheOptions],
+    );
+  } finally {
+    await browserThatEnds.close();
+  }
+
+  const browserThatRestores = await start("--restore-last-session");
+  try {
+    const target = await browserThatRestores.waitForTarget((t) =>
+      t.url().startsWith(pageOfTheOptions),
+    );
+    const page = await target.page();
+    assert.ok(page);
+    await page.bringToFront();
+    await page.waitForSelector("#btn-open-passkey:not([hidden])");
+    await sleep(milliseconds.of(300));
+    assert.equal(page.url(), pageOfTheOptions);
+    assert.deepEqual((await recordOf(page)).asks, []);
+    await refuseThePersonOn(page);
+    await page.locator("#btn-open-passkey").click();
+    await untilTheTextIs(page, "#unlock-msg", stillLocked);
+    assert.equal((await recordOf(page)).asks.length, 1);
+  } finally {
+    await browserThatRestores.close();
+  }
+}
+
+buildTheProgramIn(tmp);
+buildTheExtension({});
+writeTheFile(vaultAtFirst);
+
+const browser = await puppeteer.launch({
+  executablePath: findChrome(),
+  headless: !process.env.HEADFUL,
+  pipe: true,
+  userDataDir: PROFILE,
+  enableExtensions: [EXTENSION],
+  args: ["--no-first-run", "--no-default-browser-check"],
+  env: ENV,
+});
+
+const pageErrors = new Array<string>();
+const requestsOutside = new Array<string>();
+const settingsAsked = `${settingsOfTheCompany.address}/api/settings` as const;
+let timesTheServerWasNamed = 0;
+
+try {
+  connectTheHostIn(PROFILE);
+  const target = await browser.waitForTarget(
+    (t) =>
+      t.type() === TargetType.SERVICE_WORKER &&
+      t.url().endsWith("/src/background.js"),
+  );
+  const origin = `chrome-extension://${new URL(target.url()).host}` as const;
+  const pageOfTheOptions = `${origin}/options/options.html` as const;
+  const pageOfTheAccount = `${origin}/account/account.html` as const;
+  const downloads = await browser.target().createCDPSession();
+  await downloads.send("Browser.setDownloadBehavior", {
+    behavior: "allow",
+    downloadPath: DOWNLOADS,
+  });
+  const recordedPage = async () => {
+    const page = await browser.newPage();
+    page.on("pageerror", (e: unknown) =>
+      pageErrors.push(e instanceof Error ? e.message : String(e)),
+    );
+    page.on(
+      "console",
+      (m) => m.type() === "error" && pageErrors.push(m.text()),
+    );
+    page.on("request", (request) => {
+      if (/^https?:/u.test(request.url())) requestsOutside.push(request.url());
+    });
+    await page.evaluateOnNewDocument(recordThePage);
+    await page.setViewport(WIDE);
+    return page;
+  };
+
+  const options = await recordedPage();
+  const authenticatorWith = await authenticatorsOn(options);
 
   const outputs = new Map<string, string[]>();
   const messages = new Array<string>();
@@ -666,13 +754,28 @@ try {
   await options.evaluate(() =>
     chrome.storage.local.set({ settings: { deviceName: "사무실 PC" } }),
   );
-  await holdAConnection(RP_ID, statesOfAConnection.waits);
-  assert.deepEqual(await offersAPasskey(), { popup: false, page: false });
-  assert.equal(await shows(popup, "#unlock-password"), true);
-  assert.equal(await shows(popup, "#btn-unlock"), true);
-  assert.equal(await shows(options, "#unlock-pw"), true);
-  assert.equal(await shows(options, "#btn-unlock"), true);
-  assert.equal(await shows(options, "#card-passkeys"), false);
+  for (const state of [
+    statesOfAConnection.connected,
+    statesOfAConnection.waits,
+  ]) {
+    await holdAConnection(RP_ID, state);
+    await visitThePopup("locked");
+    await visitTheOptions("locked");
+    assert.deepEqual(await offersAPasskey(), { popup: false, page: false });
+    for (const [page, field] of [
+      [popup, "#unlock-password"],
+      [options, "#unlock-pw"],
+    ] as const) {
+      assert.equal(await shows(page, field), true);
+      assert.equal(
+        await page.$eval("#btn-unlock", (button) =>
+          button.checkVisibility() ? button.textContent?.trim() : "",
+        ),
+        "잠금 해제",
+      );
+    }
+    assert.equal(await shows(options, "#card-passkeys"), false);
+  }
   log("패스키가 없는 잠긴 금고: 팝업과 설정 페이지가 마스터 비밀번호만 묻는다");
 
   await openByTheMasterPassword();
@@ -1225,7 +1328,7 @@ try {
   };
   const openByThePasskey = async () => {
     await options.bringToFront();
-    await options.click("#btn-open-passkey");
+    await options.locator("#btn-open-passkey").click();
     await statusIs(options, "unlocked");
   };
   const asksOfThePage = async () => (await recordOf(options)).asks;
@@ -1554,22 +1657,30 @@ try {
   );
 
   await lockOnThePage();
-  await visitThePopup("locked");
-  assert.deepEqual(await offersAPasskey(), { popup: true, page: true });
-  for (const [page, parts] of [
-    [popup, ["#unlock-password", "#btn-unlock"]],
-    [options, ["#unlock-pw", "#btn-unlock"]],
-  ] as const)
-    for (const part of parts) assert.equal(await shows(page, part), false);
   const makeAPassword = "복구 키로 마스터 비밀번호 만들기";
-  const [openButton, recoverButton] = await Promise.all(
-    ["#btn-passkey", "#btn-recover"].map(async (selector) =>
-      (await popup.$(selector))?.boundingBox(),
-    ),
-  );
-  assert.ok(openButton && recoverButton);
-  assert.ok(recoverButton.y >= openButton.y + openButton.height);
-  await untilTheTextIs(popup, "#btn-recover", makeAPassword);
+  for (const state of [
+    statesOfAConnection.connected,
+    statesOfAConnection.waits,
+  ]) {
+    await holdAConnection(RP_ID, state);
+    await visitThePopup("locked");
+    await visitTheOptions("locked");
+    assert.deepEqual(await offersAPasskey(), { popup: true, page: true });
+    for (const [page, parts] of [
+      [popup, ["#unlock-password", "#btn-unlock"]],
+      [options, ["#unlock-pw", "#btn-unlock"]],
+    ] as const)
+      for (const part of parts) assert.equal(await shows(page, part), false);
+    const [openButton, recoverButton] = await Promise.all(
+      ["#btn-passkey", "#btn-recover"].map(async (selector) =>
+        (await popup.$(selector))?.boundingBox(),
+      ),
+    );
+    assert.ok(openButton && recoverButton);
+    assert.ok(recoverButton.y >= openButton.y + openButton.height);
+    await untilTheTextIs(popup, "#btn-recover", makeAPassword);
+  }
+  await popup.bringToFront();
   assert.equal(
     await popup.evaluate(() => document.activeElement?.id),
     "btn-passkey",
@@ -1891,11 +2002,22 @@ try {
   listing.type(keyOfTheNewVault);
   await listing.expect("저장된 항목이 없습니다");
   assert.equal(await listing.exit(), 0);
-  await visitTheOptions("locked");
+  await visitTheOptions("unlocked");
   assert.equal(await addressOfTheLink(), pageOfTheAccount);
   await maker.remove();
   log(
     "패스키만으로 만든 금고: 완료 뒤에 파일이 생기고, 패스키 하나와 복구 키만 있으며, 둘 다 열고, 회사 계정 링크는 다시 불러오기 전까지 서버 주소를 든다",
+  );
+
+  writeTheFile({
+    ...vaultAtFirst,
+    passkeys: [
+      await new CredentialOfTheTests().slotIn(vaultAtFirst, dek, RP_ID),
+    ],
+  });
+  await theBrowserRestoresTheTab(pageOfTheOptions);
+  log(
+    "#passkey 로 연 뒤 브라우저가 끝났다가 되살린 탭: 주소에 #passkey 가 없고, 누르기 전에는 묻지 않는다",
   );
 
   assert.deepEqual(

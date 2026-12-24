@@ -164,7 +164,7 @@ At each step an installed device and its server know each other's requests. Goin
 
 ### The workflow builds, tries, signs and publishes in jobs that hold what they need alone
 
-- The jobs that build run the code of the commit and its dependencies, and hold no secret. The job that signs gets the finished files, checks what they hold and signs them with the tool of a release. The job that tries installs the signed files on Windows. The job that publishes may write releases and holds no key.
+- The jobs that build run the code of the commit and its dependencies, and hold no secret. Each job that builds fails when what it built names another version, another source of updates or a server. The job that signs gets the finished files, takes no file but those of the version, looks again that the extension of each bundle for macOS names no server, and signs them with the tool of a release. The job that tries installs the signed files on Windows. The job that publishes may write releases and holds no key.
 - The key is the one of today, and its holder puts it into the environment `release`, which `main` alone reads. A pull request of a stranger and a work branch get none.
 - Within the job that signs, one step gets the key, and the actions beside it are those of GitHub itself, each at one commit. An action of somebody else, or a tag that moves, could bring other code into that job.
 - Reason: everyone can propose a change to a public repository, and whoever holds the key makes updates that each installed vault takes.

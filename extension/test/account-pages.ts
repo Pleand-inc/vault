@@ -5,17 +5,18 @@ import type {
   CodeScreen,
   Holder,
   Screen,
-  ServerOfThePage,
+  ServerScreen,
   World,
 } from "chrome-vault/src/account";
 import type { Wrapping } from "chrome-vault/src/account-keys";
 import { connectionOf } from "chrome-vault/src/connection";
-import type { OpenVault } from "chrome-vault/src/connection";
+import type { Connection, OpenVault } from "chrome-vault/src/connection";
 import { randomBytes } from "chrome-vault/src/crypto";
 import { bytesStoredAs } from "chrome-vault/src/device-keys";
 import { countOfBytes, moment } from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
 import type { WayToAServer } from "chrome-vault/src/server";
+import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
 import { VAULT_FORMAT, VAULT_VERSION } from "chrome-vault/src/vault";
 import type { Vault } from "chrome-vault/src/vault";
 import { AuthenticatorOfTheTests } from "chrome-vault/test/authenticators";
@@ -30,6 +31,12 @@ import { storageArea } from "chrome-vault/test/fakes";
 import { plain } from "code-checks/values/kind";
 
 export const addressOfTheTests = "name@company.example";
+
+export const emptyStepOfTheServer = {
+  kind: "server",
+  isForAConnection: false,
+  typed: "",
+} satisfies ServerScreen;
 
 const lineOf = (request: Request) => {
   const url = new URL(request.url);
@@ -48,6 +55,30 @@ const fileWithoutAnEntry = (id: string) =>
     recovery: { kdf: "HKDF-SHA256", salt: "", wrapped: { iv: "", ct: "" } },
   }) satisfies Vault;
 
+export interface ServerOfAPage extends WayToAServer {
+  settings: SettingsOfTheServer;
+}
+
+export class PageOfTheTests extends Account {
+  private readonly settings: SettingsOfTheServer;
+
+  constructor(world: World, settings: SettingsOfTheServer) {
+    super(world);
+    this.settings = settings;
+  }
+
+  findTheServer() {
+    return this.takeTheServer(this.settings);
+  }
+
+  async atTheAddress() {
+    const screen = await this.load();
+    return addressStep(
+      screen?.kind === "server" ? await this.findTheServer() : screen,
+    );
+  }
+}
+
 export class DeviceOfTheTests {
   readonly fake: ServerOfTheTests;
   readonly storage = storageArea();
@@ -59,6 +90,11 @@ export class DeviceOfTheTests {
   addressOfTheServer: string;
   millisecondsAhead = 0;
   matchesStarted = 0;
+  textOfTheLink = "";
+  readonly wordsForgottenOf = new Array<{
+    vault: string;
+    held: Connection | null;
+  }>();
   holder: Holder;
   disk: FileOfADevice = {
     file: async () => {
@@ -107,22 +143,32 @@ export class DeviceOfTheTests {
     return {
       ...this.way(),
       settings: { ...this.fake.settings, address: this.addressOfTheServer },
-    } satisfies ServerOfThePage;
+    } satisfies ServerOfAPage;
   }
 
-  page(server: ServerOfThePage = this.server()) {
-    return new Account({
-      server,
-      authenticator: this.authenticator.asksOfThePage,
-      session: this.session,
-      holder: async () => this.holder,
-      nameOfTheDevice: async () => this.name,
-      startAMatch: async () => {
-        this.matchesStarted += 1;
+  page({ settings, ...way }: ServerOfAPage = this.server()) {
+    return new PageOfTheTests(
+      {
+        way,
+        textOfTheLink: this.textOfTheLink,
+        forgetTheWordsOfTheShops: async (vault) => {
+          this.wordsForgottenOf.push({
+            vault,
+            held: await this.connection(),
+          });
+        },
+        authenticator: this.authenticator.asksOfThePage,
+        session: this.session,
+        holder: async () => this.holder,
+        nameOfTheDevice: async () => this.name,
+        startAMatch: async () => {
+          this.matchesStarted += 1;
+        },
+        file: () => this.disk.file(),
+        write: (...written) => this.disk.write(...written),
       },
-      file: () => this.disk.file(),
-      write: (...written) => this.disk.write(...written),
-    });
+      settings,
+    );
   }
 
   holdAt(line: string) {
@@ -205,10 +251,17 @@ export function listOfDevices(screen: Screen | null) {
   return screen;
 }
 
-export async function atTheCode(page: Account, typed = addressOfTheTests) {
-  return codeStep(
-    await page.askForACode(addressStep(await page.load()), typed),
-  );
+export function serverStep(screen: Screen | null) {
+  assert.equal(screen?.kind, "server");
+  assert.ok(screen?.kind === "server");
+  return screen;
+}
+
+export async function atTheCode(
+  page: PageOfTheTests,
+  typed = addressOfTheTests,
+) {
+  return codeStep(await page.askForACode(await page.atTheAddress(), typed));
 }
 
 export const withTheMailedCode = (

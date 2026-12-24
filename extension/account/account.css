@@ -67,6 +67,14 @@
   gap: 1rem;
 }
 
+.account .server .name {
+  font-weight: 600;
+}
+
+.account .server .address {
+  font-weight: 400;
+}
+
 .account .typed-field {
   display: grid;
   gap: 0.25rem;

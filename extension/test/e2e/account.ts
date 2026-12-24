@@ -28,6 +28,7 @@ import {
   theNeedOfTheCompaniesIsNotKnown,
 } from "chrome-vault/src/account-words";
 import { base64UrlOf } from "chrome-vault/src/base64url";
+import type { StorageOfAConnection } from "chrome-vault/src/connection";
 import { bytesToB64 } from "chrome-vault/src/crypto";
 import type { Bytes } from "chrome-vault/src/crypto";
 import {
@@ -66,6 +67,7 @@ import {
 } from "chrome-vault/test/company-devices";
 import type { MemberDevice } from "chrome-vault/test/company-devices";
 import { fingerprintByNode } from "chrome-vault/test/company-keys-by-node";
+import { takeTheServerOutOfTheConnection } from "chrome-vault/test/connections-of-an-earlier-version";
 import { folderOfTheBuild } from "chrome-vault/test/copied-extension";
 import { waitUntil } from "chrome-vault/test/e2e/changing-browser";
 import { cliTerminalOf } from "chrome-vault/test/e2e/cli-terminal";
@@ -106,6 +108,8 @@ const BOB = "bob@example.com";
 const NAME_OF_64_CHARACTERS = "사무실에서쓰는긴이름의컴퓨터"
   .repeat(5)
   .slice(0, 64);
+const ADDRESS_OF_A_SERVER_OF_100_CHARACTERS =
+  `https://${"a".repeat(63)}.${"b".repeat(12)}.company.example` as const;
 const NAME_OF_A_COMPANY_OF_40_CHARACTERS = "이름이긴우리회사"
   .repeat(5)
   .slice(0, 40);
@@ -225,11 +229,7 @@ const ADDRESS_OF_THE_SERVICE =
   `http://localhost:${portOf(service.address())}/` as const;
 
 buildTheProgramIn(tmp);
-const BUILT_EXT_DIR = folderOfTheBuild({
-  VAULT_SERVER_ADDRESS: ADDRESS_OF_THE_SERVER,
-  VAULT_MAIL_DOMAIN: fake.settings.mailDomain,
-  VAULT_PASSKEY_DOMAIN: fake.settings.passkeyDomain,
-});
+const BUILT_EXT_DIR = folderOfTheBuild({});
 
 const until = <Params extends unknown[]>(
   page: Page,
@@ -617,7 +617,57 @@ const stateOfAFile = (file: string) => ({
   changed: fs.statSync(file).mtimeMs,
 });
 
+async function toTheStepOfTheAddress(
+  page: Page,
+  server: string = ADDRESS_OF_THE_SERVER,
+) {
+  await typeInto(page, "#field-server", server);
+  await press(page, "서버 찾기");
+  await page.waitForSelector("#field-address");
+}
+
+const serverShownOn = (page: Page) =>
+  page.$$eval(".server p", (parts) =>
+    parts.map((part) => part.textContent ?? ""),
+  );
+
+async function answerAsTheLongServer(page: Page) {
+  await page.setRequestInterception(true);
+  page.on("request", (request) => {
+    void (request.url().startsWith(ADDRESS_OF_A_SERVER_OF_100_CHARACTERS)
+      ? request.respond({
+          status: 200,
+          contentType: "application/json",
+          headers: { "access-control-allow-origin": "*" },
+          body: JSON.stringify({
+            ...fake.settings,
+            address: ADDRESS_OF_A_SERVER_OF_100_CHARACTERS,
+            name: NAME_OF_64_CHARACTERS,
+          }),
+        })
+      : request.continue());
+  });
+}
+
+const storageOn = (page: Page) =>
+  ({
+    get: (name) =>
+      page.evaluate(
+        (kept: string) =>
+          chrome.storage.local.get<Record<string, unknown>>(kept),
+        name,
+      ),
+    set: (items) =>
+      page.evaluate(
+        (kept: Record<string, unknown>) => chrome.storage.local.set(kept),
+        items,
+      ),
+    remove: (name) =>
+      page.evaluate((kept: string) => chrome.storage.local.remove(kept), name),
+  }) satisfies StorageOfAConnection;
+
 async function toTheStepOfTheCode(page: Page, address = ADDRESS) {
+  await toTheStepOfTheAddress(page);
   await typeInto(page, "#field-address", address);
   await pressAndSettle(page, "코드 받기");
   await page.waitForSelector("#field-code");
@@ -915,7 +965,7 @@ async function connectedDeviceOf(
   await unlock(page, keyOfTheFile);
   await page.evaluateOnNewDocument(recordTheUses);
   await page.reload();
-  await page.waitForSelector("#field-address");
+  await page.waitForSelector("#field-server");
   await toTheStepOfTheCode(page, address);
   await withTheCode(page, address);
   if (givenKey !== undefined) {
@@ -1040,7 +1090,89 @@ try {
   await unlock(options, keyOfTheFirst);
   const page = await first.account();
   assert.equal(await headingOf(page), "회사 계정에 연결");
-  assert.deepEqual(await namesOfTheButtons(page), ["코드 받기"]);
+  assert.deepEqual(await namesOfTheButtons(page), ["서버 찾기"]);
+  assert.equal(await page.$("#field-address"), null);
+  const server = await fieldOf(page, "#field-server");
+  assert.equal(server.label, "회사 서버 주소");
+  assert.equal(server.type, "url");
+  assert.equal(server.autocomplete, "off");
+  assert.equal(server.autocorrect, "off");
+  assert.equal(server.autocapitalize, "off");
+  assert.ok(server.pixelsOfTheText >= server.pixelsOfARem);
+  assert.equal(server.invalid, null);
+  assert.deepEqual(server.described, ["회사에서 받은 주소를 넣어 주세요", ""]);
+  assert.deepEqual(linesAsked(), []);
+  await fitsANarrowWindow(page, "server");
+  const topOfFinding = await topOf(page, "서버 찾기");
+  log(
+    "서버 걸음: 제목, 레이블, 설명, 버튼, 칸의 힌트. 누르기 전에는 요청 없음",
+  );
+
+  await typeInto(page, "#field-server", `${ADDRESS_OF_THE_SERVER}/api`);
+  await pressAndSettle(page, "서버 찾기");
+  const noAddress = await fieldOf(page, "#field-server");
+  assert.equal(noAddress.invalid, "true");
+  assert.ok(noAddress.hasTheFocus);
+  assert.equal(
+    noAddress.described[1],
+    "주소를 확인해 주세요. 예: vault.example.com",
+  );
+  assert.equal(await topOf(page, "서버 찾기"), topOfFinding);
+  assert.deepEqual(linesAsked(), []);
+  await fitsANarrowWindow(page, "server-no-address");
+  fake.next("GET /api/settings", away);
+  await typeInto(page, "#field-server", ADDRESS_OF_THE_SERVER);
+  await pressAndSettle(page, "서버 찾기");
+  assert.equal(
+    (await fieldOf(page, "#field-server")).described[1],
+    "이 주소에서 회사 서버를 찾지 못했어요. 주소를 확인하거나 잠시 뒤에 다시 시도해 주세요",
+  );
+  assert.equal(await topOf(page, "서버 찾기"), topOfFinding);
+  await fitsANarrowWindow(page, "server-not-found");
+  log(
+    "주소가 아닌 글은 요청 없이, 서버가 없는 주소는 요청 하나 뒤에 칸에 메시지와 포커스, 메시지가 버튼을 밀지 않음",
+  );
+
+  const releaseTheSettings = holdAt("GET /api/settings");
+  await press(page, "서버 찾기");
+  await press(page, "서버 찾기");
+  await until(page, () =>
+    [...document.querySelectorAll(".waiting")].some(
+      (line) => line.textContent === "확인하는 중이에요",
+    ),
+  );
+  releaseTheSettings();
+  await page.waitForSelector("#field-address");
+  assert.equal(countOf("GET /api/settings"), 2);
+  assert.equal(linesAsked().length, 2);
+  log(
+    "서버 찾기를 두 번 눌러도 요청 하나, 답을 기다리는 동안 확인하는 중이에요",
+  );
+
+  const pageOfALongServer = await first.account();
+  await answerAsTheLongServer(pageOfALongServer);
+  await toTheStepOfTheAddress(
+    pageOfALongServer,
+    ADDRESS_OF_A_SERVER_OF_100_CHARACTERS,
+  );
+  assert.deepEqual(await serverShownOn(pageOfALongServer), [
+    NAME_OF_64_CHARACTERS,
+    ADDRESS_OF_A_SERVER_OF_100_CHARACTERS,
+  ]);
+  await fitsANarrowWindow(pageOfALongServer, "address-of-a-long-server");
+  await pageOfALongServer.close();
+  await page.bringToFront();
+  log("이름이 64자이고 주소가 100자인 서버의 주소 걸음");
+
+  assert.equal(await headingOf(page), "회사 계정에 연결");
+  assert.deepEqual(await serverShownOn(page), [
+    fake.settings.name,
+    ADDRESS_OF_THE_SERVER,
+  ]);
+  assert.deepEqual(await namesOfTheButtons(page), [
+    "코드 받기",
+    "서버 주소 바꾸기",
+  ]);
   const address = await fieldOf(page, "#field-address");
   assert.equal(address.label, "회사 메일");
   assert.equal(address.type, "email");
@@ -1052,13 +1184,11 @@ try {
     "",
   ]);
   assert.equal(await alertOf(page), null);
-  assert.deepEqual(linesAsked(), []);
   assert.equal(await page.$("#entries"), null);
   await fitsANarrowWindow(page, "address");
   const topBefore = await topOf(page, "코드 받기");
-  log(
-    "주소 걸음: 제목, 레이블, 설명, 버튼, 칸의 힌트. 누르기 전에는 요청 없음",
-  );
+  const askedBeforeTheAddress = linesAsked();
+  log("주소 걸음: 제목, 서버의 이름과 주소, 레이블, 설명, 버튼, 칸의 힌트");
 
   await typeInto(page, "#field-address", "name@example.com");
   await pressAndSettle(page, "코드 받기");
@@ -1073,7 +1203,7 @@ try {
     "name@example.com",
   );
   assert.equal(await topOf(page, "코드 받기"), topBefore);
-  assert.deepEqual(linesAsked(), []);
+  assert.deepEqual(linesAsked(), askedBeforeTheAddress);
   await fitsANarrowWindow(page, "address-message");
   log(
     "다른 도메인: 요청 없음, 칸에 메시지와 포커스, 메시지가 버튼을 밀지 않음",
@@ -1649,7 +1779,14 @@ try {
   await pressAndSettle(further, "다시 연결");
   assert.match(await textOf(further), new RegExp(`${ADDRESS}로 코드를 보내요`));
   assert.equal(await further.$("input"), null);
-  assert.deepEqual(await namesOfTheButtons(further), ["코드 받기"]);
+  assert.deepEqual(await serverShownOn(further), [
+    fake.settings.name,
+    ADDRESS_OF_THE_SERVER,
+  ]);
+  assert.deepEqual(await namesOfTheButtons(further), [
+    "코드 받기",
+    "서버 주소 바꾸기",
+  ]);
   await fitsANarrowWindow(further, "fixed-address");
   await pressAndSettle(further, "코드 받기");
   assert.deepEqual(await namesOfTheButtons(further), [
@@ -1657,7 +1794,40 @@ try {
     "코드 다시 받기",
   ]);
   log(
-    "끊긴 기기: 문장과 다시 연결, 주소는 글로만 보이고 코드 걸음에 메일 주소 바꾸기 없음",
+    "끊긴 기기: 문장과 다시 연결, 서버와 메일 주소는 글로만 보이고 코드 걸음에 메일 주소 바꾸기 없음",
+  );
+
+  await takeTheServerOutOfTheConnection({
+    kind: "open",
+    keyOfTheFile: vaultOfTheSecond.dek,
+    vault: vaultIn(second).id,
+    storage: storageOn(further),
+  });
+  await further.reload();
+  await settled(further);
+  assert.match(
+    await textOf(further),
+    /회사 서버 주소를 한 번 다시 넣어 주세요\. 연결과 항목은 그대로 있어요/,
+  );
+  assert.deepEqual(await namesOfTheButtons(further), ["서버 찾기"]);
+  await fitsANarrowWindow(further, "server-of-a-connection");
+  await typeInto(further, "#field-server", ADDRESS_OF_THE_SERVER);
+  await press(further, "서버 찾기");
+  await further.waitForSelector(".server");
+  assert.deepEqual(await serverShownOn(further), [
+    fake.settings.name,
+    ADDRESS_OF_THE_SERVER,
+  ]);
+  assert.equal(await further.$("input"), null);
+  assert.deepEqual(await namesOfTheButtons(further), [
+    "이 서버에 연결",
+    "서버 주소 바꾸기",
+  ]);
+  await fitsANarrowWindow(further, "connect-to-this-server");
+  await pressAndSettle(further, "이 서버에 연결");
+  assert.match(await textOf(further), /이 기기의 연결이 끊겼어요/);
+  log(
+    "서버가 없는 연결: 문장과 서버 걸음, 서버의 이름과 주소와 이 서버에 연결, 누르면 그 연결의 상태",
   );
 
   await pressToEndThisDevice(page);
@@ -1690,9 +1860,9 @@ try {
   await pressToEndThisDevice(page);
   await press(page, "연결 끊기", "dialog");
   await untilTheHeadingIs(page, "회사 계정에 연결");
-  assert.ok(await page.$("#field-address"));
+  assert.ok(await page.$("#field-server"));
   assert.ok(!(await storagesOf(page)).local.includes("account-connection/"));
-  log("이 기기 끊기: 주소 걸음으로 돌아가고 저장소에 연결이 없음");
+  log("이 기기 끊기: 서버 걸음으로 돌아가고 저장소에 연결이 없음");
 
   assert.deepEqual(stateOfAFile(first.vaultFile), fileAfterTheEntries);
   log(
@@ -2281,7 +2451,7 @@ try {
     !(await storagesOf(pageOfTheThird)).local.includes("account-connection/"),
   );
   log(
-    "회사의 하나뿐인 기기를 스스로 끊기: 두 문장이 있는 물음, 회사 항목이 없는 파일과 연결이 없는 저장소, 주소 걸음과 지웠다는 문장",
+    "회사의 하나뿐인 기기를 스스로 끊기: 두 문장이 있는 물음, 회사 항목이 없는 파일과 연결이 없는 저장소, 서버 걸음과 지웠다는 문장",
   );
 
   assert.ok(requestsOfPages.some(({ to }) => to === "/api/devices"));

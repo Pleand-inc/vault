@@ -25,6 +25,7 @@ import {
   createVault,
   unlockWithPassword,
 } from "chrome-vault/src/vault";
+import { nameOfTheWordsOfTheShopsOf } from "chrome-vault/src/words-of-the-shops";
 import {
   DeviceOfTheTests,
   addressOfTheTests,
@@ -34,6 +35,7 @@ import {
   atTheCode,
   codeGivenOn,
   codeStep,
+  emptyStepOfTheServer,
   endEachDeviceOn,
   firstDeviceOf,
   furtherDeviceOf,
@@ -424,7 +426,7 @@ test("a stored value that is no connection counts as none", async () => {
   const device = new DeviceOfTheTests(fake);
   device.storage.data.set(nameOfTheConnectionOf("vault-1"), { box: 7 });
 
-  assert.deepEqual(addressStep(await device.page().load()).fixed, null);
+  assert.deepEqual(await device.page().load(), emptyStepOfTheServer);
 });
 
 test("a device is connected as before after the master password of its vault changed", async () => {
@@ -461,7 +463,7 @@ test("each vault of a device has a connection of its own", async () => {
   device.holder = device.vault("vault-2");
   device.address = "other@company.example";
 
-  assert.equal(addressStep(await device.page().load()).fixed, null);
+  assert.deepEqual(await device.page().load(), emptyStepOfTheServer);
   keyToKeep((await codeGivenOn(device)).screen);
   device.holder = first;
   const list = listOfDevices(await device.page().load());
@@ -491,7 +493,7 @@ test("a vault that locks while the page is open stops each press before its requ
   const connected = await firstDeviceOf(fake);
   const fresh = new DeviceOfTheTests(fake);
   const page = fresh.page();
-  const start = addressStep(await page.load());
+  const start = await page.atTheAddress();
   const step = await atTheCode(page, "other@company.example");
   const further = new DeviceOfTheTests(fake);
   const atTheKey = await codeGivenOn(further);
@@ -584,7 +586,7 @@ test("a press on the list after the connection left the storage shows the state 
   device.storage.data.clear();
   const asked = fake.asked.length;
 
-  assert.equal(addressStep(await page.drawANewConnectionKey()).fixed, null);
+  assert.deepEqual(await page.drawANewConnectionKey(), emptyStepOfTheServer);
   assert.equal(fake.asked.length, asked);
 });
 
@@ -809,13 +811,9 @@ test("a device that ends itself forgets the account after the answer of the serv
   const fake = serverOfTheTests();
   const { device, page, list } = await keptFirstDeviceOf(fake);
   const row = rowOf(list.rows, true);
+  device.storage.data.set(nameOfTheWordsOfTheShopsOf("vault-1"), "words");
 
-  assert.deepEqual(await page.endADevice(list, row), {
-    kind: "address",
-    fixed: null,
-    typed: "",
-    message: null,
-  });
+  assert.deepEqual(await page.endADevice(list, row), emptyStepOfTheServer);
   assert.equal(await device.connection(), null);
   assert.equal(device.storage.data.size, 0);
 });
@@ -833,7 +831,7 @@ test("an end of this device that the server did not take keeps the connection, a
   });
   assert.equal((await device.held()).endedByItsPerson, true);
   const from = fake.asked.length;
-  assert.equal(addressStep(await device.page().load()).fixed, null);
+  assert.deepEqual(await device.page().load(), emptyStepOfTheServer);
   assert.deepEqual(linesOf(fake.asked.slice(from)), [
     `POST /api/devices/${row.id}/end`,
   ]);
@@ -866,7 +864,7 @@ test("an end of this device whose answer was lost is answered 401 the next time,
   fake.next(`POST /api/devices/${row.id}/end`, lostAfterActing);
   listOfDevices(await page.endADevice(list, row));
 
-  assert.equal(addressStep(await device.page().load()).fixed, null);
+  assert.deepEqual(await device.page().load(), emptyStepOfTheServer);
   assert.equal(await device.connection(), null);
 });
 
@@ -906,7 +904,7 @@ test("a refusal that is not of the person's doing keeps the step and what was ty
   const fake = serverOfTheTests();
   const device = new DeviceOfTheTests(fake);
   const page = device.page();
-  const start = addressStep(await page.load());
+  const start = await page.atTheAddress();
   fake.next("POST /api/codes", answeredWith(429));
 
   assert.deepEqual(await page.askForACode(start, addressOfTheTests), {
@@ -1010,10 +1008,7 @@ test("a list that does not fit, and a status without a behavior, show the senten
   fake.next("POST /api/codes", answeredWith(400));
   assert.deepEqual(
     addressStep(
-      await fresh.askForACode(
-        addressStep(await fresh.load()),
-        "a@company.example",
-      ),
+      await fresh.askForACode(await fresh.atTheAddress(), "a@company.example"),
     ).message,
     fault,
   );

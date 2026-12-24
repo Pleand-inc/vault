@@ -4,6 +4,16 @@ import { plain } from "code-checks/values/kind";
 export const titleOfThePage = "회사 계정";
 
 export const headingOfTheConnection = "회사 계정에 연결";
+export const labelOfTheServer = "회사 서버 주소";
+export const descriptionOfTheServer = "회사에서 받은 주소를 넣어 주세요";
+export const findTheServer = "서버 찾기";
+export const noAddressOfAServer = "주소를 확인해 주세요. 예: vault.example.com";
+export const noServerAtTheAddress =
+  "이 주소에서 회사 서버를 찾지 못했어요. 주소를 확인하거나 잠시 뒤에 다시 시도해 주세요";
+export const changeTheServer = "서버 주소 바꾸기";
+export const theServerIsAskedOnceMore =
+  "회사 서버 주소를 한 번 다시 넣어 주세요. 연결과 항목은 그대로 있어요";
+export const connectToThisServer = "이 서버에 연결";
 export const labelOfTheAddress = "회사 메일";
 export const askForACode = "코드 받기";
 export const labelOfTheCode = "메일로 온 코드";

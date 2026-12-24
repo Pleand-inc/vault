@@ -15,15 +15,15 @@ import {
   DeviceOfTheTests,
   additionIn,
   addressOfTheTests,
-  addressStep,
   answeredWith,
+  atTheCode,
   codeGivenOn,
-  codeStep,
   firstDeviceOf,
   keptFirstDeviceOf,
   linesOf,
   listOfDevices,
   lost,
+  serverStep,
   stepOfTheConnectionKey,
   withTheMailedCode,
 } from "chrome-vault/test/account-pages";
@@ -303,8 +303,8 @@ test("the only device of an account whose key was not kept is told that a passke
     text: questionOfTheEndOfTheLastDeviceWithAPasskey,
     further: [],
   });
-  const ended = addressStep(await page.endADevice(list, isThisDeviceIn(list)));
-  const code = codeStep(await page.askForACode(ended, addressOfTheTests));
+  serverStep(await page.endADevice(list, isThisDeviceIn(list)));
+  const code = await atTheCode(page);
   const step = stepOfTheConnectionKey(
     await withTheMailedCode(device, page, code),
   );

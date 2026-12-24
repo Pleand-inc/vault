@@ -1,4 +1,4 @@
-use super::adding::confirm_the_change_of;
+use super::adding::{confirm_the_change_of, refusal_of_one_that_went};
 use super::failure::Failure;
 use super::naming::{
     environment_of, has_the_name, identifier_of, keys_named, the_entry_now,
@@ -146,10 +146,11 @@ impl Key {
         }
         let value = self.ask_for_its_value(session)?;
 
-        let id = existing.as_ref().and_then(identifier_of);
         let mut of_the_level = String::new();
         session.save_the_entries(&unlocked.key, |mut entries| {
-            if let Some(entry) = the_entry_now(&mut entries, id) {
+            if let Some(existing) = &existing {
+                let entry = the_entry_now(&mut entries, identifier_of(existing))
+                    .ok_or_else(|| Failure::Refused(refusal_of_one_that_went(existing)))?;
                 refuse_an_entry_with_a_passkey(entry).map_err(Failure::Refused)?;
                 of_the_level = self.put_into(entry, &value);
                 return Ok(entries);

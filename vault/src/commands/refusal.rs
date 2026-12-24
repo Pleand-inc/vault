@@ -22,6 +22,7 @@ pub enum Refusal {
     TwoKeys { label: String },
     HasAPasskey { name: String },
     GotAPasskey { label: String },
+    WentMeanwhile { label: String },
     NoEntry(String),
     NoKey(String),
     NoKeyOfTheEnvironment(String, KeysToPick),
@@ -83,6 +84,10 @@ impl fmt::Display for Refusal {
             Self::GotAPasskey { label } => write!(
                 formatter,
                 "그 사이 {label} 항목에 패스키가 생겼습니다. 다시 실행하세요."
+            ),
+            Self::WentMeanwhile { label } => write!(
+                formatter,
+                "그 사이 {label} 항목이 없어졌습니다. 다시 실행하세요."
             ),
             Self::NoEntry(name) => write!(formatter, "{name:?} 항목이 없습니다."),
             Self::NoKey(name) => write!(formatter, "{name:?} 이름의 키가 없습니다."),

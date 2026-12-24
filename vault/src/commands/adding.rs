@@ -8,6 +8,7 @@ use super::session::Session;
 use crate::command_line::EntryToAdd;
 use crate::site::address_of_a_login;
 use crate::terminal;
+use std::slice;
 use vault_file::entry::{Entry, Field};
 use vault_file::moment;
 
@@ -43,13 +44,7 @@ impl Login {
 
     fn add(&self, session: &mut Session) -> Result<(), Failure> {
         let unlocked = session.unlock()?;
-        let keys = keys_named(&unlocked.entries, &self.name);
-        if let Some(key) = keys.first() {
-            return Err(Failure::Refused(Refusal::IsAKey {
-                name: key.text(Field::Title).to_owned(),
-                options: options_that_change(&keys),
-            }));
-        }
+        refuse_a_key(&keys_named(&unlocked.entries, &self.name)).map_err(Failure::Refused)?;
         let existing = unlocked
             .entries
             .iter()
@@ -70,9 +65,13 @@ impl Login {
         };
 
         let now = moment::now();
-        let id = existing.and_then(identifier_of);
         session.save_the_entries(&unlocked.key, |mut entries| {
-            if let Some(entry) = the_entry_now(&mut entries, id) {
+            if let Some(existing) = existing {
+                let entry = the_entry_now(&mut entries, identifier_of(existing))
+                    .ok_or_else(|| Failure::Refused(refusal_of_one_that_went(existing)))?;
+                if entry.is_a_key() {
+                    refuse_a_key(slice::from_ref(entry)).map_err(Failure::Refused)?;
+                }
                 if !email.is_empty() {
                     entry.set(Field::Username, &email);
                 }
@@ -104,6 +103,21 @@ impl Login {
             self.name
         ));
         Ok(())
+    }
+}
+
+fn refuse_a_key(keys: &[Entry]) -> Result<(), Refusal> {
+    keys.first().map_or(Ok(()), |key| {
+        Err(Refusal::IsAKey {
+            name: key.text(Field::Title).to_owned(),
+            options: options_that_change(keys),
+        })
+    })
+}
+
+pub fn refusal_of_one_that_went(entry: &Entry) -> Refusal {
+    Refusal::WentMeanwhile {
+        label: label_of(entry),
     }
 }
 

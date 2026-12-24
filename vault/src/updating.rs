@@ -127,7 +127,8 @@ impl<Output: Write> Updating<Output> {
 
     fn ask_for(&mut self, version: &str) -> Result<(), Failure> {
         let console = Console::open().map_err(Failure::NoTerminal)?;
-        let answer = Terminal::on(console).confirm(&format!("{version} 로 업데이트할까요?"));
+        let (mut terminal, _shows_no_other_screen) = Terminal::on(console);
+        let answer = terminal.confirm(&format!("{version} 로 업데이트할까요?"));
         if matches!(answer, Ok(true)) {
             return Ok(());
         }

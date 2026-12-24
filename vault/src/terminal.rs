@@ -1,12 +1,12 @@
 use crate::console::{self, Console};
+use crate::other_screen::{CommandHasEnded, Request, Requests};
 use crate::secret_line::{key_of, Key, SecretLine};
 use std::fmt;
 use std::str::{self, Utf8Error};
+use std::sync::mpsc::Receiver;
 use zeroize::Zeroizing;
 
 const WORDS_FOR_YES: [&str; 5] = ["y", "yes", "예", "네", "ㅇ"];
-const OTHER_SCREEN: &str = "\u{1b}[?1049h\u{1b}[H\u{1b}[2J";
-const SCREEN_OF_BEFORE: &str = "\u{1b}[2J\u{1b}[?1049l";
 const END_OF_A_LINE_WHILE_TYPING_IS_HIDDEN: &str = "\r\n";
 const LINE_BELOW_THE_OTHER_SCREEN: &str = "\r\nEnter 를 누르세요.";
 
@@ -32,11 +32,17 @@ impl fmt::Display for Failure {
 
 pub struct Terminal {
     console: Console,
+    other_screen: Requests,
 }
 
 impl Terminal {
-    pub fn on(console: Console) -> Self {
-        Self { console }
+    pub fn on(console: Console) -> (Self, Receiver<Request>) {
+        let (other_screen, requests) = Requests::to_an_owner();
+        let terminal = Self {
+            console,
+            other_screen,
+        };
+        (terminal, requests)
     }
 
     pub fn say(&mut self, line: &str) {
@@ -88,15 +94,19 @@ impl Terminal {
         self.console
             .hide_what_is_typed()
             .map_err(Failure::Console)?;
-        self.console.show(OTHER_SCREEN);
-        for line in lines {
-            self.console.show(line);
-            self.console.show(END_OF_A_LINE_WHILE_TYPING_IS_HIDDEN);
-        }
-        self.console.show(LINE_BELOW_THE_OTHER_SCREEN);
+        let text: Vec<&str> = lines
+            .iter()
+            .flat_map(|line| [*line, END_OF_A_LINE_WHILE_TYPING_IS_HIDDEN])
+            .chain([LINE_BELOW_THE_OTHER_SCREEN])
+            .collect();
+        self.other_screen
+            .show(Zeroizing::new(text.concat()))
+            .map_err(|CommandHasEnded| Failure::Cancelled)?;
         let line = self.hidden_line();
         let mode = self.console.show_what_is_typed();
-        self.console.show(SCREEN_OF_BEFORE);
+        self.other_screen
+            .close()
+            .map_err(|CommandHasEnded| Failure::Cancelled)?;
         line.ok_or(Failure::Cancelled)?;
         mode.map_err(Failure::Console)
     }

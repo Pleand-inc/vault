@@ -14,7 +14,10 @@ import {
 } from "chrome-vault/src/words-of-a-change";
 import type { PlaceOfTheChanges } from "chrome-vault/src/words-of-a-change";
 import { loginThatIsDue, oneDay } from "chrome-vault/test/changing-devices";
-import { recipesOfTheTests } from "chrome-vault/test/recipes-of-the-tests";
+import {
+  recipesOfTheTests,
+  shopsOfTheTests,
+} from "chrome-vault/test/recipes-of-the-tests";
 import { kindOf, plain } from "code-checks/values/kind";
 import type { Kind } from "code-checks/values/kind";
 import { finite } from "code-checks/values/sets";
@@ -113,6 +116,15 @@ test("a failure without a step names none", () => {
     sentenceOf(fourTimes),
     "세 번 이어서 바꾸지 못해서 멈췄어요. 사이트에서 비밀번호를 바꾼 뒤 '비밀번호'에 입력해 주세요",
   );
+});
+
+test("the screen tells no state of the change of a login of a shop of a customer", () => {
+  for (const shop of shopsOfTheTests)
+    for (const fields of [
+      { title: `관리자 ${shop.toUpperCase()}` },
+      { notes: `첫 줄\n${shop} 관리자` },
+    ])
+      assert.equal(sentenceOf({ ...fields, ...once }), null);
 });
 
 const nextTryAfter = (moment: Date) =>

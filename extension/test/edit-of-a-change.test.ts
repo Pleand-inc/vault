@@ -135,14 +135,21 @@ test("an entry that no recipe serves, one without a user name or a password, a k
     ...shopsOfTheTests.flatMap((shop) => [
       { username: shop },
       { username: `${shop.toUpperCase()}@example.com` },
+      { title: `관리자 ${shop.toUpperCase()}` },
+      { notes: `첫 줄\n${shop} 관리자` },
+      { notes: shop.toUpperCase() },
       { url: `https://${shop}.example.com` },
     ]),
   ] satisfies Partial<Entry>[])
-    assert.equal(
-      periodOfTheChange(loginThatIsDue(fields), withOneOfAShop),
-      null,
-      JSON.stringify(fields),
-    );
+    for (const login of [
+      loginThatIsDue(fields),
+      withoutTheChange(loginThatIsDue(fields)),
+    ])
+      assert.equal(
+        periodOfTheChange(login, withOneOfAShop),
+        null,
+        JSON.stringify(login),
+      );
 });
 
 test("a save turns the change on, sets another period and turns it off with its failure, and leaves the other fields", () => {
@@ -180,6 +187,10 @@ test("a save after which the recipe of the change does not serve the login turns
     savedWith(x, { url: "https://www.example.net" }),
     savedWith(x, { username: "" }),
     savedWith({ ...withoutAPassword, password: "" }, {}),
+    ...shopsOfTheTests.flatMap((shop) => [
+      savedWith(x, { title: `관리자 ${shop.toUpperCase()}` }),
+      savedWith(x, { notes: `첫 줄\n${shop} 관리자` }, 90),
+    ]),
   ]) {
     const { changes } = await deviceAloneWith(saved);
     changes.recipes = recipes;

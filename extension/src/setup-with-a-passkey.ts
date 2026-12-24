@@ -38,7 +38,7 @@ export function drawTheSetupWithAPasskey(
     const button = h(
       "button",
       {
-        class: "btn btn-primary",
+        class: "btn",
         id: "btn-make-passkey",
         type: "button",
         onclick: () =>
@@ -73,7 +73,7 @@ export function drawTheSetupWithAPasskey(
 
   function askForTheServer() {
     const step = h("div");
-    const field = drawTheStepOfTheServer(step, way, showTheServer);
+    const { field } = drawTheStepOfTheServer(step, way, showTheServer);
     into.replaceChildren(h("p", {}, nameTheServerFirst), step);
     field.focus();
   }

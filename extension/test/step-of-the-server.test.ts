@@ -35,8 +35,10 @@ beforeEach(() => openAPage('<body><div id="step"></div></body>'));
 function stepAt(fake = serverOfTheTests()) {
   const device = new DeviceOfTheTests(fake);
   const found = new Array<SettingsOfTheServer>();
-  const input = drawTheStepOfTheServer($("#step"), device.way(), (settings) =>
-    found.push(settings),
+  const { field: input } = drawTheStepOfTheServer(
+    $("#step"),
+    device.way(),
+    (settings) => found.push(settings),
   );
   return {
     fake,

@@ -68,6 +68,11 @@ export function drawTheStepOfTheServer(
     else found(settings);
   }
 
+  const button = h(
+    "button",
+    { class: "btn", type: "submit" },
+    words.findTheServer,
+  );
   into.replaceChildren(
     h(
       "form",
@@ -80,17 +85,9 @@ export function drawTheStepOfTheServer(
         },
       },
       server.box,
-      h(
-        "div",
-        { class: "actions" },
-        h(
-          "button",
-          { class: "btn btn-primary", type: "submit" },
-          words.findTheServer,
-        ),
-      ),
+      h("div", { class: "actions" }, button),
       lineOfWaiting,
     ),
   );
-  return server.input;
+  return { field: server.input, button };
 }

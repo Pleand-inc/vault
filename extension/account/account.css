@@ -66,8 +66,53 @@
   font-weight: 400;
 }
 
+.account .parts {
+  display: grid;
+  gap: 1rem;
+}
+
+.account .typed-field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.account label {
+  font-weight: 600;
+}
+
+.account .description {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.account input.typed {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  font-size: 1rem;
+}
+
+.account input.typed[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
 .account input.connection-key {
   font-family: var(--mono);
+}
+
+.account .field-message {
+  min-height: 3em;
+  color: var(--danger);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 26rem) {
+  .account .field-message {
+    min-height: 4.5em;
+  }
 }
 
 .account .actions {
@@ -81,7 +126,9 @@
 }
 
 .account .waiting {
+  min-height: 1.5em;
   margin-top: 1rem;
+  color: var(--muted);
 }
 
 .account .key-in-groups {
@@ -102,10 +149,6 @@
   align-items: center;
   gap: 0.25rem 0.5rem;
   min-height: 2.75rem;
-}
-
-.account .kept label {
-  font-weight: 600;
 }
 
 .account .kept input {

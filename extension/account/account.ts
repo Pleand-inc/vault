@@ -215,11 +215,12 @@ const buttonThatChangesTheServer = () =>
 
 function stepOfTheServer(screen: ServerScreen) {
   const box = h("div");
-  const field = drawTheStepOfTheServer(
+  const { field, button } = drawTheStepOfTheServer(
     box,
     wayToAServer,
     (settings) => void press(() => account.takeTheServer(settings)),
   );
+  button.className = "btn btn-primary";
   field.value = screen.typed;
   return {
     heading: words.headingOfTheConnection,

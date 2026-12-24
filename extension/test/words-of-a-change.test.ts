@@ -44,7 +44,7 @@ const x = loginThatIsDue({
 const place = {
   entries: [x],
   recipes: recipesOfTheTests,
-  hasLostItsConnection: false,
+  isConnected: true,
 } satisfies PlaceOfTheChanges;
 
 const sentenceOf = (
@@ -61,7 +61,7 @@ const fourTimes = failed(countOfTries.of(4));
 const twiceAtTheFifthStep = failed(countOfTries.of(2), stepKind.of(5));
 const threeTimesAtTheFifthStep = failed(countOfTries.of(3), stepKind.of(5));
 
-const lost = { hasLostItsConnection: true };
+const notConnected = { isConnected: false };
 const shared = { entries: [x, { ...x, id: "same" }] };
 
 test("the screen tells the first state that holds of the change of a login", () => {
@@ -70,27 +70,27 @@ test("the screen tells the first state that holds of the change of a login", () 
   assert.equal(
     sentenceOf(
       { ...beingSetForFifteen, ...threeTimesAtTheFifthStep },
-      { ...lost, ...shared },
+      { ...notConnected, ...shared },
     ),
     null,
   );
   assert.equal(
     sentenceOf(
       { ...beingSetForFourteen, ...threeTimesAtTheFifthStep },
-      { ...lost, ...shared },
+      { ...notConnected, ...shared },
     ),
     "지금 비밀번호를 바꾸고 있어요",
   );
   assert.equal(
-    sentenceOf(threeTimesAtTheFifthStep, { ...lost, ...shared }),
+    sentenceOf(threeTimesAtTheFifthStep, { ...notConnected, ...shared }),
     "세 번 이어서 바꾸지 못해서 멈췄어요 (5번째 단계). 사이트에서 비밀번호를 바꾼 뒤 '비밀번호'에 입력해 주세요",
   );
   assert.equal(
-    sentenceOf(twiceAtTheFifthStep, { ...lost, ...shared }),
+    sentenceOf(twiceAtTheFifthStep, { ...notConnected, ...shared }),
     "사이트와 아이디가 같은 항목이 또 있어서 바꾸지 않아요. 하나만 남겨 주세요",
   );
   assert.equal(
-    sentenceOf(twiceAtTheFifthStep, lost),
+    sentenceOf(twiceAtTheFifthStep, notConnected),
     "이 기기가 계정에 연결되어 있지 않아서 바꾸지 않아요. 계정에 연결해 주세요",
   );
   assert.equal(
@@ -142,6 +142,10 @@ test("the time of the next try has its minutes where there are some, and noon an
     nextTryAfter(new Date(2026, 11, 31, 0, 10)),
     "2027년 1월 1일 오전 12시 10분",
   );
+});
+
+test("the screen of a device without the words of the shops tells no state of a change", () => {
+  assert.equal(sentenceOf(once, { recipes: null }), null);
 });
 
 test("a login without a change, one that no recipe serves and one without a password have no sentence", () => {

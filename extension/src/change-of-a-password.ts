@@ -3,7 +3,6 @@ import {
   agreementsOfTheCompanies,
   digestOf,
 } from "chrome-vault/src/agreements";
-import { connectedDeviceOf } from "chrome-vault/src/connection";
 import type {
   OpenVault,
   StorageOfAConnection,
@@ -22,14 +21,18 @@ import { FileOfAMatch, openedFileOf } from "chrome-vault/src/file-of-a-match";
 import type { DeviceWithAFile } from "chrome-vault/src/file-of-a-match";
 import { moment } from "chrome-vault/src/kinds-of-numbers";
 import type { Step } from "chrome-vault/src/kinds-of-numbers";
-import { loginsToChange } from "chrome-vault/src/logins-to-change";
+import {
+  loginsToChange,
+  servedChangeOf,
+} from "chrome-vault/src/logins-to-change";
 import type { LoginToChange } from "chrome-vault/src/logins-to-change";
 import type { WhatAMatchReached } from "chrome-vault/src/match";
 import { isOverTheSize } from "chrome-vault/src/match-plan";
 import { entriesInUse, entryAtTheEndOf } from "chrome-vault/src/moves";
 import { newPasswordFor } from "chrome-vault/src/new-password";
 import { companiesOnThisDevice } from "chrome-vault/src/places-of-an-entry";
-import type { RecipesOfABuild } from "chrome-vault/src/recipes";
+import { recipesOfADevice } from "chrome-vault/src/recipes";
+import type { Recipes } from "chrome-vault/src/recipes";
 import { StepsOfAChange } from "chrome-vault/src/steps-of-a-change";
 import type {
   ClockOfAChange,
@@ -39,27 +42,26 @@ import type {
 import { Stopped } from "chrome-vault/src/stopped";
 import { isKey } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
+import { wordsOfTheShopsOn } from "chrome-vault/src/words-of-the-shops";
+import type { WordsOfTheShops } from "chrome-vault/src/words-of-the-shops";
 import { plain } from "code-checks/values/kind";
 
 export interface DeviceOfTheChanges extends DeviceWithAFile, ClockOfAChange {
   local: StorageOfAConnection;
-  recipes: () => Promise<RecipesOfABuild>;
+  recipes: () => Promise<Recipes>;
   match: () => Promise<WhatAMatchReached>;
   tab: () => TabOfAChange;
 }
 
-interface OpenedVault {
-  holder: OpenVault;
-  wasConnected: boolean;
-}
-
 interface WhereToChange {
-  vault: OpenedVault;
-  isConnected: boolean;
-  recipes: RecipesOfABuild;
+  holder: OpenVault;
+  built: Recipes;
+  words: WordsOfTheShops | null;
 }
 
 type Settling = "begins" | "gives-way" | "refused";
+
+const noWordYet = new Array<string>() satisfies WordsOfTheShops;
 
 const changedEntries = (before: Entry[], after: Entry[]) => ({
   entries: after,
@@ -88,14 +90,11 @@ async function openedOn(device: DeviceOfTheChanges) {
   const opened = await openedFileOf(device, keyOfTheFile);
   if (opened === null) return null;
   return {
-    holder: {
-      kind: "open",
-      keyOfTheFile,
-      vault: opened.vault.id,
-      storage: device.local,
-    },
-    wasConnected: opened.vault.connectedAt !== undefined,
-  } satisfies OpenedVault;
+    kind: "open",
+    keyOfTheFile,
+    vault: opened.vault.id,
+    storage: device.local,
+  } satisfies OpenVault;
 }
 
 class ChangeOfAPassword {
@@ -122,12 +121,10 @@ class ChangeOfAPassword {
 
   async run() {
     if (!(await this.begins())) return;
-    if (this.where.isConnected) {
-      const settling = await this.settlesWithTheAccount();
-      if (settling === "refused") await this.fails(null);
-      if (settling === "gives-way") await this.takesItOut();
-      if (settling !== "begins") return;
-    }
+    const settling = await this.settlesWithTheAccount();
+    if (settling === "refused") await this.fails(null);
+    if (settling === "gives-way") await this.takesItOut();
+    if (settling !== "begins") return;
     const tab = this.device.tab();
     try {
       await this.goesThroughTheStepsIn(tab);
@@ -137,7 +134,7 @@ class ChangeOfAPassword {
   }
 
   private file() {
-    return new FileOfAMatch(this.device, this.where.vault.holder.vault);
+    return new FileOfAMatch(this.device, this.where.holder.vault);
   }
 
   private now() {
@@ -154,7 +151,7 @@ class ChangeOfAPassword {
     const { isChanged } = await this.changes((entries) => {
       const isStillDue = loginsToChange(
         entries,
-        this.where.recipes,
+        recipesOfADevice(this.where.words, this.where.built),
         this.now(),
       ).some(({ login }) => login.id === this.found.id);
       return isStillDue
@@ -176,14 +173,23 @@ class ChangeOfAPassword {
     const login = entries.find(({ id }) => id === this.found.id);
     if (login === undefined) return "gives-way" satisfies Settling;
     if ((await this.agreedDigestOf(login)) === (await digestOf(login)))
-      return "begins" satisfies Settling;
+      return this.isServedBy(reached.wordsOfTheShops)
+        ? ("begins" satisfies Settling)
+        : ("gives-way" satisfies Settling);
     return reached.notTaken.includes(login.id) || isOverTheSize(login)
       ? ("refused" satisfies Settling)
       : ("gives-way" satisfies Settling);
   }
 
+  private isServedBy(words: WordsOfTheShops | null) {
+    return (
+      servedChangeOf(this.found, recipesOfADevice(words, this.where.built)) !==
+      null
+    );
+  }
+
   private async agreedDigestOf({ id, company }: Entry) {
-    const { holder } = this.where.vault;
+    const { holder } = this.where;
     const agreements =
       company === undefined
         ? await agreementsOf(holder)
@@ -283,17 +289,17 @@ class ChangeOfAPassword {
   private async sharesTheCompanyOfTheLogin() {
     const { company } = this.found;
     if (company === undefined) return true;
-    return (await companiesOnThisDevice(this.where.vault.holder)).some(
+    return (await companiesOnThisDevice(this.where.holder)).some(
       (each) => each.company === company && each.isShared,
     );
   }
 }
 
 export async function takeOutWhatPassed(device: DeviceOfTheChanges) {
-  const opened = await openedOn(device);
-  if (opened === null) return;
+  const holder = await openedOn(device);
+  if (holder === null) return;
   const now = new Date(plain(device.now()));
-  await new FileOfAMatch(device, opened.holder.vault).change(async (entries) =>
+  await new FileOfAMatch(device, holder.vault).change(async (entries) =>
     changedEntries(
       entries,
       entries.map((entry) => withoutWhatPassed(entry, now)),
@@ -301,39 +307,27 @@ export async function takeOutWhatPassed(device: DeviceOfTheChanges) {
   );
 }
 
-async function firstToChange(
-  device: DeviceOfTheChanges,
-  { vault, isConnected, recipes }: WhereToChange,
-) {
-  const due = async () =>
+export async function changeWhatIsDue(device: DeviceOfTheChanges) {
+  const holder = await openedOn(device);
+  if (holder === null) return;
+  const built = await device.recipes();
+  const dueBy = async (words: WordsOfTheShops | null) =>
     loginsToChange(
-      await new FileOfAMatch(device, vault.holder.vault).entries(),
-      recipes,
+      await new FileOfAMatch(device, holder.vault).entries(),
+      recipesOfADevice(words, built),
       new Date(plain(device.now())),
     );
-  const logins = await due();
-  if (!isConnected)
-    return logins.find(({ login }) => login.company === undefined);
-  if (logins.length === 0) return undefined;
+  const kept = await wordsOfTheShopsOn(holder);
+  if ((await dueBy(kept ?? noWordYet)).length === 0) return;
   const reached = await device.match();
-  if (!reached.isEnded) return undefined;
-  return (await due()).find(
+  const first = (await dueBy(reached.wordsOfTheShops)).find(
     ({ login: { company } }) =>
       company === undefined || reached.companies.includes(company),
   );
-}
-
-export async function changeWhatIsDue(device: DeviceOfTheChanges) {
-  const vault = await openedOn(device);
-  if (vault === null) return;
-  const isConnected = (await connectedDeviceOf(vault.holder)) !== null;
-  if (vault.wasConnected && !isConnected) return;
-  const where = {
-    vault,
-    isConnected,
-    recipes: await device.recipes(),
-  } satisfies WhereToChange;
-  const first = await firstToChange(device, where);
   if (first === undefined) return;
-  await new ChangeOfAPassword(device, where, first).run();
+  await new ChangeOfAPassword(
+    device,
+    { holder, built, words: reached.wordsOfTheShops },
+    first,
+  ).run();
 }

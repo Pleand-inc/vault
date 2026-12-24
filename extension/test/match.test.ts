@@ -16,8 +16,10 @@ import { z } from "chrome-vault/src/schemas";
 import { nameOfTheAgreementsOf } from "chrome-vault/src/store";
 import { changePassword, withPasskey } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
+import { nameOfTheWordsOfTheShopsOf } from "chrome-vault/src/words-of-the-shops";
 import {
   answeredWith,
+  linesOf,
   listOfDevices,
   lost,
   lostAfterActing,
@@ -51,6 +53,7 @@ import { plain } from "code-checks/values/kind";
 
 const list = "GET /api/entries";
 const anyRead = "GET /api/entries?*";
+const theWords = "GET /api/words-of-the-shops";
 const endOfATitleOfAChange = "에서 바꾼 것)";
 
 const withThePassword = (entry: Entry, password: string) =>
@@ -183,6 +186,7 @@ test("a device stores, under a name with the identifier of its vault and sealed 
   assert.deepEqual([...two.pages.storage.data.keys()].toSorted(), [
     name,
     nameOfTheConnectionOf(two.file().id),
+    nameOfTheWordsOfTheShopsOf(two.file().id),
   ]);
   assert.deepEqual(
     JSON.parse(
@@ -216,7 +220,7 @@ test("an entry whose times alone changed is not sent again", async () => {
     },
   ]);
 
-  assert.deepEqual(await device.matched(), [list]);
+  assert.deepEqual(await device.matched(), [list, theWords]);
 });
 
 test("a device whose stored agreements do not open reads the entries of the account again, and sends and writes nothing", async () => {
@@ -232,7 +236,7 @@ test("a device whose stored agreements do not open reads the entries of the acco
 
   assert.deepEqual(
     asked.map((line) => line.split("?")[0]),
-    [list, list],
+    [list, list, theWords],
   );
   assert.deepEqual(
     identifiersReadIn(asked).map((read) => read.toSorted()),
@@ -252,7 +256,7 @@ test("a device whose master password was changed keeps its agreements", async ()
   );
   device.revision = randomUUID();
 
-  assert.deepEqual(await device.matched(), [list]);
+  assert.deepEqual(await device.matched(), [list, theWords]);
 });
 
 test("an agreement after a write holds what was sent, so that a change made while the write waited goes as the next version", async () => {
@@ -330,7 +334,11 @@ test("the first match of a device sends each entry with the version 1 and leaves
     );
   assert.deepEqual(lasting(fake), identifiersOf(entries));
   assert.equal(device.file(), file);
-  assert.deepEqual(await device.matched(), [list]);
+  assert.deepEqual(linesOf(await device.asksIn(() => device.match())), [
+    list,
+    "GET /api/companies",
+    theWords,
+  ]);
 });
 
 test("a second device with an empty vault takes the entries of the account with their identifiers, contents and times", async () => {
@@ -343,7 +351,7 @@ test("a second device with an empty vault takes the entries of the account with 
 
   assert.deepEqual(byIdentifier(await two.entries()), byIdentifier(entries));
   assert.equal(two.writes, 1);
-  assert.deepEqual(await two.matched(), [list]);
+  assert.deepEqual(await two.matched(), [list, theWords]);
   assert.equal(two.writes, 1);
 });
 
@@ -393,7 +401,7 @@ test("a change of the device goes to the account as the next version, and anothe
       .map((each) => [each.path, bodyOfThePut(each).version]),
     [[`/api/entries/${entry.id}`, 2]],
   );
-  assert.deepEqual(await one.matched(), [list]);
+  assert.deepEqual(await one.matched(), [list, theWords]);
   await two.match();
   assert.deepEqual(await two.entries(), [withThePassword(entry, "new")]);
 });
@@ -408,7 +416,7 @@ test("a mark that alone was added to an entry of the person is not sent", async 
     { ...second, passkeyToChangeSince: moment },
   ]);
 
-  assert.deepEqual(await one.matched(), [list]);
+  assert.deepEqual(await one.matched(), [list, theWords]);
 });
 
 test("an entry that another device changed twice takes the place of the entry of the file once", async () => {
@@ -428,7 +436,7 @@ test("an entry that another device changed twice takes the place of the entry of
 
   assert.deepEqual(await two.entries(), [third]);
   assert.deepEqual(putsIn(asked), []);
-  assert.deepEqual(await two.matched(), [list]);
+  assert.deepEqual(await two.matched(), [list, theWords]);
 });
 
 test("an entry that the account changed between the list and the read of a match comes into the file at the version that was read", async () => {
@@ -521,7 +529,7 @@ test("a device reads no ciphertext for a deleted entry that it never held", asyn
   await one.hold([]);
   await one.match();
 
-  assert.deepEqual(await two.matched(), [list]);
+  assert.deepEqual(await two.matched(), [list, theWords]);
   assert.equal(two.writes, 0);
 });
 
@@ -537,7 +545,7 @@ test("an entry that the device deleted and the account changed comes back into t
 
   assert.deepEqual(await two.entries(), [withThePassword(entry, "new")]);
   assert.equal(keptOnTheAccount(fake, entry.id).deleted, false);
-  assert.deepEqual(await two.matched(), [list]);
+  assert.deepEqual(await two.matched(), [list, theWords]);
 });
 
 test("an entry that the device changed and the account deleted stays under a new identifier on both devices", async () => {
@@ -636,7 +644,7 @@ test("two devices that hold one backup and never matched agree on its entries wi
 
   assert.deepEqual(putsIn(asked), []);
   assert.equal(two.writes, 0);
-  assert.deepEqual(await two.matched(), [list]);
+  assert.deepEqual(await two.matched(), [list, theWords]);
 });
 
 test("a match that is cut after it wrote the file sends the change of the device once, under the identifier that the file holds", async () => {
@@ -1157,12 +1165,13 @@ for (const millisecondsAhead of [600_000, -600_000])
 
     assert.deepEqual(
       asked.map((each) => each.method),
-      ["GET", "GET", "PUT"],
+      ["GET", "GET", "PUT", "GET"],
     );
     assert.deepEqual(
       asked.map((each) => each.headers.get("vault-time")),
       [
         String(Math.floor((plain(fake.now()) + millisecondsAhead) / 1000)),
+        String(Math.floor(plain(fake.now()) / 1000)),
         String(Math.floor(plain(fake.now()) / 1000)),
         String(Math.floor(plain(fake.now()) / 1000)),
       ],

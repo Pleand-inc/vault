@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { after, before, test } from "node:test";
+import { before, test } from "node:test";
 import vm from "node:vm";
 
 import { z } from "chrome-vault/src/schemas";
@@ -20,10 +20,7 @@ import {
   serverOfABuild,
 } from "chrome-vault/test/copied-extension";
 import type { VariablesOfABuild } from "chrome-vault/test/copied-extension";
-import {
-  fileOfTheWordsIn,
-  shopsOfTheTests,
-} from "chrome-vault/test/recipes-of-the-tests";
+import { shopsOfTheTests } from "chrome-vault/test/recipes-of-the-tests";
 
 const builtFolder = path.join(extensionFolder, "dist");
 const folderOfBuiltPackages = "node_modules/";
@@ -132,9 +129,6 @@ const folderOfThePackage = (name: string) =>
     ? folderOfTheBuiltCodeChecks
     : (`${folderOfBuiltPackages}${name}/` as const);
 
-const temporary = mkdtempSync(path.join(os.tmpdir(), "vault-words-"));
-const fileOfTheWords = fileOfTheWordsIn(temporary);
-
 const buildWith = (variables: VariablesOfABuild) =>
   buildOf(extensionFolder, variables);
 
@@ -147,19 +141,11 @@ function builtWith(variables: VariablesOfABuild) {
 const parsedOfBuilt = (fileName: string) =>
   z.unknown().parse(JSON.parse(textOfBuilt(fileName)));
 
-function fileOfWordsWith(text: string) {
-  const file = path.join(temporary, "of-a-case.txt");
-  writeFileSync(file, text);
-  return file;
-}
-
 before(() => {
   mkdirSync(path.join(builtFolder, "src"), { recursive: true });
   writeFileSync(path.join(builtFolder, "src/left-behind.js"), "");
-  builtWith({ ...serverOfABuild, VAULT_WORDS_FILE: fileOfTheWords });
+  builtWith(serverOfABuild);
 });
-
-after(() => rmSync(temporary, { recursive: true, force: true }));
 
 test("the build writes the scripts and the file for a page that the manifest names, and the scripts that the four pages name", () => {
   const { web_accessible_resources: forPages } = z
@@ -373,22 +359,31 @@ test("the files that are no scripts are copied byte for byte, and the files of t
   assertTheFilesThatAreNoScripts();
 });
 
-test("the built recipes are the one of the test site as its file has it, and no other, with the words of the file of the build", () => {
+function assertTheRecipesAreThatOfTheTestSite() {
   assert.deepEqual(parsedOfBuilt(fileOfTheBuiltRecipes), {
-    shopsOfCustomers: shopsOfTheTests,
-    recipes: {
-      "test-site": z
-        .unknown()
-        .parse(
-          JSON.parse(
-            readFileSync(
-              path.join(extensionFolder, "recipes/test-site.json"),
-              "utf8",
-            ),
+    "test-site": z
+      .unknown()
+      .parse(
+        JSON.parse(
+          readFileSync(
+            path.join(extensionFolder, "recipes/test-site.json"),
+            "utf8",
           ),
         ),
-    },
+      ),
   });
+}
+
+test("the built recipes are the one of the test site as its file has it, no other and no list of words, also with a file of words in the environment", () => {
+  assertTheRecipesAreThatOfTheTestSite();
+  const temporary = mkdtempSync(path.join(os.tmpdir(), "vault-words-"));
+  const file = path.join(temporary, "words.txt");
+  writeFileSync(file, shopsOfTheTests.join("\n"));
+
+  builtWith({ ...serverOfABuild, VAULT_WORDS_FILE: file });
+  rmSync(temporary, { recursive: true, force: true });
+
+  assertTheRecipesAreThatOfTheTestSite();
 });
 
 test("the built manifest names the hosts and the permissions that it names without the changes of passwords, and none to ask for later", () => {
@@ -415,65 +410,15 @@ test("the built manifest names the hosts and the permissions that it names witho
   assert.equal("optional_permissions" in manifest, false);
 });
 
-test("a build without a variable ends with 0, writes no server and no recipe, and holds the scripts and the other files of a build with an address", () => {
+test("a build without a variable ends with 0, writes no server and the recipes, and holds the scripts and the other files of a build with an address", () => {
   const scripts = builtScripts();
   builtWith({});
 
   assert.equal(parsedOfBuilt(fileOfTheServer), null);
-  assert.equal(parsedOfBuilt(fileOfTheBuiltRecipes), null);
+  assertTheRecipesAreThatOfTheTestSite();
   assert.deepEqual(builtScripts(), scripts);
   assertTheFilesThatAreNoScripts();
 });
-
-test("a build with an empty name of the file of words ends with 0 and writes no recipe", () => {
-  builtWith({ VAULT_WORDS_FILE: "" });
-
-  assert.equal(parsedOfBuilt(fileOfTheBuiltRecipes), null);
-});
-
-test("the words of the shops of customers and the recipes stand in a build whatever its other variables hold", () => {
-  builtWith({ VAULT_WORDS_FILE: fileOfTheWords });
-  const withoutAServer = textOfBuilt(fileOfTheBuiltRecipes);
-
-  builtWith({ ...serverOfABuild, VAULT_WORDS_FILE: fileOfTheWords });
-
-  assert.equal(textOfBuilt(fileOfTheBuiltRecipes), withoutAServer);
-});
-
-for (const [name, text] of [
-  [
-    "an empty line and spaces around a word",
-    "samplemall1\n\n SampleStore2 \nsmplst",
-  ],
-  [
-    "lines that end as on Windows",
-    "samplemall1\r\n\r\nSampleStore2\r\nsmplst\r\n",
-  ],
-] as const)
-  test(`a build reads the words of a file with ${name}, writes them alone and prints none`, () => {
-    const { stdout, stderr } = builtWith({
-      VAULT_WORDS_FILE: fileOfWordsWith(text),
-    });
-    const { shopsOfCustomers } = z
-      .looseObject({ shopsOfCustomers: z.unknown() })
-      .parse(parsedOfBuilt(fileOfTheBuiltRecipes));
-
-    assert.deepEqual(shopsOfCustomers, shopsOfTheTests);
-    for (const shop of shopsOfTheTests)
-      assert.equal(`${stdout}${stderr}`.includes(shop), false);
-  });
-
-for (const [name, fileOfTheCase] of [
-  ["that is not there", () => path.join(temporary, "gone.txt")],
-  ["that is empty", () => fileOfWordsWith("")],
-  ["of spaces and empty lines", () => fileOfWordsWith("  \n\n \r\n\t\n")],
-] as const)
-  test(`a build fails and names the variable for a file of words ${name}`, () => {
-    const build = buildWith({ VAULT_WORDS_FILE: fileOfTheCase() });
-
-    assert.notEqual(build.status, 0);
-    assert.match(build.stderr, /VAULT_WORDS_FILE/u);
-  });
 
 const domainsOfAnEarlierVersion = {
   VAULT_MAIL_DOMAIN: "company.example",

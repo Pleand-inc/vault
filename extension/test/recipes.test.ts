@@ -13,23 +13,22 @@ import path from "node:path";
 import { after, test } from "node:test";
 
 import { recipesUnder } from "chrome-vault/scripts/checked-recipes";
+import { periodOfTheChange } from "chrome-vault/src/entry-screens";
 import { lengthOfAPassword } from "chrome-vault/src/kinds-of-numbers";
 import {
   nameOfTheRecipeServing,
+  recipesOfADevice,
   recipesOfTheBuild,
   sharesItsSignIn,
 } from "chrome-vault/src/recipes";
-import type { Recipe } from "chrome-vault/src/recipes";
+import type { Recipe, Recipes } from "chrome-vault/src/recipes";
 import type { Entry } from "chrome-vault/src/vault";
 import {
   buildOf,
   copyTheExtensionInto,
   extensionFolder,
 } from "chrome-vault/test/copied-extension";
-import {
-  fileOfTheWordsIn,
-  shopsOfTheTests,
-} from "chrome-vault/test/recipes-of-the-tests";
+import { shopsOfTheTests } from "chrome-vault/test/recipes-of-the-tests";
 
 const folderOfTheRepository = path.join(extensionFolder, "recipes");
 const temporary = mkdtempSync(path.join(os.tmpdir(), "vault-recipes-"));
@@ -99,12 +98,12 @@ function buildOfACopyWith(recipes: string) {
   const copy = path.join(temporary, "extension");
   copyTheExtensionInto(copy, ["recipes"]);
   cpSync(recipes, path.join(copy, "recipes"), { recursive: true });
-  return buildOf(copy, { VAULT_WORDS_FILE: fileOfTheWordsIn(temporary) });
+  return buildOf(copy);
 }
 
 const refusedAs = (fileName: string, held: unknown) =>
   assert.throws(
-    () => recipesUnder(folderWith({ [fileName]: held }), shopsOfTheTests),
+    () => recipesUnder(folderWith({ [fileName]: held })),
     new RegExp(`recipes/${fileName.replace(".", "\\.")}`, "u"),
   );
 
@@ -121,10 +120,7 @@ test("a build writes a recipe with each of the five steps, and the extension rea
   );
 
   assert.equal(built.status, 0, built.stderr);
-  assert.deepEqual(await recipesOfTheBuild(), {
-    shopsOfCustomers: shopsOfTheTests,
-    recipes: { whole },
-  });
+  assert.deepEqual(await recipesOfTheBuild(), { whole });
 });
 
 test("a build with a recipe of another form ends with another status than 0, names its file and writes nothing", () => {
@@ -137,20 +133,8 @@ test("a build with a recipe of another form ends with another status than 0, nam
   assert.equal(existsSync(built.dist), false);
 });
 
-test("a build with a recipe for the host of a shop ends with another status than 0 and names its file, and prints none of the words", () => {
-  const built = buildOfACopyWith(
-    folderWith({ "tried.json": of("smplst.example.com") }),
-  );
-  const printed = `${built.stdout}${built.stderr}`.toLowerCase();
-
-  assert.notEqual(built.status, 0);
-  assert.match(built.stderr, /recipes\/tried\.json/u);
-  for (const shop of shopsOfTheTests)
-    assert.equal(printed.includes(shop.toLowerCase()), false);
-});
-
 test("the repository holds the recipe of the site of the tests alone, for its one host", () => {
-  const recipes = recipesUnder(folderOfTheRepository, shopsOfTheTests);
+  const recipes = recipesUnder(folderOfTheRepository);
 
   assert.deepEqual(
     Object.entries(recipes).map(([name, { hosts }]) => [name, hosts]),
@@ -222,14 +206,24 @@ for (const [name, refused] of Object.entries({
     refusedAs("tried.json", refused);
   });
 
-test("a recipe whose host or address holds the word of a shop of a customer is refused with the name of its file", () => {
-  for (const shop of shopsOfTheTests) {
-    refusedAs("tried.json", of(`${shop.toLowerCase()}.example.com`));
-    refusedAs(
-      "tried.json",
-      of("www.example.com", `https://www.example.com/${shop.toLowerCase()}`),
+test("a device leaves out each recipe with a word in one of its hosts or opened addresses, and shows no choice for the logins of the two", () => {
+  const ofAHost = of("www.example.com");
+  const built = {
+    here: whole,
+    host: { ...ofAHost, hosts: [...ofAHost.hosts, "samplemall1.example.net"] },
+    address: of("www.example.org", "https://www.example.org/samplestore2"),
+  } satisfies Recipes;
+  const choiceAt = (url: string, words: string[]) =>
+    periodOfTheChange(
+      { id: "x", url, username: "alice@example.com", password: "old-secret-1" },
+      recipesOfADevice(words, built),
     );
+
+  for (const url of ["https://www.example.com", "https://www.example.org"]) {
+    assert.equal(choiceAt(url, shopsOfTheTests), null);
+    assert.equal(choiceAt(url, []), "off");
   }
+  assert.equal(choiceAt(site, shopsOfTheTests), "off");
 });
 
 for (const fileName of ["Test_Site.json", `${"a".repeat(33)}.json`])
@@ -241,12 +235,11 @@ test("a recipe in a file whose name has 32 characters is read, and two recipes t
   const longest = "a".repeat(32);
 
   assert.deepEqual(
-    Object.keys(recipesUnder(folderWith({ [`${longest}.json`]: whole }), [])),
+    Object.keys(recipesUnder(folderWith({ [`${longest}.json`]: whole }))),
     [longest],
   );
   assert.throws(
-    () =>
-      recipesUnder(folderWith({ "one.json": whole, "two.json": whole }), []),
+    () => recipesUnder(folderWith({ "one.json": whole, "two.json": whole })),
     /recipes\/two\.json/u,
   );
 });

@@ -97,6 +97,7 @@ test("a match that the background script runs takes an entry of the account into
       "/api/entries",
       `/api/entries/${own.id}`,
       "/api/companies",
+      "/api/words-of-the-shops",
     ],
   );
   assert.deepEqual(
@@ -138,6 +139,7 @@ for (const [name, start] of [
     assert.deepEqual(await requestsAfter(start), [
       "/api/entries",
       "/api/companies",
+      "/api/words-of-the-shops",
     ]);
   });
 
@@ -166,7 +168,10 @@ for (const [name, start] of [
     assert.deepEqual(await requestsAfter(start), []);
   });
 
-test("a company match that the background script runs takes an entry of the company into the file and sends another, and touches no time of the automatic lock", async () => {
+const pathsOfAMemberOfACompany =
+  /^\/api\/(?:(?:entries|companies)(?:[/?].*)?|devices|words-of-the-shops)$/u;
+
+test("a company match that the background script runs takes an entry of the company into the file and sends another, asks for the entries, the companies, the devices and the words alone, and touches no time of the automatic lock", async () => {
   setMember(fake, company, { address: addressOfTheTests, mayManage: true });
   unlock();
   await requestsAfter(ring(MATCH_ALARM));
@@ -179,8 +184,10 @@ test("a company match that the background script runs takes an entry of the comp
   alarmsMade.length = 0;
   alarmsCleared.length = 0;
 
-  await requestsAfter(ring(MATCH_ALARM));
+  const asked = await requestsAfter(ring(MATCH_ALARM));
 
+  assert.equal(asked.at(-1), "/api/words-of-the-shops");
+  for (const path of asked) assert.match(path, pathsOfAMemberOfACompany);
   assert.deepEqual(
     [...company.entries.keys()].toSorted(),
     identifiersOf([given, own]),

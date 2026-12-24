@@ -2,9 +2,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import {
+  addressesOpenedBy,
   isASafeAddress,
   isAtAHostOf,
-  namesAShopOfACustomer,
   recipe,
 } from "chrome-vault/src/recipes";
 import type { Recipe, Recipes, StepOfARecipe } from "chrome-vault/src/recipes";
@@ -32,16 +32,8 @@ function problemOfTheOrderOf({ steps }: Recipe) {
   return null;
 }
 
-function problemOfTheAddressesOf(read: Recipe, shops: string[]) {
-  const opened = read.steps.flatMap((step) =>
-    "open" in step ? [step.open] : [],
-  );
-  if (
-    [...read.hosts, ...opened].some((address) =>
-      namesAShopOfACustomer(address, shops),
-    )
-  )
-    return "고객사 쇼핑몰의 이름이 있습니다";
+function problemOfTheAddressesOf(read: Recipe) {
+  const opened = addressesOpenedBy(read);
   if (!opened.every((address) => isASafeAddress(new URL(address))))
     return "https 가 아닌 주소를 엽니다";
   if (!opened.every((address) => isAtAHostOf(read, address)))
@@ -57,7 +49,7 @@ function parsed(text: string) {
   }
 }
 
-function checkedRecipe(file: string, shops: string[]) {
+function checkedRecipe(file: string) {
   const fileName = path.basename(file);
   const refused = (problem: string) =>
     new Error(`빌드할 수 없습니다: recipes/${fileName}: ${problem}`);
@@ -66,18 +58,18 @@ function checkedRecipe(file: string, shops: string[]) {
   const read = parsed(readFileSync(file, "utf8"));
   if (!read.success) throw refused("레시피의 형식이 아닙니다");
   const problem =
-    problemOfTheAddressesOf(read.data, shops) ?? problemOfTheOrderOf(read.data);
+    problemOfTheAddressesOf(read.data) ?? problemOfTheOrderOf(read.data);
   if (problem !== null) throw refused(problem);
   return read.data;
 }
 
-export function recipesUnder(folder: string, shops: string[]) {
+export function recipesUnder(folder: string) {
   const recipes = new Map<string, Recipe>();
   const fileOfEachHost = new Map<string, string>();
   for (const fileName of readdirSync(folder)
     .filter((name) => !name.startsWith("."))
     .toSorted()) {
-    const checked = checkedRecipe(path.join(folder, fileName), shops);
+    const checked = checkedRecipe(path.join(folder, fileName));
     for (const host of checked.hosts) {
       const other = fileOfEachHost.get(host);
       if (other !== undefined)

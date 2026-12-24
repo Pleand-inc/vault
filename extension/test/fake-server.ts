@@ -187,7 +187,6 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
     ...given,
   } satisfies SettingsOfTheServer;
   const addresses = [settings.address];
-  const wordsOfTheShops = new Array<string>();
   const people = new Map<string, PersonOfTheFake>();
   const codes = new Map<string, string>();
   const tickets = new Map<string, { email: string; until: Moment }>();
@@ -196,6 +195,8 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
   const lastAdmissions = new Map<DeviceOfTheFake["id"], SecondSince1970>();
   const credentialsTakenAway = new Map<string, Moment>();
   let time = Date.parse("2026-12-22T03:00:00Z");
+  let wordsOfTheShops: string[] | null;
+  wordsOfTheShops = [];
 
   const seconds = () => Math.floor(time / 1000);
 
@@ -558,7 +559,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
       return entriesOf(person, query);
     const written = /^PUT \/api\/entries\/([^/?]+)$/u.exec(line)?.[1];
     if (written !== undefined) return writeAnEntry(person, written, request);
-    if (line === "GET /api/words-of-the-shops")
+    if (line === "GET /api/words-of-the-shops" && wordsOfTheShops !== null)
       return { status: 200, body: { words: wordsOfTheShops } };
     if (line === "GET /api/keys") return keysOf(person);
     if (line === "GET /api/devices")
@@ -613,7 +614,6 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
 
   return {
     settings,
-    wordsOfTheShops,
     addresses,
     asked,
     people,
@@ -622,6 +622,9 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
     now: () => moment.of(time),
     advance(length: Milliseconds | MillisecondsMoved) {
       time += plain(length);
+    },
+    giveTheWords(words: string[] | null) {
+      wordsOfTheShops = words;
     },
     codeMailedTo: (email: string) => codes.get(email),
     next(request: string, plan: Plan) {

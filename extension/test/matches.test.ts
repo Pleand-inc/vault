@@ -4,15 +4,14 @@ import { test } from "node:test";
 
 import {
   connectedDeviceOf,
+  giveAServerToTheConnection,
   nameOfTheConnectionOf,
 } from "chrome-vault/src/connection";
-import { bytesToB64 } from "chrome-vault/src/crypto";
-import type { HostRequest } from "chrome-vault/src/host";
-import type { Tab } from "chrome-vault/src/kinds-of-numbers";
 import {
   companiesOnThisDevice,
   placesFor,
 } from "chrome-vault/src/places-of-an-entry";
+import { serverOfAConnection } from "chrome-vault/src/server-settings";
 import { messageThatStartsAMatch } from "chrome-vault/src/state-of-the-match";
 import {
   LOCK_ALARM,
@@ -23,157 +22,38 @@ import {
   namesOfEachAgreementOf,
 } from "chrome-vault/src/store";
 import { addressOfTheTests } from "chrome-vault/test/account-pages";
-import { setMember } from "chrome-vault/test/company-devices";
-import { entryIn } from "chrome-vault/test/entries-in-a-company";
 import {
-  millisecondsMoved,
-  serverOfTheTests,
-} from "chrome-vault/test/fake-server";
-import { NativePort } from "chrome-vault/test/fakes";
+  CHANGE_ALARM,
+  MATCH_ALARM,
+  addressOfTheExtension,
+  alarmsCleared,
+  alarmsMade,
+  build,
+  device,
+  everyWayToStartAMatch,
+  fake,
+  moment,
+  nameOfTheConnection,
+  network,
+  other,
+  requestsAfter,
+  ring,
+  send,
+  tabsClosed,
+  tell,
+  tellOfAnUnlock,
+  unlock,
+} from "chrome-vault/test/background-of-a-device";
+import { setMember } from "chrome-vault/test/company-devices";
+import { takeTheServerOutOfTheConnection } from "chrome-vault/test/connections-of-an-earlier-version";
+import { entryIn } from "chrome-vault/test/entries-in-a-company";
 import {
   accountOf,
   entryOf,
   identifiersOf,
-  twoDevices,
 } from "chrome-vault/test/match-devices";
-import { plain } from "code-checks/values/kind";
 
-type Changes = Record<string, { newValue?: unknown }>;
-
-interface Sender {
-  id: string;
-  url: string;
-}
-
-const EXTENSION_ID = "vault-extension";
-const addressOfTheExtension = `chrome-extension://${EXTENSION_ID}/` as const;
-
-const fake = serverOfTheTests();
-const { one: device, two: other } = await twoDevices(fake);
-const company = fake.companies.add("플리앤드", randomUUID());
-fake.advance(millisecondsMoved.of(Date.now() - plain(fake.now())));
-const alarmListeners = new Array<(alarm: { name: string }) => void>();
-const changeListeners = new Array<(changes: Changes, area: string) => void>();
-const messageListeners = new Array<
-  (message: unknown, sender: Sender, reply: (told: unknown) => void) => boolean
->();
-const alarmsMade = new Array<[string, unknown]>();
-const alarmsCleared = new Array<string>();
-const tabsClosed = new Array<Tab>();
-const requestsOutside = new Array<string>();
-let isWithoutAServer = false;
-
-Object.assign(globalThis, {
-  fetch: async (...sent: Parameters<typeof fetch>) => {
-    const request = new Request(...sent);
-    if (!request.url.startsWith(addressOfTheExtension)) {
-      requestsOutside.push(request.url);
-      return fake.fetch(request);
-    }
-    return Response.json(
-      request.url === `${addressOfTheExtension}server.json` && isWithoutAServer
-        ? null
-        : fake.settings,
-    );
-  },
-  chrome: {
-    storage: {
-      session: { ...device.session, async setAccessLevel() {} },
-      local: device.pages.storage,
-      onChanged: {
-        addListener: changeListeners.push.bind(changeListeners),
-      },
-    },
-    alarms: {
-      onAlarm: { addListener: alarmListeners.push.bind(alarmListeners) },
-      async create(name: string, info: unknown) {
-        alarmsMade.push([name, info]);
-      },
-      async clear(name: string) {
-        alarmsCleared.push(name);
-        return true;
-      },
-    },
-    idle: { onStateChanged: { addListener() {} } },
-    tabs: {
-      onCreated: { addListener() {} },
-      async remove(id: Tab) {
-        tabsClosed.push(id);
-      },
-    },
-    runtime: {
-      id: EXTENSION_ID,
-      getURL: (path: string) => `${addressOfTheExtension}${path}` as const,
-      getManifest: () => ({ version: "1.1.0" }),
-      getPlatformInfo: async () => ({ os: "mac" }),
-      connectNative: () => new NativePort(),
-      onConnect: { addListener() {} },
-      onInstalled: { addListener() {} },
-      onMessage: {
-        addListener: messageListeners.push.bind(messageListeners),
-      },
-      async sendNativeMessage(_: string, message: HostRequest) {
-        if (message.type === "write") {
-          device.vault = message.vault;
-          device.writes += 1;
-          return { ok: true, revision: `r${device.writes}` as const };
-        }
-        return {
-          ok: true,
-          vault: device.vault,
-          revision: `r${device.writes}` as const,
-          location: "",
-        };
-      },
-    },
-  },
-});
-
-const { MATCH_ALARM } = await import("chrome-vault/src/matches");
-const { CHANGE_ALARM } = await import("chrome-vault/src/password-changes");
-await import("chrome-vault/src/background");
-
-const moment = () =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 5);
-  });
-
-async function requestsAfter(start: () => void) {
-  const before = fake.asked.length;
-  start();
-  for (let waited = 0; waited < 20; waited += 1) await moment();
-  return fake.asked.slice(before).map((asked) => asked.path);
-}
-
-const tell = (changes: Changes, area: string) => () => {
-  for (const listener of changeListeners) listener(changes, area);
-};
-
-const ring = (name: string) => () => {
-  for (const listener of alarmListeners) listener({ name });
-};
-
-function send(message: unknown, url: string) {
-  const replies = new Array<unknown>();
-  const [listener] = messageListeners;
-  assert.ok(listener);
-  const waits = listener(message, { id: EXTENSION_ID, url }, (told) =>
-    replies.push(told),
-  );
-  return { waits, replies };
-}
-
-const nameOfTheConnection = () => {
-  const [name] = [...device.pages.storage.data.keys()].filter((each) =>
-    each.startsWith("account-connection/"),
-  );
-  assert.ok(name);
-  return name;
-};
-
-function unlock() {
-  device.session.data.set("dek", bytesToB64(device.dek));
-}
+const company = fake.companies.add("보기 회사", randomUUID());
 
 test("the background script asks for a match each five minutes", () => {
   assert.deepEqual(
@@ -230,7 +110,7 @@ test("a match that the background script runs takes an entry of the account into
 });
 
 for (const [name, start] of [
-  ["an unlock", tell({ dek: { newValue: "a2V5" } }, "session")],
+  ["an unlock", tellOfAnUnlock],
   [
     "a write of the file",
     tell({ [MARK_OF_A_WRITE]: { newValue: 1 } }, "session"),
@@ -311,50 +191,60 @@ test("a company match that the background script runs takes an entry of the comp
   assert.deepEqual(alarmsCleared, []);
 });
 
-const everyWayToStartAMatch = () => {
-  tell({ dek: { newValue: "a2V5" } }, "session")();
-  tell({ [MARK_OF_A_WRITE]: { newValue: 1 } }, "session")();
-  tell({ [nameOfTheConnection()]: { newValue: {} } }, "local")();
-  ring(MATCH_ALARM)();
+const eachWayToGiveTheServerAgain = {
+  "that the page writes": async () => {
+    await giveAServerToTheConnection(
+      device.holder(),
+      serverOfAConnection.parse(fake.settings),
+    );
+  },
+  "at the address of a later build": async () => {
+    build.address = fake.settings.address;
+  },
 };
 
-test("a device of a company whose extension has no server sends no request, stands for no company and keeps its storage and its file as they are, and is connected and sends its new entry with the server again", async () => {
-  unlock();
-  await requestsAfter(ring(MATCH_ALARM));
-  const storage = structuredClone([...device.pages.storage.data]);
-  const { vault } = device.holder();
-  for (const kept of [
-    nameOfTheConnectionOf(vault),
-    nameOfTheCompaniesOf(vault),
-    ...namesOfEachAgreementOf(vault),
-  ])
-    assert.ok(device.pages.storage.data.has(kept), kept);
-  const added = entryOf("added without a server", "c");
-  await device.add(added);
-  const file = device.file();
-  isWithoutAServer = true;
-  requestsOutside.length = 0;
+for (const [way, giveTheServerAgain] of Object.entries(
+  eachWayToGiveTheServerAgain,
+))
+  test(`a connection of an earlier version in a company, in a build without an address, sends no request, stands for no company and keeps its storage and its file as they are, and sends its new entry with the server ${way}`, async () => {
+    build.address = null;
+    unlock();
+    await requestsAfter(ring(MATCH_ALARM));
+    await takeTheServerOutOfTheConnection(device.holder());
+    const storage = structuredClone([...device.pages.storage.data]);
+    const { vault } = device.holder();
+    for (const kept of [
+      nameOfTheConnectionOf(vault),
+      nameOfTheCompaniesOf(vault),
+      ...namesOfEachAgreementOf(vault),
+    ])
+      assert.ok(device.pages.storage.data.has(kept), kept);
+    const added = entryOf("added without a server", "c");
+    await device.add(added);
+    const file = device.file();
+    network.asked.length = 0;
 
-  await requestsAfter(everyWayToStartAMatch);
+    await requestsAfter(everyWayToStartAMatch);
 
-  assert.deepEqual(requestsOutside, []);
-  assert.deepEqual([...device.pages.storage.data], storage);
-  assert.deepEqual(device.file(), file);
-  const holder = { ...device.holder(), hasAServer: false };
-  assert.equal(await connectedDeviceOf(holder), null);
-  assert.deepEqual(placesFor(null, await companiesOnThisDevice(holder)), []);
+    assert.deepEqual(network.asked, []);
+    assert.deepEqual([...device.pages.storage.data], storage);
+    assert.deepEqual(device.file(), file);
+    const holder = device.holder();
+    assert.equal(await connectedDeviceOf(holder), null);
+    assert.deepEqual(placesFor(null, await companiesOnThisDevice(holder)), []);
 
-  isWithoutAServer = false;
-  await requestsAfter(ring(MATCH_ALARM));
+    await giveTheServerAgain();
+    await requestsAfter(ring(MATCH_ALARM));
 
-  assert.ok(accountOf(fake).has(added.id));
-  assert.notDeepEqual(
-    placesFor(null, await companiesOnThisDevice(device.holder())),
-    [],
-  );
-});
+    assert.ok(accountOf(fake).has(added.id));
+    assert.notDeepEqual(
+      placesFor(null, await companiesOnThisDevice(holder)),
+      [],
+    );
+  });
 
-test("a restore of an older backup without a server lets the match with the server again take what came since, and deletes nothing", async () => {
+test("a restore of an older backup under a connection without a server takes the agreements alone away, and the match with the server again takes what came since and deletes nothing", async () => {
+  build.address = null;
   unlock();
   const backup = device.file();
   const own = entryOf("after the backup", "d");
@@ -363,7 +253,7 @@ test("a restore of an older backup without a server lets the match with the serv
   await other.match();
   await requestsAfter(ring(MATCH_ALARM));
   await device.entryOf(ofTheCompany.id);
-  isWithoutAServer = true;
+  await takeTheServerOutOfTheConnection(device.holder());
   const kept = () =>
     [...device.pages.storage.data].filter(
       ([name]) =>
@@ -376,7 +266,7 @@ test("a restore of an older backup without a server lets the match with the serv
   await requestsAfter(everyWayToStartAMatch);
 
   assert.deepEqual([...device.pages.storage.data], before);
-  isWithoutAServer = false;
+  build.address = fake.settings.address;
   await requestsAfter(ring(MATCH_ALARM));
   for (const entry of [own, ofTheCompany])
     assert.equal((await device.entryOf(entry.id)).password, entry.password);

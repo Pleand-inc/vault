@@ -7,7 +7,7 @@ import path from "node:path";
 import { base64UrlOf } from "chrome-vault/src/base64url";
 import { bytesToB64, randomBytes } from "chrome-vault/src/crypto";
 import { countOfBytes } from "chrome-vault/src/kinds-of-numbers";
-import { settingsOfTheServer } from "chrome-vault/src/server-settings";
+import { serverNamedByABuild } from "chrome-vault/src/server-settings";
 import {
   createVault,
   readEntries,
@@ -140,7 +140,7 @@ function buildTheExtension(
     EXTENSION,
     { recursive: true },
   );
-  return settingsOfTheServer.parse(
+  return serverNamedByABuild.parse(
     JSON.parse(fs.readFileSync(path.join(EXTENSION, "server.json"), "utf8")),
   );
 }
@@ -452,11 +452,7 @@ assert.deepEqual(
     VAULT_PASSKEY_DOMAIN: RP_ID,
     VAULT_SERVER_ADDRESS: "http://127.0.0.1:4010",
   }),
-  {
-    address: "http://127.0.0.1:4010",
-    mailDomain: "company.example",
-    passkeyDomain: RP_ID,
-  },
+  { address: "http://127.0.0.1:4010" },
 );
 writeTheFile(vaultAtFirst);
 

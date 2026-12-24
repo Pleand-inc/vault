@@ -25,6 +25,8 @@ import { addressOfTheTests } from "chrome-vault/test/account-pages";
 import { entryWith } from "chrome-vault/test/asks-of-a-service";
 import { CredentialOfTheTests } from "chrome-vault/test/authenticators";
 import { setMember } from "chrome-vault/test/company-devices";
+import { takeTheServerOutOfTheConnection } from "chrome-vault/test/connections-of-an-earlier-version";
+import { serverOfABuild } from "chrome-vault/test/copied-extension";
 import { sleep, waitUntil } from "chrome-vault/test/e2e/changing-browser";
 import {
   SigningBrowser,
@@ -229,10 +231,10 @@ async function addAnEntry(popup: Page, title: string) {
   await untilShown(popup, "#screen-list");
 }
 
-async function connectedDevice() {
+async function deviceOfAnEarlierVersion() {
   const fake = serverOfTheTests();
   const { one: device, two: other } = await twoDevices(fake);
-  const company = fake.companies.add("플리앤드", randomUUID());
+  const company = fake.companies.add("보기 회사", randomUUID());
   setMember(fake, company, { address: addressOfTheTests, mayManage: true });
   await device.match();
   await device.match();
@@ -242,6 +244,7 @@ async function connectedDevice() {
   );
   await other.match();
   await device.match();
+  await takeTheServerOutOfTheConnection(device.holder());
   const vault = device.file();
   const names = [
     nameOfTheConnectionOf(vault.id),
@@ -285,42 +288,34 @@ async function requestsOfAPageWithALoginForm() {
 }
 
 const scenarios = {
-  "The options page without the link": async () => {
-    for (const [state, begun] of [
-      ["none", { vault: null }],
-      ["locked", { vault: plainVault }],
-      ["unlocked", { vault: plainVault, key: dek }],
-    ] as const) {
-      await beginWith(begun);
-      const options = await optionsAt(state);
-      assert.doesNotMatch(await textOf(options), /회사|서버/u, state);
-      assert.equal((await options.$$('a[href*="account"]')).length, 0, state);
-    }
-  },
-
-  "A vault on one device": async () => {
-    await beginWith({ vault: null });
-    await noRequestWasSentIn(async () => {
-      const options = await optionsAt("none");
-      await options.type("#setup-pw", password);
-      await options.type("#setup-pw2", password);
-      await options.click("#btn-setup");
-      await confirmTheRecoveryKey(options);
-      await untilTheOptionsAre(options, "unlocked");
-      const popup = await popupAt("list");
-      await popup.click("#btn-lock");
-      await untilShown(popup, "#screen-locked");
-      await popup.type("#unlock-password", password);
-      await popup.click("#btn-unlock");
-      await untilShown(popup, "#screen-list");
-      await addAnEntry(popup, "한 기기의 항목");
-      const key = await unlockWithPassword(vaultOfTheFile(), password);
-      const [entry] = await readEntries(vaultOfTheFile(), key);
-      assert.ok(entry);
-      await ringTheMatch();
-    });
-    assert.deepEqual(browser.requestsOverTheNetwork, []);
-  },
+  "A vault on one device, in a build with an address and in one without":
+    async () => {
+      for (const variables of [serverOfABuild, {}]) {
+        browser.putTheBuild(variables);
+        await browser.restart();
+        await beginWith({ vault: null });
+        await noRequestWasSentIn(async () => {
+          const options = await optionsAt("none");
+          await options.type("#setup-pw", password);
+          await options.type("#setup-pw2", password);
+          await options.click("#btn-setup");
+          await confirmTheRecoveryKey(options);
+          await untilTheOptionsAre(options, "unlocked");
+          const popup = await popupAt("list");
+          await popup.click("#btn-lock");
+          await untilShown(popup, "#screen-locked");
+          await popup.type("#unlock-password", password);
+          await popup.click("#btn-unlock");
+          await untilShown(popup, "#screen-list");
+          await addAnEntry(popup, "한 기기의 항목");
+          const key = await unlockWithPassword(vaultOfTheFile(), password);
+          const [entry] = await readEntries(vaultOfTheFile(), key);
+          assert.ok(entry);
+          await ringTheMatch();
+        });
+        assert.deepEqual(browser.requestsOverTheNetwork, []);
+      }
+    },
 
   "A fill of a form": async () => {
     await browser.begin();
@@ -350,7 +345,7 @@ const scenarios = {
       key: dek,
       storage: {},
     };
-    const vaults = [vaultWithoutAConnection, await connectedDevice()];
+    const vaults = [vaultWithoutAConnection, await deviceOfAnEarlierVersion()];
     const login = entryWith(undefined, {
       url: browser.site,
       password: passwordOfAnEntry,
@@ -378,7 +373,7 @@ const scenarios = {
 
   "A connection of an earlier build, and entries while there is no server":
     async () => {
-      const { vault, key, storage } = await connectedDevice();
+      const { vault, key, storage } = await deviceOfAnEarlierVersion();
       const before = await readEntries(vault, key);
       await beginWith({ vault, storage });
       await browser.restart();
@@ -533,7 +528,7 @@ const scenarios = {
   },
 
   "The agreements after a restore": async () => {
-    const { vault, storage } = await connectedDevice();
+    const { vault, storage } = await deviceOfAnEarlierVersion();
     const renamed = Object.fromEntries(
       Object.entries(storage).map(([name, kept]) => [
         name.replace(vault.id, plainVault.id),

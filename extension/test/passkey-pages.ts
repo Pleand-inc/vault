@@ -18,10 +18,7 @@ import type {
   PageOfAnOpenVault,
   PageThatAsksFirst,
 } from "chrome-vault/src/passkeys";
-import {
-  PasskeysOfTheAccount,
-  passkeysOfNoAccount,
-} from "chrome-vault/src/passkeys-of-the-account";
+import { PasskeysOfTheAccount } from "chrome-vault/src/passkeys-of-the-account";
 import {
   getSessionDek,
   loadVault,
@@ -161,8 +158,8 @@ export class DeviceWithPasskeys {
   answerToTheQuestion: () => Promise<boolean> = async () => true;
   private locks = 0;
   private rpId: string | null = domainOfTheTests;
-  private account: PageOfAnOpenVault["account"] = new PasskeysOfTheAccount({
-    server: this.pages.server(),
+  private readonly account = new PasskeysOfTheAccount({
+    way: this.pages.way(),
     storage: this.local,
     keyOfTheFile: getSessionDek,
   });
@@ -173,7 +170,6 @@ export class DeviceWithPasskeys {
       keyOfTheFile: this.dek,
       vault: this.file.id,
       storage: this.local,
-      hasAServer: true,
     };
     Object.assign(globalThis, {
       chrome: {
@@ -229,7 +225,6 @@ export class DeviceWithPasskeys {
 
   losesItsServer() {
     this.rpId = null;
-    this.account = passkeysOfNoAccount;
   }
 
   open() {

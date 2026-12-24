@@ -65,7 +65,7 @@ export interface WhatAMatchReached {
   notTaken: string[];
 }
 
-export const nothingReached = {
+const nothingReached = {
   again: false,
   isEnded: false,
   companies: [],
@@ -83,7 +83,6 @@ async function openedVaultOn(device: DeviceOfAMatch) {
       keyOfTheFile,
       vault: opened.vault.id,
       storage: device.local,
-      hasAServer: true,
     },
     file: new FileOfAMatch(device, opened.vault.id, opened),
   } satisfies VaultWithCompanies;
@@ -181,7 +180,7 @@ class MatchOfADevice {
     );
     try {
       await this.by.file.keepTheTimeOfTheConnection(
-        new Date(plain(this.device.server.now())),
+        new Date(plain(this.device.way.now())),
       );
       const counts = await ofThePerson.matched();
       await this.tell(
@@ -244,7 +243,7 @@ class MatchOfADevice {
 
 export async function leaveAfterTheEnd(vault: VaultWithCompanies) {
   const held = await connectionOf(vault.holder);
-  if (held?.state.kind !== "ended") return true;
+  if (held?.state.kind !== "ended" || held.server === null) return true;
   if (!(await leaveEachCompany(vault))) return false;
   if (held.endedByItsPerson)
     await changeTheConnection(vault.holder, (now) =>
@@ -264,7 +263,7 @@ export async function match(device: DeviceOfAMatch) {
   return new MatchOfADevice(device, {
     ...opened,
     keyOfTheAccount: connected.keyOfTheAccount,
-    asks: new AsksOfAMatch(device, connected.signing),
+    asks: new AsksOfAMatch(device, connected),
     taken: await identifiersTakenBy(opened.holder),
     nameOfTheDevice: device.nameOfTheDevice,
   }).run();

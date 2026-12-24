@@ -11,6 +11,7 @@ import {
 import { HostUnavailableError } from "chrome-vault/src/host";
 import {
   MATCH_ALARM,
+  giveAServerAndStartAMatch,
   minutesBetweenMatches,
   startAMatch,
 } from "chrome-vault/src/matches";
@@ -55,7 +56,7 @@ void chrome.storage.session.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === LOCK_ALARM) void lock();
   if (alarm.name === SHARE_ALARM) void ensureListening();
-  if (alarm.name === MATCH_ALARM) startAMatch();
+  if (alarm.name === MATCH_ALARM) giveAServerAndStartAMatch();
   if (alarm.name === CHANGE_ALARM) changeAPassword();
 });
 
@@ -80,7 +81,7 @@ answerTheCallsOfThePages();
 onLockStateChange((isUnlocked) => {
   if (isUnlocked) {
     void ensureListening();
-    startAMatch();
+    giveAServerAndStartAMatch();
   } else {
     stopListening();
     closeTheTabsOfTheChanges();

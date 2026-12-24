@@ -19,6 +19,7 @@ import {
 } from "chrome-vault/test/changing-devices";
 import type { TimeAgo } from "chrome-vault/test/changing-devices";
 import { sharedCompany } from "chrome-vault/test/company-devices";
+import { takeTheServerOutOfTheConnection } from "chrome-vault/test/connections-of-an-earlier-version";
 import {
   aThirdMemberIn,
   saveInThePopupOf,
@@ -368,12 +369,11 @@ test("a device whose other device was first takes the new password and begins no
   assert.equal((await d1.entryOf(x.id)).password, site.givenPassword());
 });
 
-test("a device that was connected begins no change on an extension without a server, and one that never was changes there", async () => {
+test("a device whose connection has no server begins no change, and one that never was connected changes", async () => {
   const { d1, changes, site } = await twoDevicesWith(loginThatIsDue());
-  changes.hasAServer = false;
+  await takeTheServerOutOfTheConnection(d1.holder());
   const before = d1.file();
   const alone = await deviceAloneWith(loginThatIsDue());
-  alone.changes.hasAServer = false;
 
   assert.deepEqual(await changes.alarm(), { began: false });
   assert.equal(site.tabsOpened, 0);

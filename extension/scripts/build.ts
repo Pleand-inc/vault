@@ -26,12 +26,7 @@ const folderOfContentScripts = "content";
 
 const server = serverIn(process.env);
 
-const foldersOfModules = [
-  "src",
-  "popup",
-  "options",
-  ...(server === null ? [] : (["account"] as const)),
-] as const;
+const foldersOfModules = ["src", "popup", "options", "account"] as const;
 const filesCopiedAsTheyAre = [
   "manifest.json",
   fileOfThePublicSuffixes,
@@ -44,7 +39,8 @@ const filesCopiedAsTheyAre = [
   "popup/passkey-question.css",
   "options/options.html",
   "options/options.css",
-  ...(server === null ? [] : ["account/account.html", "account/account.css"]),
+  "account/account.html",
+  "account/account.css",
 ];
 
 const isModule = (fileName: string) =>

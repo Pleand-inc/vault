@@ -350,8 +350,7 @@ test("a further creation for an account replaces its passkey, and the service ac
   await signing.signedInBy(second);
 });
 
-test("an extension without a server keeps a passkey of a service in an entry and signs in with it", async () => {
-  extension.server = null;
+test("a device without a connection keeps a passkey of a service in an entry and signs in with it", async () => {
   const kept = await keptBy(creation());
   assert.deepEqual((await passkeysOfTheFile()).map(named), [kept.credential]);
 

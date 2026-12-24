@@ -13,10 +13,14 @@ import type {
   Row,
   Screen,
   ScreenWithoutAVault,
+  ServerOfThePage,
 } from "chrome-vault/src/account";
 import * as words from "chrome-vault/src/account-words";
 import { authenticatorOfTheBrowser } from "chrome-vault/src/authenticator";
-import { nameOfTheConnectionOf } from "chrome-vault/src/connection";
+import {
+  connectionOf,
+  nameOfTheConnectionOf,
+} from "chrome-vault/src/connection";
 import { HostUnavailableError } from "chrome-vault/src/host";
 import { takeTheCompaniesLeft } from "chrome-vault/src/left-companies";
 import { nameOfThisDevice } from "chrome-vault/src/name-of-a-device";
@@ -41,8 +45,8 @@ import {
 } from "chrome-vault/src/store";
 import {
   fileOfThisDevice,
-  serverOfTheBuild,
   storageOf,
+  wayToAServer,
 } from "chrome-vault/src/this-device";
 import { $, download, h, toast } from "chrome-vault/src/ui";
 import type { Props } from "chrome-vault/src/ui";
@@ -85,7 +89,6 @@ async function holder() {
     keyOfTheFile,
     vault: vaultOfThisPage,
     storage,
-    hasAServer: true,
   } satisfies Holder;
 }
 
@@ -93,15 +96,22 @@ async function startAMatch() {
   await chrome.runtime.sendMessage(messageThatStartsAMatch);
 }
 
-async function serverOfThisPage() {
-  const built = await serverOfTheBuild();
-  if (built === null)
-    throw new TypeError("the page of the account was built without a server");
-  return built;
-}
+const server = {
+  ...wayToAServer,
+  settings: { address: "", name: "", mailDomain: "", passkeyDomain: "" },
+} satisfies ServerOfThePage;
 
-const server = await serverOfThisPage();
-const settings = server.settings;
+async function takeTheServerOfTheConnection() {
+  const now = await holder();
+  if (now.kind !== "open") return;
+  const held = await connectionOf(now);
+  if (held?.server) {
+    const [, mailDomain = ""] = held.address.split("@");
+    server.settings = { ...held.server, mailDomain };
+  }
+  if (server.settings.address === "")
+    throw new TypeError("the connection of this vault has no server");
+}
 
 const account = new Account({
   server,
@@ -267,7 +277,7 @@ function stepOfTheAddress(screen: AddressScreen) {
   const address = typedField({
     name: "address",
     label: words.labelOfTheAddress,
-    description: words.descriptionOfTheAddress(settings.mailDomain),
+    description: words.descriptionOfTheAddress(server.settings.mailDomain),
     value: screen.typed,
     message: screen.message,
     hints: {
@@ -737,9 +747,15 @@ function show(screen: Screen | null, after: Cause) {
   drawTheEntries().catch(sayAFault);
 }
 
-function loaded() {
+async function loaded() {
   vaultOfThisPage = undefined;
+  await takeTheServerOfTheConnection();
   return account.load();
+}
+
+async function changedInTheStorage() {
+  await takeTheServerOfTheConnection();
+  return account.storageChanged();
 }
 
 onLockStateChange(() => void follow(loaded, "event"));
@@ -747,7 +763,7 @@ onLockStateChange(() => void follow(loaded, "event"));
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && vaultOfThisPage !== undefined) {
     if (nameOfTheConnectionOf(vaultOfThisPage) in changes)
-      void follow(() => account.storageChanged(), "event");
+      void follow(changedInTheStorage, "event");
     if (changes[nameOfTheLeftCompaniesOf(vaultOfThisPage)]?.newValue)
       tellOfTheCompaniesLeft().catch(sayAFault);
   }

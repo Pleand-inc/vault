@@ -71,6 +71,7 @@ export interface PersonOfTheFake {
 }
 
 export interface AskedOfTheFake {
+  address: string;
   method: string;
   path: string;
   headers: Headers;
@@ -81,6 +82,7 @@ export type StatusOfTheTests =
   | 200
   | 201
   | 202
+  | 302
   | 400
   | 401
   | 403
@@ -170,13 +172,22 @@ const passkeyAsked = z.strictObject({
   wrappedKey: bytesUpTo(countOfBytes.of(1024)),
 });
 
-export function serverOfTheTests(
-  settings: SettingsOfTheServer = {
-    address: "https://vault.test",
-    mailDomain: "company.example",
-    passkeyDomain: "vault.example.test",
-  },
-) {
+export const settingsOfTheTests = {
+  address: "https://vault.company.example",
+  name: "보기 회사",
+  mailDomain: "company.example",
+  passkeyDomain: "vault.example.test",
+} satisfies SettingsOfTheServer;
+
+export const secondAddressOfTheTests = "https://vault-2.company.example";
+
+export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
+  const settings = {
+    ...settingsOfTheTests,
+    ...given,
+  } satisfies SettingsOfTheServer;
+  const addresses = [settings.address];
+  const wordsOfTheShops = new Array<string>();
   const people = new Map<string, PersonOfTheFake>();
   const codes = new Map<string, string>();
   const tickets = new Map<string, { email: string; until: Moment }>();
@@ -251,7 +262,7 @@ export function serverOfTheTests(
       signature,
       new TextEncoder().encode(
         [
-          settings.address,
+          request.address,
           request.method,
           request.path,
           request.headers.get("vault-time") ?? "",
@@ -547,6 +558,8 @@ export function serverOfTheTests(
       return entriesOf(person, query);
     const written = /^PUT \/api\/entries\/([^/?]+)$/u.exec(line)?.[1];
     if (written !== undefined) return writeAnEntry(person, written, request);
+    if (line === "GET /api/words-of-the-shops")
+      return { status: 200, body: { words: wordsOfTheShops } };
     if (line === "GET /api/keys") return keysOf(person);
     if (line === "GET /api/devices")
       return { status: 200, body: { devices: person.devices } };
@@ -568,6 +581,8 @@ export function serverOfTheTests(
 
   async function told(request: AskedOfTheFake) {
     const line = `${request.method} ${request.path}` as const;
+    if (line === "GET /api/settings")
+      return { status: 200, body: { ...settings, address: request.address } };
     if (line === "POST /api/codes") return mailACode(request);
     if (line === "POST /api/tickets") return giveATicket(request);
     if (!request.headers.has("authorization"))
@@ -598,6 +613,8 @@ export function serverOfTheTests(
 
   return {
     settings,
+    wordsOfTheShops,
+    addresses,
     asked,
     people,
     companies,
@@ -619,13 +636,14 @@ export function serverOfTheTests(
       const request = new Request(...sent);
       const url = new URL(request.url);
       const recorded = {
+        address: url.origin,
         method: request.method,
         path: `${url.pathname}${url.search}` as const,
         headers: request.headers,
         text: await request.text(),
       } satisfies AskedOfTheFake;
       asked.push(recorded);
-      if (url.origin !== settings.address) throw new TypeError("fetch failed");
+      if (!addresses.includes(url.origin)) throw new TypeError("fetch failed");
       const { status, body } = await answer(recorded);
       return new Response(body === null ? null : JSON.stringify(body), {
         status,

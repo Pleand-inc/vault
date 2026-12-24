@@ -18,7 +18,6 @@ import {
   buildOf,
   extensionFolder,
   serverOfABuild,
-  variablesOfTheServer,
 } from "chrome-vault/test/copied-extension";
 import type { VariablesOfABuild } from "chrome-vault/test/copied-extension";
 import {
@@ -147,9 +146,6 @@ function builtWith(variables: VariablesOfABuild) {
 
 const parsedOfBuilt = (fileName: string) =>
   z.unknown().parse(JSON.parse(textOfBuilt(fileName)));
-
-const variablesNamedBy = ({ stderr }: ReturnType<typeof buildWith>) =>
-  variablesOfTheServer.filter((variable) => stderr.includes(variable));
 
 function fileOfWordsWith(text: string) {
   const file = path.join(temporary, "of-a-case.txt");
@@ -355,7 +351,7 @@ test("a built content script gives its page the names that its source sets on th
   }
 });
 
-test("the files that are no scripts are copied byte for byte, and the files of the server and of the recipes alone are written besides", () => {
+function assertTheFilesThatAreNoScripts() {
   assert.deepEqual(
     builtFiles().filter((fileName) => !fileName.endsWith(".js")),
     [
@@ -371,6 +367,10 @@ test("the files that are no scripts are copied byte for byte, and the files of t
       copied,
     );
   }
+}
+
+test("the files that are no scripts are copied byte for byte, and the files of the server and of the recipes alone are written besides, in a build with an address", () => {
+  assertTheFilesThatAreNoScripts();
 });
 
 test("the built recipes are the one of the test site as its file has it, and no other, with the words of the file of the build", () => {
@@ -415,15 +415,14 @@ test("the built manifest names the hosts and the permissions that it names witho
   assert.equal("optional_permissions" in manifest, false);
 });
 
-test("a build without a variable ends with 0, writes no server and no recipe, and holds no file of the page of the account", () => {
+test("a build without a variable ends with 0, writes no server and no recipe, and holds the scripts and the other files of a build with an address", () => {
+  const scripts = builtScripts();
   builtWith({});
 
   assert.equal(parsedOfBuilt(fileOfTheServer), null);
   assert.equal(parsedOfBuilt(fileOfTheBuiltRecipes), null);
-  assert.deepEqual(
-    builtFiles().filter((fileName) => fileName.startsWith("account/")),
-    [],
-  );
+  assert.deepEqual(builtScripts(), scripts);
+  assertTheFilesThatAreNoScripts();
 });
 
 test("a build with an empty name of the file of words ends with 0 and writes no recipe", () => {
@@ -476,70 +475,37 @@ for (const [name, fileOfTheCase] of [
     assert.match(build.stderr, /VAULT_WORDS_FILE/u);
   });
 
-test("a build with one or two of the values of a server fails and names those that are not set alone", () => {
-  for (const variable of variablesOfTheServer) {
-    const { [variable]: value, ...others } = serverOfABuild;
-    const besides = variablesOfTheServer.filter((each) => each !== variable);
+const domainsOfAnEarlierVersion = {
+  VAULT_MAIL_DOMAIN: "company.example",
+  VAULT_PASSKEY_DOMAIN: "company.example",
+} satisfies VariablesOfABuild;
 
-    const alone = buildWith({ [variable]: value });
-    const without = buildWith(others);
-    const empty = buildWith({ [variable]: "" });
+test("a build writes the address of the server alone, or null where it has none, whatever two domains its environment holds", () => {
+  builtWith(domainsOfAnEarlierVersion);
+  assert.equal(parsedOfBuilt(fileOfTheServer), null);
 
-    assert.notEqual(alone.status, 0, variable);
-    assert.deepEqual(variablesNamedBy(alone), besides);
-    assert.notEqual(without.status, 0, variable);
-    assert.deepEqual(variablesNamedBy(without), [variable]);
-    assert.notEqual(empty.status, 0, variable);
-    assert.deepEqual(variablesNamedBy(empty), besides);
-  }
-});
-
-test("a build with the three variables names that server and those domains", () => {
   for (const address of [
-    "https://vault-develop.company.example",
+    "https://vault.company.example",
     "http://127.0.0.1:4010",
   ]) {
-    builtWith({ ...serverOfABuild, VAULT_SERVER_ADDRESS: address });
-
-    assert.deepEqual(parsedOfBuilt(fileOfTheServer), {
-      address,
-      mailDomain: "example.test",
-      passkeyDomain: "localhost",
-    });
+    builtWith({ ...domainsOfAnEarlierVersion, VAULT_SERVER_ADDRESS: address });
+    assert.deepEqual(parsedOfBuilt(fileOfTheServer), { address });
   }
 });
 
-test("a build fails and names the variable alone for an address that is no origin of the server and for a domain that is no domain name", () => {
-  const refused = [
-    ["VAULT_SERVER_ADDRESS", "https://example.com/api"],
-    ["VAULT_SERVER_ADDRESS", "https://example.com/"],
-    ["VAULT_SERVER_ADDRESS", "http://example.com"],
-    ["VAULT_SERVER_ADDRESS", "example.com"],
-    ["VAULT_SERVER_ADDRESS", "ftp://127.0.0.1"],
-    ["VAULT_MAIL_DOMAIN", ""],
-    ["VAULT_MAIL_DOMAIN", "@company.example"],
-    ["VAULT_MAIL_DOMAIN", "company example"],
-    ["VAULT_MAIL_DOMAIN", "Company.example"],
-    ["VAULT_MAIL_DOMAIN", "https://company.example"],
-    ["VAULT_MAIL_DOMAIN", "company.example:443"],
-    ["VAULT_MAIL_DOMAIN", "company.example/"],
-    ["VAULT_MAIL_DOMAIN", "127.0.0.1"],
-    ["VAULT_PASSKEY_DOMAIN", "https://example.com"],
-    ["VAULT_PASSKEY_DOMAIN", "example.com:443"],
-    ["VAULT_PASSKEY_DOMAIN", "example.com/"],
-    ["VAULT_PASSKEY_DOMAIN", "Example.com"],
-    ["VAULT_PASSKEY_DOMAIN", "127.0.0.1"],
-    ["VAULT_PASSKEY_DOMAIN", "[::1]"],
-    ["VAULT_PASSKEY_DOMAIN", "a..b"],
-    ["VAULT_PASSKEY_DOMAIN", "my vault.com"],
-    ["VAULT_PASSKEY_DOMAIN", ""],
-  ] as const;
+test("a build fails and names the variable of the server for a value that is no origin", () => {
   const builtBefore = textOfBuilt(fileOfTheServer);
-  for (const [variable, value] of refused) {
-    const build = buildWith({ ...serverOfABuild, [variable]: value });
+  for (const address of [
+    "https://company.example/api",
+    "https://company.example/",
+    "http://company.example",
+    "company.example",
+    "",
+  ]) {
+    const build = buildWith({ VAULT_SERVER_ADDRESS: address });
 
-    assert.notEqual(build.status, 0, value);
-    assert.deepEqual(variablesNamedBy(build), [variable], value);
+    assert.notEqual(build.status, 0, address);
+    assert.match(build.stderr, /VAULT_SERVER_ADDRESS/u, address);
   }
   assert.equal(textOfBuilt(fileOfTheServer), builtBefore);
 });

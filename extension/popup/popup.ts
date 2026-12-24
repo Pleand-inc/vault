@@ -54,10 +54,6 @@ import type { CompanyOnThisDevice } from "chrome-vault/src/places-of-an-entry";
 import { questionOfThePage } from "chrome-vault/src/question";
 import { recipesOfTheBuild } from "chrome-vault/src/recipes";
 import type { RecipesOfABuild } from "chrome-vault/src/recipes";
-import {
-  settingsOfTheBuild,
-  thisBuildHasAServer,
-} from "chrome-vault/src/server-settings";
 import type { DeviceSummary } from "chrome-vault/src/share-agent";
 import {
   shareCall,
@@ -182,8 +178,7 @@ function renderTheWaysToOpen(vault: Vault, rpId: string | null) {
 
 async function vaultOfTheFile() {
   const vault = await loadVault();
-  const server = await settingsOfTheBuild();
-  if (vault) renderTheWaysToOpen(vault, server?.passkeyDomain ?? null);
+  if (vault) renderTheWaysToOpen(vault, vault.passkeys?.at(-1)?.rpId ?? null);
   return vault;
 }
 
@@ -243,7 +238,6 @@ async function enter(dek: Bytes) {
       keyOfTheFile: dek,
       vault: vault.id,
       storage: storageOf(chrome.storage.local),
-      hasAServer: await thisBuildHasAServer(),
     } satisfies OpenVault;
     state.companies = await companiesOnThisDevice(holder);
     state.hasLostItsConnection =

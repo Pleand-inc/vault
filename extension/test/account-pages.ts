@@ -5,6 +5,7 @@ import type {
   CodeScreen,
   Holder,
   Screen,
+  ServerOfThePage,
   World,
 } from "chrome-vault/src/account";
 import type { Wrapping } from "chrome-vault/src/account-keys";
@@ -14,7 +15,7 @@ import { randomBytes } from "chrome-vault/src/crypto";
 import { bytesStoredAs } from "chrome-vault/src/device-keys";
 import { countOfBytes, moment } from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
-import type { Server } from "chrome-vault/src/server";
+import type { WayToAServer } from "chrome-vault/src/server";
 import { VAULT_FORMAT, VAULT_VERSION } from "chrome-vault/src/vault";
 import type { Vault } from "chrome-vault/src/vault";
 import { AuthenticatorOfTheTests } from "chrome-vault/test/authenticators";
@@ -55,6 +56,7 @@ export class DeviceOfTheTests {
   readonly authenticator = new AuthenticatorOfTheTests();
   name = "PC";
   address = addressOfTheTests;
+  addressOfTheServer: string;
   millisecondsAhead = 0;
   matchesStarted = 0;
   holder: Holder;
@@ -74,6 +76,7 @@ export class DeviceOfTheTests {
 
   constructor(fake: ServerOfTheTests) {
     this.fake = fake;
+    this.addressOfTheServer = fake.settings.address;
     this.holder = this.vault("vault-1");
   }
 
@@ -83,13 +86,11 @@ export class DeviceOfTheTests {
       keyOfTheFile: randomBytes(countOfBytes.of(32)),
       vault,
       storage: this.storage,
-      hasAServer: true,
     } satisfies OpenVault;
   }
 
-  server() {
+  way() {
     return {
-      settings: this.fake.settings,
       fetch: async (...sent: Parameters<typeof fetch>) => {
         const request = new Request(...sent);
         this.asked.push(lineOf(request));
@@ -99,10 +100,17 @@ export class DeviceOfTheTests {
         return answer;
       },
       now: () => moment.of(plain(this.fake.now()) + this.millisecondsAhead),
-    } satisfies Server;
+    } satisfies WayToAServer;
   }
 
-  page(server: Server = this.server()) {
+  server() {
+    return {
+      ...this.way(),
+      settings: { ...this.fake.settings, address: this.addressOfTheServer },
+    } satisfies ServerOfThePage;
+  }
+
+  page(server: ServerOfThePage = this.server()) {
     return new Account({
       server,
       authenticator: this.authenticator.asksOfThePage,

@@ -376,7 +376,7 @@ test("a device that another device ended keeps its connection, says that it ende
   assert.equal(fake.asked.length, asked);
 });
 
-test("the connection is one ciphertext under the name of its vault, and the storage holds neither the key of the account nor a private key", async () => {
+test("the connection is one ciphertext under the name of its vault, and the storage holds neither the key of the account nor a private key nor a value of its server", async () => {
   const fake = serverOfTheTests();
   const { device } = await keptFirstDeviceOf(fake);
   const held = await device.held();
@@ -385,13 +385,17 @@ test("the connection is one ciphertext under the name of its vault, and the stor
     held.keyPairs.signature.privateKey,
     held.keyPairs.encryption.privateKey,
   ].flatMap((secret) => [secret, bytesToB64(bytesStoredAs(secret))]);
+  const { address, name, passkeyDomain } = fake.settings;
+  assert.deepEqual(held.server, { address, name, passkeyDomain });
 
   assert.deepEqual(
     [...device.storage.data.keys()],
     [nameOfTheConnectionOf("vault-1")],
   );
   assert.deepEqual(
-    secrets.filter((secret) => device.textOfTheStorage().includes(secret)),
+    [...secrets, address, name, passkeyDomain].filter((value) =>
+      device.textOfTheStorage().includes(value),
+    ),
     [],
   );
 });
@@ -432,7 +436,6 @@ test("a device is connected as before after the master password of its vault cha
     keyOfTheFile: made.dek,
     vault: made.vault.id,
     storage: device.storage,
-    hasAServer: true,
   };
   keyToKeep((await codeGivenOn(device)).screen);
   const changed = await changePassword(
@@ -445,7 +448,6 @@ test("a device is connected as before after the master password of its vault cha
     keyOfTheFile: await unlockWithPassword(changed, "another master password"),
     vault: changed.id,
     storage: device.storage,
-    hasAServer: true,
   };
 
   assert.equal(listOfDevices(await device.page().load()).rows.length, 1);

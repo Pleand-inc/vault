@@ -44,7 +44,6 @@ import { plain } from "code-checks/values/kind";
 export interface DeviceOfTheChanges extends DeviceWithAFile, ClockOfAChange {
   local: StorageOfAConnection;
   recipes: () => Promise<RecipesOfABuild>;
-  hasAServer: () => Promise<boolean>;
   match: () => Promise<WhatAMatchReached>;
   tab: () => TabOfAChange;
 }
@@ -94,7 +93,6 @@ async function openedOn(device: DeviceOfTheChanges) {
       keyOfTheFile,
       vault: opened.vault.id,
       storage: device.local,
-      hasAServer: await device.hasAServer(),
     },
     wasConnected: opened.vault.connectedAt !== undefined,
   } satisfies OpenedVault;

@@ -204,7 +204,6 @@ export class ChangesOfADevice {
   readonly site: TestSite;
   readonly match: DeviceOfTheChanges["match"];
   recipes: RecipesOfABuild = recipesOfTheTests;
-  hasAServer = true;
   clockIsAheadBy = 0;
 
   constructor(device: MatchingDevice, site: TestSite) {
@@ -233,7 +232,6 @@ export class ChangesOfADevice {
       keyOfTheFile: async () => (device.isLocked ? null : device.dek),
       local: device.pages.storage,
       recipes: async () => this.recipes,
-      hasAServer: async () => this.hasAServer,
       match: this.match,
       tab: () => new FakeTab(this.site, { now }),
       now,

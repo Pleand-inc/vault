@@ -106,6 +106,8 @@ import {
   enrollADevice,
   stateOf,
 } from "chrome-vault/src/server-of-companies";
+import { serverOfAConnection } from "chrome-vault/src/server-settings";
+import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
 import { withTheRoot } from "chrome-vault/src/standing-of-a-company";
 import type { FoundRoot } from "chrome-vault/src/standing-of-a-company";
 import { isToldToBeInNoCompany } from "chrome-vault/src/state-of-the-companies";
@@ -199,8 +201,12 @@ export interface QuestionOfTheEnd {
 
 export type Holder = { kind: "none" } | { kind: "locked" } | OpenVault;
 
+export interface ServerOfThePage extends Server {
+  settings: SettingsOfTheServer;
+}
+
 export interface World {
-  server: Server;
+  server: ServerOfThePage;
   authenticator: Authenticator;
   session: SessionOfTheBrowser;
   holder: () => Promise<Holder>;
@@ -1010,6 +1016,7 @@ export class Account {
         return fresh === null || address === undefined
           ? null
           : {
+              server: serverOfAConnection.parse(this.world.server.settings),
               address,
               keyOfTheAccount: base64UrlOf(fresh.keyOfTheAccount),
               keyPairs,

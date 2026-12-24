@@ -9,7 +9,11 @@ import type {
 } from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
 import { secondsOf } from "chrome-vault/src/server";
-import type { Answer, Server, SigningDevice } from "chrome-vault/src/server";
+import type {
+  Answer,
+  SigningDevice,
+  WayToAServer,
+} from "chrome-vault/src/server";
 import { plain } from "code-checks/values/kind";
 
 const secondsThatAClockMayBeOff = 60;
@@ -36,11 +40,11 @@ export type DeviceWithAClock = Omit<SigningDevice, "signedAt">;
 export type SessionOfTheBrowser = Pick<StorageOfAConnection, "get" | "set">;
 
 export class ClockOfADevice {
-  private readonly server: Server;
+  private readonly way: WayToAServer;
   private secondsAhead = 0;
 
-  constructor(server: Server) {
-    this.server = server;
+  constructor(way: WayToAServer) {
+    this.way = way;
   }
 
   asked<Got extends Answer>(
@@ -51,9 +55,7 @@ export class ClockOfADevice {
   }
 
   protected now() {
-    return secondSince1970.of(
-      plain(secondsOf(this.server)) + this.secondsAhead,
-    );
+    return secondSince1970.of(plain(secondsOf(this.way)) + this.secondsAhead);
   }
 
   protected async askedAt<Got extends Answer>(
@@ -71,7 +73,7 @@ export class ClockOfADevice {
         secondsThatAClockMayBeOff
     )
       return notRecognized;
-    this.secondsAhead = plain(refused.time) - plain(secondsOf(this.server));
+    this.secondsAhead = plain(refused.time) - plain(secondsOf(this.way));
     const second = await request({ ...device, signedAt: await timeToSignAt() });
     return timeOfARefusedDevice(second) === null ? second : notRecognized;
   }
@@ -80,8 +82,8 @@ export class ClockOfADevice {
 export class ClockThatKeepsItsOrder extends ClockOfADevice {
   private readonly session: SessionOfTheBrowser;
 
-  constructor(server: Server, session: SessionOfTheBrowser) {
-    super(server);
+  constructor(way: WayToAServer, session: SessionOfTheBrowser) {
+    super(way);
     this.session = session;
   }
 

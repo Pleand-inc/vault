@@ -27,10 +27,7 @@ import {
   rowOfAPasskey,
 } from "chrome-vault/src/passkeys";
 import type { PageOfAnOpenVault, Step } from "chrome-vault/src/passkeys";
-import {
-  PasskeysOfTheAccount,
-  passkeysOfNoAccount,
-} from "chrome-vault/src/passkeys-of-the-account";
+import { PasskeysOfTheAccount } from "chrome-vault/src/passkeys-of-the-account";
 import { questionOfThePage } from "chrome-vault/src/question";
 import { formatSas } from "chrome-vault/src/share";
 import type { ShareState } from "chrome-vault/src/share-agent";
@@ -56,7 +53,11 @@ import {
   updateTheVaultOf,
   writeVaultFile,
 } from "chrome-vault/src/store";
-import { serverOfTheBuild, storageOf } from "chrome-vault/src/this-device";
+import {
+  serverOfThisDevice,
+  storageOf,
+  wayToAServer,
+} from "chrome-vault/src/this-device";
 import {
   $,
   h,
@@ -463,7 +464,7 @@ button("#btn-setup-passkey").addEventListener("click", () =>
   whileAsking(button("#btn-setup-passkey"), async () => {
     const msg = $("#setup-passkey-msg");
     showMessage(msg, "");
-    const { rpId } = await build;
+    const { rpId } = await passkeysOfThisDevice();
     if (rpId === null) return;
     const drawn = await drawAVaultWithAPasskey({
       authenticator: authenticatorOfTheBrowser,
@@ -504,20 +505,17 @@ $("#form-unlock").addEventListener("submit", async (e) => {
   });
 });
 
-async function passkeysOfTheBuild() {
-  const server = await serverOfTheBuild();
-  if (server === null) return { rpId: null, account: passkeysOfNoAccount };
-  return {
-    rpId: server.settings.passkeyDomain,
-    account: new PasskeysOfTheAccount({
-      server,
-      storage: storageOf(chrome.storage.local),
-      keyOfTheFile: getSessionDek,
-    }),
-  };
-}
+const account = new PasskeysOfTheAccount({
+  way: wayToAServer,
+  storage: storageOf(chrome.storage.local),
+  keyOfTheFile: getSessionDek,
+});
 
-const build = passkeysOfTheBuild();
+async function passkeysOfThisDevice() {
+  const server = await serverOfThisDevice();
+  const lastSlot = lastReadVault?.passkeys?.at(-1);
+  return { rpId: server?.passkeyDomain ?? lastSlot?.rpId ?? null, account };
+}
 
 let locksSeen = 0;
 
@@ -530,7 +528,7 @@ function openingOfTheVault() {
 async function pageOfAnOpenVault() {
   const isStillOpen = openingOfTheVault();
   return {
-    ...(await build),
+    ...(await passkeysOfThisDevice()),
     authenticator: authenticatorOfTheBrowser,
     vault: requireVault,
     isStillOpen,
@@ -601,7 +599,7 @@ function passkeyRow(slot: PasskeySlot, rpId: string | null) {
 }
 
 async function renderPasskeys(state: State) {
-  const { rpId } = await build;
+  const { rpId } = await passkeysOfThisDevice();
   const passkeys = lastReadVault?.passkeys ?? [];
   const hasAUsableOne =
     lastReadVault !== undefined &&
@@ -643,8 +641,7 @@ async function sayAtThePasskeys(text: string, kind: MessageKind) {
   else pageMessage(text, kind);
 }
 
-async function showTheWayToTheAccount() {
-  if ((await build).rpId === null) return;
+function showTheWayToTheAccount() {
   const way = $("#way-to-the-account");
   way.replaceChildren(h("a", { href: "../account/account.html" }, "회사 계정"));
   way.hidden = false;
@@ -689,7 +686,7 @@ const askForAPasskey = () =>
   whileAsking(button("#btn-open-passkey"), async () => {
     showMessage($("#unlock-msg"), "");
     const opening = await openWithAPasskey({
-      ...(await build),
+      ...(await passkeysOfThisDevice()),
       authenticator: authenticatorOfTheBrowser,
       vault: requireVault,
       unlock: unlockSession,
@@ -880,7 +877,7 @@ input("#restore-file").addEventListener("change", async () => {
 async function sentenceOfTheRestoreOf(backup: Vault) {
   if (hasMasterPassword(backup))
     return '백업을 복원했어요. 백업할 때의 마스터 비밀번호로 잠금을 해제해 주세요. 기억나지 않으면 "복구 키로 재설정"을 써 주세요';
-  return (await build).rpId === null
+  return (await passkeysOfThisDevice()).rpId === null
     ? words.theBackupIsRestoredWithoutAPasskey
     : words.theBackupIsRestored;
 }
@@ -1350,7 +1347,7 @@ void (async () => {
   select("#autolock").value = String(plain(autoLockMinutes));
   input("#device-name").value = deviceName;
   await render();
-  await showTheWayToTheAccount();
+  showTheWayToTheAccount();
   if (isToAsk && button("#btn-open-passkey").checkVisibility())
     void askForAPasskey();
   void loadAppUpdate(false);

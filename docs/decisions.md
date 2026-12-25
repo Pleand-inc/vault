@@ -65,9 +65,9 @@ The saved password is not put into an input. The button `#btn-reveal` puts it in
 
 - Reason: the vault was replaced elsewhere by another vault, so the session key no longer matches it.
 
-### `popup/popup.ts` `enter`, `src/share-agent.ts` `markSeen` Opening the popup counts as having seen the received entries
+### `popup/popup.ts` `enter`, `src/number-on-the-icon.ts` `forgetTheEntriesNotSeen` Opening the popup counts as having seen the received entries
 
-`enter` sends `share-seen`, and `markSeen` clears the count of received entries on the toolbar icon. The list of devices comes from the service worker (`shareDevices`).
+`enter` sends `share-seen`, and `forgetTheEntriesNotSeen` clears the count of received entries on the toolbar icon. The list of devices comes from the service worker (`shareDevices`).
 
 - Reason: not recorded.
 
@@ -288,6 +288,37 @@ The file stands beside `vault-key.json`. The handles of the keys that wait for a
 ### `src/connected-macs.ts` `sentencesOfTheMacsOf` The question before the end of a device says that the Macs that it connected end too
 
 - Reason: the server ends what the ended device had vouched for. A person who ends an old extension would otherwise learn from a failed command that its Mac went too. A list that could not be read leaves it open whether there is one, and the sentence says so.
+
+### `src/approvals.ts` `ApprovalsOfADevice` The background script asks for the approvals and seals the answers, and the popup only tells it what to do
+
+- Reason: the key that signs and the state of the connection are in one place, and a refusal of the server has to end the connection once.
+- The opened questions are kept in no storage, because they name the Mac, the program and the keys, and would stay in clear after a lock. The popup holds the cards that it shows, and `src/number-on-the-icon.ts` keeps the number alone.
+
+### `src/approvals.ts` `list`, `popup/approvals.ts` Asking for the approvals is no use of the vault, and a press on a card is one
+
+- Reason: a Mac that asks again and again could otherwise keep the vault of an unattended device open.
+
+### `src/contents-of-a-card.ts` `confirmedApproval` The level of a key on a card comes from the vault of the device, and a question of a Mac that is not confirmed shows nothing
+
+- Reason: the name of the Mac is sealed by a holder of the key of the account, and everything else in a question is what the asking Mac says of itself.
+
+### `src/approvals.ts` `prepare` A press reads the vault anew and sends nothing when the card would show another thing
+
+- Reason: a match can change the vault under a card. The press would then give one of two keys of one name, or send a reason that no longer holds. A value that changed stops no press, because the card shows no value.
+
+### `src/keys-for-an-approval.ts` `contentsOfAnAnswer` A vault that cannot give a key sends the reason, and not a refusal
+
+- Reason: a refusal keeps every run of that Mac from asking for 10 minutes, and the run would not learn why.
+- Rejected: to send the reason without a press. Another device of the person may hold the key, when this one has not matched it yet, and the server takes one answer.
+
+### `popup/card-of-an-approval.ts` `answerThatMayHaveArrived` A press without an answer of the server can only be sent again as it was
+
+- Reason: the server may have taken an `승인` whose answer was lost. A `거절` after it would look as if the Mac had got nothing.
+- `src/server.ts` `WayWithALimit` ends a request after 10 seconds, so that a card does not wait for longer, and tells an answer 503 from no answer.
+
+### `popup/card-of-an-approval.ts` `takeNoPressForAMoment` The buttons of a card take no press in the first second, and no card takes the focus
+
+- Reason: a card appears where an entry of the list stood a moment before, and a person who types in the search field presses Enter. The list may also come back after the edit screen with the pointer where a card now stands.
 
 ## Changes of passwords
 

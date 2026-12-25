@@ -46,13 +46,13 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 
 **저장된 비밀번호는 볼 수만 있고 복사할 수는 없습니다.** 복사 버튼이 없고, 보기로 띄운 글자도 선택되지 않습니다.
 다른 기기에서 받은 항목도 똑같이 볼 수 있습니다. 그 밖에 값이 나가는 길은 로그인 폼 채우기, 다른 기기로 보내기, 켜 둔 비밀번호 자동 변경,
-계정에 연결한 기기의 암호문 맞추기뿐입니다.
+계정에 연결한 기기의 암호문 맞추기, 사람이 승인한 키를 물은 Mac 에게 봉인해 보내기뿐입니다.
 비밀번호를 잘못 넣었다면 항목을 열어 새 값을 두 번 입력해 덮어씁니다.
 
 **키**는 터미널에서 `vault add <이름> --key <방식> --url <주소>` 로 넣은 항목(`kind: key`)이고, 확장에서는 만들 수 없습니다.
 목록에는 이름과 주소로 나옵니다. 키에는 보기 버튼이 없고, 키로 로그인 폼을 채우지 않으며, 편집 화면에서 주소와 아이디
-(`sigv4` 키의 액세스 키 ID)를 바꿀 수 없습니다(둘은 `vault add` 로 같은 이름의 키를 다시 넣어 바꿉니다). 키의 환경(`environment`)과 등급(`level`)도 화면에
-나오지 않고, 확장이 금고 파일을 쓸 때 그대로 남습니다. 다른 기기로 보내면 받는 쪽에도 `kind`·`scheme`·`environment`·`level` 이
+(`sigv4` 키의 액세스 키 ID)를 바꿀 수 없습니다(둘은 `vault add` 로 같은 이름의 키를 다시 넣어 바꿉니다). 키의 환경(`environment`)과 등급(`level`)은
+[승인 카드](#mac-의-명령이-묻는-키-승인하기)에만 나오고, 확장이 금고 파일을 쓸 때 그대로 남습니다. 다른 기기로 보내면 받는 쪽에도 `kind`·`scheme`·`environment`·`level` 이
 그대로 있는 키로 저장됩니다. 받는 쪽 확장이 어떤 필드를 모르는 이전 버전이면 그 필드가 빠진 채 저장됩니다.
 
 ### 회사 계정에 연결
@@ -118,6 +118,23 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 
 회사 계정 페이지의 **항목** 은 계정에 보관한 항목의 수, 너무 커서 올라가지 못한 수, 이 기기에서 읽지 못한 수를 보여 줍니다.
 
+#### Mac 의 명령이 묻는 키 승인하기
+
+명령을 연결한 Mac 이 키를 물으면, 금고가 열려 있는 연결된 기기마다 아이콘에 기다리는 승인의 수가 30초 안팎에 나오고, 팝업의 목록 위에
+카드가 뜹니다. 카드에는 어느 Mac 의 어느 프로그램이 어떤 키를 언제 물었는지와, 승인하면 키마다 얼마 동안 열리는지가 있습니다.
+
+| 버튼 | 하는 일 |
+|---|---|
+| **승인** | 카드에 나온 키를 이 기기의 금고에서 꺼내 그 Mac 만 열 수 있게 봉인해 보냅니다 |
+| **이유 보내기** | 이 기기의 금고에 없거나 여러 개인 키가 있을 때 **승인** 자리에 나옵니다. 그 키의 이름과 이유만 보내고, 이 요청은 모든 기기에서 끝납니다 |
+| **거절** | 키를 주지 않습니다 |
+| **명령 연결 끊기** | 한 번 물은 뒤 그 Mac 의 명령 연결을 끊습니다 |
+
+카드가 뜨거나 버튼이 바뀐 뒤 1초 동안은 버튼이 눌리지 않습니다. 승인을 묻고 카드를 띄우는 것은 금고를 쓴 것으로 치지 않고, 카드의 버튼을
+누르는 것만 자동 잠금 시각을 미룹니다.
+
+#### 서버로 가는 요청
+
 서버로 가는 요청은 회사 계정 페이지, 설정 페이지, 백그라운드에서만 나갑니다. 팝업과 웹 페이지에 넣는 스크립트는 서버를 부르지 않습니다.
 
 | 어디서 | 언제 | 부르는 것 |
@@ -127,6 +144,7 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 | 설정 페이지 | **패스키로 금고 만들기** 의 **서버 찾기** 를 누를 때 | `/api/settings` |
 | 설정 페이지 | 연결된 기기에서 패스키를 계정에 놓고 지울 때 | `/api/keys` 와 그 아래 경로 |
 | 백그라운드 | 연결된 기기가 맞출 때 | `/api/entries`, `/api/companies`, 그 아래 경로, `/api/devices`, 끝까지 맞춘 뒤 `/api/words-of-the-shops` |
+| 백그라운드 | 연결된 기기의 금고를 열 때와 열려 있는 동안 30초마다, 팝업이 열려 있으면 5초마다, 카드의 버튼을 누를 때 | `/api/approvals` 와 그 아래 경로, 기다리는 승인이 있거나 Mac 의 연결을 끊을 때 `/api/asking-devices` 와 그 아래 경로 |
 | 백그라운드 | [`VAULT_SERVER_ADDRESS` 를 준 빌드](../README.md#빌드가-받는-값)에서 예전 버전의 연결에 서버의 주소가 없을 때 | `/api/settings` |
 
 #### 회사의 기기와 항목
@@ -351,6 +369,7 @@ npm run test:passkey # 가상 인증기로 패스키를 추가하고, 패스키�
 npm run test:change # 이 컴퓨터에 띄운 시험용 사이트(포트 47318)의 비밀번호를 바꾸고, 바꾸다 멈춘 로그인을 정함
 npm run test:service-passkeys # localhost 의 시험용 페이지에서 패스키를 만들고 로그인함. 뒤에 이름의 한 부분을 붙이면 그 시나리오만 돎
 npm run test:without-a-server # 연결하지 않은 기기가 서버를 부르지 않고 패스키 추가를 내놓지 않음. 서버의 주소를 준 빌드와 주지 않은 빌드에서
+node test/e2e/approvals.ts # 이 컴퓨터에 띄운 시험용 서버에 승인을 놓고, 아이콘의 수와 팝업의 카드로 승인·거절하고, 자동 잠금이 그대로인지 봄 (8분쯤)
 ```
 
 Chrome for Testing 이 필요합니다 (정식 Google Chrome 137 이상은 `--load-extension` 을 무시합니다).
@@ -432,7 +451,16 @@ src/commands-of-the-mac.ts 이 Mac 의 vault-key 가 간직하는 연결을 호�
 src/asking-device-keys.ts 묻는 기기의 질문의 키를 끌어내고 그 Mac 에게 감싸기
 src/wrapping-for-a-public-key.ts 공개 키 하나에게 키를 감싸고 여는 연산 (회사의 키와 질문의 키가 함께 쓴다)
 src/server-of-asking-devices.ts /api/asking-devices 와 그 아래 요청
-src/question.ts       설정 페이지와 회사 계정 페이지의 물음 상자
+src/approvals-of-this-device.ts 알람과 잠금에 맞춰 승인을 묻고, 팝업의 메시지에 답하기 (서비스 워커)
+src/approvals.ts      승인을 한 번 묻기, 카드의 내용 만들기, 누른 것을 서버에 보내기
+src/server-of-approvals.ts /api/approvals 와 그 아래 요청
+src/question-of-an-approval.ts 묻는 기기의 질문 열기
+src/keys-for-an-approval.ts 질문의 키를 금고에서 찾기, 답에 담을 것 (answer-to-an-approval.ts 는 그 답을 봉인하기)
+src/contents-of-a-card.ts 승인 하나에 카드가 무엇을 보일지 정하기
+src/messages-of-the-approvals.ts 팝업과 서비스 워커 사이의 메시지
+src/words-of-an-approval.ts 승인이 화면에 내는 문장
+src/number-on-the-icon.ts 아이콘의 수: 기다리는 승인, 없으면 받은 항목
+src/question.ts       설정 페이지, 회사 계정 페이지, 팝업의 물음 상자
 src/passkey-calls.ts  사이트의 패스키 부름에 답하기: 질문을 띄우고 누른 것을 받아 끝내기 (서비스 워커)
 src/view-of-a-call.ts 부름 하나에 질문이 무엇을 보일지 정하기
 src/presses-of-a-call.ts 질문에서 누른 것대로 패스키를 보관하거나 서명하기
@@ -466,6 +494,7 @@ content/passkey-calls.ts 그 스크립트와 서비스 워커를 잇고 질문�
 popup/passkey-question.ts 페이지 위에 뜨는 질문 (.html, .css 와 함께)
 popup/sight-of-the-question.ts 질문이 다 보이는지
 popup/                툴바 팝업: 잠금 해제, 패스키로 열기, 목록, 추가·편집, 채우기, 다른 기기로 보내기(하나·여러 개)
+popup/approvals.ts    목록 위의 승인 카드들 (card-of-an-approval.ts 는 카드 하나)
 popup/password-rows.ts 편집 화면에서 비밀번호를 가린 채 두고 하나씩 보여 주는 줄
 options/              설정: 금고 생성, 패스키, 복구, 백업·복원, 비밀번호 변경, 다른 기기(이름·연결된 기기·기기 연결)
 account/              회사 계정 페이지 (companies.ts 는 회사마다의 부분, macs.ts 는 명령을 연결한 Mac, row-that-ends.ts 는 끊을 수 있는 한 줄)

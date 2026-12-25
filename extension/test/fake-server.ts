@@ -15,6 +15,8 @@ import type {
 } from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
 import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
+import { approvalsOfTheTests } from "chrome-vault/test/fake-approvals";
+import type { ApprovalOfTheFake } from "chrome-vault/test/fake-approvals";
 import { askingDevicesOfTheTests } from "chrome-vault/test/fake-asking-devices";
 import type { AskingDeviceOfTheFake } from "chrome-vault/test/fake-asking-devices";
 import {
@@ -68,6 +70,7 @@ export interface PersonOfTheFake {
   hashOfTheProof: string | null;
   devices: DeviceOfTheFake[];
   askingDevices: AskingDeviceOfTheFake[];
+  approvals: ApprovalOfTheFake[];
   wrappings: WrappingOfTheFake[];
   oneTimeWrappings: Map<DeviceOfTheFake["id"], OneTimeWrappingOfTheFake>;
   entries: Map<string, EntryOfTheFake>;
@@ -216,6 +219,8 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
     now: () => new Date(time),
   });
 
+  const approvals = approvalsOfTheTests({ now: () => new Date(time) });
+
   const notRecognized = () =>
     ({
       status: 401,
@@ -232,6 +237,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
       hashOfTheProof: null,
       devices: [],
       askingDevices: [],
+      approvals: [],
       wrappings: [],
       oneTimeWrappings: new Map<
         DeviceOfTheFake["id"],
@@ -564,13 +570,11 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
       text: request.text,
     });
     if (toldOfTheCompanies !== null) return toldOfTheCompanies;
-    const toldOfAskingDevices = askingDevices.told({
-      person,
-      device,
-      line,
-      text: request.text,
-    });
-    if (toldOfAskingDevices !== null) return toldOfAskingDevices;
+    const askedForTheCommands = { person, device, line, text: request.text };
+    const toldOfTheCommands =
+      askingDevices.told(askedForTheCommands) ??
+      approvals.told(askedForTheCommands);
+    if (toldOfTheCommands !== null) return toldOfTheCommands;
     const [path = "", query] = request.path.split("?");
     if (request.method === "GET" && path === "/api/entries")
       return entriesOf(person, query);

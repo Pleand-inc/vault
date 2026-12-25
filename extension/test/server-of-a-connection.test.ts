@@ -190,7 +190,10 @@ test("an earlier connection of the same vault that is put back signs to the serv
   putTheItemOfTheConnection(earlier);
   await requestsAfter(openTheVault);
 
-  assert.deepEqual(network.asked, [`${first.address}/api/entries`]);
+  assert.deepEqual(network.asked.toSorted(), [
+    `${first.address}/api/approvals`,
+    `${first.address}/api/entries`,
+  ]);
   assert.equal((await device.pages.held()).state.kind, "ended");
 });
 

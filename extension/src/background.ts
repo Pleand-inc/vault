@@ -2,6 +2,14 @@ import {
   handleAppUpdateMessage,
   isAppUpdateMessage,
 } from "chrome-vault/src/app-update";
+import {
+  APPROVALS_ALARM,
+  answerToAMessageOfTheApprovals,
+  askForTheApprovals,
+  beginToAskForTheApprovals,
+  endToAskForTheApprovals,
+  showNoApprovalWithoutAConnection,
+} from "chrome-vault/src/approvals-of-this-device";
 import { fillCredentials } from "chrome-vault/src/autofill";
 import { isTheNameOfAConnection } from "chrome-vault/src/connection";
 import {
@@ -15,6 +23,7 @@ import {
   minutesBetweenMatches,
   startAMatch,
 } from "chrome-vault/src/matches";
+import { isAMessageOfTheApprovals } from "chrome-vault/src/messages-of-the-approvals";
 import { entriesInUse } from "chrome-vault/src/moves";
 import {
   answerTheCallsOfThePages,
@@ -58,6 +67,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === SHARE_ALARM) void ensureListening();
   if (alarm.name === MATCH_ALARM) giveAServerAndStartAMatch();
   if (alarm.name === CHANGE_ALARM) changeAPassword();
+  if (alarm.name === APPROVALS_ALARM) askForTheApprovals();
 });
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
@@ -82,7 +92,9 @@ onLockStateChange((isUnlocked) => {
   if (isUnlocked) {
     void ensureListening();
     giveAServerAndStartAMatch();
+    beginToAskForTheApprovals();
   } else {
+    endToAskForTheApprovals();
     stopListening();
     closeTheTabsOfTheChanges();
   }
@@ -93,6 +105,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   const isAChangeOfTheConnection =
     area === "local" && Object.keys(changes).some(isTheNameOfAConnection);
   if (isAWriteOfTheFile || isAChangeOfTheConnection) startAMatch();
+  if (isAChangeOfTheConnection) showNoApprovalWithoutAConnection();
 });
 
 const isInlineMessage = (m: unknown): m is VaultInlineMessage =>
@@ -136,6 +149,12 @@ chrome.runtime.onMessage.addListener(
     }
     if (isShareMessage(message) && fromExtensionPage(sender)) {
       handleShareMessage(message).then(reply, (err: unknown) =>
+        reply(errorReply(err)),
+      );
+      return true;
+    }
+    if (isAMessageOfTheApprovals(message) && fromExtensionPage(sender)) {
+      answerToAMessageOfTheApprovals(message).then(reply, (err: unknown) =>
         reply(errorReply(err)),
       );
       return true;

@@ -17,28 +17,31 @@ const utf8 = (text: string) => new TextEncoder().encode(text);
 
 const bytesOfTheVersion = 1;
 
-interface PublicKeysOfAWrapping {
-  ofTheWrapping: Bytes;
-  ofTheReader: Bytes;
-}
-
 export interface UseOfAWrapping {
   name: string;
   boundTo: string[];
 }
 
-interface SharedBetween extends PublicKeysOfAWrapping {
+interface SharedBetween {
   privateKey: string;
   publicKeyOfThePeer: Bytes;
+  salt: Bytes;
+  name: string;
 }
 
-async function keyThatWraps(between: SharedBetween, name: string) {
+export interface SealForAPublicKey {
+  saltUnder: (publicKeyOfTheSeal: Bytes) => Bytes;
+  name: string;
+  bound: Bytes;
+}
+
+async function keySharedBetween(between: SharedBetween) {
   return subtle.deriveKey(
     {
       name: "HKDF",
       hash: "SHA-256",
-      salt: joined(between.ofTheWrapping, between.ofTheReader),
-      info: utf8(name),
+      salt: between.salt,
+      info: utf8(between.name),
     },
     await subtle.importKey(
       "raw",
@@ -56,31 +59,44 @@ async function keyThatWraps(between: SharedBetween, name: string) {
 const bytesBoundTo = ({ name, boundTo }: UseOfAWrapping) =>
   utf8([name, ...boundTo].join("\n"));
 
+export async function sealedForAPublicKey(
+  publicKeyOfTheReader: Bytes,
+  { saltUnder, name, bound }: SealForAPublicKey,
+  plaintext: Bytes,
+) {
+  const usedOnce = await newKeyPairForEncryption();
+  const publicKeyOfTheSeal = bytesStoredAs(usedOnce.publicKey);
+  const layout = await laidOut(
+    await keySharedBetween({
+      privateKey: usedOnce.privateKey,
+      publicKeyOfThePeer: publicKeyOfTheReader,
+      salt: saltUnder(publicKeyOfTheSeal),
+      name,
+    }),
+    plaintext,
+    bound,
+  );
+  return joined(
+    layout.slice(0, bytesOfTheVersion),
+    publicKeyOfTheSeal,
+    layout.slice(bytesOfTheVersion),
+  );
+}
+
 export async function wrappedForAPublicKey(
   encryptionPublicKey: string,
   use: UseOfAWrapping,
   key: Bytes,
 ) {
-  const usedOnce = await newKeyPairForEncryption();
-  const ofTheWrapping = bytesStoredAs(usedOnce.publicKey);
   const ofTheReader = bytesStoredAs(encryptionPublicKey);
-  const layout = await laidOut(
-    await keyThatWraps(
-      {
-        privateKey: usedOnce.privateKey,
-        publicKeyOfThePeer: ofTheReader,
-        ofTheWrapping,
-        ofTheReader,
-      },
-      use.name,
-    ),
+  return sealedForAPublicKey(
+    ofTheReader,
+    {
+      saltUnder: (ofTheWrapping) => joined(ofTheWrapping, ofTheReader),
+      name: use.name,
+      bound: bytesBoundTo(use),
+    },
     key,
-    bytesBoundTo(use),
-  );
-  return joined(
-    layout.slice(0, bytesOfTheVersion),
-    ofTheWrapping,
-    layout.slice(bytesOfTheVersion),
   );
 }
 
@@ -93,15 +109,12 @@ export async function openedByAKeyPair(
   const ofTheWrapping = wrapped.slice(bytesOfTheVersion, endOfThePublicKey);
   try {
     return await openedLayout(
-      await keyThatWraps(
-        {
-          privateKey: encryption.privateKey,
-          publicKeyOfThePeer: ofTheWrapping,
-          ofTheWrapping,
-          ofTheReader: bytesStoredAs(encryption.publicKey),
-        },
-        use.name,
-      ),
+      await keySharedBetween({
+        privateKey: encryption.privateKey,
+        publicKeyOfThePeer: ofTheWrapping,
+        salt: joined(ofTheWrapping, bytesStoredAs(encryption.publicKey)),
+        name: use.name,
+      }),
       joined(
         wrapped.slice(0, bytesOfTheVersion),
         wrapped.slice(endOfThePublicKey),

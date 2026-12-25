@@ -1,3 +1,4 @@
+import { CardsOfTheApprovals } from "chrome-vault/popup/approvals";
 import {
   concealTheShownPassword,
   rowOfAPassword,
@@ -36,6 +37,7 @@ import {
   standOfThePassword,
 } from "chrome-vault/src/fields-of-a-change";
 import { HostUnavailableError } from "chrome-vault/src/host";
+import { approvalsReachedBy } from "chrome-vault/src/messages-of-the-approvals";
 import { entriesInUse, withoutTheEntry } from "chrome-vault/src/moves";
 import { passkeyIn } from "chrome-vault/src/passkey-of-a-service";
 import {
@@ -136,6 +138,14 @@ const theVaultChangedBeforeTheDeletion =
 
 const state = new PopupState();
 const question = questionOfThePage();
+const approvals = new CardsOfTheApprovals({
+  place: $("#approvals"),
+  background: approvalsReachedBy((message) =>
+    chrome.runtime.sendMessage(message),
+  ),
+  question,
+  use: () => void touch(),
+});
 
 const SCREENS = ["connect", "empty", "locked", "list", "edit"] as const;
 type Screen = (typeof SCREENS)[number];
@@ -154,6 +164,7 @@ function show(name: Screen) {
   $("#edit-unsure").replaceChildren();
   $("#edit-kept").replaceChildren();
   concealTheShownPassword();
+  if (name === "list") approvals.takeNoPressForAMoment();
 }
 
 function openOptions(hash = "") {
@@ -220,6 +231,7 @@ function showLocked(message = "") {
   state.entries = [];
   state.idsPickedToSend = null;
   question.close();
+  approvals.close();
   show("locked");
   showMessage($("#unlock-msg"), message, "warn");
   focusTheFirstWayToOpen();
@@ -252,6 +264,7 @@ async function enter(dek: Bytes) {
   renderList();
   show("list");
   input("#search").focus();
+  approvals.open();
 }
 
 async function mutate(change: (entries: Entry[]) => Entry[]) {

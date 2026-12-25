@@ -135,9 +135,9 @@ const NAME_OF_A_SECOND_COMPANY_OF_40_CHARACTERS = "두번째로긴회사이름"
   .repeat(5)
   .slice(0, 40);
 const pathOfTheBackground =
-  /^\/api\/(?:(?:entries|companies)(?:[/?].*)?|devices|words-of-the-shops)$/u;
+  /^\/api\/(?:(?:entries|companies)(?:[/?].*)?|devices|words-of-the-shops|approvals)$/u;
 const pathOfTheBackgroundWithoutACompany =
-  /^\/api\/(?:entries(?:[/?].*)?|companies|words-of-the-shops)$/u;
+  /^\/api\/(?:entries(?:[/?].*)?|companies|words-of-the-shops|approvals)$/u;
 const LOGIN_FORM =
   '<form><input type="email" name="email"><input type="password" name="password"></form>';
 const SIZE_OF_THE_POPUP = { width: 360, height: 600 };

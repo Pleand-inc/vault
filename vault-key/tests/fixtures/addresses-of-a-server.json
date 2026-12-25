@@ -1,0 +1,35 @@
+{
+  "taken": [
+    "https://vault.company.example",
+    "https://vault.company.example:8443",
+    "https://xn--9t4b11yi5a.example",
+    "https://192.0.2.7",
+    "https://[2001:db8::7]:8443",
+    "http://127.0.0.1",
+    "http://127.0.0.1:4173"
+  ],
+  "refused": [
+    "",
+    "vault.company.example",
+    "http://vault.company.example",
+    "http://localhost:4173",
+    "http://127.0.0.1:80",
+    "https://",
+    "https://vault.company.example/",
+    "https://vault.company.example/path",
+    "https://vault.company.example?query",
+    "https://vault.company.example#part",
+    "https://person@vault.company.example",
+    "https://vault.company.example:443",
+    "https://vault.company.example:08443",
+    "https://vault.company.example:65536",
+    "https://vault.company.example:",
+    "https://Vault.company.example",
+    "https://vault company.example",
+    "https://192.0.2.007",
+    "https://192.0.519",
+    "https://[2001:DB8::7]",
+    "HTTPS://vault.company.example",
+    "ftp://vault.company.example"
+  ]
+}

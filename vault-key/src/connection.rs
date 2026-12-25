@@ -1,0 +1,238 @@
+use crate::address::is_an_address_of_a_server;
+use crate::asking_keys::AskingKeys;
+use crate::enclave::{self, HelperProgram};
+use crate::places::Places;
+use crate::question_key::{ciphertext_of, AskingDevice, BYTES_OF_THE_KEY};
+use ::vault_file::lock;
+use ::vault_file::write::{self, write_whole};
+use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
+use base64::Engine;
+use p256::PublicKey;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use std::fmt;
+use std::fs;
+use std::io;
+use std::path::Path;
+
+const LENGTHS_OF_THE_PARTS_OF_AN_ID: [usize; 5] = [8, 4, 4, 4, 12];
+
+#[derive(Debug)]
+pub enum Failure {
+    NotARequest(serde_json::Error),
+    NotAnAddress,
+    NotAnId,
+    NoKeysWait,
+    NotAKeyForThisMac,
+    Helper(enclave::Failure),
+    PublicKeyNotBase64(base64::DecodeError),
+    NotAPublicKey(p256::elliptic_curve::Error),
+    NotRead(io::Error),
+    NotWrittenAsJson(serde_json::Error),
+    NotWritten(write::Failure),
+    NotRemoved(io::Error),
+    NotLocked(lock::Failure),
+}
+
+impl Failure {
+    #[must_use]
+    pub fn is_of_the_request(&self) -> bool {
+        match self {
+            Self::NotARequest(_)
+            | Self::NotAnAddress
+            | Self::NotAnId
+            | Self::NoKeysWait
+            | Self::NotAKeyForThisMac => true,
+            Self::Helper(_)
+            | Self::PublicKeyNotBase64(_)
+            | Self::NotAPublicKey(_)
+            | Self::NotRead(_)
+            | Self::NotWrittenAsJson(_)
+            | Self::NotWritten(_)
+            | Self::NotRemoved(_)
+            | Self::NotLocked(_) => false,
+        }
+    }
+}
+
+impl fmt::Display for Failure {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotARequest(cause) => write!(formatter, "요청의 형식이 아닙니다: {cause}"),
+            Self::NotAnAddress => formatter.write_str("server 가 서버의 주소가 아닙니다"),
+            Self::NotAnId => formatter.write_str("person 이나 device 가 소문자 UUID 가 아닙니다"),
+            Self::NoKeysWait => formatter.write_str("연결을 기다리는 키가 없습니다"),
+            Self::NotAKeyForThisMac => {
+                formatter.write_str("questionKey 가 이 Mac 의 키로 열리지 않습니다")
+            }
+            Self::Helper(cause) => write!(formatter, "{cause}"),
+            Self::PublicKeyNotBase64(cause) => {
+                write!(formatter, "공개 키가 base64 가 아닙니다: {cause}")
+            }
+            Self::NotAPublicKey(cause) => write!(formatter, "공개 키를 읽지 못했습니다: {cause}"),
+            Self::NotRead(cause) => write!(formatter, "연결 파일을 읽지 못했습니다: {cause}"),
+            Self::NotWrittenAsJson(cause) => {
+                write!(formatter, "연결 파일의 내용을 만들지 못했습니다: {cause}")
+            }
+            Self::NotWritten(cause) => write!(formatter, "연결 파일을 쓰지 못했습니다: {cause:?}"),
+            Self::NotRemoved(cause) => write!(formatter, "연결 파일을 지우지 못했습니다: {cause}"),
+            Self::NotLocked(cause) => write!(formatter, "연결 파일을 잠그지 못했습니다: {cause:?}"),
+        }
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Connection {
+    pub server: String,
+    pub person: String,
+    pub device: String,
+    pub question_key: String,
+    pub keys: AskingKeys,
+}
+
+#[derive(Default, Serialize)]
+pub struct Status {
+    server: Option<String>,
+    person: Option<String>,
+    device: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PublicKeys {
+    encryption_public_key: String,
+    signature_public_key: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Offered {
+    server: String,
+    person: String,
+    device: String,
+    question_key: String,
+}
+
+#[derive(Deserialize)]
+struct Ended {
+    device: String,
+}
+
+fn kept_in<Kept: DeserializeOwned>(file: &Path) -> Result<Option<Kept>, Failure> {
+    match fs::read(file) {
+        Ok(text) => match serde_json::from_slice(&text) {
+            Ok(kept) => Ok(Some(kept)),
+            Err(_of_a_damaged_file) => Ok(None),
+        },
+        Err(cause) if cause.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(cause) => Err(Failure::NotRead(cause)),
+    }
+}
+
+fn keep(file: &Path, kept: &impl Serialize) -> Result<(), Failure> {
+    let text = serde_json::to_vec_pretty(kept).map_err(Failure::NotWrittenAsJson)?;
+    write_whole(file, &text).map_err(Failure::NotWritten)
+}
+
+fn alone_with_the_connection<Done>(
+    places: &Places,
+    work: impl FnOnce() -> Result<Done, Failure>,
+) -> Result<Done, Failure> {
+    lock::holding(&places.connection_file, work).map_err(Failure::NotLocked)?
+}
+
+fn is_an_id(text: &str) -> bool {
+    text.split('-')
+        .map(str::len)
+        .eq(LENGTHS_OF_THE_PARTS_OF_AN_ID)
+        && text
+            .chars()
+            .all(|character| matches!(character, '0'..='9' | 'a'..='f' | '-'))
+}
+
+fn public_key_for_the_server(public_key: &str) -> Result<String, Failure> {
+    let bytes = STANDARD
+        .decode(public_key)
+        .map_err(Failure::PublicKeyNotBase64)?;
+    PublicKey::from_sec1_bytes(&bytes)
+        .map(|key| URL_SAFE_NO_PAD.encode(key.to_sec1_bytes()))
+        .map_err(Failure::NotAPublicKey)
+}
+
+pub fn status(places: &Places) -> Result<Status, Failure> {
+    let kept: Option<Connection> = kept_in(&places.connection_file)?;
+    Ok(kept.map_or_else(Status::default, |connection| Status {
+        server: Some(connection.server),
+        person: Some(connection.person),
+        device: Some(connection.device),
+    }))
+}
+
+pub fn new_keys(places: &Places, helper: &HelperProgram) -> Result<PublicKeys, Failure> {
+    let keys = helper.new_asking_keys().map_err(Failure::Helper)?;
+    let public_keys = PublicKeys {
+        encryption_public_key: public_key_for_the_server(&keys.encryption.public_key)?,
+        signature_public_key: public_key_for_the_server(&keys.signature.public_key)?,
+    };
+    alone_with_the_connection(places, || keep(&places.waiting_keys_file, &keys))?;
+    Ok(public_keys)
+}
+
+fn connection_offered_by(request: &[u8], places: &Places) -> Result<Connection, Failure> {
+    let offered: Offered = serde_json::from_slice(request).map_err(Failure::NotARequest)?;
+    if !is_an_address_of_a_server(&offered.server) {
+        return Err(Failure::NotAnAddress);
+    }
+    if !is_an_id(&offered.person) || !is_an_id(&offered.device) {
+        return Err(Failure::NotAnId);
+    }
+    Ok(Connection {
+        server: offered.server,
+        person: offered.person,
+        device: offered.device,
+        question_key: offered.question_key,
+        keys: kept_in(&places.waiting_keys_file)?.ok_or(Failure::NoKeysWait)?,
+    })
+}
+
+fn check_that_its_key_opens(
+    connection: &Connection,
+    helper: &HelperProgram,
+) -> Result<(), Failure> {
+    let given_to = AskingDevice {
+        person: connection.person.clone(),
+        device: connection.device.clone(),
+    };
+    let ciphertext = ciphertext_of(
+        &connection.question_key,
+        &connection.keys.encryption,
+        &given_to,
+    )
+    .ok_or(Failure::NotAKeyForThisMac)?;
+    match helper.opened(&ciphertext) {
+        Ok(key) if key.len() == BYTES_OF_THE_KEY => Ok(()),
+        Ok(_) | Err(enclave::Failure::CiphertextNotOpened) => Err(Failure::NotAKeyForThisMac),
+        Err(cause) => Err(Failure::Helper(cause)),
+    }
+}
+
+pub fn connect(places: &Places, helper: &HelperProgram, request: &[u8]) -> Result<(), Failure> {
+    alone_with_the_connection(places, || {
+        let connection = connection_offered_by(request, places)?;
+        check_that_its_key_opens(&connection, helper)?;
+        fs::remove_file(&places.waiting_keys_file).map_err(Failure::NotRemoved)?;
+        keep(&places.connection_file, &connection)
+    })
+}
+
+pub fn forget(places: &Places, request: &[u8]) -> Result<(), Failure> {
+    let ended: Ended = serde_json::from_slice(request).map_err(Failure::NotARequest)?;
+    alone_with_the_connection(places, || {
+        let kept: Option<Connection> = kept_in(&places.connection_file)?;
+        if kept.is_some_and(|connection| connection.device == ended.device) {
+            fs::remove_file(&places.connection_file).map_err(Failure::NotRemoved)?;
+        }
+        Ok(())
+    })
+}

@@ -37,6 +37,7 @@ fn why_of_a_presence(failure: &presence::Failure) -> Why {
             | enclave::Failure::HelperNotAsked(_)
             | enclave::Failure::HelperNotWaitedFor(_)
             | enclave::Failure::HelperFailed(_)
+            | enclave::Failure::CiphertextNotOpened
             | enclave::Failure::AskNotWritten(_)
             | enclave::Failure::AnswerNotRead(_)
             | enclave::Failure::AnswerNotBase64(_)

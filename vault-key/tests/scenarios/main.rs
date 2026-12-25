@@ -2,6 +2,7 @@
 
 mod asking_for_a_key;
 mod asking_the_helper;
+mod connecting;
 mod ending_an_older_process;
 mod enrolling;
 mod entries_of_other_programs;

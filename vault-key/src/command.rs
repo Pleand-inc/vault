@@ -47,6 +47,7 @@ pub enum Failure {
     NotAnEnvironment(String),
     RecordWithAnotherWord,
     WordsAfterTheAct(String),
+    AskingDeviceWithAnotherWord,
 }
 
 impl fmt::Display for Failure {
@@ -79,11 +80,22 @@ impl fmt::Display for Failure {
                 "record 뒤에는 {LAST} 와 1 에서 {} 사이의 줄 수만 적습니다",
                 record::MOST_LINES
             ),
+            Self::AskingDeviceWithAnotherWord => formatter.write_str(
+                "asking-device 뒤에는 status, keys, connect, forget 중 하나만 적습니다",
+            ),
         }
     }
 }
 
+pub enum ActOnTheConnection {
+    Status,
+    Keys,
+    Connect,
+    Forget,
+}
+
 pub enum Act {
+    AskingDevice(ActOnTheConnection),
     Enroll,
     Run(Order),
     Stand(Names),
@@ -180,6 +192,20 @@ fn record_from(arguments: &[String]) -> Result<Act, Failure> {
         .ok_or(Failure::RecordWithAnotherWord)
 }
 
+fn act_on_the_connection_from(arguments: &[String]) -> Result<Act, Failure> {
+    let [word] = arguments else {
+        return Err(Failure::AskingDeviceWithAnotherWord);
+    };
+    match word.as_str() {
+        "status" => Ok(ActOnTheConnection::Status),
+        "keys" => Ok(ActOnTheConnection::Keys),
+        "connect" => Ok(ActOnTheConnection::Connect),
+        "forget" => Ok(ActOnTheConnection::Forget),
+        _ => Err(Failure::AskingDeviceWithAnotherWord),
+    }
+    .map(Act::AskingDevice)
+}
+
 fn act_without_words(act: Act, name: &str, rest: &[String]) -> Result<Act, Failure> {
     if rest.is_empty() {
         Ok(act)
@@ -201,6 +227,7 @@ pub fn act_from(arguments: &[String]) -> Result<Act, Failure> {
         "agent" => act_without_words(Act::Agent, act, rest),
         "hold" => act_without_words(Act::Hold, act, rest),
         "state" => act_without_words(Act::State, act, rest),
+        "asking-device" => act_on_the_connection_from(rest),
         "help" | "--help" | "-h" => Ok(Act::Help),
         unknown => Err(Failure::UnknownAct(unknown.to_owned())),
     }

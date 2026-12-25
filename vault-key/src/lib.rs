@@ -1,6 +1,9 @@
+pub mod address;
 pub mod agent;
+pub mod asking_keys;
 pub mod client;
 pub mod command;
+pub mod connection;
 pub mod enclave;
 pub mod enroll;
 pub mod escapes;
@@ -15,6 +18,7 @@ pub mod places;
 pub mod policy;
 pub mod presence;
 pub mod protocol;
+pub mod question_key;
 pub mod record;
 pub mod relay;
 pub mod sealed;

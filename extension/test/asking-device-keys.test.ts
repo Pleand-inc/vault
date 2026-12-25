@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import { createHmac, createPrivateKey, hkdfSync } from "node:crypto";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { test } from "node:test";
 
 import { sealOf, sealsOfAskingDevices } from "chrome-vault/src/account-keys";
@@ -14,8 +12,8 @@ import type { Bytes } from "chrome-vault/src/crypto";
 import { newKeyPairs, publicKeysOf } from "chrome-vault/src/device-keys";
 import { z } from "chrome-vault/src/schemas";
 import { addressIn } from "chrome-vault/src/server-settings";
-import { extensionFolder } from "chrome-vault/test/copied-extension";
 import { bytesAskedAs } from "chrome-vault/test/fake-server";
+import { fixtureOfTheCommands } from "chrome-vault/test/fixtures-of-the-commands";
 import { unwrappedByNode } from "chrome-vault/test/wrapping-opened-by-node";
 
 const knownKey = Uint8Array.from({ length: 32 }, (_, index) => index);
@@ -44,12 +42,6 @@ const useFor = (device: string) => ({
   name: nameOfTheWrapping,
   boundTo: [identity.person, device],
 });
-
-const fixtureOfTheCommands = (name: string) =>
-  readFileSync(
-    path.join(extensionFolder, "../vault-key/tests/fixtures", name),
-    "utf8",
-  );
 
 test("the seal of known keys is the HMAC-SHA256 of Node under the key of the seals of asking devices, and not the seal of a device with these keys", async () => {
   const expected = createHmac(

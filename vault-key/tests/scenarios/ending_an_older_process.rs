@@ -1,7 +1,9 @@
 #![cfg(test)]
 
+use crate::connected_mac::connect_the_commands;
 use crate::older_process::{
-    OlderProcess, OlderProcessThatHolds, REQUESTS_BEFORE_THE_ENVIRONMENTS, REQUESTS_OF_ONE_NAME,
+    OlderProcess, OlderProcessThatHolds, REQUESTS_BEFORE_THE_ENVIRONMENTS,
+    REQUESTS_BEFORE_THE_KEYS_OF_DEVICES, REQUESTS_OF_ONE_NAME, REQUESTS_WITH_A_KEY_OF_A_DEVICE,
 };
 use crate::standing::{standing_of, Told};
 use crate::starting_to_stand::{has_no_listener, home_with_a_standing};
@@ -305,4 +307,84 @@ fn the_state_of_the_keys_of_such_a_process_is_told_with_3_and_the_process_goes_o
         assert!(updated.home.has_a_process_that_holds_the_keys());
         assert!(!updated.older.has_ended());
     }
+}
+
+#[test]
+fn the_state_of_a_process_that_takes_no_key_of_a_device_is_that_of_an_older_one_on_a_connected_mac_alone(
+) {
+    for (is_connected, status, words) in [
+        (true, 3, "다음 실행이 그 키를 닫습니다"),
+        (false, 0, " 까지 열려 있습니다."),
+    ] {
+        let updated = Updated::while_it_holds(OlderProcess::that_ends_at_once(
+            REQUESTS_BEFORE_THE_KEYS_OF_DEVICES,
+        ));
+        if is_connected {
+            connect_the_commands(&updated.home.connection_file(), "http://127.0.0.1:9");
+        }
+
+        let output = updated.giving.output(&updated.home, &["state"]);
+
+        let said = String::from_utf8_lossy(&output.stdout).into_owned();
+        assert_eq!(output.status.code(), Some(status), "{}", error_of(&output));
+        assert!(said.contains(words), "{said}");
+        assert!(!updated.older.has_ended());
+    }
+}
+
+#[test]
+fn a_run_on_a_mac_that_is_not_connected_goes_on_with_a_process_that_takes_no_key_of_a_device() {
+    let updated = Updated::while_it_holds(OlderProcess::that_ends_at_once(
+        REQUESTS_BEFORE_THE_KEYS_OF_DEVICES,
+    ));
+
+    let output = updated.output_of_a_run(&["first"], "started");
+
+    assert_eq!(output.status.code(), Some(0), "{}", error_of(&output));
+    assert_eq!(error_of(&output), "");
+    assert!(updated.file_of("started").exists());
+    assert!(!updated.older.has_ended());
+}
+
+fn held_by(updated: &Updated) -> Output {
+    command_of_the_program_at(&updated.giving.program, &updated.home, &["hold"])
+        .stdin(input_of(&updated.home, &line_of_the_key(&updated.home)))
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn a_hold_ends_a_process_with_a_key_of_a_device_alone_and_says_nothing_of_an_update() {
+    let updated = Updated::while_it_holds(OlderProcess::that_ends_at_once(
+        REQUESTS_WITH_A_KEY_OF_A_DEVICE,
+    ));
+
+    let (_holding, line) = holding_by_the_program_at(&updated.giving.program, &updated.home);
+    let run = updated.output_of_a_run(&["first"], "started");
+
+    assert_eq!(line, LINE_OF_OPEN_KEYS);
+    assert!(updated.older.has_ended());
+    assert_eq!(run.status.code(), Some(0), "{}", error_of(&run));
+    assert_eq!(updated.home.world.prompts(), Vec::<String>::new());
+}
+
+#[test]
+fn a_hold_gives_up_on_a_process_with_a_key_of_a_device_that_goes_on() {
+    let updated = Updated::while_it_holds(OlderProcess {
+        knows: REQUESTS_WITH_A_KEY_OF_A_DEVICE,
+        ends_after: None,
+    });
+    let started_at = Instant::now();
+
+    let output = held_by(&updated);
+
+    assert!(started_at.elapsed() < TIME_TO_GIVE_UP);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.stdout, b"");
+    assert!(
+        error_of(&output).contains("다른 기기가 준 키를 쥔 vault-key 프로세스가 아직 끝나지"),
+        "{}",
+        error_of(&output)
+    );
+    assert!(!updated.older.has_ended());
 }

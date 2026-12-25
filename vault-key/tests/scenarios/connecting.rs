@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use crate::connected_mac::{asking_device, presence_of_the_tests, AskingDevice};
 use crate::support::{command_of_the_program_at, error_of, vault_key, Home};
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine;
@@ -11,24 +12,11 @@ use std::process::{Output, Stdio};
 use vault_key::address::is_an_address_of_a_server;
 
 const ADDRESSES: &str = include_str!("../fixtures/addresses-of-a-server.json");
-const WRAPPED_BY_THE_EXTENSION: &str =
-    include_str!("../fixtures/question-key-by-the-extension.json");
-const NAME_OF_THE_PRESENCE_OF_THE_TESTS: &str = "examples/presence_of_the_tests";
 
 #[derive(Deserialize)]
 struct Addresses {
     taken: Vec<String>,
     refused: Vec<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Wrapped {
-    private_key: String,
-    encryption_public_key: String,
-    person: String,
-    device: String,
-    question_key: String,
 }
 
 struct Mac {
@@ -42,12 +30,11 @@ impl Mac {
         let built = Path::new(env!("CARGO_BIN_EXE_vault-key"));
         let program = home.folder.join("vault-key");
         fs::copy(built, &program).unwrap();
-        let presence = built.with_file_name(NAME_OF_THE_PRESENCE_OF_THE_TESTS);
-        assert!(
-            presence.is_file(),
-            "cargo build --package vault-key --example presence_of_the_tests"
-        );
-        fs::copy(presence, home.folder.join("vault-key-presence")).unwrap();
+        fs::copy(
+            presence_of_the_tests(),
+            home.folder.join("vault-key-presence"),
+        )
+        .unwrap();
         Self { home, program }
     }
 
@@ -75,7 +62,7 @@ impl Mac {
         started.wait_with_output().unwrap()
     }
 
-    fn waits_with_the_key_of(&self, wrapped: &Wrapped) {
+    fn waits_with_the_key_of(&self, wrapped: &AskingDevice) {
         let of_a_key = format!(
             r#"{{"key":"{}","publicKey":"{}"}}"#,
             wrapped.private_key, wrapped.encryption_public_key
@@ -87,7 +74,7 @@ impl Mac {
         .unwrap();
     }
 
-    fn connects(&self, wrapped: &Wrapped, question_key: &str) -> Output {
+    fn connects(&self, wrapped: &AskingDevice, question_key: &str) -> Output {
         self.does(
             "connect",
             &format!(
@@ -96,10 +83,6 @@ impl Mac {
             ),
         )
     }
-}
-
-fn wrapped_by_the_extension() -> Wrapped {
-    serde_json::from_str(WRAPPED_BY_THE_EXTENSION).unwrap()
 }
 
 #[test]
@@ -117,7 +100,7 @@ fn an_address_is_taken_as_the_page_of_the_account_takes_it() {
 #[test]
 fn a_key_that_the_extension_wrapped_opens() {
     let mac = Mac::new();
-    let wrapped = wrapped_by_the_extension();
+    let wrapped = asking_device();
     mac.waits_with_the_key_of(&wrapped);
 
     let output = mac.connects(&wrapped, &wrapped.question_key);
@@ -129,7 +112,7 @@ fn a_key_that_the_extension_wrapped_opens() {
 #[test]
 fn a_wrapped_key_of_another_form_is_refused() {
     let mac = Mac::new();
-    let wrapped = wrapped_by_the_extension();
+    let wrapped = asking_device();
     mac.waits_with_the_key_of(&wrapped);
     let bytes = URL_SAFE_NO_PAD.decode(&wrapped.question_key).unwrap();
     let with_the_byte = |place: usize, byte: u8| {

@@ -57,6 +57,7 @@ pub enum By {
     Code,
     Presence,
     Window,
+    Device,
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -82,6 +83,13 @@ pub enum Refusal {
     Trouble,
     KeysNotOpen,
     AskedKey,
+    DeviceRefused,
+    DeviceDidNotAnswer,
+    DeviceCannotGive,
+    AnswerNotOpened,
+    DeviceNotAsked,
+    ConnectionEnded,
+    Withdrawn,
 }
 
 impl From<&Why> for Refusal {
@@ -123,8 +131,7 @@ pub struct EndLine {
     pub status: Option<u8>,
 }
 
-#[must_use]
-pub fn keys_of_a_refusal(names: &Names) -> Vec<KeyOfALine> {
+fn keys_of_a_refusal(names: &Names) -> Vec<KeyOfALine> {
     [&names.name]
         .into_iter()
         .chain(&names.then)
@@ -142,6 +149,33 @@ pub fn utc_of(moment: SystemTime) -> Result<String, Failure> {
             "[year]-[month]-[day]T[hour]:[minute]:[second]Z"
         ))
         .map_err(Failure::TimeNotWritten)
+}
+
+#[must_use]
+pub fn file_name_of(program: &str) -> Option<String> {
+    Path::new(program)
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+}
+
+pub struct RunToRecord {
+    pub act: Act,
+    pub names: Names,
+    pub program: Option<String>,
+}
+
+impl RunToRecord {
+    pub fn line(&self, id: String, now: SystemTime) -> Result<FirstLine, Failure> {
+        Ok(FirstLine {
+            id,
+            time: utc_of(now)?,
+            act: self.act,
+            environment: self.names.environment.clone(),
+            keys: keys_of_a_refusal(&self.names),
+            refused: None,
+            program: self.program.as_deref().and_then(file_name_of),
+        })
+    }
 }
 
 impl FirstLine {

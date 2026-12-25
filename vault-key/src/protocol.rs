@@ -1,6 +1,9 @@
 use crate::keys::label_of;
+use crate::keys_of_a_device::HandedKey;
 use serde::{Deserialize, Serialize};
 use std::fmt;
+
+pub const START_OF_A_REQUEST_TO_TAKE_KEYS: &[u8] = br#"{"ask":"take-keys","#;
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct Names {
@@ -61,6 +64,14 @@ pub enum Ask {
         status: Option<u8>,
     },
     StateOfKeys,
+    TakeKeys {
+        keys: Vec<HandedKey>,
+    },
+    RunWithoutAPerson {
+        names: Names,
+        program: Option<String>,
+    },
+    StateOfEachKey,
     Close,
 }
 
@@ -114,6 +125,19 @@ pub enum AskedKeys {
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct Window {
+    pub unix_time: u64,
+    pub asked_keys: Option<AskedKeys>,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct OpenKeyOfADevice {
+    pub name: String,
+    pub environment: Option<String>,
+    pub unix_time: u64,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(tag = "answer", rename_all = "kebab-case")]
 pub enum Answer {
     Opened,
@@ -127,6 +151,13 @@ pub enum Answer {
     KeysOpenUntil {
         unix_time: u64,
         asked_keys: Option<AskedKeys>,
+    },
+    StateOfEachKey {
+        window: Option<Window>,
+        keys_of_devices: Vec<OpenKeyOfADevice>,
+    },
+    NeedsAPerson {
+        names: Vec<String>,
     },
     NotOpen,
     EndRecorded,

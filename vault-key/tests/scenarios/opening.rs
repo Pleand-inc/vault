@@ -362,7 +362,7 @@ fn the_state_is_the_end_of_the_window_and_then_closed_without_a_presence() {
 }
 
 #[test]
-fn the_process_does_not_know_a_request_other_than_the_five() {
+fn the_process_does_not_know_a_request_other_than_the_six() {
     let world = World::with_keys(&two_keys());
     world.start_agent(no_service());
     let mut connection = world.connect();

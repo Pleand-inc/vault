@@ -25,5 +25,6 @@ webpki-roots = "1"
 zeroize = { version = "1", features = ["serde"] }
 
 [dev-dependencies]
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 pbkdf2 = "0.13"
 rcgen = "0.14"

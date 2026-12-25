@@ -14,6 +14,7 @@ use std::fmt;
 use std::fs;
 use std::io;
 use std::path::Path;
+use zeroize::Zeroizing;
 
 const LENGTHS_OF_THE_PARTS_OF_AN_ID: [usize; 5] = [8, 4, 4, 4, 12];
 
@@ -160,13 +161,18 @@ fn public_key_for_the_server(public_key: &str) -> Result<String, Failure> {
         .map_err(Failure::NotAPublicKey)
 }
 
+pub fn of_the_commands(places: &Places) -> Result<Option<Connection>, Failure> {
+    kept_in(&places.connection_file)
+}
+
 pub fn status(places: &Places) -> Result<Status, Failure> {
-    let kept: Option<Connection> = kept_in(&places.connection_file)?;
-    Ok(kept.map_or_else(Status::default, |connection| Status {
-        server: Some(connection.server),
-        person: Some(connection.person),
-        device: Some(connection.device),
-    }))
+    Ok(
+        of_the_commands(places)?.map_or_else(Status::default, |connection| Status {
+            server: Some(connection.server),
+            person: Some(connection.person),
+            device: Some(connection.device),
+        }),
+    )
 }
 
 pub fn new_keys(places: &Places, helper: &HelperProgram) -> Result<PublicKeys, Failure> {
@@ -196,10 +202,16 @@ fn connection_offered_by(request: &[u8], places: &Places) -> Result<Connection, 
     })
 }
 
-fn check_that_its_key_opens(
+pub struct KeyOfTheQuestions {
+    pub person: String,
+    pub device: String,
+    pub bytes: Zeroizing<Vec<u8>>,
+}
+
+pub fn key_of_the_questions(
     connection: &Connection,
     helper: &HelperProgram,
-) -> Result<(), Failure> {
+) -> Result<KeyOfTheQuestions, Failure> {
     let given_to = AskingDevice {
         person: connection.person.clone(),
         device: connection.device.clone(),
@@ -211,7 +223,11 @@ fn check_that_its_key_opens(
     )
     .ok_or(Failure::NotAKeyForThisMac)?;
     match helper.opened(&ciphertext) {
-        Ok(key) if key.len() == BYTES_OF_THE_KEY => Ok(()),
+        Ok(bytes) if bytes.len() == BYTES_OF_THE_KEY => Ok(KeyOfTheQuestions {
+            person: given_to.person,
+            device: given_to.device,
+            bytes,
+        }),
         Ok(_) | Err(enclave::Failure::CiphertextNotOpened) => Err(Failure::NotAKeyForThisMac),
         Err(cause) => Err(Failure::Helper(cause)),
     }
@@ -220,7 +236,7 @@ fn check_that_its_key_opens(
 pub fn connect(places: &Places, helper: &HelperProgram, request: &[u8]) -> Result<(), Failure> {
     alone_with_the_connection(places, || {
         let connection = connection_offered_by(request, places)?;
-        check_that_its_key_opens(&connection, helper)?;
+        drop(key_of_the_questions(&connection, helper)?);
         fs::remove_file(&places.waiting_keys_file).map_err(Failure::NotRemoved)?;
         keep(&places.connection_file, &connection)
     })
@@ -228,9 +244,12 @@ pub fn connect(places: &Places, helper: &HelperProgram, request: &[u8]) -> Resul
 
 pub fn forget(places: &Places, request: &[u8]) -> Result<(), Failure> {
     let ended: Ended = serde_json::from_slice(request).map_err(Failure::NotARequest)?;
+    take_away_that_of(&ended.device, places)
+}
+
+pub fn take_away_that_of(device: &str, places: &Places) -> Result<(), Failure> {
     alone_with_the_connection(places, || {
-        let kept: Option<Connection> = kept_in(&places.connection_file)?;
-        if kept.is_some_and(|connection| connection.device == ended.device) {
+        if of_the_commands(places)?.is_some_and(|connection| connection.device == device) {
             fs::remove_file(&places.connection_file).map_err(Failure::NotRemoved)?;
         }
         Ok(())

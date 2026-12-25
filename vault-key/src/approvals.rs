@@ -1,0 +1,389 @@
+use crate::connection::Connection;
+use crate::enclave::HelperProgram;
+use crate::opening::unix_time_of;
+use crate::policy::Outgoing;
+use crate::sender::{addresses_of, send_in_the_clear, Sender, PORT_OF_HTTPS};
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::io::Read;
+use std::net::TcpStream;
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime};
+
+const PATH_OF_THE_APPROVALS: &str = "/api/approvals";
+const TIME_FOR_AN_ANSWER: Duration = Duration::from_secs(10);
+const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(20);
+const MOST_BYTES_OF_AN_ANSWER: u64 = 128 * 1024;
+const MOST_SECONDS_BETWEEN_TWO_CLOCKS: u64 = 60;
+const PORT_OF_HTTP: u16 = 80;
+const FOUND: u16 = 200;
+const ADDED: u16 = 201;
+const NOT_RECOGNIZED: u16 = 401;
+const NOT_AS_IT_STANDS: u16 = 409;
+const TOO_OFTEN: u16 = 429;
+const REASON_OF_AN_APPROVAL_THAT_WAITS: &str = "another-state";
+
+pub enum AnswerToAQuestion {
+    Added { id: String },
+    AnotherWaits { id: String },
+    TooOften,
+    DeviceNotRecognized,
+    Nothing,
+    OfNoUse,
+}
+
+pub enum StateOfAnApproval {
+    Waits,
+    Given { answer: String },
+    Refused,
+    Ended,
+    DeviceNotRecognized,
+}
+
+#[derive(Clone)]
+struct Request {
+    method: &'static str,
+    target: String,
+    body: Vec<u8>,
+}
+
+#[derive(Clone)]
+pub struct SigningDevice {
+    server: String,
+    person: String,
+    device: String,
+    key_that_signs: String,
+    helper: HelperProgram,
+    sender: Sender,
+}
+
+pub struct Approvals {
+    device: SigningDevice,
+    seconds_ahead: i64,
+}
+
+struct Answered {
+    status: u16,
+    body: Vec<u8>,
+}
+
+enum Exchanged {
+    Answered(Answered),
+    DeviceNotRecognized,
+    Nothing,
+}
+
+#[derive(Serialize)]
+struct Asked {
+    question: String,
+}
+
+#[derive(Deserialize)]
+struct Identified {
+    id: String,
+}
+
+#[derive(Deserialize)]
+struct RefusedForAReason {
+    reason: String,
+    id: String,
+}
+
+#[derive(Deserialize)]
+struct TimeOfTheServer {
+    time: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum State {
+    Waits,
+    Given,
+    Refused,
+    Ended,
+}
+
+#[derive(Deserialize)]
+struct Told {
+    state: State,
+    answer: Option<String>,
+}
+
+fn is_an_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '_'))
+}
+
+fn read_as<Kind: DeserializeOwned>(answered: &Answered) -> Option<Kind> {
+    serde_json::from_slice(&answered.body).ok()
+}
+
+fn left_until(until: Instant) -> Option<Duration> {
+    until
+        .checked_duration_since(Instant::now())
+        .filter(|left| !left.is_zero())
+}
+
+fn connected(host: (&str, u16), until: Instant) -> Option<TcpStream> {
+    addresses_of(host).ok()?.into_iter().find_map(|address| {
+        let connection = TcpStream::connect_timeout(&address, left_until(until)?).ok()?;
+        connection.set_read_timeout(left_until(until)).ok()?;
+        connection.set_write_timeout(left_until(until)).ok()?;
+        Some(connection)
+    })
+}
+
+impl SigningDevice {
+    #[must_use]
+    pub fn of(connection: &Connection, helper: HelperProgram, sender: Sender) -> Self {
+        Self {
+            server: connection.server.clone(),
+            person: connection.person.clone(),
+            device: connection.device.clone(),
+            key_that_signs: connection.keys.signature.key.clone(),
+            helper,
+            sender,
+        }
+    }
+
+    fn signed(&self, request: Request, time: u64) -> Option<Outgoing> {
+        let (_scheme, host) = self.server.split_once("://")?;
+        let time = time.to_string();
+        let text = [
+            self.server.as_str(),
+            request.method,
+            &request.target,
+            &time,
+            &URL_SAFE_NO_PAD.encode(Sha256::digest(&request.body)),
+        ]
+        .join("\n");
+        let signature = self
+            .helper
+            .signature_of(text.as_bytes(), &self.key_that_signs)
+            .ok()?;
+        let kind_of_the_body =
+            (!request.body.is_empty()).then(|| ("content-type", String::from("application/json")));
+        let headers = [
+            ("vault-person", self.person.clone()),
+            ("vault-device", self.device.clone()),
+            ("vault-time", time),
+            ("vault-signature", URL_SAFE_NO_PAD.encode(signature)),
+        ];
+        Some(Outgoing {
+            host: host.to_owned(),
+            method: request.method.to_owned(),
+            target: request.target,
+            headers: headers
+                .into_iter()
+                .chain(kind_of_the_body)
+                .map(|(name, value)| (name.to_owned(), value))
+                .collect(),
+            body: request.body,
+        })
+    }
+
+    fn answered(&self, outgoing: &Outgoing, until: Instant) -> Option<Answered> {
+        let is_sealed = self.server.starts_with("https://");
+        let port = if is_sealed {
+            PORT_OF_HTTPS
+        } else {
+            PORT_OF_HTTP
+        };
+        let connection = connected((&outgoing.host, port), until)?;
+        left_until(until)?;
+        let answer = if is_sealed {
+            self.sender.send(outgoing, connection)
+        } else {
+            send_in_the_clear(outgoing, connection)
+        }
+        .ok()?;
+        let mut body = Vec::new();
+        answer
+            .body
+            .take(MOST_BYTES_OF_AN_ANSWER)
+            .read_to_end(&mut body)
+            .ok()?;
+        Some(Answered {
+            status: answer.status,
+            body,
+        })
+    }
+}
+
+fn done_within<Done: Send + 'static>(
+    work: impl FnOnce() -> Option<Done> + Send + 'static,
+    (until, goes_on): (Instant, &dyn Fn() -> bool),
+) -> Option<Done> {
+    if !goes_on() {
+        return None;
+    }
+    let (tells, told) = mpsc::channel();
+    thread::Builder::new()
+        .spawn(move || tells.send(work()))
+        .ok()?;
+    while goes_on() {
+        let left = left_until(until)?;
+        match told.recv_timeout(left.min(PAUSE_BETWEEN_LOOKS)) {
+            Ok(done) => return done,
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return None,
+        }
+    }
+    None
+}
+
+impl Approvals {
+    #[must_use]
+    pub fn of(device: SigningDevice) -> Self {
+        Self {
+            device,
+            seconds_ahead: 0,
+        }
+    }
+
+    fn time_to_sign(&self, clock: &dyn Fn() -> SystemTime) -> Option<u64> {
+        unix_time_of(clock())
+            .ok()?
+            .checked_add_signed(self.seconds_ahead)
+    }
+
+    fn exchanged(
+        &mut self,
+        (request, until): (&Request, Option<Instant>),
+        (clock, goes_on): (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
+    ) -> Exchanged {
+        let end = || until.unwrap_or_else(|| Instant::now() + TIME_FOR_AN_ANSWER);
+        let once = |approvals: &Self| {
+            let time = approvals.time_to_sign(clock)?;
+            let (signing, sending) = (approvals.device.clone(), approvals.device.clone());
+            let request = request.clone();
+            let outgoing = done_within(move || signing.signed(request, time), (end(), goes_on))?;
+            let until = end();
+            let answered =
+                done_within(move || sending.answered(&outgoing, until), (until, goes_on))?;
+            Some((answered, time))
+        };
+        let Some((answered, time)) = once(self) else {
+            return Exchanged::Nothing;
+        };
+        if answered.status != NOT_RECOGNIZED {
+            return Exchanged::Answered(answered);
+        }
+        let Some(TimeOfTheServer {
+            time: of_the_server,
+        }) = read_as(&answered)
+        else {
+            return Exchanged::Answered(answered);
+        };
+        if of_the_server.abs_diff(time) <= MOST_SECONDS_BETWEEN_TWO_CLOCKS {
+            return Exchanged::DeviceNotRecognized;
+        }
+        let Some(seconds) = unix_time_of(clock())
+            .ok()
+            .and_then(|now| of_the_server.checked_signed_diff(now))
+        else {
+            return Exchanged::Answered(answered);
+        };
+        self.seconds_ahead = seconds;
+        match once(self) {
+            None => Exchanged::Nothing,
+            Some((answered, _)) if answered.status == NOT_RECOGNIZED => {
+                Exchanged::DeviceNotRecognized
+            }
+            Some((answered, _)) => Exchanged::Answered(answered),
+        }
+    }
+
+    pub fn ask(
+        &mut self,
+        question: &[u8],
+        around: (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
+    ) -> AnswerToAQuestion {
+        let asked = Asked {
+            question: URL_SAFE_NO_PAD.encode(question),
+        };
+        let Ok(body) = serde_json::to_vec(&asked) else {
+            return AnswerToAQuestion::Nothing;
+        };
+        let request = Request {
+            method: "POST",
+            target: String::from(PATH_OF_THE_APPROVALS),
+            body,
+        };
+        let answered = match self.exchanged((&request, None), around) {
+            Exchanged::Answered(answered) => answered,
+            Exchanged::DeviceNotRecognized => return AnswerToAQuestion::DeviceNotRecognized,
+            Exchanged::Nothing => return AnswerToAQuestion::Nothing,
+        };
+        match answered.status {
+            ADDED => read_as(&answered)
+                .filter(|Identified { id }| is_an_id(id))
+                .map_or(AnswerToAQuestion::OfNoUse, |Identified { id }| {
+                    AnswerToAQuestion::Added { id }
+                }),
+            NOT_AS_IT_STANDS => read_as(&answered)
+                .filter(|RefusedForAReason { reason, id }| {
+                    reason == REASON_OF_AN_APPROVAL_THAT_WAITS && is_an_id(id)
+                })
+                .map_or(
+                    AnswerToAQuestion::OfNoUse,
+                    |RefusedForAReason { id, .. }| AnswerToAQuestion::AnotherWaits { id },
+                ),
+            TOO_OFTEN => AnswerToAQuestion::TooOften,
+            _another_status => AnswerToAQuestion::OfNoUse,
+        }
+    }
+
+    pub fn state_of(
+        &mut self,
+        id: &str,
+        around: (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
+    ) -> StateOfAnApproval {
+        let answered = match self.exchanged((&request_for("GET", id), None), around) {
+            Exchanged::Answered(answered) => answered,
+            Exchanged::DeviceNotRecognized => return StateOfAnApproval::DeviceNotRecognized,
+            Exchanged::Nothing => return StateOfAnApproval::Waits,
+        };
+        if answered.status != FOUND {
+            return StateOfAnApproval::Waits;
+        }
+        read_as(&answered).map_or(StateOfAnApproval::Waits, |told: Told| match told.state {
+            State::Waits => StateOfAnApproval::Waits,
+            State::Given => told.answer.map_or(StateOfAnApproval::Waits, |answer| {
+                StateOfAnApproval::Given { answer }
+            }),
+            State::Refused => StateOfAnApproval::Refused,
+            State::Ended => StateOfAnApproval::Ended,
+        })
+    }
+
+    pub fn is_answered_when_it_withdraws(
+        &mut self,
+        id: &str,
+        around: (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
+    ) -> bool {
+        let withdrawn = self.exchanged((&request_for("DELETE", id), None), around);
+        !matches!(withdrawn, Exchanged::Nothing)
+    }
+
+    pub fn remove_within(&mut self, time: Duration, (id, clock): (&str, &dyn Fn() -> SystemTime)) {
+        let until = Some(Instant::now() + time);
+        match self.exchanged((&request_for("DELETE", id), until), (clock, &|| true)) {
+            Exchanged::Answered(_) | Exchanged::DeviceNotRecognized | Exchanged::Nothing => {}
+        }
+    }
+}
+
+fn request_for(method: &'static str, id: &str) -> Request {
+    Request {
+        method,
+        target: format!("{PATH_OF_THE_APPROVALS}/{id}"),
+        body: Vec::new(),
+    }
+}

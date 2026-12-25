@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use crate::connected_mac::presence_of_the_tests;
 use crate::folder_of_a_test;
 use crate::vault_on_disk::{add_a_passkey_to, take_the_master_password_out_of};
 use base64::engine::general_purpose::STANDARD;
@@ -22,14 +23,16 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 use time::OffsetDateTime;
 use vault_key::agent;
-use vault_key::client::{self, Failure, News, Order, Surroundings};
-use vault_key::enclave::{self, Agreement, Enclave, EnclaveKey};
+use vault_key::asking::{self, Asker};
+use vault_key::client::{self, Failure, Look, Order, Surroundings};
+use vault_key::enclave::{self, Agreement, Enclave, EnclaveKey, HelperProgram};
 use vault_key::enroll;
 use vault_key::escapes::hex_of;
 use vault_key::hold;
 use vault_key::http::{
     length_in, read_head, read_head_of_an_answer, values_of, write_head, BodyInChunks,
 };
+use vault_key::news::News;
 use vault_key::parts::Parts;
 use vault_key::places::{presence_file_of, Places};
 use vault_key::presence;
@@ -37,6 +40,7 @@ use vault_key::protocol::{Act, Answer, Ask, Names, Why};
 use vault_key::record::{EndLine, FirstLine};
 use vault_key::sealed::{random_bytes, seal};
 use vault_key::sender::Sender;
+use vault_key::signals::Heard;
 use vault_key::vault_file::VaultKey;
 use zeroize::Zeroizing;
 
@@ -49,6 +53,7 @@ const BYTES_OF_THE_RECOVERY_KEY: [u8; 20] = [
 pub const SECONDS_AT_THE_START: u64 = 1_800_000_000;
 pub const LINE_OF_OPEN_KEYS: &str = "키를 열었습니다.\n";
 const ITERATIONS: u32 = 100_000;
+const MOST_TIME_OF_A_PAUSE: Duration = Duration::from_millis(50);
 const MOST_TIME_A_PROMPT_IS_HELD: Duration = Duration::from_secs(30);
 const TIME_TO_SEE_IT: Duration = Duration::from_secs(10);
 const PORTS_BELOW_THE_ONES_OF_CONNECTIONS: Range<u16> = 20_000..49_000;
@@ -176,11 +181,21 @@ pub fn order_of(names: Names, script: &str) -> Order {
 pub enum ToldOfARun {
     KeysClosedByTheUpdate,
     EndNotRecorded(String),
+    OfAnotherDevice(String),
 }
 
-struct SurroundingsOfARun<Start> {
-    start: Start,
-    told: mpsc::Sender<ToldOfARun>,
+impl ToldOfARun {
+    pub fn text(&self) -> String {
+        match self {
+            Self::KeysClosedByTheUpdate => News::KeysClosedByTheUpdate.to_string(),
+            Self::EndNotRecorded(text) | Self::OfAnotherDevice(text) => text.clone(),
+        }
+    }
+}
+
+pub struct SurroundingsOfARun<Start> {
+    pub start: Start,
+    pub told: mpsc::Sender<ToldOfARun>,
 }
 
 impl<Start: Fn() -> io::Result<()> + Sync> Surroundings for SurroundingsOfARun<Start> {
@@ -192,6 +207,11 @@ impl<Start: Fn() -> io::Result<()> + Sync> Surroundings for SurroundingsOfARun<S
         let told = match news {
             News::KeysClosedByTheUpdate => ToldOfARun::KeysClosedByTheUpdate,
             News::EndNotRecorded { message } => ToldOfARun::EndNotRecorded(message.clone()),
+            News::WaitsForAnotherRun
+            | News::WaitsForAnApproval { .. }
+            | News::ServerNotReached
+            | News::ConnectionEnded
+            | News::RunNotRecorded { .. } => ToldOfARun::OfAnotherDevice(news.to_string()),
             News::Stands { .. }
             | News::KeysClosed { .. }
             | News::AskingAgain { .. }
@@ -200,7 +220,9 @@ impl<Start: Fn() -> io::Result<()> + Sync> Surroundings for SurroundingsOfARun<S
         self.told.send(told).unwrap();
     }
 
-    fn wait(&self, _pause: Duration, _goes_on: &dyn Fn() -> bool) {}
+    fn wait(&self, pause: Duration, _goes_on: &dyn Fn() -> bool) {
+        thread::sleep(pause.min(MOST_TIME_OF_A_PAUSE));
+    }
 
     fn is_told_to_end(&self) -> bool {
         false
@@ -424,12 +446,33 @@ impl World {
         start: impl Fn() -> io::Result<()> + Sync,
     ) -> (Result<u8, Failure>, Vec<ToldOfARun>) {
         let (told, told_of_the_run) = mpsc::channel();
-        let status = client::run(
-            &self.places().socket,
-            order,
-            &SurroundingsOfARun { start, told },
-        );
+        let hears_nothing = || Err(io::Error::other("no signal is to be heard"));
+        let status = asker_in(&self.folder, Box::new(hears_nothing))
+            .run(order, &SurroundingsOfARun { start, told })
+            .map_err(|failure| match failure {
+                asking::Failure::Client(failure) => failure,
+                asking::Failure::Ended(_)
+                | asking::Failure::Connection(_)
+                | asking::Failure::Question(_)
+                | asking::Failure::TurnNotTaken(_)
+                | asking::Failure::SignalsNotHeard(_) => {
+                    panic!("a run asked another device: {failure}")
+                }
+            });
         (status, told_of_the_run.try_iter().collect())
+    }
+
+    pub fn look_of_a_run(&self, names: &Names) -> Result<Look, Failure> {
+        let (told, _told_of_the_run) = mpsc::channel();
+        let surroundings = SurroundingsOfARun {
+            start: || Err(io::Error::other("no process is to be started")),
+            told,
+        };
+        client::run_without_a_person(
+            &self.places().socket,
+            &order_of(names.clone(), "true"),
+            (&surroundings, &|| true),
+        )
     }
 
     pub fn run(&self, order: &Order) -> Result<u8, Failure> {
@@ -514,7 +557,7 @@ impl World {
     }
 }
 
-fn granted_on(mut connection: BufReader<UnixStream>, ask: &Ask) -> Result<Granted, Why> {
+pub fn granted_on(mut connection: BufReader<UnixStream>, ask: &Ask) -> Result<Granted, Why> {
     let answer = ask_on(&mut connection, ask);
     if let Answer::Refused { why } = answer {
         return Err(why);
@@ -534,7 +577,7 @@ pub fn numbered_lines(numbers: RangeInclusive<usize>) -> String {
     format!("{}\n", lines.join("\n"))
 }
 
-pub fn when(condition: impl Fn() -> bool) {
+pub fn when(mut condition: impl FnMut() -> bool) {
     let deadline = Instant::now() + TIME_TO_SEE_IT;
     while !condition() {
         assert!(Instant::now() < deadline, "it did not come to be");
@@ -585,6 +628,11 @@ impl Home {
     pub fn settings_file(&self) -> PathBuf {
         self.folder
             .join("Library/Application Support/vault/vault-key.json")
+    }
+
+    pub fn connection_file(&self) -> PathBuf {
+        self.folder
+            .join("Library/Application Support/vault/vault-key-connection.json")
     }
 
     pub fn record_file(&self) -> PathBuf {
@@ -795,6 +843,7 @@ fn places_in(folder: &Path) -> Places {
         record_file: folder.join("vault-key-record.jsonl"),
         connection_file: folder.join("vault-key-connection.json"),
         waiting_keys_file: folder.join("vault-key-waiting-keys.json"),
+        turn_file: folder.join("vault-key-turn-to-ask.lock"),
         socket: folder.join("agent.sock"),
     }
 }
@@ -818,6 +867,19 @@ pub fn no_service() -> Sender {
     Sender::with_roots(Vec::new()).unwrap()
 }
 
+pub fn asker_in(folder: &Path, hear_signals: Box<dyn Fn() -> io::Result<Heard>>) -> Asker {
+    let of_the_clock = folder.to_owned();
+    Asker {
+        places: places_in(folder),
+        helper: HelperProgram {
+            program: presence_of_the_tests(),
+        },
+        sender: no_service(),
+        clock: Box::new(move || time_in(&of_the_clock)),
+        hear_signals,
+    }
+}
+
 fn parts_in(folder: PathBuf, sender: Sender) -> Parts {
     Parts {
         places: places_in(&folder),
@@ -829,7 +891,7 @@ fn parts_in(folder: PathBuf, sender: Sender) -> Parts {
     }
 }
 
-fn time_in(folder: &Path) -> SystemTime {
+pub fn time_in(folder: &Path) -> SystemTime {
     let seconds: u64 = fs::read_to_string(folder.join("clock"))
         .ok()
         .and_then(|text| text.trim().parse().ok())

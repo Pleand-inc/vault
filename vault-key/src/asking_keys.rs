@@ -35,7 +35,31 @@ struct AnswerWithTheOpened {
     opened: Zeroizing<String>,
 }
 
+#[derive(Serialize)]
+struct AskToSign {
+    key: String,
+    text: String,
+}
+
+#[derive(Deserialize)]
+struct AnswerWithASignature {
+    signature: String,
+}
+
 impl HelperProgram {
+    pub fn signature_of(&self, text: &[u8], key: &str) -> Result<Vec<u8>, Failure> {
+        let ask = AskToSign {
+            key: key.to_owned(),
+            text: STANDARD.encode(text),
+        };
+        let input = serde_json::to_vec(&ask).map_err(Failure::AskNotWritten)?;
+        let answer: AnswerWithASignature = serde_json::from_slice(&self.output_of("sign", &input)?)
+            .map_err(Failure::AnswerNotRead)?;
+        STANDARD
+            .decode(answer.signature)
+            .map_err(Failure::AnswerNotBase64)
+    }
+
     pub fn new_asking_keys(&self) -> Result<AskingKeys, Failure> {
         let output = self.output_of("make-asking-keys", &[])?;
         serde_json::from_slice(&output).map_err(Failure::AnswerNotRead)

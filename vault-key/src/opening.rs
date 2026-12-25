@@ -4,6 +4,7 @@ use crate::parts::Parts;
 use crate::places;
 use crate::presence;
 use crate::protocol::{AskedKeys, Names, Why};
+use crate::record::By;
 use crate::sealed;
 use crate::vault_file::{self, Entry};
 use ::vault_file::sealed::Failure::NotOpened;
@@ -85,7 +86,8 @@ fn why_of_a_vault(failure: &vault_file::Failure) -> Why {
     }
 }
 
-fn why_of_the_minutes(failure: &places::Failure) -> Why {
+#[must_use]
+pub fn why_of_the_minutes(failure: &places::Failure) -> Why {
     match failure {
         places::Failure::WindowOutOfRange(_)
         | places::Failure::ApprovalOutOfRange(_)
@@ -153,7 +155,8 @@ pub fn opened_by_a_presence(names: &Names, parts: &Parts) -> Result<(Open, Optio
     Ok((open, approval))
 }
 
-fn is_of_the_address_and_the_scheme_of(key: &Key, first: &Key) -> bool {
+#[must_use]
+pub fn is_of_the_address_and_the_scheme_of(key: &Key, first: &Key) -> bool {
     key.host == first.host && key.path == first.path && key.scheme == first.scheme
 }
 
@@ -193,14 +196,14 @@ fn environments_of(keys: &[&Key]) -> Vec<String> {
         .collect()
 }
 
-fn unix_time_of(moment: SystemTime) -> Result<u64, SystemTimeError> {
+pub fn unix_time_of(moment: SystemTime) -> Result<u64, SystemTimeError> {
     moment
         .duration_since(UNIX_EPOCH)
         .map(|since| since.as_secs())
 }
 
 impl Open {
-    fn the_one_key(&self, name: &str, environment: Option<&str>) -> Result<Key, Why> {
+    pub fn the_one_key(&self, name: &str, environment: Option<&str>) -> Result<Key, Why> {
         let of_the_name: Vec<&Key> = self.keys.iter().filter(|key| key.name == name).collect();
         let named: Vec<&Key> = of_the_name
             .iter()
@@ -224,27 +227,26 @@ impl Open {
         }
     }
 
-    pub fn keys_named(&self, names: &Names) -> Result<(Key, Vec<Key>), Why> {
-        let Names {
-            name,
-            then,
-            environment,
-        } = names;
-        let first = self.the_one_key(name, environment.as_deref())?;
-        let mut later = Vec::new();
-        for (place, next) in then.iter().enumerate() {
-            let is_named_before =
-                next == name || then.iter().take(place).any(|before| before == next);
-            if is_named_before {
-                return Err(Why::NamedTwice { name: next.clone() });
-            }
-            let key = self.the_one_key(next, environment.as_deref())?;
-            if !is_of_the_address_and_the_scheme_of(&key, &first) {
-                return Err(Why::KeysDiffer { name: next.clone() });
-            }
-            later.push(key);
+    #[must_use]
+    pub fn end_of_the_approval_of(&self, key: &Key, now: SystemTime) -> Option<SystemTime> {
+        self.approvals.until_when_the_key_is_approved(key, now)
+    }
+
+    #[must_use]
+    pub fn gives_without_a_person(&self, key: &Key, now: SystemTime) -> bool {
+        match key.level {
+            Level::Open => true,
+            Level::Asked => self.end_of_the_approval_of(key, now).is_some(),
         }
-        Ok((first, later))
+    }
+
+    #[must_use]
+    pub fn way_of(&self, level: Level) -> By {
+        match (&self.approvals, level) {
+            (Approvals::OfACode { .. }, _) => By::Code,
+            (Approvals::OfPresences(_), Level::Asked) => By::Presence,
+            (Approvals::OfPresences(_), Level::Open) => By::Window,
+        }
     }
 
     pub fn until_when_the_key_is_approved(

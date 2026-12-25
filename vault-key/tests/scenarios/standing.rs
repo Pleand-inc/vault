@@ -14,8 +14,9 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
-use vault_key::client::{self, Failure, News, Stand, Surroundings, PAUSE_BEFORE_ASKING_AGAIN};
+use vault_key::client::{self, Failure, Stand, Surroundings, PAUSE_BEFORE_ASKING_AGAIN};
 use vault_key::escapes::hex_of;
+use vault_key::news::News;
 use vault_key::protocol::{Answer, Names, Why};
 use vault_key::relay;
 use vault_key::sealed::random_bytes;
@@ -101,6 +102,11 @@ impl Surroundings for SurroundingsOfATest {
                 after: *after,
             },
             News::NotPassed { .. } => Told::NotPassed,
+            News::WaitsForAnotherRun
+            | News::WaitsForAnApproval { .. }
+            | News::ServerNotReached
+            | News::ConnectionEnded
+            | News::RunNotRecorded { .. } => panic!("a standing address asked another device"),
         };
         send_while_the_test_watches(&self.told, told);
     }

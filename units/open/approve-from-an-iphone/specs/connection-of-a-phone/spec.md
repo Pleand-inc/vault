@@ -6,7 +6,7 @@ States how the app for iPhone is connected to the account of a person, which key
 
 The app is a device of the account, as the extension of a computer is. The account, the key of the account, the proof, the seal and the description of a device, a one-time key and a connection key are those of the spec `account-of-a-device`. An entry is one of the spec `entries-of-an-account`, and an approval, its question and its answer are those of the spec `approvals-in-the-extension`. The server is the one that `docs/requests-of-the-server.md` describes.
 
-The app is open from the moment at which the question of the iPhone was answered until it locks. The question of the iPhone is the one with which iOS asks for Face ID, for Touch ID or for the passcode. The connection of the app is the address, the name and the mail domain of the server, the mail address, the identifiers of the person and of the device, the two private keys and the key of the account.
+The app is open from the moment at which the question of the iPhone was answered until it locks. The question of the iPhone is the one with which iOS asks for Face ID, for Touch ID or for the passcode. The connection of the app is the address and the name of the server, the mail address, the identifiers of the person and of the device, the two private keys and the key of the account.
 
 Where a requirement below says that the app does what a requirement of another spec says of the page or of the device, the app stands in the place of it. A scenario that runs the scenarios of that requirement leaves out those that name a thing that the app does not have, such as a passkey, a window or the vault of a password.
 
@@ -196,22 +196,27 @@ While the iPhone has no passcode, the app SHALL show `iPhone에 암호를 먼저
 
 ### Requirement: The app writes no secret into a file
 
-The files of the app SHALL hold of its connection the address, the name and the mail domain of the server, the mail address and the two identifiers alone, and SHALL be left out of a backup. No file, no setting and no line that the app writes to the log of iOS SHALL hold a code, a ticket, a typed key, a private key, the key of the account, or any part of an entry, of a question or of an answer. The app SHALL keep no cookie and no copy of an answer of the server on the iPhone.
+The files of the app SHALL hold of its connection the address and the name of the server, the mail address and the two identifiers alone, and SHALL be left out of a backup. The keychain SHALL hold the two private keys and the key of the account of the app alone. No file and no setting SHALL hold a code, a ticket, a typed key, a private key, the key of the account, or any part of an entry, of a question or of an answer, and the app SHALL write no line to the log of iOS. It SHALL keep no cookie and no copy of an answer of the server on the iPhone.
 
 #### Scenario: The folder of the app and the log after an approval
 
-- **WHEN** the app was connected, opened, showed a card of a run and one of a login, answered both and locked, and every file below its folder and every line of its process in the log are read
-- **THEN** none holds the code, the ticket, the typed key, a private key, the key of the account, a password, the value of a key, a user name, the title of a login, the name of a key, the name of a program, the name of the Mac or the site
+- **WHEN** the app was connected, opened, showed a card of a run and one of a login, answered both, answered a third with `이유 보내기` and locked, and every file below its folder, that of its settings among them, and every line of its process in the log are read
+- **THEN** none holds the code, the ticket, the typed key, a private key, the key of the account, a password, the value of a key, a user name, the title or the note of a login, the name or the environment of a key, the name of a program, the name of the Mac, the site or the reason, and the app itself wrote no line of the log
+
+#### Scenario: The keychain after an approval
+
+- **WHEN** the items that the app has in the keychain are read after that
+- **THEN** they are three, the two private keys and the key of the account
 
 #### Scenario: The file of the connection
 
-- **WHEN** the file of the connection is read, and its attributes with it
-- **THEN** it holds the six values and no other, and is marked as left out of a backup
+- **WHEN** the files that the app wrote are read, and their attributes with them
+- **THEN** there is one, which holds those five values and no other, the mail domain of the server not among them, and is marked as left out of a backup
 
 #### Scenario: An answer of the server that may be kept
 
 - **WHEN** the server sends each answer with a cookie and with `Cache-Control: max-age=3600`
-- **THEN** no request of the app carries the cookie, each `GET /api/entries` reaches the server, and no file below the folder of the app holds an answer
+- **THEN** no request of the app carries the cookie, each `GET /api/entries` reaches the server, and no file below the folder of the app holds the cookie or an answer
 
 ### Requirement: The app opens with the question of the iPhone
 

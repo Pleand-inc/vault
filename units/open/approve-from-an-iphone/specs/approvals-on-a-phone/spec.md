@@ -118,7 +118,7 @@ When a `GET /api/approvals`, a `GET /api/asking-devices` or a `GET /api/entries`
 
 ### Requirement: The app knows the entries of the person alone
 
-A key of the question or a login for the page that is not among the held entries SHALL count as one that the device does not have, also when a company of the person has it, and a held one SHALL count as the only one, also when a company has one of the same name. The app SHALL send no request for the entries of a company. An entry with the field `movedTo` SHALL count as one that the account does not hold, because the entry that it names is one of a company.
+A key of the question or a login for the page that is not among the held entries SHALL count as one that the device does not have, also when a company of the person has it, and a held one SHALL count as the only one, also when a company has one of the same name. The app SHALL send no request for the entries of a company.
 
 #### Scenario: A key of a company
 
@@ -129,11 +129,6 @@ A key of the question or a login for the page that is not among the held entries
 
 - **WHEN** a company of the person has a key `first` too, and A asks for `first`
 - **THEN** the card has `승인`, and the answer holds the value of the person
-
-#### Scenario: An entry that was just moved to a company
-
-- **WHEN** a computer moved `first` and `본점` to a company, the account still holds the old entries with the field `movedTo`, and A asks for `first`, and in a second run for a login for `https://shop.example`
-- **THEN** the card shows `이 기기의 금고에 first 키가 없어요`, and in the second run `이 기기의 금고에 이 사이트의 계정이 없어요`, and no answer of P holds an old value
 
 ### Requirement: The app says what it cannot give as the extension does
 

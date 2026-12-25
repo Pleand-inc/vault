@@ -115,6 +115,7 @@ The unit touches the screens of a new app, its words, and the architecture, in w
 - Reason: a device has to be signed for a company before it reads its entries, which adds a second set of keys and bytes. Every key that exists today was put with a person.
 - A card says of such a key what the popup of a computer without it says, and that another device can approve.
 - Cost: of a name that the person and a company both use, the app gives the key of the person, and a computer gives none. The names lie in ciphertexts, so that the app cannot learn of the second one without the keys of the company.
+- An entry that a computer moved to a company stands in the account as it was until that computer matched, and no field of it tells the move. The app gives it until then, as another computer of the person does.
 
 ### Two examples for each form of bytes, in one file
 
@@ -184,7 +185,11 @@ What gets no dearer: a person who approves what an agent of their own Mac asks f
 
 36 requirements and 79 scenarios were searched. The run returned 122 clauses, 60 of them shown by no scenario or in part, and 22 behaviors.
 
+"The app writes no secret into a file" was searched again after the mail domain of the server was taken out of what the app keeps: 5 clauses, 4 of them shown in part, and 2 behaviors.
+
 Ended: 2026-12-25T22:00:13Z
+
+Ended: 2026-12-25T22:54:06Z
 
 Cut:
 
@@ -204,14 +209,16 @@ Added:
 | The reason of the question; nothing of an approval while the app is locked; its own question does not lock it; what a lock lets go | | "A face that matches", "A person who cancels", "Its own question", "What the app holds while it is locked" |
 | The cover without an animation; `다시 연결`; the order at a new installation; the connection stays when the keychain fails | | "The first picture", "`다시 연결`", "An app that was deleted", "A keychain that fails" |
 | The size of the text, 44 points, a message that is read | | "The largest text", "The smallest control", "A message" |
-| An entry that opens to no entry; no request that changes one; a login with `movedTo`; a request that failed alone; entries that cannot be read at a press; `거절` without a reading | | "An entry that does not open", "The requests of many openings", "An entry that was just moved to a company", "One request of the three", "Entries that cannot be read", "A question that the person did not expect" |
+| An entry that opens to no entry; no request that changes one; a request that failed alone; entries that cannot be read at a press; `거절` without a reading | | "An entry that does not open", "The requests of many openings", "One request of the three", "Entries that cannot be read", "A question that the person did not expect" |
 | No control that copies a value; nothing on the clipboard; each form of the examples, and where they come from | | "Every screen", "The forms", "A change on one side", "Where the examples come from" |
 | The app forgets its step while the person reads the mail on the same iPhone | "it SHALL keep its step, what the person typed and its ticket in memory" | "The code is read on the same iPhone" |
 | A server that is away counts as a wrong one-time key | "The app tells a request of the connection that failed as the extension does" | "A server that is away at the step of the connection key" |
 | The sentence on a missing computer has no way on | "`다시 확인` SHALL send `GET /api/keys` again" | "A computer that was connected meanwhile" |
 | An iPhone without a passcode is added and holds no key | "SHALL send none when the keychain did not take the item", "The app asks for a passcode of the iPhone first" | "A keychain that does not take the item", "An iPhone that never had a passcode" |
 | Nothing is asked after the first connection | "When the app was just connected" | "The first opening" |
-| A name in the log of iOS | "no line that the app writes to the log of iOS" | "The folder of the app and the log after an approval" |
+| A name, a mail address or an identifier in the log of iOS | "the app SHALL write no line to the log of iOS" | "The folder of the app and the log after an approval" |
+| An opened entry in the keychain | "The keychain SHALL hold the two private keys and the key of the account of the app alone" | "The keychain after an approval" |
+| A setting, a note, an environment and a reason in a file; a second file of the app; a cookie that is kept and not sent | | "The folder of the app and the log after an approval", "The file of the connection", "An answer of the server that may be kept" |
 | The app keeps the screen lit | "SHALL leave the time after which iOS turns the screen off as the person set it" | "An iPhone that turns its screen off" |
 | `승인` before a lock sends nothing | "A press is finished after the app left the screen" | "A person who presses and leaves" |
 | Two devices of one name after a key that was gone | "SHALL send `POST /api/devices/<id>/end` for itself" | "A key that is gone" |
@@ -232,6 +239,7 @@ Dropped:
 
 - `서버 주소 바꾸기` that does nothing: the requirement of the extension with that name, to which the app now points, says what it does.
 - A device in the list that nobody can use, after the app ended before the answer: "An app that got no answer 200 or 201 SHALL hold no connection, also when it ended before the answer came" allows it, and the person ends it on a computer.
+- A login that a computer moved to a company and that the account still holds: the review had added a scenario on the field `movedTo`, and it was taken out, because a device sends that field to no server.
 - A connection that cannot be ended on the iPhone: the proposal says that it is not in this unit.
 - A key of the person that is given although a company has one of the same name: "a held one SHALL count as the only one, also when a company has one of the same name" allows it.
 

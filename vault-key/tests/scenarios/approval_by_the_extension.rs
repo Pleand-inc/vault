@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use crate::connected_mac::{asking_device, presence_of_the_tests};
-use crate::server_of_the_tests::question_in;
+use crate::server_of_the_tests::{question_in, Question};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use serde::Deserialize;
@@ -18,6 +18,7 @@ const ANSWERED_BY_THE_EXTENSION: &str =
 #[derive(Deserialize)]
 struct AnsweredApproval {
     approval: String,
+    asked: Question,
     question: String,
     answer: String,
 }
@@ -30,7 +31,7 @@ fn an_answer_that_the_extension_sealed_opens_to_the_keys_of_the_question() {
         id: answered.approval,
         question: URL_SAFE_NO_PAD.decode(answered.question).unwrap(),
     };
-    let asked = question_in(&approval.question).keys;
+    assert_eq!(question_in(&approval.question), answered.asked);
     let opened_by = AskingKey {
         key: device.private_key,
         public_key: device.encryption_public_key,
@@ -48,7 +49,8 @@ fn an_answer_that_the_extension_sealed_opens_to_the_keys_of_the_question() {
     .unwrap();
     let opened = helper.opened(&ciphertext).unwrap();
 
-    let Some(AnswerOfADevice::Keys(keys)) = answer_to_the_question(&opened, &asked) else {
+    let Some(AnswerOfADevice::Keys(keys)) = answer_to_the_question(&opened, &answered.asked.keys)
+    else {
         panic!("the answer holds no keys of the question");
     };
     let given: Vec<_> = keys

@@ -28,7 +28,7 @@ const NAME_OF_A_QUESTION: &str = "pleand-vault/approval/question/v1";
 const NAME_OF_AN_ANSWER: &str = "pleand-vault/approval/answer/v1";
 const BYTES_OF_AN_IV: usize = 12;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Question {
     pub nonce: String,

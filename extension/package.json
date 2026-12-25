@@ -26,6 +26,7 @@
     "test:update": "node test/e2e/update.ts",
     "test:share": "node test/e2e/share.ts",
     "test:account": "node test/e2e/account.ts",
+    "test:approvals": "node test/e2e/approvals.ts",
     "test:passkey": "node test/e2e/passkey.ts",
     "test:change": "node test/e2e/change.ts",
     "test:service-passkeys": "node test/e2e/service-passkeys.ts",

@@ -369,7 +369,7 @@ npm run test:passkey # 가상 인증기로 패스키를 추가하고, 패스키�
 npm run test:change # 이 컴퓨터에 띄운 시험용 사이트(포트 47318)의 비밀번호를 바꾸고, 바꾸다 멈춘 로그인을 정함
 npm run test:service-passkeys # localhost 의 시험용 페이지에서 패스키를 만들고 로그인함. 뒤에 이름의 한 부분을 붙이면 그 시나리오만 돎
 npm run test:without-a-server # 연결하지 않은 기기가 서버를 부르지 않고 패스키 추가를 내놓지 않음. 서버의 주소를 준 빌드와 주지 않은 빌드에서
-node test/e2e/approvals.ts # 이 컴퓨터에 띄운 시험용 서버에 승인을 놓고, 아이콘의 수와 팝업의 카드로 승인·거절하고, 자동 잠금이 그대로인지 봄 (8분쯤)
+npm run test:approvals # 이 컴퓨터에 띄운 시험용 서버에 승인을 놓고, 아이콘의 수와 팝업의 카드로 승인·거절하고, 자동 잠금이 그대로인지 봄 (8분쯤)
 ```
 
 Chrome for Testing 이 필요합니다 (정식 Google Chrome 137 이상은 `--load-extension` 을 무시합니다).

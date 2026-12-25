@@ -437,6 +437,7 @@
 
   function makeBox() {
     const host = document.createElement("vault-inline-box");
+    host.style.cssText = "all:initial;position:fixed;z-index:2147483647;";
     const root = host.attachShadow({ mode: "closed" });
     root.innerHTML = `<style>
       .box{box-sizing:border-box;width:max-content;max-width:min(320px,calc(100vw - 16px));font:13px/1.4 system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;
@@ -489,18 +490,21 @@
 
   function placeBox() {
     if (!box) return;
-    const { host } = box;
-    const layer = "all:initial;z-index:2147483647;";
+    const { style, offsetWidth } = box.host;
     const field = fieldOfTheBox?.getBoundingClientRect();
     if (!field?.width) {
-      host.style.cssText = `${layer}position:fixed;top:8px;right:8px;`;
+      style.position = "fixed";
+      style.left = "auto";
+      style.right = "8px";
+      style.top = "8px";
       return;
     }
-    host.style.cssText = `${layer}position:absolute;`;
     const page = document.documentElement.clientWidth;
-    const left = Math.min(field.left, page - host.offsetWidth - 8);
-    host.style.left = `${Math.max(left, 8) + window.scrollX}px`;
-    host.style.top = `${field.bottom + window.scrollY + 4}px`;
+    const left = Math.min(field.left, page - offsetWidth - 8);
+    style.position = "absolute";
+    style.left = `${Math.max(left, 8) + window.scrollX}px`;
+    style.right = "auto";
+    style.top = `${field.bottom + window.scrollY + 4}px`;
   }
 
   function closeBox() {

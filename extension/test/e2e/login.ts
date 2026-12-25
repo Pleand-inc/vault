@@ -106,6 +106,23 @@ const focusedIn = (page: Page) =>
     return focused?.id || focused?.localName;
   });
 
+const changesOfTheStylesIn = (page: Page) =>
+  page.evaluate(async (time) => {
+    let changes = 0;
+    const observer = new MutationObserver((records) => {
+      changes += records.length;
+    });
+    observer.observe(document.documentElement, {
+      subtree: true,
+      attributeFilter: ["style"],
+    });
+    await new Promise((resolve) => {
+      setTimeout(resolve, time);
+    });
+    observer.disconnect();
+    return changes;
+  }, oneSecond);
+
 const popupIsOpen = () =>
   chromium.browser
     .targets()
@@ -305,6 +322,7 @@ async function fillsAfterAnApproval(device: Asked) {
   const question = await device.questionOf(approval);
   assert.ok(question !== null && question.kind === "login");
   assert.equal(question.page, shop.origin);
+  assert.equal(await changesOfTheStylesIn(page), 0);
   await keepTheScreen(page, "waits");
   const start = Date.now();
   await device.gives(approval);

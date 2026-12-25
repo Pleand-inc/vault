@@ -277,6 +277,6 @@ Dropped:
 
 - "12 random bytes" of "A question is sealed for the devices of the account": "Two questions of one command" shows that the 12 bytes after the first differ between two questions.
 
-Not searched: what the two tables add, among it the requirement "A request of an asking device waits 10 seconds for its answer", and the sentences and scenarios that were added to "`vault-key hold` opens the keys with the key of the vault from its standard input" and "A standing address goes on until it is ended, and asks for the keys again when they close", two requirements of the main spec that the delta did not modify when it was searched.
+Not searched: what the two tables add, among it the requirement "A request of an asking device waits 10 seconds for its answer", and the sentences and scenarios that were added to "`vault-key hold` opens the keys with the key of the vault from its standard input" and "A standing address goes on until it is ended, and asks for the keys again when they close", two requirements of the main spec that the delta did not modify when it was searched. Nor was the last clause of "A run on a Mac whose clock is off signs once more with the time of the server" with its scenario "A request that the Mac signed before it slept", which the building changed: as first written, the clock was moved by what the time of the server differs from the time of the request, and a Mac that slept between the signing and the sending of a request moved a right clock and lost its connection.
 
 Ended: 2026-12-25T03:37:46Z

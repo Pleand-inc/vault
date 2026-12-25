@@ -462,12 +462,17 @@ A request of a run SHALL count as one without an answer when none came within 10
 
 ### Requirement: A run on a Mac whose clock is off signs once more with the time of the server
 
-When the server answers 401 with a `time` that differs from the `vault-time` of the request by more than 60 seconds, the run SHALL send the request once more, signed with the time of the server, and sign its later requests with its clock moved by the same difference.
+When the server answers 401 with a `time` that differs from the `vault-time` of the request by more than 60 seconds, the run SHALL send the request once more, signed with the time of the server, and sign its later requests with its clock moved by what the time of the server differs from its clock at that answer.
 
 #### Scenario: A clock ten minutes ahead
 
 - **WHEN** the clock of M is ten minutes ahead, a run of `first` is started, and the person presses `승인`
 - **THEN** the second `POST /api/approvals` holds the time of the server, no later request is answered 401, and the command is started
+
+#### Scenario: A request that the Mac signed before it slept
+
+- **WHEN** the clock of M is right, a run of `first` waits, M sleeps for eight minutes between the signing of a `GET /api/approvals/<id>` and its sending, and the person presses `승인`
+- **THEN** the command is started, and M is still connected
 
 ### Requirement: A key of an approval is open for its own minutes
 

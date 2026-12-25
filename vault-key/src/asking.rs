@@ -1,10 +1,13 @@
 use crate::answer_of_a_device::{
     answer_to_the_question, ciphertext_of, labels_of, AnswerOfADevice, Approval, NotGiven, Reason,
 };
-use crate::approvals::{AnswerToAQuestion, Approvals, SigningDevice, StateOfAnApproval};
+use crate::approvals::{
+    AnswerToAQuestion, AnswerToAWithdrawal, Approvals, SigningDevice, StateOfAnApproval,
+};
+use crate::asking_keys::Ciphertext;
 use crate::client::{self, GrantedRun, Look, Order, Surroundings};
 use crate::connection::{self, key_of_the_questions, Connection, KeyOfTheQuestions};
-use crate::enclave::HelperProgram;
+use crate::enclave::{self, HelperProgram};
 use crate::keys::Level;
 use crate::keys_of_a_device::{HandedKey, KeyOfADevice};
 use crate::news::News;
@@ -23,6 +26,7 @@ use std::io;
 use std::iter;
 use std::mem;
 use std::time::{Duration, Instant, SystemTime};
+use zeroize::Zeroizing;
 
 const TIME_TO_WAIT: Duration = Duration::from_secs(600);
 const PAUSE_BETWEEN_TWO_QUESTIONS_FOR_THE_STATE: Duration = Duration::from_secs(2);
@@ -42,6 +46,7 @@ pub enum Ending {
     AnotherRunAsks,
     ConnectionEnded,
     Withdrawn,
+    ScreenLocked,
 }
 
 #[derive(Debug)]
@@ -105,6 +110,9 @@ impl fmt::Display for Ending {
                 " 이 Mac의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.",
             ),
             Self::Withdrawn => formatter.write_str(" 신호를 받아 승인을 더 기다리지 않습니다."),
+            Self::ScreenLocked => formatter.write_str(
+                " 이 Mac의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못합니다. 화면 잠금을 풀고 다시 실행하세요.",
+            ),
         }
     }
 }
@@ -140,6 +148,7 @@ impl From<&Ending> for Refusal {
             }
             Ending::ConnectionEnded => Self::ConnectionEnded,
             Ending::Withdrawn => Self::Withdrawn,
+            Ending::ScreenLocked => Self::ScreenLocked,
         }
     }
 }
@@ -440,8 +449,12 @@ impl Asker {
         (surroundings, progress): (&dyn Surroundings, &mut Progress),
     ) -> Result<Outcome, Failure> {
         let asked = self.what_is_asked(order, names)?;
-        let Ok(key) = key_of_the_questions(&connection, &self.helper) else {
-            return Ok(Outcome::AtTheMac(News::ServerNotReached));
+        let key = match key_of_the_questions(&connection, &self.helper) {
+            Ok(key) => key,
+            Err(connection::Failure::Helper(enclave::Failure::ScreenLocked(_))) => {
+                return Err(Failure::Ended(Ending::ScreenLocked));
+            }
+            Err(_another_failure) => return Ok(Outcome::AtTheMac(News::ServerNotReached)),
         };
         let device = SigningDevice::of(&connection, self.helper.clone(), self.sender.clone());
         let mut approvals = Approvals::of(device);
@@ -466,7 +479,9 @@ impl Asker {
             })?;
         let opened_with = (&connection.keys.encryption, key.bytes.as_slice());
         let given = ciphertext_of(&answer, &approval, opened_with)
-            .and_then(|ciphertext| self.helper.opened(&ciphertext).ok())
+            .map(|ciphertext| self.opened(&ciphertext))
+            .transpose()?
+            .flatten()
             .and_then(|opened| answer_to_the_question(&opened, &asked.keys));
         approvals.remove_within(
             TIME_TO_REMOVE_AN_ANSWER,
@@ -488,6 +503,14 @@ impl Asker {
         )
         .map(|()| Outcome::KeysHandedOver)
         .map_err(|failure| progress.failure_of(failure))
+    }
+
+    fn opened(&self, ciphertext: &Ciphertext) -> Result<Option<Zeroizing<Vec<u8>>>, Failure> {
+        match self.helper.opened(ciphertext) {
+            Ok(opened) => Ok(Some(opened)),
+            Err(enclave::Failure::ScreenLocked(_)) => Err(Failure::Ended(Ending::ScreenLocked)),
+            Err(_another_failure) => Ok(None),
+        }
     }
 
     fn take_away(&self, connection: &Connection) -> Result<(), Failure> {
@@ -515,11 +538,20 @@ impl Asker {
                     return Err(Failure::Ended(Ending::AskedTooOften));
                 }
                 AnswerToAQuestion::DeviceNotRecognized => return Ok(Asked::DeviceEnded),
+                AnswerToAQuestion::ScreenLocked => {
+                    return Err(Failure::Ended(Ending::ScreenLocked));
+                }
                 AnswerToAQuestion::AnotherWaits { id } if !has_withdrawn => {
                     has_withdrawn = true;
-                    if !approvals.is_answered_when_it_withdraws(&id, around) {
-                        progress.check_that_it_goes_on()?;
-                        return Ok(Asked::ServerNotReached);
+                    match approvals.withdraw(&id, around) {
+                        AnswerToAWithdrawal::Something => {}
+                        AnswerToAWithdrawal::ScreenLocked => {
+                            return Err(Failure::Ended(Ending::ScreenLocked));
+                        }
+                        AnswerToAWithdrawal::Nothing => {
+                            progress.check_that_it_goes_on()?;
+                            return Ok(Asked::ServerNotReached);
+                        }
                     }
                 }
                 AnswerToAQuestion::Nothing if is_the_first => progress.check_that_it_goes_on()?,
@@ -549,6 +581,7 @@ impl Asker {
                 StateOfAnApproval::Refused => Some(Ending::Refused),
                 StateOfAnApproval::Ended => Some(Ending::NotAnswered),
                 StateOfAnApproval::DeviceNotRecognized => Some(Ending::ConnectionEnded),
+                StateOfAnApproval::ScreenLocked => Some(Ending::ScreenLocked),
             };
             if let Some(ending) = ending {
                 return Err(Failure::Ended(ending));

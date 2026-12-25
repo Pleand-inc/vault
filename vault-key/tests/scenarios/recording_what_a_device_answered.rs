@@ -45,6 +45,17 @@ fn ends_by_a_signal(mac: &ConnectedMac) -> EndedRun {
     run.cut()
 }
 
+fn ends_by_a_lock_of_the_screen(mac: &ConnectedMac) -> EndedRun {
+    let run = starts_curl_with(mac, names_of(&["first"]));
+    mac.until_an_approval_of(&["first"]);
+    mac.screen.locks();
+    let ended = run.ended();
+    mac.screen.unlocks();
+    mac.server
+        .with(|kept| kept.waiting().unwrap().state = StateOfAnApproval::Ended);
+    ended
+}
+
 fn key_that_was_not_given(name: &str) -> KeyOfALine {
     KeyOfALine {
         name: name.to_owned(),
@@ -59,7 +70,7 @@ fn last_line_of(mac: &ConnectedMac) -> FirstLine {
 
 #[test]
 fn a_run_that_a_device_gave_no_key_leaves_one_line_with_the_word_of_the_reason() {
-    let ends: [(EndOfARun, &str); 7] = [
+    let ends: [(EndOfARun, &str); 8] = [
         (|mac| ends_by(mac, Kept::refuse), "device-refused"),
         (ends_too_soon_after_a_refusal, "device-not-asked"),
         (
@@ -79,6 +90,7 @@ fn a_run_that_a_device_gave_no_key_leaves_one_line_with_the_word_of_the_reason()
             "answer-not-opened",
         ),
         (ends_by_a_signal, "withdrawn"),
+        (ends_by_a_lock_of_the_screen, "screen-locked"),
         (
             |mac| ends_by(mac, |kept| kept.device_is_ended = true),
             "connection-ended",
@@ -100,6 +112,21 @@ fn a_run_that_a_device_gave_no_key_leaves_one_line_with_the_word_of_the_reason()
         assert_eq!(line.keys, [key_that_was_not_given("first")], "{word}");
         assert_eq!(line.program.as_deref(), Some("curl"), "{word}");
     }
+}
+
+#[test]
+fn a_run_that_could_not_ask_because_the_screen_was_locked_leaves_one_line_that_says_so() {
+    let mac = ConnectedMac::new();
+    mac.screen.locks();
+
+    let ended = starts_curl_with(&mac, names_of(&["first"])).ended();
+
+    assert!(ended.status.is_err());
+    assert_eq!(mac.world.lines_of_the_record().len(), 1);
+    let line = last_line_of(&mac);
+    assert_eq!(line.refused, Some(Refusal::ScreenLocked));
+    assert_eq!(line.keys, [key_that_was_not_given("first")]);
+    assert_eq!(line.program.as_deref(), Some("curl"));
 }
 
 #[test]

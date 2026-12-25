@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use crate::connected_mac::connect_the_commands;
+use crate::connected_mac::{connect_the_commands, ScreenOfAMac};
 use crate::key_of_a_device::{asked_key_from_a_device, key_from_a_device};
 use crate::server_of_the_tests::{Approval, Doing, Kept, ServerOfTheTests};
 use crate::support::{
@@ -13,6 +13,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
+use vault_key::asking::Asker;
 use vault_key::client::{self, Order};
 use vault_key::escapes::hex_of;
 use vault_key::keys_of_a_device::KeyOfADevice;
@@ -33,6 +34,7 @@ const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(5);
 pub struct ConnectedMac {
     pub server: ServerOfTheTests,
     pub world: World,
+    pub screen: ScreenOfAMac,
     pub address_of_the_keys: String,
     roots: Vec<CertificateDer<'static>>,
 }
@@ -133,6 +135,7 @@ impl ConnectedMac {
         connect_the_commands(&world.places().connection_file, &server.address());
         Self {
             server,
+            screen: ScreenOfAMac::with_its_presence_in(&world.folder),
             world,
             address_of_the_keys: address.to_owned(),
             roots,
@@ -161,6 +164,7 @@ impl ConnectedMac {
 
     pub fn starts_the_order(&self, order: Order, started: PathBuf) -> RunThatGoesOn {
         let folder = self.world.folder.clone();
+        let helper = self.screen.presence();
         let roots = self.roots.clone();
         let (signals_by_its_end, told_by_an_end) = mpsc::channel();
         let (answers_for_it, answered_for) = mpsc::channel();
@@ -178,7 +182,11 @@ impl ConnectedMac {
                 start_agent_in(folder.clone(), Sender::with_roots(roots.clone()).unwrap());
                 Ok(())
             };
-            asker_in(&folder, Box::new(hear))
+            let asker = Asker {
+                helper,
+                ..asker_in(&folder, Box::new(hear))
+            };
+            asker
                 .run(&order, &SurroundingsOfARun { start, told: tells })
                 .map_err(|failure| failure.to_string())
         });

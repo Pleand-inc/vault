@@ -11,6 +11,7 @@ use std::process::{Command, Output, Stdio};
 use zeroize::Zeroizing;
 
 const STATUS_OF_A_REFUSAL: i32 = 3;
+const STATUS_OF_A_LOCKED_SCREEN: i32 = 5;
 const BYTES_OF_THE_KEY_OF_THE_SECRET: usize = 32;
 const PURPOSE_OF_THE_KEY_OF_THE_SECRET: &[u8] = b"vault-key";
 const MESSAGE_OF_THE_SECRET: &[u8] = b"presence";
@@ -22,6 +23,7 @@ pub enum Failure {
     HelperNotAsked(io::Error),
     HelperNotWaitedFor(io::Error),
     HelperFailed(String),
+    ScreenLocked(String),
     CiphertextNotOpened,
     AskNotWritten(serde_json::Error),
     AnswerNotRead(serde_json::Error),
@@ -48,6 +50,12 @@ impl fmt::Display for Failure {
             }
             Self::HelperFailed(message) => {
                 write!(formatter, "인증 도우미가 실패했습니다: {message}")
+            }
+            Self::ScreenLocked(message) => {
+                write!(
+                    formatter,
+                    "이 Mac 의 화면이 잠겨 있어 키를 쓰지 못했습니다: {message}"
+                )
             }
             Self::CiphertextNotOpened => {
                 formatter.write_str("암호문이 이 Mac 의 키로 열리지 않습니다")
@@ -140,6 +148,9 @@ pub(crate) fn output_of_a_success(output: Output) -> Result<Vec<u8>, Failure> {
         return Err(Failure::Refused);
     }
     let said = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+    if output.status.code() == Some(STATUS_OF_A_LOCKED_SCREEN) {
+        return Err(Failure::ScreenLocked(said));
+    }
     if said.is_empty() {
         return Err(Failure::HelperFailed(format!(
             "이유를 말하지 않고 끝났습니다 ({}). vault 를 다시 설치하세요",

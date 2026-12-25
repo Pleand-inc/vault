@@ -257,12 +257,24 @@ The layout is that of `wrappedKey` in `../docs/requests-of-the-server.md`. The n
 
 - Reason: the extension makes it from the key of the account in one step. A copy would stay after the asking device ended, and the Mac holds it wrapped alone.
 
-### `../vault-key-presence/main.swift` The two private keys of a Mac ask for no presence and serve from the first login after a start
+### `../vault-key-presence/main.swift` The two private keys of a Mac ask for no presence
 
 They are made in the Secure Enclave with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` and the flag `privateKeyUsage` alone. What was tried of it is in [platform-facts.md](platform-facts.md).
 
-- Reason: an agent asks while nobody sits at the Mac, and often while its screen is locked. The key of `vault-key enroll` asks for a presence and serves only while the Mac is unlocked.
+- Reason: an agent asks while nobody sits at the Mac. The key of `vault-key enroll` asks for a presence.
 - Cost: a program of the same user that has the handle of a key can use it.
+
+### `../vault-key/src/asking.rs` `Asker` A Mac asks its devices while its screen is not locked
+
+The Secure Enclave uses no key while the screen is locked, as [platform-facts.md](platform-facts.md) says. A run that needs a key of the connection then ends, and asks neither a device nor at the Mac.
+
+- Reason: a key that is used while the screen is locked has to live outside the Secure Enclave. A program with the rights of the user that reads it there takes it to another computer, asks in the name of the Mac from there, and opens what a person approves. The keys of the Secure Enclave leave the Mac in no way.
+- The run ends at once because nobody can answer the prompt of Touch ID at a locked screen, and an agent that gets the line at once can tell the person.
+- Rejected: software keys in the file of the connection. A copy of the file is the Mac, until a person ends the connection.
+- Rejected: software keys that are sealed for a key of the Secure Enclave, opened while the screen is not locked and held in the memory of a process. A program that reads that memory has the keys, and the Mac would use them in a state in which it refuses its own.
+- Rejected: to wait until the screen is unlocked. The run cannot know that a person comes.
+- Rejected: to read the lock of the screen from the session of the window server. A session over SSH has none, and the refusal of the Secure Enclave is what stops the run.
+- Cost: a person who wants an agent to get approvals while they are away leaves the screen unlocked, and the Mac open to whoever sits down at it. An approval that a person gives after the screen locked is lost.
 
 ### `src/commands-of-the-mac.ts`, `../vault/src/host/commands_of_the_mac.rs` The host starts the `vault-key` in its own folder, and every value goes over the standard input and output
 

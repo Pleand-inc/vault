@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use crate::connected_mac::{asking_device, ScreenOfAMac};
 use crate::support::World;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -7,9 +8,11 @@ use p256::{PublicKey, SecretKey};
 use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
+use vault_key::asking_keys::{AskingKey, Ciphertext};
 use vault_key::enclave::{
     secret_from_what_two_keys_agree_on, Agreement, Enclave, Failure, HelperProgram,
 };
+use vault_key::question_key::{self, ciphertext_of};
 
 const KEY_OF_THE_FIXTURE: &str = "XeS56Y73tYi6dqjvhZGxZ3QVGRSZyWhhGQVYc1Fy244=";
 const PUBLIC_KEY_OF_ITS_PEER: &str =
@@ -112,6 +115,53 @@ fn the_status_3_of_the_helper_is_a_refusal_and_another_status_is_its_failure() {
 
     assert!(matches!(refused, Failure::Refused));
     assert!(matches!(&failed, Failure::HelperFailed(message) if message == "the helper says why"));
+}
+
+fn wrapped_key_of_the_questions_opened_with(private_key: &str) -> Ciphertext {
+    let device = asking_device();
+    let opened_by = AskingKey {
+        key: private_key.to_owned(),
+        public_key: device.encryption_public_key,
+    };
+    let given_to = question_key::AskingDevice {
+        person: device.person,
+        device: device.device,
+    };
+    ciphertext_of(&device.question_key, &opened_by, &given_to).unwrap()
+}
+
+#[test]
+fn the_status_5_of_the_helper_is_a_locked_screen_for_each_key_of_the_connection_until_the_unlock() {
+    let world = World::new();
+    let screen = ScreenOfAMac::with_its_presence_in(&world.folder);
+    let helper = screen.presence();
+    let wrapped = wrapped_key_of_the_questions_opened_with(&asking_device().private_key);
+
+    screen.locks();
+    let not_signed = helper.signature_of(b"text", KEY_OF_THE_FIXTURE);
+    let not_opened = helper.opened(&wrapped);
+    screen.unlocks();
+    let signed = helper.signature_of(b"text", KEY_OF_THE_FIXTURE);
+    let opened = helper.opened(&wrapped);
+
+    for refused in [not_signed.unwrap_err(), not_opened.unwrap_err()] {
+        assert!(matches!(refused, Failure::ScreenLocked(said) if said == "the screen is locked"));
+    }
+    assert!(signed.is_ok());
+    assert!(opened.is_ok());
+}
+
+#[test]
+fn a_key_of_another_mac_and_a_ciphertext_for_another_key_are_no_locked_screen() {
+    let world = World::new();
+    let helper = ScreenOfAMac::with_its_presence_in(&world.folder).presence();
+    let wrapped_for_another_key = wrapped_key_of_the_questions_opened_with(KEY_OF_THE_FIXTURE);
+
+    let not_signed = helper.signature_of(b"text", "bm8ga2V5").unwrap_err();
+    let not_opened = helper.opened(&wrapped_for_another_key).unwrap_err();
+
+    assert!(matches!(&not_signed, Failure::HelperFailed(said) if !said.contains("locked")));
+    assert!(matches!(not_opened, Failure::CiphertextNotOpened));
 }
 
 #[test]

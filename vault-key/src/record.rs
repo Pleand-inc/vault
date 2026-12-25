@@ -90,6 +90,7 @@ pub enum Refusal {
     DeviceNotAsked,
     ConnectionEnded,
     Withdrawn,
+    ScreenLocked,
 }
 
 impl From<&Why> for Refusal {

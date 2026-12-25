@@ -1,6 +1,11 @@
+import { randomUUID } from "node:crypto";
+
 import { bytesOfBase64Url } from "chrome-vault/src/base64url";
 import { z } from "chrome-vault/src/schemas";
-import type { AskedOfAskingDevices } from "chrome-vault/test/fake-asking-devices";
+import type {
+  AskedOfAskingDevices,
+  AskingDeviceOfTheFake,
+} from "chrome-vault/test/fake-asking-devices";
 import type {
   PersonOfTheFake,
   StatusOfTheTests,
@@ -30,6 +35,15 @@ const answerAsked = z.strictObject({
     .nullable(),
 });
 
+const questionAsked = z.strictObject({ question: z.string() });
+
+interface AskedByAnAskingDevice {
+  person: PersonOfTheFake;
+  askingDevice: AskingDeviceOfTheFake;
+  line: string;
+  text: string;
+}
+
 const endOf = ({ askedAt }: ApprovalOfTheFake) =>
   new Date(askedAt.getTime() + millisecondsOfAnApproval);
 
@@ -57,7 +71,54 @@ export function approvalsOfTheTests({ now }: { now: () => Date }) {
     return { status: 200 as const, body: null };
   }
 
+  function added({ person, askingDevice, text }: AskedByAnAskingDevice) {
+    const standing = person.approvals.find(
+      (each) => each.askingDevice === askingDevice.id && waits(person, each),
+    );
+    if (standing !== undefined)
+      return {
+        status: 409 as const,
+        body: { reason: "another-state", id: standing.id },
+      };
+    const approval = {
+      id: randomUUID(),
+      askingDevice: askingDevice.id,
+      question: questionAsked.parse(JSON.parse(text)).question,
+      askedAt: now(),
+      state: "waits",
+      answer: null,
+    } satisfies ApprovalOfTheFake;
+    person.approvals.push(approval);
+    return {
+      status: 201 as const,
+      body: { id: approval.id, endsAt: endOf(approval) },
+    };
+  }
+
+  function stateOf(approval: ApprovalOfTheFake) {
+    const { state, answer } = approval;
+    return now() < endOf(approval)
+      ? { state, answer }
+      : { state: "ended", answer: null };
+  }
+
   return {
+    toldToAnAskingDevice(asked: AskedByAnAskingDevice) {
+      const { person, askingDevice, line } = asked;
+      if (line === "POST /api/approvals") return added(asked);
+      const read = /^(GET|DELETE) \/api\/approvals\/([^/]+)$/u.exec(line);
+      if (read === null) return null;
+      const [, method, id] = read;
+      const found = person.approvals.find(
+        (each) => each.id === id && each.askingDevice === askingDevice.id,
+      );
+      if (found === undefined) return refusedWith(404, "not-found");
+      if (method === "GET")
+        return { status: 200 as const, body: stateOf(found) };
+      if (found.state === "waits") found.state = "ended";
+      found.answer = null;
+      return { status: 200 as const, body: null };
+    },
     told(asked: AskedOfAskingDevices) {
       const { person, line } = asked;
       if (line === "GET /api/approvals")

@@ -4,6 +4,10 @@
 
 States what a key of the vault holds, how a person puts one in, what the extension does with one, how a person enrolls a Mac, when the presence of a person is asked and for how long the keys stay open, what a command that `vault-key run` starts receives, which requests are sent on and how the value of a key is attached to them, and what is refused.
 
+A run asks at the Mac when it needs a presence for its keys, or a code. Every run does so on a Mac that is not connected, which the spec `connection-of-the-commands` describes. On a connected Mac a run asks another device in that place, and at the Mac only where the spec `runs-that-ask-another-device` says so. That spec also says how the process holds the keys that a device gave. The Mac of each scenario is not connected unless the scenario says so.
+
+The keys are open while the window of a presence or of a code goes on. A key that another device gave is an open key too, for its own minutes, and does not make the keys open.
+
 ## Requirements
 
 ### Requirement: A key is an entry of the vault with a kind, an address and a scheme
@@ -313,7 +317,7 @@ When the extension sends an entry to another device, the entry that the other de
 
 ### Requirement: A run asks for the presence of a person when the keys are not open
 
-When `vault-key run` is started and no process holds the keys open, macOS is made to ask for the presence of a person, with a reason that names the key that the run asked for, and the environment when the run asked for one. The command of the run starts only after the presence was given, and a run waits for it as long as macOS shows its prompt. A run without a presence file for the vault in use, a run that the person refuses, and a run whose presence file no longer opens the vault end without starting the command.
+When a run that asks at the Mac is started and no process holds the keys open, macOS is made to ask for the presence of a person, with a reason that names the key that the run asked for, and the environment when the run asked for one. The command of the run starts only after the presence was given, and a run waits for it as long as macOS shows its prompt. A run without a presence file for the vault in use, a run that the person refuses, and a run whose presence file no longer opens the vault end without starting the command. A process that holds keys which another device gave, and none that a presence or a code opened, opens the keys for such a run as a process that was just started does, also when a code had opened the keys before, and keeps the keys that it holds.
 
 #### Scenario: The keys are not open and the person is present
 
@@ -344,6 +348,11 @@ When `vault-key run` is started and no process holds the keys open, macOS is mad
 
 - **WHEN** `vault-key run records --in staging ADDRESS TOKEN -- <command>` is started, no process holds the keys open, and the person gives their presence
 - **THEN** presence was asked once with a reason that holds `records` and `staging`, and the command is started
+
+#### Scenario: A process that holds keys of another device alone
+
+- **WHEN** on a connected Mac whose server cannot be reached a process holds `third`, which another device gave and the vault file of the Mac does not hold, and no other key, once a process that a run started and once one that `vault-key hold` started and whose window ended, a run of `first` is started, the person gives their presence, and a run of `third` is started
+- **THEN** each time presence was asked once with a reason that holds `first`, and the commands of both runs are started
 
 ### Requirement: After one presence the keys stay open for the window
 
@@ -400,7 +409,7 @@ When the window ends while the command of a run is still going, a request that t
 
 ### Requirement: The open keys are those that the vault held at the presence
 
-A key that is put into the vault, changed or taken out while the keys are open is, until the keys are opened again, what it was at the presence.
+Among the keys that a presence or a code opened, a key that is put into the vault, changed or taken out while they are open is, until the keys are opened again, what it was at that opening. A key that another device gave is what that device gave until its minutes end, also when it is changed or taken out in the vault of that device.
 
 #### Scenario: A key that was added after the presence
 
@@ -411,6 +420,16 @@ A key that is put into the vault, changed or taken out while the keys are open i
 
 - **WHEN** the value of an open key is changed in the vault, or the key is taken out, and the command of a run of that key sends a request within the window
 - **THEN** the service receives the value that the key had at the presence
+
+#### Scenario: Keys that change after a code
+
+- **WHEN** `vault-key hold` opened the keys, the value of `first` is changed in the vault and `third` is put into it, and within the window the command of a run of `first` sends a request and a run of `third` is started
+- **THEN** the service receives the value that `first` had when `vault-key hold` opened the keys, and the run of `third` ends with 1 with a message that says that the key is not among the open keys
+
+#### Scenario: A key that changes on the device that gave it
+
+- **WHEN** another device gave `first` to a connected Mac, its value is changed in the vault of that device an hour later, and in another case the key is taken out there, and within its minutes the command of a run of `first` sends a request
+- **THEN** each time the service receives the value that the device gave, and no approval was added for that run
 
 ### Requirement: `vault-key lock` closes the keys
 
@@ -481,7 +500,7 @@ A key that is put into the vault, changed or taken out while the keys are open i
 
 ### Requirement: A run names one open key
 
-A run names an open key by its name and its environment, and without an environment the open key of that name that has none. A run refuses a name that no open key has, and a name that two open keys of the same environment, or without one, have.
+A run names an open key by its name and its environment, and without an environment the open key of that name that has none. A run refuses a name that two open keys of the same environment, or without one, have, and, when it asks at the Mac, a name that no open key has.
 
 #### Scenario: A name that no key has
 
@@ -681,9 +700,9 @@ No command of `vault-key` prints the value of a key, the key of the vault, the m
 - **WHEN** the command of a run sends one request of each kind that is refused, and a program sends the process which holds the keys each request that it answers and one that it does not know
 - **THEN** no answer holds a part of 8 characters or more of the master password, of the key of the vault in base64 or in hexadecimal, or of the value of a key
 
-### Requirement: The process that holds the keys answers five requests alone
+### Requirement: The process that holds the keys answers six requests alone
 
-The process that holds the keys open answers a program that speaks to it five requests: to open the keys, to give a run its address and its token, to end that run with a status, to say whether the keys are open and when the window ends, with the end of the asked keys when a code opened them, and to close. It takes the request to end a run on the connection alone on which it gave the run its address, and answers whether the end was recorded. It answers every other request that it does not know it.
+The process that holds the keys open answers a program that speaks to it six requests: to open the keys, to take the keys that another device gave, to give a run its address and its token, to end that run with a status, to say whether the keys are open and when the window ends, with the end of the asked keys when a code opened them and with the end of each key that a device gave, and to close. It takes the request to end a run on the connection alone on which it gave the run its address, and answers whether the end was recorded. It takes keys that another device gave only when each is of the form in which an entry of the vault is a key, and its minutes are a whole number within the range of `keyMinutes`, or for an asked key within that of `askedMinutes`; else it refuses the request and holds none of its keys. It answers every other request that it does not know it.
 
 #### Scenario: The three requests
 
@@ -695,14 +714,39 @@ The process that holds the keys open answers a program that speaks to it five re
 - **WHEN** a program asks the process whether the keys are open, once while they are and once after the window ended
 - **THEN** the first answer says that they are open and holds the end of the window, the second says that they are closed, and neither made the process ask for presence
 
+#### Scenario: The state of keys that a code opened
+
+- **WHEN** `vault-key hold` opened the keys of a vault that holds an asked key at 09:00, with no `keyMinutes` and no `askedMinutes` in the settings file, and a program asks the process at 09:10 whether the keys are open
+- **THEN** the answer holds 17:00 as the end of the window and 09:15 as the end of the asked keys
+
 #### Scenario: The request to end a run
 
 - **WHEN** a program was given the address of a run, and tells the status 7 on the same connection
 - **THEN** the answer says that the end was recorded, the line of the end holds 7, and the address of the run accepts no connection after it
 
+#### Scenario: An end that another connection tells
+
+- **WHEN** a program was given the address of a run, and tells the status 7 on another connection
+- **THEN** the process answers that it does not know the request, the record file holds no line of an end of that run, and the address of the run still accepts a connection
+
+#### Scenario: An end that cannot be recorded
+
+- **WHEN** a program was given the address of a run, the record file is made one that cannot be written, and the program tells the status 7 on the same connection
+- **THEN** the answer says that the end was not recorded
+
+#### Scenario: The request to take keys
+
+- **WHEN** a program hands the process that holds no key open the key `first` as one that a device gave, then asks for the address and the token of a run of `first`, and for the state
+- **THEN** the first answer says that the key is open, the second holds an address and a token, the third holds the end of `first`, none of them holds its value, and no presence was asked
+
+#### Scenario: Keys that the process does not take
+
+- **WHEN** a program hands the process `first` with an address that starts with `http://`, with a scheme that is not one of the four, and with 100,000 minutes, an asked key with 481 minutes, and in one request `second`, which fits, with `first` with 0 minutes
+- **THEN** each request is refused, and after them neither `first`, nor the asked key, nor `second` is open
+
 #### Scenario: A request that the process does not know
 
-- **WHEN** a program sends the process a request other than the five
+- **WHEN** a program sends the process a request other than the six
 - **THEN** the process answers that it does not know the request
 
 ### Requirement: `scripts/install.sh` installs `vault-key` beside `vault`
@@ -736,7 +780,7 @@ The process that holds the keys open answers a program that speaks to it five re
 
 ### Requirement: `vault-key hold` opens the keys with the key of the vault from its standard input
 
-`vault-key hold` reads one line from its standard input, the key of the vault in base64, and reads nothing from a terminal. When that key opens the vault file in use, it holds the keys of the vault that are not asked keys open for the window, counted from that moment and with the length that the settings file gives then, writes one line to its standard output that says that the keys are open, closes its standard output, and serves runs as the process that a run starts does. It asks for no presence. When the process that holds the socket is from before the environments and the levels of keys, `vault-key hold` ends it as a run does, says so in the line on its standard error that a run writes, and goes on. It ends with 1, without holding a key, when the line is no key of the vault, when the key does not open the vault file, when another process of this `vault-key` holds the socket of the keys, when `keyMinutes` is outside its range, and when `askedMinutes` is outside its range or no whole number.
+`vault-key hold` reads one line from its standard input, the key of the vault in base64, and reads nothing from a terminal. When that key opens the vault file in use, it holds the keys of the vault that are not asked keys open for the window, counted from that moment and with the length that the settings file gives then, writes one line to its standard output that says that the keys are open, closes its standard output, and serves runs as the process that a run starts does. It asks for no presence. When the process that holds the socket is from before the environments and the levels of keys, `vault-key hold` ends it as a run does, says so in the line on its standard error that a run writes, and goes on. When the process that holds the socket holds keys that another device gave, and none that a presence or a code opened, `vault-key hold` ends it as `vault-key lock` does and goes on, so that those keys are closed. It ends with 1, without holding a key, when the line is no key of the vault, when the key does not open the vault file, when any other process of this `vault-key` holds the socket of the keys, when the process that it ends has not ended within 10 seconds, when `keyMinutes` is outside its range, and when `askedMinutes` is outside its range or no whole number.
 
 #### Scenario: A key that opens the vault
 
@@ -773,6 +817,16 @@ The process that holds the keys open answers a program that speaks to it five re
 - **WHEN** `vault-key hold` is started with the key of the vault while a process that knows no environment holds the keys open, and a run of a key is started after its line appeared
 - **THEN** that process has ended, the standard error of `vault-key hold` holds one line that says that the keys were closed because `vault-key` was updated, its standard output holds the line that says that the keys are open, no presence is asked, and the command of the run is started
 
+#### Scenario: A process that holds keys of another device alone holds the socket
+
+- **WHEN** on a connected Mac a process holds `third`, which another device gave and the vault file of the Mac does not hold, and no other key, `vault-key hold` is started with the key of the vault, and runs of `first` and of `third` are started after its line appeared
+- **THEN** that process has ended, no presence is asked, the command of the run of `first` is started, and the run of `third` adds an approval
+
+#### Scenario: A process that holds keys of another device and does not end
+
+- **WHEN** `vault-key hold` is started with the key of the vault while such a process holds the socket and goes on after it was told to close
+- **THEN** it ends with 1 within 15 seconds and holds no key
+
 #### Scenario: The window of a hold
 
 - **WHEN** `vault-key hold` opened the keys, with no `keyMinutes` in the settings file, and a run is started 470 minutes after its line and another 481 minutes after it
@@ -804,7 +858,7 @@ The process that holds the keys open answers a program that speaks to it five re
 
 ### Requirement: `vault-key state` says whether the keys are open, and asks for no presence
 
-`vault-key state` writes whether the keys are open. When they are, it writes the time of the day at which the window ends, with the date before it when the window ends on another day than today, and ends with 0. When a code opened the keys and an asked key is among them, it writes one more line, which says until when the asked keys are open, in the same form, or, after that, that the asked keys are closed and that a new code opens them. When a presence opened the keys, it says nothing of asked keys. When no process holds the socket of the keys, and when the process that holds it has no key open, it ends with 3. When that process was started by a `vault-key` from before the environments and the levels of keys, it ends with 3 too, and writes that the next run closes those keys because `vault-key` was updated. It starts no process, ends none and makes macOS ask for nothing.
+`vault-key state` writes whether the keys are open. When a presence or a code opened them, it writes the time of the day at which the window ends, with the date before it when the window ends on another day than today, and ends with 0. When a code opened the keys and an asked key is among them, it writes one more line, which says until when the asked keys are open, in the same form, or, after that, that the asked keys are closed and that a new code opens them. When a presence opened the keys, it says nothing of asked keys. For each key that another device gave and whose minutes have not ended, it writes one more line with the name of the key, its environment when it has one, and the time at which its minutes end, in the same form, and ends with 0, also when no other key is open. When no process holds the socket of the keys, and when the process that holds it has no key open, it ends with 3. When that process was started by a `vault-key` from before the environments and the levels of keys, it ends with 3 too, and writes that the next run closes those keys because `vault-key` was updated. On a connected Mac it does the same when that process was started by a `vault-key` that takes no key of another device. It starts no process, ends none and makes macOS ask for nothing.
 
 #### Scenario: The keys are open
 
@@ -831,6 +885,21 @@ The process that holds the keys open answers a program that speaks to it five re
 - **WHEN** a presence opened the keys, an asked key was approved, and `vault-key state` is run
 - **THEN** it ends with 0, and its output says nothing of asked keys
 
+#### Scenario: Keys that a device gave
+
+- **WHEN** another device gave `first` at 09:00 and the asked key `records` of `production` at 09:05, on a connected Mac with no `keyMinutes` and no `askedMinutes` in the settings file, no other key is open, and `vault-key state` is run at 09:10 and at 09:30
+- **THEN** each time it ends with 0, at 09:10 it writes that `first` is open until 17:00 and `records (production)` until 09:20, and at 09:30 the line of `first` alone
+
+#### Scenario: Keys that a device gave beside those of the vault
+
+- **WHEN** a presence opened the keys of a connected Mac at 09:00, and in another case `vault-key hold` those of a vault that holds an asked key, another device gave `third` at 09:05, with no `keyMinutes` and no `askedMinutes` in the settings file, and `vault-key state` is run at 09:10
+- **THEN** each time it ends with 0 and writes that the keys are open until 17:00 and that `third` is open until 17:05, and in the second case also that the asked keys are open until 09:15
+
+#### Scenario: A key of a device whose minutes end on another day
+
+- **WHEN** another device gave `first` at 09:00 on 2026-12-21 with `keyMinutes: 1440` in the settings file, and `vault-key state` is run at 10:00 of that day
+- **THEN** its output says that `first` is open until 2026-12-22 09:00
+
 #### Scenario: No process holds the keys
 
 - **WHEN** `vault-key state` is run and no process holds the socket of the keys
@@ -845,6 +914,11 @@ The process that holds the keys open answers a program that speaks to it five re
 
 - **WHEN** `vault-key state` is run while a process that knows no environment holds the keys open, once one that answers a request for the state and once one that does not know that request
 - **THEN** each time the command ends with 3, its output says that the next run closes the keys because `vault-key` was updated, no presence was asked, and the process still holds the keys
+
+#### Scenario: A process that takes no key of another device
+
+- **WHEN** `vault-key state` is run while a process that knows the environments and answers five requests holds the keys open until 17:00, once on a connected Mac and once on one that is not connected
+- **THEN** on the first it ends with 3 and says that the next run closes the keys because `vault-key` was updated, on the second it ends with 0 and says that the keys are open until 17:00, and on both the process still holds the keys
 
 ### Requirement: A run may name more keys, each after `--then`
 
@@ -1083,7 +1157,7 @@ A run has a current key, which is at its start the key named first. A request is
 
 ### Requirement: A standing address goes on until it is ended, and asks for the keys again when they close
 
-After it began to stand, `vault-key stand` ends by itself in one case alone, which is that it can no longer take connections at the port, and then with 1. It holds the port from that moment until it ends, so that no other program listens there in between. When the keys close while it stands, by the end of the window or by `vault-key lock`, it asks for the keys again as it does at its start, with the same reason: presence is asked once, however many requests arrive, and after it the address serves again with the same port and the same token. When a process holds the keys closed, as one does while a run of a command goes on after the window, it closes them with what `vault-key lock` does before it asks. From the closing until that presence no request to the address is sent on, and a program that sends one receives 503 with the header `retry-after` within 5 seconds, while a prompt is shown and between two prompts alike. An answer that is being returned when the keys close is ended within 5 seconds, also when the service has not answered and when the connection to the service is not made yet. At its start it raises the limit of open files of its process, and of the process that holds the keys, to the most that the Mac allows them, and at least 200 requests that the service has not answered go on at once. A connection that cannot be taken for want of an open file is refused alone: it closes no keys and ends neither process. When that prompt ends without a presence, as it does with the status 3 of the program of presence for a cancel by the person and for one by macOS alike, it does not end: it asks again 60 seconds after the prompt ended, and again after each prompt that ends so. When the keys are open again and a run is refused for a key that it names, as for one that is no longer in the vault, it does not end either: it writes the refusal to its standard error, answers as while the keys are closed, and tries again every 60 seconds without a further presence. The vault is read at an opening of the keys, so that a key that is put back serves after a `vault-key lock` and a presence. It goes on when nobody reads its standard output or its standard error. A process that it started and that has ended is not left in the table of processes. It ends within 5 seconds when it receives the signal SIGINT or SIGTERM, also while a request has no answer, and nothing listens at the port after that.
+After it began to stand, `vault-key stand` ends by itself in one case alone, which is that it can no longer take connections at the port, and then with 1. It holds the port from that moment until it ends, so that no other program listens there in between. When the keys close while it stands, by the end of the window or by `vault-key lock`, it asks for the keys again as it does at its start, with the same reason: presence is asked once, however many requests arrive, and after it the address serves again with the same port and the same token. When a process holds the keys closed, as one does while a run of a command goes on after the window, it closes them with what `vault-key lock` does before it asks. A process that holds a key which another device gave is not closed for it: it opens the keys for the address and keeps that key. From the closing until that presence no request to the address is sent on, and a program that sends one receives 503 with the header `retry-after` within 5 seconds, while a prompt is shown and between two prompts alike. An answer that is being returned when the keys close is ended within 5 seconds, also when the service has not answered and when the connection to the service is not made yet. At its start it raises the limit of open files of its process, and of the process that holds the keys, to the most that the Mac allows them, and at least 200 requests that the service has not answered go on at once. A connection that cannot be taken for want of an open file is refused alone: it closes no keys and ends neither process. When that prompt ends without a presence, as it does with the status 3 of the program of presence for a cancel by the person and for one by macOS alike, it does not end: it asks again 60 seconds after the prompt ended, and again after each prompt that ends so. When the keys are open again and a run is refused for a key that it names, as for one that is no longer in the vault, it does not end either: it writes the refusal to its standard error, answers as while the keys are closed, and tries again every 60 seconds without a further presence. The vault is read at an opening of the keys, so that a key that is put back serves after a `vault-key lock` and a presence. It goes on when nobody reads its standard output or its standard error. A process that it started and that has ended is not left in the table of processes. It ends within 5 seconds when it receives the signal SIGINT or SIGTERM, also while a request has no answer, and nothing listens at the port after that.
 
 #### Scenario: The window ended while it stands
 
@@ -1124,6 +1198,11 @@ After it began to stand, `vault-key stand` ends by itself in one case alone, whi
 
 - **WHEN** `vault-key stand first` stands, the window ends while the command of a `vault-key run` is still going, so that a process still holds the socket of the keys, and the person gives their presence at the prompt
 - **THEN** presence was asked, the address of that run is ended as after a `vault-key lock`, and a request that is sent to the standing address after the presence is sent on
+
+#### Scenario: A process that holds a key of another device
+
+- **WHEN** `vault-key stand first` stands on a connected Mac with no `keyMinutes` in the settings file, another device gave `third`, which the vault file of the Mac does not hold, 100 minutes after the presence, the window ends, the person gives their presence at the prompt, and a run of `third` is started 490 minutes after the first presence
+- **THEN** presence was asked once more, a request that is sent to the standing address after it is sent on, and the run of `third` starts its command without an approval of its own
 
 #### Scenario: The prompt ends without a presence
 
@@ -1314,7 +1393,7 @@ When two keys of the vault have the name that `vault add <name> --key <scheme>` 
 
 ### Requirement: A run is refused when its name has no key for its environment
 
-When an open key has a name that the run gives, and none of the open keys with that name has the environment that the run asks for, the run ends with 1 and its command is not started. For a run without `--in` that is a name whose keys all have an environment. The message holds that name and each environment that the open keys of that name have, says so when one of them has none, names `--in` when the run was given none, and names `vault-key lock`, after which a key that was just added is among the open keys. No request is sent with the value of another environment.
+When an open key has a name that a run which asks at the Mac gives, and none of the open keys with that name has the environment that the run asks for, the run ends with 1 and its command is not started. For a run without `--in` that is a name whose keys all have an environment. The message holds that name and each environment that the open keys of that name have, says so when one of them has none, names `--in` when the run was given none, and names `vault-key lock`, after which a key that was just added is among the open keys. No request of any run is sent with the value of another environment.
 
 #### Scenario: An environment that the name does not have
 
@@ -1336,9 +1415,14 @@ When an open key has a name that the run gives, and none of the open keys with t
 - **WHEN** `first` is an open key of `staging`, the one open key of the name `second` is of `production`, and a run names `first --in staging --then second`
 - **THEN** the run ends with 1, its message names `second` and `production`, and the command is not started
 
+#### Scenario: Another environment on a connected Mac
+
+- **WHEN** `records` of `production` is open on a connected Mac, a run of `records --in staging` gets its approval, and its command sends a request
+- **THEN** the service receives the value of `staging`, and no request with the value of `production`
+
 ### Requirement: A run of an asked key asks for the presence of a person for that key
 
-When a run names an asked key that has no approval, macOS is made to ask for the presence of a person, with a reason that names the key and its environment, also while the keys are open. The presence is the approval of that key and of no other. A run that names more than one such key asks for each by itself, in the order of the run. The command starts only after each approval was given. A run whose names are refused while the keys are open asks for nothing. The process that holds the keys asks, whichever program speaks to it.
+When a run that asks at the Mac names an asked key that has no approval, macOS is made to ask for the presence of a person, with a reason that names the key and its environment, also while the keys are open. The presence is the approval of that key and of no other. A run that names more than one such key asks for each by itself, in the order of the run. The command starts only after each approval was given. A run whose names are refused while the keys are open asks for nothing. The process that holds the keys asks, whichever program speaks to it, and asks for nothing when `vault-key run` tells it that the run asks another device.
 
 #### Scenario: An asked key while the keys are open
 
@@ -1364,6 +1448,11 @@ When a run names an asked key that has no approval, macOS is made to ask for the
 
 - **WHEN** the keys are open, and a program other than `vault-key run` asks the process that holds the keys for the address and the token of a run of an asked key without an approval
 - **THEN** presence is asked for that key, and the program is given an address and a token only after it was given
+
+#### Scenario: A run that asks another device while the keys are open
+
+- **WHEN** a presence opened the keys of a connected Mac, a run of `records --in production`, an asked key without an approval, is started, and the person approves it on another device
+- **THEN** no further presence was asked, and the command is started
 
 ### Requirement: Other programs wait while the prompt for an asked key is shown
 
@@ -1472,7 +1561,7 @@ A run that names an asked key is served until the first of the approvals of its 
 
 ### Requirement: An asked key that a code opened is open for `askedMinutes` after the code
 
-A process that `vault-key hold` started asks for no presence. The moment at which it opened the keys is the approval of each asked key of the vault, for the minutes that `askedMinutes` of the settings file gives then. After them a run of an asked key ends with 1 without asking for presence, its message says to open the keys with a new code of the authenticator app, and its command is not started, while the keys that are not asked stay open until the window ends. A new code is a new start of `vault-key hold`, and so a new approval of each asked key.
+A process that `vault-key hold` started asks for no presence until its window has ended. The moment at which it opened the keys is the approval of each asked key of the vault, for the minutes that `askedMinutes` of the settings file gives then. After them a run of an asked key that asks at the Mac ends with 1 without asking for presence, its message says to open the keys with a new code of the authenticator app, and its command is not started, while the keys that are not asked stay open until the window ends. A new code is a new start of `vault-key hold`, and so a new approval of each asked key.
 
 #### Scenario: Within the minutes and after them
 
@@ -1581,7 +1670,7 @@ The process that holds the keys serves a `vault-key` from before the environment
 
 ### Requirement: Each run leaves a line in the record file before its first request
 
-The process that holds the keys appends a line to the record file for each run that it lets through and for each run that it refuses, whichever program asked it. It writes the line of a run that it lets through before it gives the run its address and its token, and the line of a refused run before it answers the refusal. The record file is `vault-key-record.jsonl` in the folder of the settings file.
+The process that holds the keys appends a line to the record file for each run that it lets through and for each run that it refuses, whichever program asked it. The line of a run that asked another device and got no key from it is written by `vault-key run`, before it ends. The process writes the line of a run that it lets through before it gives the run its address and its token, and the line of a refused run before it answers the refusal. Each program that writes to the record file holds a lock of it for its write, so that no line which another writes at that time is lost. The record file is `vault-key-record.jsonl` in the folder of the settings file.
 
 #### Scenario: A run that is let through
 
@@ -1597,6 +1686,16 @@ The process that holds the keys appends a line to the record file for each run t
 
 - **WHEN** a program other than `vault-key run` asks the process for the address and the token of a run of an open key, and receives them
 - **THEN** the record file holds one more line than before, without a program
+
+#### Scenario: A run that another device refused
+
+- **WHEN** no process holds the keys of a connected Mac, and the person refuses the approval of a run on another device
+- **THEN** the record file holds one more line when the run has ended, and no process holds the keys
+
+#### Scenario: Two programs that write at one time
+
+- **WHEN** the record file of a connected Mac holds 10,000 lines, and while the process that holds the keys lets 100 runs through, 100 further runs end because their question is too long
+- **THEN** the record file holds 10,000 lines, and among them the first line of each of the 200 runs
 
 ### Requirement: The end of a run leaves a second line
 
@@ -1646,10 +1745,10 @@ When the line of the end of a run cannot be written, the process that holds the 
 The line that is written when a run is let through or refused is one JSON object with these fields:
 
 - `id`: the identifier of the run, 16 hexadecimal digits, which no other run has and which is no part of the token of the run.
-- `time`: when the process let the run through or refused it, in UTC, in the form `2026-12-22T09:00:00Z`.
+- `time`: when the run was let through or refused, in UTC, in the form `2026-12-22T09:00:00Z`.
 - `act`: `run`, or `stand` for a standing address.
 - `environment`: the environment that the run asked for, or null when it asked for none.
-- `keys`: an object for each name of the run, in its order, with `name`, `level`, which is `asked` or `open`, and `by`, which is `code` when a code opened the keys, and else `presence` for an asked key and `window` for another. In the line of a refused run `level` and `by` are null.
+- `keys`: an object for each name of the run, in its order, with `name`, `level`, which is `asked` or `open`, and `by`, which is `device` for a key that another device gave, `code` for another key when a code opened the keys, and else `presence` for an asked key and `window` for another. In the line of a refused run `level` and `by` are null.
 - `refused`: null, or one word for the reason of the refusal.
 - `program`: the file name of the program that the run starts, or was to start when it was refused, without its folder and without an argument, or null when the process was not told one.
 
@@ -1667,6 +1766,21 @@ The line that is written when a run is let through or refused is one JSON object
 
 - **WHEN** `vault-key hold` opened the keys, and a run of an asked key and a run of another key are started
 - **THEN** the first line of each holds `code` for its key
+
+#### Scenario: A key that a device gave
+
+- **WHEN** a run of the asked key `records` of `production` on a connected Mac is let through after another device gave the key
+- **THEN** its first line holds the level `asked` and `device` for its key
+
+#### Scenario: A key that a device gave beside one that a code opened
+
+- **WHEN** `vault-key hold` opened the keys of a connected Mac, another device gave `third`, which is no asked key and which the vault file of the Mac does not hold, and a run of `first --then third` is let through
+- **THEN** its first line holds `code` for `first`, and the level `open` and `device` for `third`
+
+#### Scenario: The identifiers of two runs
+
+- **WHEN** two runs of `first` are let through
+- **THEN** the `id` of the one differs from that of the other, and the token of neither run holds its `id`
 
 #### Scenario: A standing address and a program that tells no name
 

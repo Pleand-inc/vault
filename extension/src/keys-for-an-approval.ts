@@ -60,7 +60,7 @@ const givenKeyOf = (named: NamedKey) => ({
   password: named.key.password,
 });
 
-export function contentsOfAnAnswer(asked: KeyAsked[], keysNamed: KeysNamed) {
+export function answerAboutKeys(asked: KeyAsked[], keysNamed: KeysNamed) {
   const found = asked.map((key) => ({ ...key, held: keysNamed(key) }));
   const notGiven = found
     .filter(({ held }) => held.length !== 1)
@@ -74,4 +74,4 @@ export function contentsOfAnAnswer(asked: KeyAsked[], keysNamed: KeysNamed) {
     : { keys: found.flatMap(({ held }) => held.map(givenKeyOf)) };
 }
 
-export type ContentsOfAnAnswer = ReturnType<typeof contentsOfAnAnswer>;
+export type AnswerAboutKeys = ReturnType<typeof answerAboutKeys>;

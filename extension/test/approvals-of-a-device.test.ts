@@ -6,8 +6,10 @@ import { countOfEntries } from "chrome-vault/src/kinds-of-numbers";
 import { countFurtherEntriesNotSeen } from "chrome-vault/src/number-on-the-icon";
 import type { Entry } from "chrome-vault/src/vault";
 import { answeredWith, lost } from "chrome-vault/test/account-pages";
+import { keyAsked } from "chrome-vault/test/asking-mac";
 import { devicesWithoutAMatch } from "chrome-vault/test/devices-without-a-match";
 import type { Plan } from "chrome-vault/test/fake-server";
+import { loginOf } from "chrome-vault/test/logins-of-a-device";
 import {
   deviceWithAPopup,
   keyOf,
@@ -289,6 +291,97 @@ test("a key of a company is given with its value and without its company, in a r
     ...Object.values(knownTexts),
   ]);
 });
+
+test("two keys of a company that are not given are told by their name, their environment and the reason alone", async () => {
+  const name = "name-Qx7Zp1Lm";
+  const environment = "environment-xk52dqyh";
+  const { company, mac, popup } = await popupInACompany((id) =>
+    ["one", "other"].map(() =>
+      keyOf(name, "", { ...knownTexts, environment, company: id }),
+    ),
+  );
+  const approval = mac.asksFor(keyAsked(name, environment));
+  await popup.openForAPress();
+
+  await popup.card().press("이유 보내기");
+
+  assert.deepEqual(mac.opened(approval), {
+    notGiven: [{ name, environment, reason: "two-keys" }],
+  });
+  const [put] = popup.puts();
+  assert.ok(put);
+  assert.deepEqual(JSON.parse(put.text), { answer: approval.answer });
+  assertNoneIsIn(`${put.path}\n${put.text}`, [
+    name,
+    environment,
+    company.id,
+    ...Object.values(knownTexts),
+  ]);
+});
+
+test("a login of a company is given without its company, in a request that names neither", async () => {
+  const title = "name-Qx7Zp1Lm";
+  const { company, mac, popup } = await popupInACompany((id) => [
+    loginOf(title, "", { ...knownTexts, company: id }),
+  ]);
+  const approval = mac.asksForALogin(new URL(knownTexts.url).origin);
+  await popup.openForAPress();
+
+  await popup.card().press("승인");
+
+  assert.deepEqual(mac.loginGivenTo(approval), {
+    url: knownTexts.url,
+    username: knownTexts.username,
+    password: knownTexts.password,
+  });
+  const [put] = popup.puts();
+  assert.ok(put);
+  assert.deepEqual(JSON.parse(put.text), { answer: approval.answer });
+  assertNoneIsIn(`${put.path}\n${put.text}`, [
+    title,
+    company.id,
+    ...Object.values(knownTexts),
+  ]);
+});
+
+for (const [button, picks, answered] of [
+  ["승인", ["name-Qx7Zp1Lm"], "given"],
+  ["거절", [], "refused"],
+] as const)
+  test(`\`${button}\` at logins leaves no text of one in a request, in a storage and in a message to the host, and nothing is sent before it`, async () => {
+    const another = {
+      title: "name-Rw83HsVd",
+      url: "https://url-Hd93KsQa.example/v2",
+      username: "username-Lp46FgKe",
+      password: "password-Tn95ZmBu",
+      notes: "notes-Yc17XjWa",
+    };
+    const known = { title: "name-Qx7Zp1Lm", ...knownTexts };
+    const opened = await deviceWithAPopup([
+      loginOf(known.title, "", known),
+      loginOf(another.title, "", another),
+    ]);
+    const { mac, popup } = opened;
+    const approval = mac.asksForALogin(new URL(knownTexts.url).origin);
+    await popup.openForAPress();
+    for (const name of picks) await popup.card().pick(name);
+    await pass(seconds.of(120));
+    assert.deepEqual(popup.puts(), []);
+
+    await popup.card().press(button);
+
+    assert.equal(popup.puts().length, 1);
+    assert.equal(approval.state, answered);
+    assert.equal(approval.answer === null, button === "거절");
+    assertNoneIsIn(
+      [
+        requestsOf(opened),
+        storagesOf(opened),
+        JSON.stringify(popup.sentToTheHost),
+      ].join("\n"),
+      [...Object.values(known), ...Object.values(another)],
+    );
+  });
 
 test("a key that nobody approves is not answered while the popup is open for 2 minutes", async () => {
   const { mac, popup } = await deviceWithAPopup();

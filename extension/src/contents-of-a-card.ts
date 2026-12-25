@@ -7,13 +7,16 @@ import { keyOfTheQuestionsOf } from "chrome-vault/src/asking-device-keys";
 import { base64UrlOf } from "chrome-vault/src/base64url";
 import type { Bytes } from "chrome-vault/src/crypto";
 import { bytesStoredAs } from "chrome-vault/src/device-keys";
+import { nameInTheList } from "chrome-vault/src/entry-screens";
 import { isAskedEachTime } from "chrome-vault/src/keys-for-an-approval";
 import type { KeysNamed } from "chrome-vault/src/keys-for-an-approval";
-import { fieldsOfAKeyOnACard } from "chrome-vault/src/messages-of-the-approvals";
+import type { LoginsFitting } from "chrome-vault/src/logins-for-an-approval";
 import type {
+  AskedOnACard,
   ConfirmedCard,
   ContentsOfACard,
   KeyOnACard,
+  LoginOnACard,
   MacOfACard,
 } from "chrome-vault/src/messages-of-the-approvals";
 import { companyIn } from "chrome-vault/src/places-of-an-entry";
@@ -21,13 +24,16 @@ import type { CompanyOnThisDevice } from "chrome-vault/src/places-of-an-entry";
 import { openedQuestion } from "chrome-vault/src/question-of-an-approval";
 import type {
   KeyAsked,
-  QuestionOfAnApproval,
+  QuestionOfALogin,
+  QuestionOfARun,
 } from "chrome-vault/src/question-of-an-approval";
+import { siteLabel } from "chrome-vault/src/site";
 
 export interface VaultBehindACard {
   person: string;
   keyOfTheAccount: Bytes;
   keysNamed: KeysNamed;
+  loginsFitting: LoginsFitting;
   companies: CompanyOnThisDevice[];
 }
 
@@ -38,7 +44,7 @@ export interface AskedApproval {
 
 interface ConfirmedApproval {
   card: ConfirmedCard;
-  asked: KeyAsked[];
+  asked: QuestionOfARun | QuestionOfALogin;
   keyOfTheQuestions: Bytes;
 }
 
@@ -66,7 +72,7 @@ const macOfACard = (mac: SealedMac) =>
 
 function keyOnACard(
   { name, environment }: KeyAsked,
-  { keyMinutes, askedMinutes }: QuestionOfAnApproval,
+  { keyMinutes, askedMinutes }: QuestionOfARun,
   { keysNamed, companies }: VaultBehindACard,
 ) {
   const [first, ...further] = keysNamed({ name, environment });
@@ -96,6 +102,52 @@ function keyOnACard(
   } satisfies KeyOnACard;
 }
 
+const lookTheSame = (one: LoginOnACard, other: LoginOnACard) =>
+  one.name === other.name &&
+  one.username === other.username &&
+  one.company === other.company;
+
+function loginsOnACard(
+  page: string,
+  { loginsFitting, companies }: VaultBehindACard,
+) {
+  const logins = loginsFitting(page).map(
+    (entry) =>
+      ({
+        id: entry.id,
+        name: nameInTheList(entry),
+        username: entry.username || null,
+        company: companyIn(entry, companies),
+        site: siteLabel(entry.url),
+      }) satisfies LoginOnACard,
+  );
+  return logins.map((login) => {
+    const alike = logins.filter((other) => lookTheSame(login, other));
+    return {
+      ...login,
+      site: alike.length > 1 ? login.site : null,
+    } satisfies LoginOnACard;
+  });
+}
+
+function askedOnACard(
+  question: QuestionOfARun | QuestionOfALogin,
+  vault: VaultBehindACard,
+) {
+  if (question.kind === "login")
+    return {
+      kind: "login",
+      site: siteLabel(question.page),
+      minutes: question.minutes,
+      logins: loginsOnACard(question.page, vault),
+    } satisfies AskedOnACard;
+  return {
+    kind: "keys",
+    program: question.program,
+    keys: question.keys.map((key) => keyOnACard(key, question, vault)),
+  } satisfies AskedOnACard;
+}
+
 export async function confirmedApproval(
   { approval, question }: AskedApproval,
   mac: SealedMac,
@@ -118,7 +170,7 @@ export async function confirmedApproval(
   );
   if (opened === null) return null;
   return {
-    asked: opened.keys,
+    asked: opened,
     keyOfTheQuestions,
     card: {
       kind: "confirmed",
@@ -126,20 +178,11 @@ export async function confirmedApproval(
       question: base64UrlOf(question),
       mac: macOfACard(mac),
       name,
-      program: opened.program,
       askedAt: opened.askedAt,
-      keys: opened.keys.map((key) => keyOnACard(key, opened, vault)),
+      asked: askedOnACard(opened, vault),
     },
   } satisfies ConfirmedApproval;
 }
 
 export const unconfirmedCard = (approval: string) =>
   ({ kind: "unconfirmed", approval }) satisfies ContentsOfACard;
-
-export const showsTheSameKeys = (one: ConfirmedCard, other: ConfirmedCard) =>
-  one.keys.length === other.keys.length &&
-  one.keys.every((key, place) =>
-    fieldsOfAKeyOnACard.every(
-      (field) => key[field] === other.keys[place]?.[field],
-    ),
-  );

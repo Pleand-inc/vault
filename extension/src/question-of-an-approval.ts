@@ -7,29 +7,49 @@ import {
   minutesOfAnAskedKey,
 } from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
+import { pageSupport } from "chrome-vault/src/site";
 
 const nameOfAQuestion = "pleand-vault/approval/question/v1";
 const bytesOfANonce = 16;
+
+const isAnOriginAsABrowserWritesIt = (text: string) =>
+  pageSupport(text) !== "unsupported" && new URL(text).origin === text;
 
 const keyAsked = z.object({
   name: z.string(),
   environment: z.string().nullable(),
 });
 
-const question = z.object({
+const fieldsOfEachQuestion = {
   nonce: z
     .string()
     .refine((text) => bytesOfBase64Url(text)?.length === bytesOfANonce),
   askedAt: z.iso.datetime({ offset: true }),
+};
+
+const questionOfARun = z.object({
+  ...fieldsOfEachQuestion,
+  kind: z.never().optional(),
   program: z.string(),
   keyMinutes: z.unknown().refine(minutesOfAKey.is),
   askedMinutes: z.unknown().refine(minutesOfAnAskedKey.is),
   keys: z.array(keyAsked).min(1),
 });
 
+const questionOfALogin = z.strictObject({
+  ...fieldsOfEachQuestion,
+  kind: z.literal("login"),
+  page: z.string().refine(isAnOriginAsABrowserWritesIt),
+  minutes: z.unknown().refine(minutesOfAKey.is),
+});
+
+const question = z.union([questionOfARun, questionOfALogin]);
+
 export type KeyAsked = z.infer<typeof keyAsked>;
 
-export type QuestionOfAnApproval = z.infer<typeof question>;
+export type QuestionOfARun = z.infer<typeof questionOfARun>;
+
+export type QuestionOfALogin = z.infer<typeof questionOfALogin>;
 
 function questionIn(plaintext: Bytes) {
   try {

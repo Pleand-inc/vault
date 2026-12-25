@@ -36,6 +36,7 @@ export class CardsOfTheApprovals {
       lookAgain: () => this.look({ readsTheMacs: true }),
       macWasEnded: (mac) => this.takeTheEndOf(mac),
       connectionWasEnded: () => this.showTheEndOfTheConnection(),
+      countOfLoginsChanged: () => this.takeNoPressForAMoment(),
     };
   }
 

@@ -21,7 +21,9 @@ import {
   entryAddress,
   entrySubtitle,
   forTheEntryInUse,
+  inTheOrderOfTheList,
   listControls,
+  nameInTheList,
   periodOfTheChange,
   saveEntry,
   withTheUnsurePasswordSettled,
@@ -335,9 +337,7 @@ interface Row {
   fit: Fillability;
 }
 
-const entryName = (e: Entry) => e.title || siteLabel(e.url);
-const byTitle = (a: Row, b: Row) =>
-  entryName(a.e).localeCompare(entryName(b.e), "ko");
+const byTitle = (a: Row, b: Row) => inTheOrderOfTheList(a.e, b.e);
 
 function renderList() {
   renderSiteBar();
@@ -405,7 +405,7 @@ function entryRow({ e, fit }: Row) {
       h("input", {
         type: "checkbox",
         class: "pick",
-        "aria-label": `${e.title || siteLabel(e.url)} 선택` as const,
+        "aria-label": `${nameInTheList(e)} 선택` as const,
         checked: picked.has(e.id),
         onchange: (ev: Event) => {
           if (isCheckedBox(ev.target)) picked.add(e.id);
@@ -429,11 +429,7 @@ function entryRow({ e, fit }: Row) {
           renderList();
         },
       },
-      h(
-        "div",
-        { class: "entry-title" },
-        e.title || siteLabel(e.url) || "(이름 없음)",
-      ),
+      h("div", { class: "entry-title" }, nameInTheList(e) || "(이름 없음)"),
       h(
         "div",
         { class: "entry-sub" },

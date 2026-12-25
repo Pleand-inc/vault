@@ -6,7 +6,7 @@ import { sealedAnswer } from "chrome-vault/src/answer-to-an-approval";
 import { base64UrlOf } from "chrome-vault/src/base64url";
 import { newKeyPairs, publicKeysOf } from "chrome-vault/src/device-keys";
 import {
-  contentsOfAnAnswer,
+  answerAboutKeys,
   keysNamedIn,
 } from "chrome-vault/src/keys-for-an-approval";
 import { answerOpenedByNode, keyAsked } from "chrome-vault/test/asking-mac";
@@ -111,7 +111,7 @@ test("an entry that `vault-key` reads as no key stands for none", () => {
     keyOf("first", "value", { environment: "Production" }),
   ])
     assert.deepEqual(
-      contentsOfAnAnswer([keyAsked("first")], keysNamedIn([entry])),
+      answerAboutKeys([keyAsked("first")], keysNamedIn([entry])),
       { notGiven: [{ ...keyAsked("first"), reason: "no-key" }] },
     );
 });

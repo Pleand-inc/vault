@@ -10,7 +10,6 @@ import type {
 import {
   confirmedApproval,
   sealedMacOf,
-  showsTheSameKeys,
   unconfirmedCard,
 } from "chrome-vault/src/contents-of-a-card";
 import type { VaultBehindACard } from "chrome-vault/src/contents-of-a-card";
@@ -21,13 +20,16 @@ import type {
   OpenedFile,
 } from "chrome-vault/src/file-of-a-match";
 import {
-  contentsOfAnAnswer,
+  answerAboutKeys,
   keysNamedIn,
 } from "chrome-vault/src/keys-for-an-approval";
 import { countOfApprovals } from "chrome-vault/src/kinds-of-numbers";
 import type { CountOfApprovals } from "chrome-vault/src/kinds-of-numbers";
+import {
+  answerAboutALogin,
+  loginsFittingIn,
+} from "chrome-vault/src/logins-for-an-approval";
 import type {
-  ConfirmedCard,
   MessageOfTheApprovals,
   ReplyToAList,
   ReplyToAPreparation,
@@ -50,6 +52,7 @@ import {
 } from "chrome-vault/src/server-of-asking-devices";
 import type { AskingDeviceOfTheServer } from "chrome-vault/src/server-of-asking-devices";
 import { Stopped } from "chrome-vault/src/stopped";
+import { showsTheSame } from "chrome-vault/src/what-a-card-shows";
 
 export interface DeviceOfTheApprovals extends AsksOfADevice, DeviceWithAFile {
   local: StorageOfAConnection;
@@ -59,6 +62,11 @@ export interface DeviceOfTheApprovals extends AsksOfADevice, DeviceWithAFile {
 interface WhatIsRead {
   readsTheMacs: boolean;
 }
+
+type PressedCard = Omit<
+  Extract<MessageOfTheApprovals, { type: "approvals-prepare" }>,
+  "type"
+>;
 
 type ConnectedDevice = NonNullable<
   Awaited<ReturnType<typeof connectedDeviceOf>>
@@ -89,6 +97,7 @@ async function vaultBehindTheCards({
     person: connected.signing.person,
     keyOfTheAccount: connected.keyOfTheAccount,
     keysNamed: keysNamedIn(file.entries),
+    loginsFitting: loginsFittingIn(file.entries),
     companies: await companiesOnThisDevice(holder),
   } satisfies VaultBehindACard;
 }
@@ -178,7 +187,7 @@ export class ApprovalsOfADevice {
 
   answerTo(message: MessageOfTheApprovals) {
     if (message.type === "approvals-list") return this.list(message);
-    if (message.type === "approvals-prepare") return this.prepare(message.card);
+    if (message.type === "approvals-prepare") return this.prepare(message);
     if (message.type === "approvals-answer") return this.answer(message);
     return this.end(message.mac);
   }
@@ -213,7 +222,7 @@ export class ApprovalsOfADevice {
     });
   }
 
-  async prepare(shown: ConfirmedCard) {
+  async prepare({ card: shown, login }: PressedCard) {
     const vault = await this.openVault();
     if (vault.kind === "unread")
       return { kind: "unread" } satisfies ReplyToAPreparation;
@@ -230,18 +239,18 @@ export class ApprovalsOfADevice {
         kind: "changed",
         card: unconfirmedCard(shown.approval),
       } satisfies ReplyToAPreparation;
-    if (!showsTheSameKeys(shown, confirmed.card))
-      return {
-        kind: "changed",
-        card: confirmed.card,
-      } satisfies ReplyToAPreparation;
+    const { asked, card } = confirmed;
+    if (!showsTheSame(shown.asked, card.asked))
+      return { kind: "changed", card } satisfies ReplyToAPreparation;
     const answer = await sealedAnswer(
       answered,
       {
         encryptionPublicKey: mac.encryptionPublicKey,
         keyOfTheQuestions: confirmed.keyOfTheQuestions,
       },
-      contentsOfAnAnswer(confirmed.asked, behind.keysNamed),
+      asked.kind === "login"
+        ? answerAboutALogin(behind.loginsFitting(asked.page), login)
+        : answerAboutKeys(asked.keys, behind.keysNamed),
     );
     return {
       kind: "prepared",

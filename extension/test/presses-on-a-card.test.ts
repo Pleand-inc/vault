@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import {
+  companyNotKeptYet,
+  keepTheCompanies,
+} from "chrome-vault/src/kept-companies";
 import type { Entry } from "chrome-vault/src/vault";
 import {
   answeredAfterActingWith,
@@ -11,6 +15,7 @@ import {
 import { answerOpenedByNode, keyAsked } from "chrome-vault/test/asking-mac";
 import { bytesAskedAs } from "chrome-vault/test/fake-server";
 import { entryOf } from "chrome-vault/test/match-devices";
+import type { MatchingDevice } from "chrome-vault/test/match-devices";
 import {
   answerTheQuestion,
   answersOfACard,
@@ -22,6 +27,7 @@ import {
   macBeside,
   nameOfACompany,
   pass,
+  popupBeforeTheNameOfACompany,
   popupInACompany,
   questionShown,
   reasonsOfACard,
@@ -78,6 +84,20 @@ test("`승인` gives each key of the question from the vault, and no other key a
   );
   assert.equal(popup.card().sentence(), "승인했어요");
   assert.equal(popup.puts().length, 1);
+});
+
+test("one press of `승인` for two keys sends one request while the popup stays open", async () => {
+  const { mac, popup, approval } = await openedFor("first", "second");
+
+  await popup.card().press("승인");
+  await pass(seconds.of(15));
+  popup.close();
+
+  assert.equal(popup.puts().length, 1);
+  assert.deepEqual(
+    mac.keysGivenTo(approval).map((key) => key["name"]),
+    ["first", "second"],
+  );
 });
 
 test("a question that the server changed under its id gets the answer of the question that the card showed", async () => {
@@ -172,6 +192,46 @@ for (const [name, change, sentence] of [
     assert.equal(popup.card().sentence(), theVaultChanged);
     assert.deepEqual(popup.card().buttons(), reasonsOfACard);
     assert.equal(popup.card().texts().includes(sentence), true);
+  });
+
+for (const [name, change, texts] of [
+  [
+    "became an asked key",
+    ({ device, id }) => device.change(id, { level: "asked" }),
+    ["알 수 없는 회사", "쓸 때마다 묻는 키", "15분 동안 열려요"],
+  ],
+  [
+    "got the name of its company",
+    ({ device, company }) =>
+      keepTheCompanies(device.holder(), {
+        [company]: companyNotKeptYet(nameOfACompany),
+      }),
+    [nameOfACompany, "8시간 동안 열려요"],
+  ],
+] satisfies [
+  string,
+  (held: {
+    device: MatchingDevice;
+    id: string;
+    company: string;
+  }) => Promise<void>,
+  string[],
+][])
+  test(`\`승인\` for a key that ${name} under the card sends nothing and draws the card anew`, async () => {
+    const first = keyOf("first", "value of first");
+    const { company, device, mac, popup } = await popupBeforeTheNameOfACompany(
+      (id) => [{ ...first, company: id }],
+    );
+    mac.asksFor("first");
+    await popup.openForAPress();
+    await change({ device, id: first.id, company: company.id });
+
+    await popup.card().press("승인");
+
+    assert.deepEqual(popup.puts(), []);
+    assert.equal(popup.card().sentence(), theVaultChanged);
+    assert.deepEqual(popup.card().buttons(), answersOfACard);
+    assert.deepEqual(popup.card().textsAt("first"), texts);
   });
 
 test("`이유 보내기` for a key that came into the vault under the card sends nothing, and the card then has `승인`", async () => {
@@ -497,6 +557,63 @@ test("a card takes no press in its first second, and one after it", async () => 
   await popup.open();
   mac.asksFor("first");
   await pass(seconds.of(5));
+
+  await popup.card().press("승인");
+  await pass(halfASecond);
+  await popup.card().press("승인");
+  assert.deepEqual(popup.puts(), []);
+  await pass(halfASecond);
+  await popup.card().press("승인");
+
+  assert.equal(popup.card().sentence(), "승인했어요");
+});
+
+for (const [text, sent, isAsked] of [
+  ["거절", 1, false],
+  ["명령 연결 끊기", 0, true],
+] as const)
+  test(`${text} takes no press in the first second of its card`, async () => {
+    const { mac, popup } = await deviceWithAPopup();
+    mac.asksFor("first");
+    await popup.open();
+
+    await popup.card().press(text);
+    await pass(halfASecond);
+    await popup.card().press(text);
+    assert.deepEqual(popup.puts(), []);
+    assert.equal(questionShown(), null);
+    await pass(halfASecond);
+    await popup.card().press(text);
+
+    assert.equal(popup.puts().length, sent);
+    assert.equal(questionShown() !== null, isAsked);
+  });
+
+test("a card whose `거절` went after a lost answer takes no press for a second", async () => {
+  const { fake, popup } = await openedFor("first");
+  fake.next("PUT /api/approvals/*", lost);
+  await popup.card().press("승인");
+  assert.deepEqual(popup.card().buttons(), ["승인", "명령 연결 끊기"]);
+
+  await popup.card().press("승인");
+  await pass(halfASecond);
+  await popup.card().press("승인");
+  assert.equal(popup.puts().length, 1);
+  await pass(halfASecond);
+  await popup.card().press("승인");
+
+  assert.equal(popup.puts().length, 2);
+});
+
+test("a card whose Mac comes into the list takes no press for a second", async () => {
+  const { device, fake, mac, popup } = await deviceWithAPopup();
+  const { askingDevices } = fake.personOf(device.pages.address);
+  const listed = askingDevices.splice(0);
+  mac.asksFor("first");
+  await popup.openForAPress();
+  assert.deepEqual(popup.card().buttons(), []);
+  askingDevices.push(...listed);
+  await pass(seconds.of(4));
 
   await popup.card().press("승인");
   await pass(halfASecond);

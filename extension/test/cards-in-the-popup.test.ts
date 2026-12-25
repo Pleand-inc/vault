@@ -149,6 +149,20 @@ test("names that hold markup are shown as they are written, without an element o
     assert.equal(card.element.querySelector(tag), null);
 });
 
+test("an environment that holds markup is shown as it is written, beside the time of the question", async () => {
+  const environment = "<u>production</u>";
+  const { mac, popup } = await deviceWithAPopup();
+  mac.asksFor(keyAsked("first", environment));
+  await pass(seconds.of(120));
+
+  await popup.open();
+
+  const card = popup.card();
+  assert.equal(card.textsAt("first")[0], environment);
+  assert.equal(card.texts().includes("2분 전"), true);
+  assert.equal(card.element.querySelector("u"), null);
+});
+
 test("a key of a company has the name of the company and a key of the person none", async () => {
   const { mac, popup } = await popupInACompany((company) => [
     keyOf("first", "value", { company }),

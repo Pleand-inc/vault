@@ -1,7 +1,10 @@
 #![cfg(test)]
 
+mod approval_by_the_extension;
 mod asking_a_device;
 mod asking_a_server_that_fails;
+mod asking_beside_a_process;
+mod asking_by_the_program;
 mod asking_for_a_key;
 mod asking_the_helper;
 mod connected_mac;
@@ -24,6 +27,7 @@ mod opening;
 mod program;
 mod reading_keys;
 mod recording;
+mod recording_what_a_device_answered;
 mod refusing;
 mod run_that_asks;
 mod running;

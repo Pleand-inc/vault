@@ -2,7 +2,7 @@
 
 use crate::connected_mac::connect_the_commands;
 use crate::key_of_a_device::{asked_key_from_a_device, key_from_a_device};
-use crate::server_of_the_tests::{answer_from_a_vault, Approval, Doing, Kept, ServerOfTheTests};
+use crate::server_of_the_tests::{Approval, Doing, Kept, ServerOfTheTests};
 use crate::support::{
     asked, asker_in, key_entry, key_entry_in, names_in, names_of, order_of, start_agent_in,
     time_in, when, Recorded, Service, SurroundingsOfARun, ToldOfARun, World,
@@ -113,6 +113,14 @@ pub fn vault_of_the_mac(address: &str) -> Vec<String> {
     ]
 }
 
+pub fn vault_of_a_device(address: &str) -> Vec<KeyOfADevice> {
+    ["first", "second", "third"]
+        .map(|name| key_from_a_device(name, address))
+        .into_iter()
+        .chain([asked_key_from_a_device("production", "records", address)])
+        .collect()
+}
+
 pub fn as_always(_request: &Recorded) -> Doing {
     Doing::AsAlways
 }
@@ -148,15 +156,7 @@ impl ConnectedMac {
     }
 
     pub fn vault_of_the_device(&self) -> Vec<KeyOfADevice> {
-        ["first", "second", "third"]
-            .map(|name| key_from_a_device(name, &self.address_of_the_keys))
-            .into_iter()
-            .chain([asked_key_from_a_device(
-                "production",
-                "records",
-                &self.address_of_the_keys,
-            )])
-            .collect()
+        vault_of_a_device(&self.address_of_the_keys)
     }
 
     pub fn starts_the_order(&self, order: Order, started: PathBuf) -> RunThatGoesOn {
@@ -218,21 +218,15 @@ impl ConnectedMac {
     }
 
     pub fn names_that_wait(&self) -> Vec<String> {
-        self.server.with(|kept| {
-            kept.waiting()
-                .map_or_else(Vec::new, |approval| approval.names())
-        })
+        self.server.names_that_wait()
     }
 
     pub fn until_an_approval_of(&self, names: &[&str]) {
-        when(|| self.names_that_wait() == names);
+        self.server.until_an_approval_of(names);
     }
 
     pub fn press_yes_with(&self, vault: Vec<KeyOfADevice>) {
-        self.server.with(move |kept| {
-            let question = kept.waiting().unwrap().question();
-            kept.answer_with(&answer_from_a_vault(&question, &vault));
-        });
+        self.server.answer_from_the(vault);
     }
 
     pub fn press_yes(&self) {

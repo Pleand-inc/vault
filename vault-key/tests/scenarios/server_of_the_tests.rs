@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use crate::connected_mac::{asking_device, public_key_that_checks_signatures};
-use crate::support::{Recorded, Reply};
+use crate::support::{when, Recorded, Reply};
 use aws_lc_rs::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use aws_lc_rs::digest::{digest, SHA256};
 use aws_lc_rs::signature::{UnparsedPublicKey, ECDSA_P256_SHA256_FIXED};
@@ -53,6 +53,7 @@ pub struct Approval {
     pub question: Vec<u8>,
     pub state: StateOfAnApproval,
     pub is_withdrawn: bool,
+    pub answered_with: Option<Vec<u8>>,
     added_at: SystemTime,
 }
 
@@ -289,7 +290,9 @@ impl Kept {
 
     pub fn answer_with(&mut self, plaintext: &str) {
         let approval = self.waiting().unwrap();
-        approval.state = StateOfAnApproval::Given(approval.answer_that_holds(plaintext));
+        let answer = approval.answer_that_holds(plaintext);
+        approval.answered_with = Some(answer.clone());
+        approval.state = StateOfAnApproval::Given(answer);
     }
 
     pub fn lines(&self, method: &str) -> Vec<String> {
@@ -329,6 +332,7 @@ impl Kept {
             question,
             state: StateOfAnApproval::Waits,
             is_withdrawn: false,
+            answered_with: None,
             added_at: now,
         });
         Reply::of(
@@ -520,6 +524,24 @@ impl ServerOfTheTests {
 
     pub fn does(&self, does: impl FnMut(&Recorded) -> Doing + Send + 'static) {
         self.with(move |kept| kept.does = Box::new(does));
+    }
+
+    pub fn names_that_wait(&self) -> Vec<String> {
+        self.with(|kept| {
+            kept.waiting()
+                .map_or_else(Vec::new, |approval| approval.names())
+        })
+    }
+
+    pub fn until_an_approval_of(&self, names: &[&str]) {
+        when(|| self.names_that_wait() == names);
+    }
+
+    pub fn answer_from_the(&self, vault: Vec<KeyOfADevice>) {
+        self.with(move |kept| {
+            let question = kept.waiting().unwrap().question();
+            kept.answer_with(&answer_from_a_vault(&question, &vault));
+        });
     }
 
     pub fn requests(&self) -> Vec<String> {

@@ -4,7 +4,7 @@ Facts about Chrome, its extension APIs, the web platform, macOS, Node.js and Pup
 
 ## How it was checked, and the limits
 
-- A fact that ends with "tried in Chrome for Testing 152" was seen in a run of that browser, headless and driven by Puppeteer, on 2026-12-22 and 2026-12-23. The points below are about every other fact.
+- A fact that ends with "tried in Chrome for Testing 152" was seen in a run of that browser, headless and driven by Puppeteer, on 2026-12-22 and 2026-12-23. One that ends with "tried on 2026-12-25" was seen in a run of a program of its own on the Macs that it names. The points below are about every other fact.
 - Each fact is what the person who wrote the code that relies on it noted there. It was not checked again against the platform. The file that held the note is given at the end of the fact.
 - The code was searched, on 2026-12-24, for the files and the names that the facts give. Nothing was run to confirm a fact.
 - A fact of the section on the vault host was compared, by reading, with the code of `vault/`, `vault-file/` and `vault-update/`.
@@ -67,6 +67,7 @@ Facts about Chrome, its extension APIs, the web platform, macOS, Node.js and Pup
 ## macOS and Node.js
 
 - On macOS the `'pipe'` of Node.js is a socket, so `tcgetattr` of `script` fails on it. `openCliTerminal` of `extension/test/e2e/cli-terminal.ts` puts `cat` in front of `script` to give it a real pipe. (`extension/test/e2e/run.ts`)
+- A key of the Secure Enclave that is made with the flag `privateKeyUsage` alone is made and used without a prompt while the console is not locked. A signing key and a key for the key agreement were made and used on a Mac with Apple silicon, and a signing key on a Mac with the T2 chip from a session over SSH, each with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` and with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`. A host of the native messaging that Chrome for Testing 152 started made and used both keys with the first of the two on the Mac with Apple silicon. Not tried yet: a locked console, and a Mac that was started again and whose person logged out. The keys of an asking device of `vault-key-presence/main.swift` rely on it. (tried on 2026-12-25)
 - Node.js 22.18 and later runs a `.ts` file by stripping its types, without a build. `vault-file/tests/scenarios/both_languages.rs` starts `extension/test/xlang.ts` with `node` to make and open vaults with the code of the extension. (`extension/test/xlang.ts`)
 
 ## The vault host

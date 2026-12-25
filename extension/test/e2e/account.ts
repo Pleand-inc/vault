@@ -9,6 +9,14 @@ import path from "node:path";
 import type { Row } from "chrome-vault/src/account";
 import {
   accept,
+  connectAfterTheQuestion,
+  connectTheCommands,
+  headingOfTheMacs,
+  messagesOfTheMacs,
+  questionOfAnotherAccount,
+  questionOfTheEndOfAMac,
+  theCommandsAreConnected,
+  thisMac,
   anotherDeviceApprovesNow,
   compareWithThePageOfTheDevice,
   deviceOfAMember,
@@ -27,10 +35,13 @@ import {
   sentencesOfACompany,
   theNeedOfTheCompaniesIsNotKnown,
 } from "chrome-vault/src/account-words";
+import { keyOfTheQuestionsOf } from "chrome-vault/src/asking-device-keys";
 import { base64UrlOf } from "chrome-vault/src/base64url";
+import { connectionOf } from "chrome-vault/src/connection";
 import type { StorageOfAConnection } from "chrome-vault/src/connection";
 import { bytesToB64 } from "chrome-vault/src/crypto";
 import type { Bytes } from "chrome-vault/src/crypto";
+import { bytesStoredAs } from "chrome-vault/src/device-keys";
 import {
   countOfEntries,
   moment,
@@ -71,6 +82,7 @@ import { takeTheServerOutOfTheConnection } from "chrome-vault/test/connections-o
 import { folderOfTheBuild } from "chrome-vault/test/copied-extension";
 import { waitUntil } from "chrome-vault/test/e2e/changing-browser";
 import { cliTerminalOf } from "chrome-vault/test/e2e/cli-terminal";
+import { MacWithCommands } from "chrome-vault/test/e2e/mac-with-commands";
 import {
   buildTheProgramIn,
   programIn,
@@ -86,11 +98,15 @@ import { Visit } from "chrome-vault/test/e2e/visit";
 import { lastingIn } from "chrome-vault/test/entries-in-a-company";
 import type { CompanyOfTheFake } from "chrome-vault/test/fake-companies";
 import {
+  bytesAskedAs,
   millisecondsMoved,
   serverOfTheTests,
 } from "chrome-vault/test/fake-server";
 import type { Plan } from "chrome-vault/test/fake-server";
-import { writingsOf } from "chrome-vault/test/service-of-the-tests";
+import {
+  writingsOf,
+  writingsOfBytes,
+} from "chrome-vault/test/service-of-the-tests";
 import type { Registered } from "chrome-vault/test/service-of-the-tests";
 import { plain } from "code-checks/values/kind";
 import puppeteer, { TargetType } from "puppeteer-core";
@@ -103,6 +119,7 @@ const ADDRESS = "name@company.example";
 const ADDRESS_WITH_A_PASSKEY = "passkey@company.example";
 const ADDRESS_THAT_KEEPS_A_PASSKEY = "keeps-a-passkey@company.example";
 const ADDRESS_OF_A_SECOND_MEMBER = "second-member@company.example";
+const ADDRESS_WITH_A_MAC = "mac@company.example";
 const ALICE = "alice@example.com";
 const BOB = "bob@example.com";
 const CAROL = "carol@example.com";
@@ -281,6 +298,7 @@ async function deviceOf(name: string) {
   const vaultFile = path.join(folder, "data", "vault.json");
   const profile = path.join(folder, "profile");
   const downloads = path.join(folder, "downloads");
+  const hosts = path.join(profile, "NativeMessagingHosts");
   const env = { ...process.env, VAULT_FILE: vaultFile };
   const browser = await puppeteer.launch({
     executablePath: findChrome(),
@@ -321,11 +339,11 @@ async function deviceOf(name: string) {
       return page;
     },
     connectTheHost: () =>
-      execFileSync(
-        VAULT_BIN,
-        ["connect-chrome", "--dir", path.join(profile, "NativeMessagingHosts")],
-        { env, encoding: "utf8" },
-      ),
+      execFileSync(VAULT_BIN, ["connect-chrome", "--dir", hosts], {
+        env,
+        encoding: "utf8",
+      }),
+    standsOn: (mac: MacWithCommands) => mac.answersTheBrowserOf(hosts),
   };
 }
 
@@ -984,6 +1002,135 @@ async function connectedDeviceOf(
 }
 
 type ConnectedDevice = Awaited<ReturnType<typeof connectedDeviceOf>>;
+
+const macsOn = (page: Page) =>
+  page.$$eval(".macs", (sections) =>
+    sections.map((section) => ({
+      heading: section.querySelector("h2")?.textContent ?? "",
+      names: [...section.querySelectorAll(".name")].map(
+        (name) => name.textContent ?? "",
+      ),
+      buttons: [...section.querySelectorAll("button")].map(
+        (button) => button.textContent ?? "",
+      ),
+    })),
+  );
+
+async function askedAt(page: Page, name: string) {
+  await press(page, name, ".macs");
+  await untilTheQuestionIsOpen(page);
+  return questionOf(page);
+}
+
+async function closeTheQuestion(page: Page) {
+  await page.keyboard.press("Escape");
+  assert.equal((await questionOf(page)).isOpen, false);
+}
+
+async function keyOfTheQuestionsOn({ device, page, dek }: ConnectedDevice) {
+  const connection = await connectionOf({
+    kind: "open",
+    keyOfTheFile: dek,
+    vault: vaultIn(device).id,
+    storage: storageOn(page),
+  });
+  const [mac] = fake.personOf(ADDRESS_WITH_A_MAC).askingDevices;
+  assert.ok(connection && mac);
+  return keyOfTheQuestionsOf(bytesStoredAs(connection.keyOfTheAccount), {
+    encryption: bytesAskedAs(mac.encryptionPublicKey),
+    signature: bytesAskedAs(mac.signaturePublicKey),
+  });
+}
+
+async function connectsTheCommandsOfAMac() {
+  const mac = new MacWithCommands(path.join(tmp, "mac"));
+  mac.build();
+  const connected = await connectedDeviceOf("d7", ADDRESS_WITH_A_MAC);
+  const { device, page } = connected;
+  assert.deepEqual(await macsOn(page), []);
+  log("vault-key 가 없는 Mac: 명령을 연결한 Mac 의 제목도 버튼도 없음");
+
+  await page.evaluate(
+    (deviceName: string) =>
+      chrome.storage.local.set({
+        settings: { autoLockMinutes: 1440, deviceName },
+      }),
+    NAME_OF_64_CHARACTERS,
+  );
+  device.standsOn(mac);
+  await page.reload();
+  await settled(page);
+  assert.deepEqual(await macsOn(page), [
+    { heading: headingOfTheMacs, names: [], buttons: [connectTheCommands] },
+  ]);
+  await fitsANarrowWindow(page, "macs-button");
+
+  mac.makesNoKeys();
+  await pressAndSettle(page, connectTheCommands, ".macs");
+  assert.ok((await textOf(page)).includes(messagesOfTheMacs.notConnected));
+  await fitsANarrowWindow(page, "macs-not-connected");
+  mac.makesKeys();
+  fake.next("POST /api/asking-devices", {
+    kind: "answer",
+    acting: false,
+    status: 409,
+    body: { reason: "another-state" },
+  });
+  await pressAndSettle(page, connectTheCommands, ".macs");
+  assert.ok((await textOf(page)).includes(messagesOfTheMacs.tooManyMacs));
+  await fitsANarrowWindow(page, "macs-too-many");
+  log("키를 만들지 못한 Mac 과 11대째 Mac: 문장과 버튼, 좁은 창에 맞음");
+
+  await pressAndSettle(page, connectTheCommands, ".macs");
+  assert.ok((await textOf(page)).includes(theCommandsAreConnected));
+  assert.deepEqual(await macsOn(page), [
+    {
+      heading: headingOfTheMacs,
+      names: [`${NAME_OF_64_CHARACTERS}${thisMac}`],
+      buttons: ["연결 끊기"],
+    },
+  ]);
+  await fitsANarrowWindow(page, "macs");
+  const writings = writingsOfBytes(await keyOfTheQuestionsOn(connected));
+  const kept = [
+    JSON.stringify(await storagesOf(page)),
+    await documentOf(page),
+    mac.textOfItsFiles(),
+  ].join("\n");
+  assert.deepEqual(
+    writings.filter((written) => kept.includes(written)),
+    [],
+  );
+  log(
+    "명령을 연결한 Mac: 64자 이름의 한 줄. 질문의 키는 확장의 저장소에도 Mac 의 파일에도 없음",
+  );
+
+  const end = await askedAt(page, "연결 끊기");
+  assert.equal(end.text, questionOfTheEndOfAMac(NAME_OF_64_CHARACTERS));
+  assert.deepEqual(end.buttons, ["연결 끊기", "취소"]);
+  await fitsANarrowWindow(page, "question-end-of-a-mac");
+  await closeTheQuestion(page);
+
+  mac.holds({
+    ...mac.connection(),
+    person: randomUUID(),
+    device: randomUUID(),
+  });
+  await page.reload();
+  await settled(page);
+  const another = await askedAt(page, connectTheCommands);
+  assert.equal(another.text, questionOfAnotherAccount);
+  assert.deepEqual(another.buttons, [connectAfterTheQuestion, "취소"]);
+  await fitsANarrowWindow(page, "question-another-account");
+  await press(page, connectAfterTheQuestion, "dialog");
+  await until(
+    page,
+    (said: string) => document.body.innerText.includes(said),
+    theCommandsAreConnected,
+  );
+  assert.equal(mac.connection().person, fake.personOf(ADDRESS_WITH_A_MAC).id);
+  log("다른 계정에 연결된 Mac: 물은 뒤에 이 계정에 연결함");
+}
 
 async function visitOn({ browser }: Device) {
   const page = await browser.newPage();
@@ -2641,6 +2788,8 @@ try {
   log(
     "회사 항목에 보관한 서비스의 패스키: 다른 구성원의 기기에서 로그인되고, 회사 항목이 지워진 뒤에는 브라우저가 답함",
   );
+
+  if (process.platform === "darwin") await connectsTheCommandsOfAMac();
 
   assert.deepEqual(pageErrors, []);
   console.log(`\n통과: 걸음 ${step}개`);

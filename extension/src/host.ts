@@ -9,7 +9,17 @@ export type HostRequest =
   | { type: "read" }
   | { type: "write"; vault: Vault; baseRevision: string | null }
   | { type: "update-status"; refresh?: boolean }
-  | { type: "update-apply" };
+  | { type: "update-apply" }
+  | { type: "asking-device-status" }
+  | { type: "asking-device-keys" }
+  | {
+      type: "asking-device-connect";
+      server: string;
+      person: string;
+      device: string;
+      questionKey: string;
+    }
+  | { type: "asking-device-forget"; device: string };
 
 export interface AppUpdateStatus {
   current: string;
@@ -41,6 +51,12 @@ export interface HostResponse {
   addrs?: string[];
   peers?: SharePeer[];
   data?: string;
+  installed?: boolean;
+  server?: string | null;
+  person?: string | null;
+  device?: string | null;
+  encryptionPublicKey?: string;
+  signaturePublicKey?: string;
 }
 
 export interface SharePeer {
@@ -112,6 +128,12 @@ const HOST_RESPONSE_CHECKS = {
   addrs: optional(listOf(isText)),
   peers: optional(listOf(isSharePeer)),
   data: optional(isText),
+  installed: optional(isBoolean),
+  server: optional(nullable(isText)),
+  person: optional(nullable(isText)),
+  device: optional(nullable(isText)),
+  encryptionPublicKey: optional(isText),
+  signaturePublicKey: optional(isText),
 } satisfies Record<keyof HostResponse, Check>;
 
 export const isHostResponse = (value: unknown): value is HostResponse =>

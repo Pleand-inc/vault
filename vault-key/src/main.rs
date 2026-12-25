@@ -1,10 +1,11 @@
+use serde::Serialize;
 use signal_hook::consts::{SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 use signal_hook::low_level::emulate_default_handler;
 use std::env;
 use std::fmt;
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::os::unix::net::UnixListener;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -14,7 +15,8 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 use vault_key::agent;
 use vault_key::client::{self, News, Stand, State, Surroundings};
-use vault_key::command::{self, act_from, Act, USAGE};
+use vault_key::command::{self, act_from, Act, ActOnTheConnection, USAGE};
+use vault_key::connection;
 use vault_key::enclave::HelperProgram;
 use vault_key::enroll;
 use vault_key::hold;
@@ -54,6 +56,9 @@ enum Failure {
     EndedByASignal(i32),
     Record(record::Failure),
     LinesNotPrinted(io::Error),
+    RequestNotRead(io::Error),
+    Connection(connection::Failure),
+    AnswerNotWrittenAsJson(serde_json::Error),
 }
 
 impl fmt::Display for Failure {
@@ -89,6 +94,13 @@ impl fmt::Display for Failure {
             Self::LinesNotPrinted(cause) => {
                 write!(formatter, "표준 출력에 쓰지 못했습니다: {cause}.")
             }
+            Self::RequestNotRead(cause) => {
+                write!(formatter, "표준 입력의 요청을 읽지 못했습니다: {cause}.")
+            }
+            Self::Connection(cause) => write!(formatter, "{cause}."),
+            Self::AnswerNotWrittenAsJson(cause) => {
+                write!(formatter, "답을 만들지 못했습니다: {cause}.")
+            }
         }
     }
 }
@@ -96,6 +108,7 @@ impl fmt::Display for Failure {
 fn status_of(failure: &Failure) -> u8 {
     match failure {
         Failure::Misuse(_) | Failure::Enroll(enroll::Failure::NoTerminal(_)) => STATUS_OF_A_MISUSE,
+        Failure::Connection(cause) if cause.is_of_the_request() => STATUS_OF_A_MISUSE,
         Failure::NoHome
         | Failure::ItsOwnPathNotRead(_)
         | Failure::Places(_)
@@ -115,7 +128,10 @@ fn status_of(failure: &Failure) -> u8 {
         | Failure::SignalsNotHeard(_)
         | Failure::EndedByASignal(_)
         | Failure::Record(_)
-        | Failure::LinesNotPrinted(_) => STATUS_OF_A_FAILURE,
+        | Failure::LinesNotPrinted(_)
+        | Failure::RequestNotRead(_)
+        | Failure::Connection(_)
+        | Failure::AnswerNotWrittenAsJson(_) => STATUS_OF_A_FAILURE,
     }
 }
 
@@ -382,6 +398,40 @@ fn print_the_record(count: usize, record_file: &Path) -> Result<u8, Failure> {
         .map_err(Failure::LinesNotPrinted)
 }
 
+fn print_as_json(answer: &impl Serialize) -> Result<(), Failure> {
+    let text = serde_json::to_string(answer).map_err(Failure::AnswerNotWrittenAsJson)?;
+    writeln!(io::stdout(), "{text}").map_err(Failure::LinesNotPrinted)
+}
+
+fn request_on_the_input() -> Result<Vec<u8>, Failure> {
+    let mut request = Vec::new();
+    io::stdin()
+        .read_to_end(&mut request)
+        .map_err(Failure::RequestNotRead)?;
+    Ok(request)
+}
+
+fn act_on_the_connection(act: &ActOnTheConnection, program: &Path) -> Result<u8, Failure> {
+    let places = places_of_this_user()?;
+    let helper = helper_beside(program);
+    match act {
+        ActOnTheConnection::Status => {
+            print_as_json(&connection::status(&places).map_err(Failure::Connection)?)?;
+        }
+        ActOnTheConnection::Keys => {
+            print_as_json(&connection::new_keys(&places, &helper).map_err(Failure::Connection)?)?;
+        }
+        ActOnTheConnection::Connect => {
+            connection::connect(&places, &helper, &request_on_the_input()?)
+                .map_err(Failure::Connection)?;
+        }
+        ActOnTheConnection::Forget => {
+            connection::forget(&places, &request_on_the_input()?).map_err(Failure::Connection)?;
+        }
+    }
+    Ok(0)
+}
+
 fn failure_of_a_run(failure: client::Failure, program: &Path) -> Failure {
     let asks_for_an_enrollment = matches!(
         &failure,
@@ -434,6 +484,7 @@ fn status_of_the_act(arguments: &[String]) -> Result<u8, Failure> {
         Act::Agent => serve_as_the_agent(places_of_this_user()?, &program),
         Act::Hold => hold_the_keys(places_of_this_user()?, &program),
         Act::State => tell_the_state(&places_of_this_user()?.socket),
+        Act::AskingDevice(act) => act_on_the_connection(&act, &program),
     }
 }
 

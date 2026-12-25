@@ -28,6 +28,7 @@ const namesOfTheDerivedKeys = {
   seal: "pleand-vault/account/seal/v1",
   description: "pleand-vault/account/description/v1",
   entries: "pleand-vault/account/entries/v1",
+  askingSeal: "pleand-vault/account/asking-seal/v1",
 } as const;
 
 const namesOfTheWrappings = {
@@ -64,7 +65,7 @@ export const newConnectionKey = () => randomBytes(bytesOfAConnectionKey);
 
 export const newOneTimeKey = () => randomBytes(bytesOfAOneTimeKey);
 
-export async function derivedFrom(keyOfTheAccount: Bytes, name: DerivedKey) {
+export async function derivedUnder(keyOfTheAccount: Bytes, info: Bytes) {
   const base = await subtle.importKey("raw", keyOfTheAccount, "HKDF", false, [
     "deriveBits",
   ]);
@@ -74,7 +75,7 @@ export async function derivedFrom(keyOfTheAccount: Bytes, name: DerivedKey) {
         name: "HKDF",
         hash: "SHA-256",
         salt: new Uint8Array(0),
-        info: utf8(namesOfTheDerivedKeys[name]),
+        info,
       },
       base,
       256,
@@ -82,44 +83,51 @@ export async function derivedFrom(keyOfTheAccount: Bytes, name: DerivedKey) {
   );
 }
 
-async function keyOfTheSeals(keyOfTheAccount: Bytes) {
-  return subtle.importKey(
-    "raw",
-    await derivedFrom(keyOfTheAccount, "seal"),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign", "verify"],
-  );
-}
+export const derivedFrom = (keyOfTheAccount: Bytes, name: DerivedKey) =>
+  derivedUnder(keyOfTheAccount, utf8(namesOfTheDerivedKeys[name]));
 
 const sealed = (publicKeys: PublicKeysOfADevice) =>
   joined(publicKeys.encryption, publicKeys.signature);
 
-export async function sealOf(
-  keyOfTheAccount: Bytes,
-  publicKeys: PublicKeysOfADevice,
-) {
-  return new Uint8Array(
-    await subtle.sign(
-      "HMAC",
-      await keyOfTheSeals(keyOfTheAccount),
-      sealed(publicKeys),
-    ),
-  );
+type KeyOfSeals = "seal" | "askingSeal";
+
+function sealsMadeWith(name: KeyOfSeals) {
+  const keyOfTheSeals = async (keyOfTheAccount: Bytes) =>
+    subtle.importKey(
+      "raw",
+      await derivedFrom(keyOfTheAccount, name),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign", "verify"],
+    );
+  return {
+    sealOf: async (keyOfTheAccount: Bytes, publicKeys: PublicKeysOfADevice) =>
+      new Uint8Array(
+        await subtle.sign(
+          "HMAC",
+          await keyOfTheSeals(keyOfTheAccount),
+          sealed(publicKeys),
+        ),
+      ),
+    sealHolds: async (
+      keyOfTheAccount: Bytes,
+      publicKeys: PublicKeysOfADevice,
+      seal: Bytes,
+    ) =>
+      subtle.verify(
+        "HMAC",
+        await keyOfTheSeals(keyOfTheAccount),
+        seal,
+        sealed(publicKeys),
+      ),
+  };
 }
 
-export async function sealHolds(
-  keyOfTheAccount: Bytes,
-  publicKeys: PublicKeysOfADevice,
-  seal: Bytes,
-) {
-  return subtle.verify(
-    "HMAC",
-    await keyOfTheSeals(keyOfTheAccount),
-    seal,
-    sealed(publicKeys),
-  );
-}
+export const sealsOfDevices = sealsMadeWith("seal");
+
+export const { sealOf, sealHolds } = sealsOfDevices;
+
+export const sealsOfAskingDevices = sealsMadeWith("askingSeal");
 
 async function keyOfTheDescriptions(keyOfTheAccount: Bytes) {
   return subtle.importKey(
@@ -211,6 +219,35 @@ export async function nameOfADescription(
     signaturePublicKey,
   );
   return plaintext === null ? null : nameIn(plaintext);
+}
+
+export interface SealedDevice {
+  encryptionPublicKey: Bytes;
+  signaturePublicKey: Bytes;
+  description: Bytes;
+  seal: Bytes;
+}
+
+export async function nameUnderASeal(
+  keyOfTheAccount: Bytes,
+  device: SealedDevice,
+  seals: Pick<typeof sealsOfAskingDevices, "sealHolds">,
+) {
+  const isSealed = await seals.sealHolds(
+    keyOfTheAccount,
+    {
+      encryption: device.encryptionPublicKey,
+      signature: device.signaturePublicKey,
+    },
+    device.seal,
+  );
+  return isSealed
+    ? nameOfADescription(
+        keyOfTheAccount,
+        device.signaturePublicKey,
+        device.description,
+      )
+    : null;
 }
 
 async function keyThatWraps({ kind, keyOfThePerson, salt }: WrappingKey) {

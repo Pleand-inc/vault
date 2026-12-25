@@ -473,6 +473,7 @@ test("`이 서버에 연결` writes the server alone, shows the list without a c
     "GET /api/settings",
     "GET /api/devices",
     "GET /api/keys",
+    "GET /api/asking-devices",
   ]);
   assert.deepEqual(await device.pages.held(), {
     ...earlier,

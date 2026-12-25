@@ -793,6 +793,8 @@ fn places_in(folder: &Path) -> Places {
         vault_file,
         settings_file: folder.join("vault-key.json"),
         record_file: folder.join("vault-key-record.jsonl"),
+        connection_file: folder.join("vault-key-connection.json"),
+        waiting_keys_file: folder.join("vault-key-waiting-keys.json"),
         socket: folder.join("agent.sock"),
     }
 }

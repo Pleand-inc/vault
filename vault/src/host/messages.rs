@@ -1,3 +1,4 @@
+use super::commands_of_the_mac::CommandsOfTheMac;
 use super::sending::Peer;
 use super::Failure;
 use serde::Serialize;
@@ -43,6 +44,8 @@ pub struct Message {
     pub addrs: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub peers: Option<Vec<Peer>>,
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub commands: Option<CommandsOfTheMac>,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub data: String,
 }

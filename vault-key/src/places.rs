@@ -71,6 +71,8 @@ pub struct Places {
     pub presence_file: PathBuf,
     pub settings_file: PathBuf,
     pub record_file: PathBuf,
+    pub connection_file: PathBuf,
+    pub waiting_keys_file: PathBuf,
     pub socket: PathBuf,
 }
 
@@ -120,6 +122,8 @@ pub fn places(home: &Path, variable_of_the_vault_file: Option<&str>) -> Result<P
         vault_file,
         settings_file: folder.join("vault-key.json"),
         record_file: folder.join("vault-key-record.jsonl"),
+        connection_file: folder.join("vault-key-connection.json"),
+        waiting_keys_file: folder.join("vault-key-waiting-keys.json"),
         socket: folder.join("key").join("agent.sock"),
     })
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-import type { QuestionOfTheEnd, Screen } from "chrome-vault/src/account";
+import type { QuestionBeforeAnAct, Screen } from "chrome-vault/src/account";
 import { withItsPublicKeys } from "chrome-vault/src/company-statements";
 import {
   enrollmentSignedBy,
@@ -43,7 +43,7 @@ export const addresses = {
 
 export const nameOfTheCompany = "플리앤드";
 
-function questionIn(got: Screen | QuestionOfTheEnd | null) {
+function questionIn(got: Screen | QuestionBeforeAnAct | null) {
   assert.ok(got?.kind === "question", "the page asks no question");
   return [got.text, ...got.further];
 }
@@ -237,8 +237,13 @@ export class MemberDevice extends MatchingDevice {
   }
 }
 
-export async function firstDeviceAt(fake: ServerOfTheTests, address: string) {
+export async function firstDeviceAt(
+  fake: ServerOfTheTests,
+  address: string,
+  name = "PC",
+) {
   const device = new MemberDevice(fake, address);
+  device.pages.name = name;
   await device.hold([]);
   const { page, screen } = await codeGivenOn(device.pages);
   const shown = keyToKeep(screen);

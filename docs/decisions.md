@@ -1,6 +1,6 @@
 # Decisions
 
-The entries below are about the code of the Chrome extension in `extension/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
+The entries below are about the code of the Chrome extension in `extension/`, in the section [Commands of a Mac](#commands-of-a-mac) also about the programs that keep the connection of the commands, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
 
 Code of the extension and of the releases that has no entry here has no recorded reason beyond what its names, its tests and the specs in `specs/` say.
 
@@ -233,6 +233,61 @@ The person names the server by the connection of the device, or at `패스키로
 
 - Reason: such a device cannot take the wrapping of the passkey away from the account. The passkey would be gone from the file and still connect a further device, and the person would think that it is gone.
 - Rejected: to take it out and tell the server later. The device would have to keep what it still has to tell.
+
+## Commands of a Mac
+
+### `src/server-of-asking-devices.ts` The commands of a Mac are an asking device, which is no device of the account
+
+An asking device has an id and two key pairs. It gets the key of its own questions and no key of the account, and the server lists it apart from the devices.
+
+- Reason: what an agent can start should hold as little as it needs. An asking device reads no entry, and ending it takes nothing else away. An extension of an earlier version reads the list of the devices and finds none there, so that it wraps no key of a company for one.
+- Rejected: to give `vault-key` a connection as a device has. It would hold the key of the account in a place where the commands of an agent run.
+
+### `src/account-keys.ts` `sealsOfAskingDevices` The seal of an asking device has a key of its own
+
+- Reason: with the key of the seals of devices, a server could show the seal of an asking device as that of a device, and the extension would trust an identity of commands with what a device gets.
+
+### `src/wrapping-for-a-public-key.ts`, `src/asking-device-keys.ts` `questionKeyWrappedFor` The key of the questions is wrapped as a key of a company is, under a name of its own
+
+The layout is that of `wrappedKey` in `../docs/requests-of-the-server.md`. The name `pleand-vault/approval/question-key/v1`, the person and the asking device are bound to it.
+
+- Reason: one name for two uses lets a wrapping of one be taken for the other. The server never sees these bytes, so that only this repository needs the name.
+
+### `src/asking-device-keys.ts` `keyOfTheQuestionsOf` The key of the questions is kept in no storage of the extension
+
+- Reason: the extension makes it from the key of the account in one step. A copy would stay after the asking device ended, and the Mac holds it wrapped alone.
+
+### `../vault-key-presence/main.swift` The two private keys of a Mac ask for no presence and serve from the first login after a start
+
+They are made in the Secure Enclave with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` and the flag `privateKeyUsage` alone. What was tried of it is in [platform-facts.md](platform-facts.md).
+
+- Reason: an agent asks while nobody sits at the Mac, and often while its screen is locked. The key of `vault-key enroll` asks for a presence and serves only while the Mac is unlocked.
+- Cost: a program of the same user that has the handle of a key can use it.
+
+### `src/commands-of-the-mac.ts`, `../vault/src/host/commands_of_the_mac.rs` The host starts the `vault-key` in its own folder, and every value goes over the standard input and output
+
+- Reason: the extension reaches the Mac only through the host. `PATH` of the user could name a `vault-key` that keeps the connection for somebody else. Other programs read the arguments of a process, and a file on the way stays when a program is ended in between.
+- Cost: the signed update does not bring `vault-key`. The host counts one that is missing or of an earlier version as not installed, and the page offers no connection there and does not say why.
+
+### `../vault-key/src/connection.rs` One connection for a Mac, in a file of its own that is replaced as a whole
+
+The file stands beside `vault-key.json`. The handles of the keys that wait for a connection stand in a further file, and the connection in use stays until the new one was opened once.
+
+- Reason: a program that rewrote `vault-key.json` could lose what a person wrote there. A press that fails halfway leaves a Mac that worked as it was.
+
+### `src/connected-macs.ts` `macHoldsAnotherAccount` A Mac of another account is connected after a question
+
+- Reason: the press takes the commands of the Mac away from the other account, whose person may be another one on the same Mac. After an end in the same account there is nothing to lose, and the page asks nothing.
+
+### `src/connected-macs.ts` `macsWhenThePageIsOpened` The page ends what its device added and its Mac does not hold
+
+- Reason: an answer that was lost, an end that the server did not take and a Mac that went to another account each leave an asking device that no Mac asks as, and that counts among the ten. Only the page of the device that added it knows both that device and what its Mac holds.
+- It is not done when the host does not say what the Mac holds: a `vault-key` that is being installed again would lose its connection.
+- Cost: when the storage of an extension is copied to a second Mac, the page on the second one ends the asking device of the first.
+
+### `src/connected-macs.ts` `sentencesOfTheMacsOf` The question before the end of a device says that the Macs that it connected end too
+
+- Reason: the server ends what the ended device had vouched for. A person who ends an old extension would otherwise learn from a failed command that its Mac went too. A list that could not be read leaves it open whether there is one, and the sentence says so.
 
 ## Changes of passwords
 

@@ -22,6 +22,7 @@ pub enum Failure {
     HelperNotAsked(io::Error),
     HelperNotWaitedFor(io::Error),
     HelperFailed(String),
+    CiphertextNotOpened,
     AskNotWritten(serde_json::Error),
     AnswerNotRead(serde_json::Error),
     AnswerNotBase64(base64::DecodeError),
@@ -47,6 +48,9 @@ impl fmt::Display for Failure {
             }
             Self::HelperFailed(message) => {
                 write!(formatter, "인증 도우미가 실패했습니다: {message}")
+            }
+            Self::CiphertextNotOpened => {
+                formatter.write_str("암호문이 이 Mac 의 키로 열리지 않습니다")
             }
             Self::AskNotWritten(cause) => {
                 write!(
@@ -127,7 +131,7 @@ struct AnswerWithASecret {
     secret: Zeroizing<String>,
 }
 
-fn output_of_a_success(output: Output) -> Result<Vec<u8>, Failure> {
+pub(crate) fn output_of_a_success(output: Output) -> Result<Vec<u8>, Failure> {
     if output.status.success() {
         return Ok(output.stdout);
     }
@@ -145,7 +149,11 @@ fn output_of_a_success(output: Output) -> Result<Vec<u8>, Failure> {
 }
 
 impl HelperProgram {
-    fn output_of(&self, act: &str, input: &[u8]) -> Result<Vec<u8>, Failure> {
+    pub(crate) fn output_of(&self, act: &str, input: &[u8]) -> Result<Vec<u8>, Failure> {
+        output_of_a_success(self.asked(act, input)?)
+    }
+
+    pub(crate) fn asked(&self, act: &str, input: &[u8]) -> Result<Output, Failure> {
         let mut helper = Command::new(&self.program)
             .arg(act)
             .stdin(Stdio::piped())
@@ -156,11 +164,9 @@ impl HelperProgram {
         if let Some(mut stdin) = helper.stdin.take() {
             stdin.write_all(input).map_err(Failure::HelperNotAsked)?;
         }
-        output_of_a_success(
-            helper
-                .wait_with_output()
-                .map_err(Failure::HelperNotWaitedFor)?,
-        )
+        helper
+            .wait_with_output()
+            .map_err(Failure::HelperNotWaitedFor)
     }
 }
 

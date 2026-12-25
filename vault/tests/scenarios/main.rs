@@ -7,6 +7,8 @@ mod command_lines;
 #[cfg(target_os = "macos")]
 mod commands_as_in_go;
 mod computer;
+#[cfg(target_os = "macos")]
+mod connecting_the_commands;
 #[cfg(windows)]
 mod console_of_windows;
 mod downloading_updates;
@@ -27,6 +29,8 @@ mod keys;
 mod known_outcomes;
 #[cfg(target_os = "macos")]
 mod logins;
+#[cfg(target_os = "macos")]
+mod mac_with_commands;
 #[cfg(target_os = "macos")]
 mod making_a_vault;
 #[cfg(target_os = "macos")]

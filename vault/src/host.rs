@@ -1,3 +1,4 @@
+mod commands_of_the_mac;
 mod file_of_the_vault;
 mod messages;
 mod request;
@@ -102,6 +103,10 @@ impl Answering {
             "share-send" => self.sending.send(&request),
             "share-disconnect" => self.sending.disconnect(),
             "share-close" => self.sending.close(),
+            "asking-device-status" => commands_of_the_mac::status(),
+            "asking-device-keys" => commands_of_the_mac::new_keys(),
+            "asking-device-connect" => commands_of_the_mac::connect(request),
+            "asking-device-forget" => commands_of_the_mac::forget(request),
             _ => self.on_the_file(request),
         }
     }

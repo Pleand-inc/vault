@@ -489,7 +489,7 @@ export class ChangingBrowser {
     return popup;
   }
 
-  async editInATabBeside(tab: Page, id: string, width: PixelsOfAPage) {
+  async popupInATabBeside(tab: Page, width: PixelsOfAPage) {
     const page = this.watch(await this.browser.newPage());
     const address = this.address("popup/popup.html");
     await waitUntil("the popup is open in a tab", () =>
@@ -501,6 +501,11 @@ export class ChangingBrowser {
     await page.setViewport({ width: plain(width), height: 600 });
     await tab.bringToFront();
     await page.reload();
+    return page;
+  }
+
+  async editInATabBeside(tab: Page, id: string, width: PixelsOfAPage) {
+    const page = await this.popupInATabBeside(tab, width);
     const main = `.entry[data-id="${id}"] .entry-main` as const;
     await shows(page, (at) => document.querySelector(at) !== null, main);
     await page.$eval(main, (button) => {

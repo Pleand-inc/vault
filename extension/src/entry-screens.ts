@@ -60,6 +60,12 @@ export function periodOfTheChange(
   );
 }
 
+export const nameInTheList = (entry: Entry) =>
+  entry.title || siteLabel(entry.url);
+
+export const inTheOrderOfTheList = (one: Entry, other: Entry) =>
+  nameInTheList(one).localeCompare(nameInTheList(other), "ko");
+
 export function listControls(entry: Entry, fit: Fillability) {
   const controls = new Array<EntryControl>();
   if (fit === "ok") controls.push("fill");

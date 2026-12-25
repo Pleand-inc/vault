@@ -15,6 +15,7 @@ import {
 } from "chrome-vault/src/kinds-of-numbers";
 import { oneAtATime } from "chrome-vault/src/match-turns";
 import { z } from "chrome-vault/src/schemas";
+import type { Entry } from "chrome-vault/src/vault";
 import { answeredWith, linesOf, lost } from "chrome-vault/test/account-pages";
 import {
   addresses,
@@ -651,7 +652,7 @@ test("a change before the turn of a new root that was not accepted is sent, and 
   assert.equal((await e1.entryOf(id)).password, "after");
 });
 
-test("no request of a company match holds a field of an entry in clear, in base64 or in base64url, and the body of each entry has four fields alone", async () => {
+test("no request and no storage of a company match holds a field of an entry in clear, in base64 or in base64url, and each entry is sent under the identifiers of the company and its own with four fields alone", async () => {
   const { fake, company, d1 } = await sharedWithAThird();
   const known = {
     title: "title that is known",
@@ -665,25 +666,25 @@ test("no request of a company match holds a field of an entry in clear, in base6
     updatedAt: "2026-12-04T05:06:07.008Z",
     passwordToChangeSince: "2026-12-05T09:10:11.012Z",
   } as const;
-  await d1.add(
-    { ...known, id: randomUUID(), company: company.id },
-    {
-      ...known,
-      id: randomUUID(),
-      company: company.id,
-      kind: "key",
-      scheme: "bearer",
-    },
-  );
+  const login = { ...known, id: randomUUID(), company: company.id };
+  const key = {
+    ...login,
+    id: randomUUID(),
+    kind: "key",
+    scheme: "bearer",
+  } satisfies Entry;
+  await d1.add(login, key);
   const asked = await d1.asksIn(async () => {
     await d1.match();
     thirdLeaves(fake, company);
     await d1.match();
   });
 
-  const texts = asked
-    .map(({ path, text }) => `${decodeURIComponent(path)}\n${text}`)
-    .join("\n");
+  const texts = [
+    ...asked.map(({ path, text }) => `${decodeURIComponent(path)}\n${text}`),
+    d1.pages.textOfTheStorage(),
+    JSON.stringify([...d1.session.data]),
+  ].join("\n");
   for (const value of Object.values(known))
     for (const encoding of ["utf8", "base64", "base64url"] as const)
       assert.equal(
@@ -694,6 +695,14 @@ test("no request of a company match holds a field of an entry in clear, in base6
       );
   const puts = asked.filter(({ path }) => path.includes("/entries/"));
   assert.equal(puts.length, 4);
+  assert.deepEqual(
+    new Set(puts.map(({ path }) => path)),
+    new Set(
+      [login, key].map(
+        ({ id }) => `/api/companies/${company.id}/entries/${id}` as const,
+      ),
+    ),
+  );
   for (const { text } of puts)
     assert.ok(bodyOfAnEntry.safeParse(JSON.parse(text)).success);
 });

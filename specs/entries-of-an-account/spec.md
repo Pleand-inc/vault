@@ -96,7 +96,7 @@ An agreement that a match keeps after the server took a version SHALL hold the d
 
 ### Requirement: Nothing of an entry is kept or sent in clear
 
-The device SHALL send of an entry only its identifier, its version, its mark of deletion and its ciphertext, and of an entry of a company also what the spec `entries-of-a-company` names. For an approval, as the spec `approvals-in-the-extension` gives the two sealed answers, it SHALL send of a key that its person approved the fields that the answer of `승인` holds, and of a key that it does not give its name, its environment and the reason in the answer of `이유 보내기`. The device SHALL keep in the storages of the extension no field of an entry.
+The device SHALL send of an entry only its identifier, its version, its mark of deletion and its ciphertext, and of an entry of a company also what the spec `entries-of-a-company` names. For an approval, as the spec `approvals-in-the-extension` gives the sealed answers, it SHALL send of a key or a login that its person approved the fields that the answer of `승인` holds, of a key that it does not give its name, its environment and the reason in the answer of `이유 보내기`, and nothing of a login that it does not give. The device SHALL keep in the storages of the extension no field of an entry.
 
 #### Scenario: The requests and the storages after a match
 
@@ -117,6 +117,16 @@ The device SHALL send of an entry only its identifier, its version, its mark of 
 
 - **WHEN** the vault of D1 holds two keys of one name whose addresses, user names, passwords and notes hold known texts, the person presses `이유 보내기` at an approval of that name, and the answer is opened
 - **THEN** it holds the name, the environment and the reason of the key and none of those texts, and no request and no storage of the extension holds one of them or the name, in clear, in base64 or in base64url
+
+#### Scenario: The answer to an approval of a login
+
+- **WHEN** the card on D1 lists two logins whose titles, addresses, user names, passwords and notes hold known texts, the person picks one, waits for 2 minutes and presses `승인`, and each request and each storage of the extension is read after it
+- **THEN** D1 sent no `PUT /api/approvals/<id>` before the press, and no request and no storage holds one of those texts, in clear, in base64 or in base64url
+
+#### Scenario: A login at a refusal
+
+- **WHEN** the card on D1 lists a login whose title, address, user name, password and note hold known texts, the person presses `거절`, and each request and each storage of the extension is read after it
+- **THEN** D1 sent one `PUT /api/approvals/<id>` with `answer` null, and no request and no storage holds one of those texts, in clear, in base64 or in base64url
 
 #### Scenario: The requests for an entry of a company
 

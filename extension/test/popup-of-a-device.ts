@@ -149,6 +149,38 @@ class ShownCard {
     this.button(text).click();
     await settled();
   }
+
+  logins() {
+    return this.rowsOfTheLogins().map((row) => textsShownWithin(row));
+  }
+
+  names() {
+    return this.logins().map(([name]) => name);
+  }
+
+  control(name: string) {
+    const row = this.rowsOfTheLogins().find(
+      (each) => textsShownWithin(each)[0] === name,
+    );
+    const control = row?.querySelector("input");
+    assert.ok(control, `the card lists no login ${name}`);
+    return control;
+  }
+
+  picked() {
+    return this.names().filter(
+      (name) => name !== undefined && this.control(name).checked,
+    );
+  }
+
+  async pick(name: string) {
+    this.control(name).click();
+    await settled();
+  }
+
+  private rowsOfTheLogins() {
+    return [...this.element.querySelectorAll<HTMLElement>(".approval-login")];
+  }
 }
 
 export class PopupOfADevice {
@@ -425,17 +457,25 @@ export async function deviceWithAPopup(entries: Entry[] = keysOfTheVault()) {
   };
 }
 
-export async function popupInACompany(entriesIn: (company: string) => Entry[]) {
+export async function popupBeforeTheNameOfACompany(
+  entriesIn: (company: string) => Entry[],
+) {
   const { fake, company } = companyWithItsPeople(
     serverOfTheTests(),
     nameOfACompany,
   );
   const device = await firstDeviceAt(fake, addresses.p);
-  await device.match();
   await device.hold(entriesIn(company.id));
   const mac = await macBeside(device);
   const { popup } = popupOn(device);
-  return { company, mac, popup };
+  return { company, device, mac, popup };
+}
+
+export async function popupInACompany(entriesIn: (company: string) => Entry[]) {
+  const opened = await popupBeforeTheNameOfACompany(() => []);
+  await opened.device.match();
+  await opened.device.hold(entriesIn(opened.company.id));
+  return opened;
 }
 
 export function questionShown() {

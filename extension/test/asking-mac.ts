@@ -113,6 +113,14 @@ export const questionOf = (
   keys,
 });
 
+export const questionOfALogin = (page: string, now: Date) => ({
+  nonce: textOf(randomBytes(16)),
+  askedAt: now.toISOString(),
+  kind: "login",
+  page,
+  minutes: 15,
+});
+
 export const keyAsked = (name: string, environment: string | null = null) => ({
   name,
   environment,
@@ -199,6 +207,12 @@ export class AskingMac {
     );
   }
 
+  asksForALogin(page: string, given: Record<string, unknown> = {}) {
+    return this.asks(
+      this.sealed({ ...questionOfALogin(page, this.now()), ...given }),
+    );
+  }
+
   placeOf({ id, question }: ApprovalOfTheFake) {
     return {
       approval: id,
@@ -208,11 +222,21 @@ export class AskingMac {
     } satisfies PlaceOfAnAnswer;
   }
 
-  opened(approval: ApprovalOfTheFake, answer = approval.answer) {
-    assert.ok(answer !== null, "the approval has no answer");
+  textGivenTo(approval: ApprovalOfTheFake) {
+    assert.ok(approval.answer !== null, "the approval has no answer");
+    return answerOpenedByNode(approval.answer, this.placeOf(approval));
+  }
+
+  opened(approval: ApprovalOfTheFake) {
     return z
       .record(z.string(), z.array(z.record(z.string(), z.unknown())))
-      .parse(JSON.parse(answerOpenedByNode(answer, this.placeOf(approval))));
+      .parse(JSON.parse(this.textGivenTo(approval)));
+  }
+
+  loginGivenTo(approval: ApprovalOfTheFake) {
+    return z
+      .strictObject({ login: z.record(z.string(), z.unknown()) })
+      .parse(JSON.parse(this.textGivenTo(approval))).login;
   }
 
   keysGivenTo(approval: ApprovalOfTheFake) {

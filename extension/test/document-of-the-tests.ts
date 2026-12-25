@@ -128,6 +128,8 @@ class ElementOfTheTests extends EventTarget {
   }
 
   remove() {
+    if (documentOfTheTests.focused?.upwards.includes(this))
+      documentOfTheTests.focused = null;
     if (this.parent !== null)
       this.parent.nodes = this.parent.nodes.filter((node) => node !== this);
     this.parent = null;
@@ -175,6 +177,25 @@ class ElementOfTheTests extends EventTarget {
 
 class InputOfTheTests extends ElementOfTheTests {
   checked = false;
+
+  override click() {
+    if (this.getAttribute("type") !== "radio") {
+      super.click();
+      return;
+    }
+    const isTaken = this.dispatchEvent(
+      new Event("click", { cancelable: true }),
+    );
+    if (!isTaken || this.checked) return;
+    for (const each of documentOfTheTests.querySelectorAll("input"))
+      if (
+        each instanceof InputOfTheTests &&
+        each.getAttribute("name") === this.getAttribute("name")
+      )
+        each.checked = false;
+    this.checked = true;
+    this.dispatchEvent(new Event("change"));
+  }
 }
 
 class DialogOfTheTests extends ElementOfTheTests {

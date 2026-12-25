@@ -1,3 +1,4 @@
+import { LoginsOfACard } from "chrome-vault/popup/logins-of-a-card";
 import {
   end,
   messages,
@@ -7,26 +8,28 @@ import {
 } from "chrome-vault/src/account-words";
 import type {
   ApprovalsOfTheBackground,
+  AskedOnACard,
   ConfirmedCard,
   ContentsOfACard,
   KeyOnACard,
+  LoginOnACard,
   ReplyToARequest,
 } from "chrome-vault/src/messages-of-the-approvals";
 import type { questionOfThePage } from "chrome-vault/src/question";
 import { h, showMessage } from "chrome-vault/src/ui";
 import type { MessageKind } from "chrome-vault/src/ui";
+import { areTheSameLogins } from "chrome-vault/src/what-a-card-shows";
 import {
   askedEachTime,
   endTheCommands,
+  fillsFor,
   opensFor,
-  reasonsEndTheApproval,
   theApprovalIsNotConfirmed,
   theApprovalIsOver,
   theApprovalIsOverAfterAnAnswer,
-  theVaultChanged,
-  whoAsks,
   whyItIsNotGiven,
   wordsOfTheAnswers,
+  wordsOfWhatIsAsked,
 } from "chrome-vault/src/words-of-an-approval";
 import type { AnsweringPress } from "chrome-vault/src/words-of-an-approval";
 import { plain } from "code-checks/values/kind";
@@ -57,9 +60,20 @@ export interface WorldOfACard {
   lookAgain: () => Promise<string[] | null>;
   macWasEnded: (mac: string) => void;
   connectionWasEnded: () => void;
+  countOfLoginsChanged: () => void;
 }
 
 const failed = { text: messages.away, kind: "error" } satisfies Said;
+
+const loginsIn = (contents: ContentsOfACard) =>
+  contents.kind === "confirmed" && contents.asked.kind === "login"
+    ? contents.asked.logins
+    : [];
+
+const canBeGiven = (asked: AskedOnACard) =>
+  asked.kind === "keys"
+    ? asked.keys.every(({ held }) => held === "once")
+    : asked.logins.length > 0;
 
 const rowOfAKey = (key: KeyOnACard) =>
   h(
@@ -89,14 +103,18 @@ export class CardOfAnApproval {
   private readonly world: WorldOfACard;
   private readonly who: HTMLElement;
   private readonly program = h("span", { class: "approval-program" });
+  private readonly site = h("span", { class: "approval-site" });
   private readonly time = h("span", { class: "approval-time" });
+  private readonly length = h("p", { class: "approval-length" });
   private readonly keys = h("ul", { class: "approval-keys" });
+  private readonly logins: LoginsOfACard;
   private readonly details: HTMLElement;
-  private readonly warning = h("p", { class: "hint" }, reasonsEndTheApproval);
+  private readonly warning = h("p", { class: "hint" });
   private readonly actions: HTMLElement;
   private readonly sentence = h("p", { class: "msg", role: "status" });
   private readonly buttons: Map<ButtonOfACard, HTMLButtonElement>;
   private contents: ContentsOfACard;
+  private loginsDrawn: LoginOnACard[];
   private said: Said | null = null;
   private answerThatMayHaveArrived: SentAnswer | null = null;
   private offered = new Array<ButtonOfACard>();
@@ -108,16 +126,20 @@ export class CardOfAnApproval {
 
   constructor(contents: ContentsOfACard, world: WorldOfACard) {
     this.contents = contents;
+    this.loginsDrawn = loginsIn(contents);
     this.approval = contents.approval;
     this.world = world;
     const name = `approval-${contents.approval}` as const;
     this.who = h("p", { class: "approval-who", id: name });
+    this.logins = new LoginsOfACard(name, () => this.drawTheButtons());
     this.details = h(
       "div",
       {},
       this.who,
-      h("p", { class: "approval-request" }, this.program, this.time),
+      h("p", { class: "approval-request" }, this.program, this.site, this.time),
+      this.length,
       this.keys,
+      this.logins.element,
     );
     const button = (text: string, look: string, press: () => Promise<void>) =>
       h(
@@ -226,40 +248,79 @@ export class CardOfAnApproval {
     return this.takesPresses && !this.isSending && !this.isAsking;
   }
 
+  private takes(press: ButtonOfACard) {
+    return (
+      this.isPressable() && !(press === "approve" && this.logins.waitForAPick())
+    );
+  }
+
+  private takesPicks() {
+    return (
+      this.isPressable() &&
+      !this.isOver &&
+      this.answerThatMayHaveArrived === null
+    );
+  }
+
   private buttonsToOffer() {
     if (this.isOver || this.contents.kind !== "confirmed") return [];
     if (this.answerThatMayHaveArrived !== null)
       return [this.answerThatMayHaveArrived.press, "end"] as const;
-    const canBeGiven = this.contents.keys.every(({ held }) => held === "once");
-    return [canBeGiven ? "approve" : "tell-why", "refuse", "end"] as const;
+    return [
+      canBeGiven(this.contents.asked) ? "approve" : "tell-why",
+      "refuse",
+      "end",
+    ] as const;
   }
 
   private draw() {
     const { contents } = this;
     this.details.hidden = contents.kind !== "confirmed";
     if (contents.kind === "confirmed") this.drawTheDetailsOf(contents);
-    const before = this.offered;
+    const buttons = this.offered;
+    const logins = this.loginsDrawn;
     this.offered = [...this.buttonsToOffer()];
+    this.loginsDrawn = loginsIn(contents);
+    this.logins.draw(this.loginsDrawn);
     this.actions.hidden = this.offered.length === 0;
     this.warning.hidden = !this.offered.includes("tell-why");
-    if (this.offered.join(" ") !== before.join(" "))
+    if (
+      this.offered.join(" ") !== buttons.join(" ") ||
+      !areTheSameLogins(this.loginsDrawn, logins)
+    )
       this.takeNoPressForAMoment();
+    if (this.loginsDrawn.length !== logins.length)
+      this.world.countOfLoginsChanged();
     this.drawTheButtons();
     this.drawTheSentence();
   }
 
-  private drawTheDetailsOf(contents: ConfirmedCard) {
-    this.who.textContent = whoAsks(contents.name);
-    this.program.textContent = contents.program;
-    this.keys.replaceChildren(...contents.keys.map(rowOfAKey));
+  private drawTheDetailsOf({ name, asked }: ConfirmedCard) {
+    const isForKeys = asked.kind === "keys";
+    const words = wordsOfWhatIsAsked[asked.kind];
+    this.who.textContent = words.whoAsks(name);
+    this.warning.textContent = words.reasonsEndTheApproval;
+    this.program.hidden = !isForKeys;
+    this.keys.hidden = !isForKeys;
+    this.site.hidden = isForKeys;
+    this.length.hidden = isForKeys;
+    this.logins.element.hidden = isForKeys;
+    if (isForKeys) {
+      this.program.textContent = asked.program;
+      this.keys.replaceChildren(...asked.keys.map(rowOfAKey));
+    } else {
+      this.site.textContent = asked.site;
+      this.length.textContent = fillsFor(asked.minutes);
+    }
     this.tellTheTime();
   }
 
   private drawTheButtons() {
     for (const [name, button] of this.buttons) {
       button.hidden = !this.offered.includes(name);
-      button.setAttribute("aria-disabled", String(!this.isPressable()));
+      button.setAttribute("aria-disabled", String(!this.takes(name)));
     }
+    this.logins.drawThePicks(this.takesPicks());
   }
 
   private drawTheSentence() {
@@ -296,13 +357,16 @@ export class CardOfAnApproval {
   private async answerFor(press: AnsweringPress, card: ConfirmedCard) {
     if (press === "refuse") return { press, answer: null } satisfies SentAnswer;
     const prepared = await this.world.background
-      .prepare(card)
+      .prepare(card, this.logins.picked)
       .catch(() => ({ kind: "unread" }) as const);
     if (prepared.kind === "prepared")
       return { press, answer: prepared.answer } satisfies SentAnswer;
     if (prepared.kind === "changed") {
       this.contents = prepared.card;
-      this.say({ text: theVaultChanged, kind: "warn" });
+      this.say({
+        text: wordsOfWhatIsAsked[card.asked.kind].theVaultChanged,
+        kind: "warn",
+      });
     }
     if (prepared.kind === "unread") this.say(failed);
     if (prepared.kind === "not-connected") this.world.connectionWasEnded();
@@ -311,7 +375,7 @@ export class CardOfAnApproval {
 
   private async answerWith(press: AnsweringPress) {
     const { contents } = this;
-    if (!this.isPressable() || contents.kind !== "confirmed") return;
+    if (!this.takes(press) || contents.kind !== "confirmed") return;
     this.world.use();
     await this.whileItIsSent(async () => {
       const sent =

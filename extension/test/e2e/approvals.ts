@@ -5,11 +5,23 @@ import type { Entry } from "chrome-vault/src/vault";
 import { askingMacOf, keyAsked } from "chrome-vault/test/asking-mac";
 import {
   ChangingBrowser,
+  pixelsOfAPage,
   shows,
   sleep,
   waitUntil,
 } from "chrome-vault/test/e2e/changing-browser";
 import type { ApprovalOfTheFake } from "chrome-vault/test/fake-approvals";
+import { answerWithoutALogin } from "chrome-vault/test/fixtures-of-a-login";
+import {
+  absent,
+  loginOf,
+  loginsOfTheVault,
+  mail,
+  ofTheMail,
+  ofTheShop,
+  ofTheWork,
+  shop,
+} from "chrome-vault/test/logins-of-a-device";
 import { keyOf, keysOfTheVault } from "chrome-vault/test/popup-of-a-device";
 import { isWrittenIn } from "chrome-vault/test/texts-in-clear";
 import { milliseconds } from "code-checks/values/time";
@@ -35,6 +47,13 @@ const login = {
   password: "S3cret!pw",
   notes: "",
 } satisfies Entry;
+const loginsWithLongNames = ["one", "two"].map((name) =>
+  loginOf(`${"긴 이름의 계정 ".repeat(6)}${name}`, "https://long.example", {
+    username: `${"a-long-user-name".repeat(5)}@${name}.example` as const,
+  }),
+);
+const mostTabs = 8;
+const heightOfARow = 24;
 
 const chromium = new ChangingBrowser();
 const requestsOfThePopup = new Array<string>();
@@ -384,10 +403,184 @@ async function showsTheAccessKeyIdOfAKey(tab: Page) {
   log("서명하는 키의 편집 화면에 access key id 가 보임");
 }
 
+const loginsOf = (popup: Page, approval: ApprovalOfTheFake) =>
+  popup.$$eval(`${cardThatSays(approval)} .approval-login`, (rows) =>
+    rows
+      .filter((row) => row.checkVisibility())
+      .map((row) => {
+        const control = row.querySelector("input");
+        return {
+          name: row.querySelector("strong")?.textContent ?? "",
+          isPicked: control?.checked === true,
+          hasTheFocus: control !== null && control === document.activeElement,
+          canBePicked: control?.checkVisibility() === true,
+        };
+      }),
+  );
+
+const whatHasTheFocus = (popup: Page) =>
+  popup.evaluate(() => {
+    const focusedNow = document.activeElement;
+    return focusedNow instanceof HTMLInputElement && focusedNow.type === "radio"
+      ? "a login"
+      : (focusedNow?.textContent ?? "");
+  });
+
+async function goByTabTo(popup: Page, place: string) {
+  for (let presses = 0; presses < mostTabs; presses += 1) {
+    await popup.keyboard.press("Tab");
+    if ((await whatHasTheFocus(popup)) === place) return;
+  }
+  throw new Error(`the Tab key does not reach ${place}`);
+}
+
+const untilAPickIsTaken = (popup: Page, approval: ApprovalOfTheFake) =>
+  shows(
+    popup,
+    (at: string) =>
+      document.querySelector(`${at} input[aria-disabled="false"]`) !== null,
+    cardThatSays(approval),
+  );
+
+async function picksALoginWithTheKeyboard(
+  tab: Page,
+  asks: () => ApprovalOfTheFake,
+) {
+  const approval = asks();
+  const popup = await openedPopup(tab);
+  await untilTheCardIsThere(popup, approval);
+  await untilAPickIsTaken(popup, approval);
+  assert.equal(await focused(popup), "search");
+  const listed = await loginsOf(popup, approval);
+  assert.deepEqual(listed, [
+    {
+      name: "메일",
+      isPicked: false,
+      hasTheFocus: false,
+      canBePicked: true,
+    },
+    {
+      name: "업무 메일",
+      isPicked: false,
+      hasTheFocus: false,
+      canBePicked: true,
+    },
+  ]);
+  const titles = await popup.$$eval(".entry-title", (rows) =>
+    rows.map((row) => row.textContent),
+  );
+  assert.ok(titles.indexOf("메일") < titles.indexOf("업무 메일"));
+  await keepTheScreen(popup, "two-logins");
+
+  await goByTabTo(popup, "a login");
+  assert.equal((await loginsOf(popup, approval))[0]?.hasTheFocus, true);
+  await chromium.hold(
+    (await chromium.entries()).map((entry) =>
+      entry.id === ofTheWork.id ? { ...entry, title: "가 메일" } : entry,
+    ),
+  );
+  chromium.server.isAway = false;
+  await waitUntil(
+    "the other login stands above",
+    async () => (await loginsOf(popup, approval))[0]?.name === "가 메일",
+  );
+  assert.deepEqual(
+    (await loginsOf(popup, approval)).map(({ name, hasTheFocus }) => [
+      name,
+      hasTheFocus,
+    ]),
+    [
+      ["가 메일", false],
+      ["메일", true],
+    ],
+  );
+  await untilAPickIsTaken(popup, approval);
+  await popup.keyboard.press("Space");
+  assert.deepEqual(
+    (await loginsOf(popup, approval)).map(({ isPicked }) => isPicked),
+    [false, true],
+  );
+  await keepTheScreen(popup, "picked");
+  await goByTabTo(popup, "승인");
+  await popup.keyboard.press("Enter");
+  await untilTheCardSays(popup, approval, "승인했어요");
+  await popup.close();
+  log(
+    "로그인 둘의 카드: 열 때 포커스를 가져가지 않고, Tab 으로 간 계정은 다른 계정이 위로 옮겨도 포커스를 지키고, Space 로 고르고 Tab 과 Enter 로 승인함",
+  );
+  return approval;
+}
+
+async function answersWithOneLoginAndWithNone(
+  tab: Page,
+  asks: { one: () => ApprovalOfTheFake; none: () => ApprovalOfTheFake },
+) {
+  const one = asks.one();
+  const none = asks.none();
+  const popup = await openedPopup(tab);
+  await untilTheCardIsThere(popup, none);
+  assert.deepEqual(await loginsOf(popup, one), [
+    {
+      name: ofTheShop.title,
+      isPicked: false,
+      hasTheFocus: false,
+      canBePicked: false,
+    },
+  ]);
+  assert.deepEqual(await loginsOf(popup, none), []);
+  assert.deepEqual(await buttonsOf(popup, none), [
+    "이유 보내기",
+    "거절",
+    "명령 연결 끊기",
+  ]);
+  await keepTheScreen(popup, "one-login-and-none");
+  await press(popup, one, "승인");
+  await untilTheCardSays(popup, one, "승인했어요");
+  await press(popup, none, "이유 보내기");
+  await untilTheCardSays(popup, none, "이유를 보냈어요");
+  await popup.close();
+  log(
+    "로그인 하나의 카드는 고르지 않고 승인하고, 계정이 없는 사이트의 카드는 이유를 보냄",
+  );
+  return { one, none };
+}
+
+async function fitsNarrowPopups(tab: Page, asks: () => ApprovalOfTheFake) {
+  const approval = asks();
+  for (const width of [360, 320]) {
+    const popup = await chromium.popupInATabBeside(
+      tab,
+      pixelsOfAPage.of(width),
+    );
+    await untilTheCardIsThere(popup, approval);
+    const measured = await popup.$eval(cardThatSays(approval), (card) => ({
+      isWider:
+        document.documentElement.scrollWidth >
+          document.documentElement.clientWidth ||
+        [card, ...card.querySelectorAll("*")].some(
+          (part) =>
+            part.getBoundingClientRect().right >
+            card.getBoundingClientRect().right,
+        ),
+      heights: [...card.querySelectorAll(".approval-login")].map(
+        (row) => row.getBoundingClientRect().height,
+      ),
+    }));
+    await keepTheScreen(popup, `long-names-at-${width}`);
+    assert.equal(measured.isWider, false, `${width}`);
+    assert.equal(measured.heights.length, 2);
+    assert.ok(measured.heights.every((height) => height >= heightOfARow));
+    await popup.close();
+  }
+  approval.state = "refused";
+  log("긴 호스트와 긴 아이디의 카드가 360 과 320 에서 옆으로 넘치지 않음");
+}
+
 async function locksWhileAnApprovalWaits(
   tab: Page,
   asks: () => ApprovalOfTheFake,
 ) {
+  const answersBefore = answersSent();
   await lockAfterAMinute();
   const popup = await openedPopup(tab);
   await popup.close();
@@ -411,7 +604,7 @@ async function locksWhileAnApprovalWaits(
   await untilTheVaultIsLocked();
   await shows(stays, () => document.querySelector(".approval") === null);
   await untilTheIconSays("");
-  assert.equal(answersSent(), 1);
+  assert.equal(answersSent(), answersBefore);
   await stays.close();
   log(
     "승인이 기다리는 동안 팝업이 닫혀 있어도 열려 있어도 1분 뒤에 잠기고, 잠긴 뒤에는 아이콘에 수가 없음",
@@ -440,7 +633,13 @@ async function staysOpenAfterAPress(tab: Page, approval: ApprovalOfTheFake) {
 
 chromium.prepare();
 try {
-  await chromium.hold([...keysOfTheVault(), store, login]);
+  await chromium.hold([
+    ...keysOfTheVault(),
+    store,
+    login,
+    ...loginsOfTheVault,
+    ...loginsWithLongNames,
+  ]);
   await chromium.start();
   await chromium.connect();
   chromium.server.isAway = false;
@@ -478,6 +677,21 @@ try {
     ended: () => mac.asksFor("second"),
   });
   await showsTheAccessKeyIdOfAKey(tab);
+  const picked = await picksALoginWithTheKeyboard(tab, () =>
+    another.asksForALogin(mail),
+  );
+  assert.equal(another.loginGivenTo(picked)["password"], ofTheMail.password);
+  const { one, none } = await answersWithOneLoginAndWithNone(tab, {
+    one: () => another.asksForALogin(shop),
+    none: () => another.asksForALogin(absent),
+  });
+  assert.equal(another.loginGivenTo(one)["password"], ofTheShop.password);
+  assert.deepEqual(JSON.parse(another.textGivenTo(none)), answerWithoutALogin);
+  await fitsNarrowPopups(tab, () =>
+    another.asksForALogin(
+      `https://${"a-long-name-of-a-host.".repeat(4)}long.example`,
+    ),
+  );
   const left = await locksWhileAnApprovalWaits(tab, () =>
     another.asksFor("second"),
   );

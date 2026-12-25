@@ -20,15 +20,36 @@ const keyOnACard = z.object({
   opensFor: z.unknown().refine(minutesOfAKey.is).nullable(),
 });
 
+const loginOnACard = z.object({
+  id: z.string(),
+  name: z.string(),
+  username: z.string().nullable(),
+  company: z.string().nullable(),
+  site: z.string().nullable(),
+});
+
+const askedOnACard = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("keys"),
+    program: z.string(),
+    keys: z.array(keyOnACard),
+  }),
+  z.object({
+    kind: z.literal("login"),
+    site: z.string(),
+    minutes: z.unknown().refine(minutesOfAKey.is),
+    logins: z.array(loginOnACard),
+  }),
+]);
+
 const confirmedCard = z.object({
   kind: z.literal("confirmed"),
   approval: z.string(),
   question: z.string(),
   mac: macOfACard,
   name: z.string(),
-  program: z.string(),
   askedAt: z.string(),
-  keys: z.array(keyOnACard),
+  asked: askedOnACard,
 });
 
 const contentsOfACard = z.discriminatedUnion("kind", [
@@ -71,7 +92,11 @@ const replyToARequest = z.object({
 
 const messageOfTheApprovals = z.discriminatedUnion("type", [
   z.object({ type: z.literal("approvals-list"), readsTheMacs: z.boolean() }),
-  z.object({ type: z.literal("approvals-prepare"), card: confirmedCard }),
+  z.object({
+    type: z.literal("approvals-prepare"),
+    card: confirmedCard,
+    login: z.string().nullable(),
+  }),
   z.object({
     type: z.literal("approvals-answer"),
     approval: z.string(),
@@ -82,9 +107,15 @@ const messageOfTheApprovals = z.discriminatedUnion("type", [
 
 export const fieldsOfAKeyOnACard = keyOnACard.keyof().options;
 
+export const fieldsOfALoginOnACard = loginOnACard.keyof().options;
+
 export type MacOfACard = z.infer<typeof macOfACard>;
 
 export type KeyOnACard = z.infer<typeof keyOnACard>;
+
+export type LoginOnACard = z.infer<typeof loginOnACard>;
+
+export type AskedOnACard = z.infer<typeof askedOnACard>;
 
 export type ConfirmedCard = z.infer<typeof confirmedCard>;
 
@@ -113,8 +144,10 @@ type Send = (message: MessageOfTheApprovals) => Promise<unknown>;
 export const approvalsReachedBy = (send: Send) => ({
   list: async ({ readsTheMacs }: { readsTheMacs: boolean }) =>
     replyToAList.parse(await send({ type: "approvals-list", readsTheMacs })),
-  prepare: async (card: ConfirmedCard) =>
-    replyToAPreparation.parse(await send({ type: "approvals-prepare", card })),
+  prepare: async (card: ConfirmedCard, login: string | null) =>
+    replyToAPreparation.parse(
+      await send({ type: "approvals-prepare", card, login }),
+    ),
   answer: async (approval: string, answer: string | null) =>
     replyToARequest.parse(
       await send({ type: "approvals-answer", approval, answer }),

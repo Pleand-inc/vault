@@ -98,8 +98,50 @@ body {
   color: var(--muted);
 }
 
+.approval-site {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .approval-time {
   flex: none;
+}
+
+.approval-length {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.approval-logins {
+  margin-top: 8px;
+}
+
+.approval-login {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.approval-login input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.approval-login input[aria-disabled="true"] {
+  opacity: 0.5;
+}
+
+.approval-login:has(input[aria-disabled="false"]) {
+  cursor: pointer;
+}
+
+.approval-login-names {
+  flex: 1;
+  min-width: 0;
 }
 
 .approval-keys {

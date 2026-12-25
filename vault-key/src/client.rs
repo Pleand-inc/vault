@@ -661,14 +661,6 @@ pub fn status_of_the_command(
     ended.map_err(Failure::CommandNotStarted)
 }
 
-pub fn run(socket: &Path, order: &Order, surroundings: &dyn Surroundings) -> Result<u8, Failure> {
-    if order.command.is_empty() {
-        return Err(Failure::NoCommand);
-    }
-    let run = run_at_the_mac(socket, order, surroundings)?;
-    status_of_the_command(order, run, surroundings)
-}
-
 fn lock_while(socket: &Path, goes_on: &dyn Fn() -> bool) -> Result<(), Failure> {
     let Ok(agent) = connected(socket) else {
         return Ok(());

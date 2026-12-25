@@ -107,6 +107,7 @@ pub trait Enclave {
     fn shared_secret(&self, agreement: &Agreement) -> Result<Zeroizing<Vec<u8>>, Failure>;
 }
 
+#[derive(Clone)]
 pub struct HelperProgram {
     pub program: PathBuf,
 }

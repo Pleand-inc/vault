@@ -9,6 +9,15 @@ pub enum News {
     EndNotRecorded {
         message: String,
     },
+    WaitsForAnotherRun,
+    WaitsForAnApproval {
+        keys: String,
+    },
+    ServerNotReached,
+    ConnectionEnded,
+    RunNotRecorded {
+        message: String,
+    },
     Stands {
         address: String,
     },
@@ -32,6 +41,22 @@ impl fmt::Display for News {
             }
             Self::EndNotRecorded { message } => {
                 write!(formatter, "실행의 끝을 기록하지 못했습니다. {message}.")
+            }
+            Self::WaitsForAnotherRun => formatter.write_str(
+                "이 Mac의 다른 실행이 승인을 기다리고 있습니다. 그 실행이 끝나면 이어서 진행합니다.",
+            ),
+            Self::WaitsForAnApproval { keys } => write!(
+                formatter,
+                "{keys}의 승인을 기다립니다. 금고가 열린 기기의 Chrome 확장에서 10분 안에 승인하세요."
+            ),
+            Self::ServerNotReached => formatter.write_str(
+                "승인을 청할 서버에 연결하지 못했습니다. 이 Mac의 인증으로 키를 엽니다.",
+            ),
+            Self::ConnectionEnded => formatter.write_str(
+                "이 Mac의 명령 연결이 끊겨 이 Mac의 인증으로 키를 엽니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.",
+            ),
+            Self::RunNotRecorded { message } => {
+                write!(formatter, "실행을 기록하지 못했습니다. {message}.")
             }
             Self::Stands { address } => {
                 write!(

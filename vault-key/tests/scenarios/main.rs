@@ -1,5 +1,7 @@
 #![cfg(test)]
 
+mod asking_a_device;
+mod asking_a_server_that_fails;
 mod asking_for_a_key;
 mod asking_the_helper;
 mod connected_mac;
@@ -13,6 +15,7 @@ mod forwarding;
 mod holding;
 mod keeping_the_record;
 mod key_of_a_device;
+mod keys_of_an_approval;
 mod keys_of_devices_in_the_process;
 mod naming_an_environment;
 mod naming_more_keys;
@@ -22,14 +25,19 @@ mod program;
 mod reading_keys;
 mod recording;
 mod refusing;
+mod run_that_asks;
 mod running;
 mod secrets;
 mod sending_again;
+mod server_of_the_tests;
 mod serving_an_older_vault_key;
 mod showing_the_record;
 mod standing;
 mod starting_to_stand;
 mod support;
+mod taking_an_answer;
+mod taking_turns_to_ask;
 mod telling_the_state;
 mod vault_on_disk;
 mod vaults_without_a_master_password;
+mod waiting_for_a_device;

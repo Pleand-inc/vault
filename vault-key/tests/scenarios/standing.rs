@@ -102,6 +102,11 @@ impl Surroundings for SurroundingsOfATest {
                 after: *after,
             },
             News::NotPassed { .. } => Told::NotPassed,
+            News::WaitsForAnotherRun
+            | News::WaitsForAnApproval { .. }
+            | News::ServerNotReached
+            | News::ConnectionEnded
+            | News::RunNotRecorded { .. } => panic!("a standing address asked another device"),
         };
         send_while_the_test_watches(&self.told, told);
     }

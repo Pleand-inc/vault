@@ -14,6 +14,7 @@ use std::sync::mpsc::{self, Receiver, SendError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 use vault_key::agent;
+use vault_key::asking::{self, Asker};
 use vault_key::client::{self, Stand, State, Surroundings};
 use vault_key::command::{self, act_from, Act, ActOnTheConnection, USAGE};
 use vault_key::connection;
@@ -27,6 +28,7 @@ use vault_key::places::{self, places, Places};
 use vault_key::protocol::{Names, Why};
 use vault_key::record;
 use vault_key::sender::{self, Sender};
+use vault_key::signals;
 use vault_key::standing;
 use vault_key::state::{
     self, local_time_now, local_time_of, words_of_each_open_key, WORDS_OF_CLOSED_KEYS,
@@ -48,6 +50,7 @@ enum Failure {
     Enroll(enroll::Failure),
     Client(client::Failure),
     EnrollmentAsked(client::Failure, PathBuf),
+    Asking(asking::Failure),
     Agent(agent::Failure),
     Sender(sender::Failure),
     Hold(hold::Failure),
@@ -74,6 +77,7 @@ impl fmt::Display for Failure {
             Self::Places(cause) => write!(formatter, "{cause}."),
             Self::Enroll(cause) => write!(formatter, "등록하지 못했습니다. {cause}."),
             Self::Client(cause) => write!(formatter, "{cause}"),
+            Self::Asking(cause) => write!(formatter, "{cause}"),
             Self::EnrollmentAsked(cause, program) => write!(
                 formatter,
                 "{cause}\n이 vault-key 의 경로는 {} 입니다. 그 경로로 실행하세요.",
@@ -121,6 +125,7 @@ fn status_of(failure: &Failure) -> u8 {
         )
         | Failure::Client(_)
         | Failure::EnrollmentAsked(..)
+        | Failure::Asking(_)
         | Failure::Agent(_)
         | Failure::Sender(_)
         | Failure::Hold(_)
@@ -202,6 +207,11 @@ impl Surroundings for SurroundingsOfThisMac {
             News::Stands { .. } => Line::OfTheOutput(text),
             News::KeysClosedByTheUpdate
             | News::EndNotRecorded { .. }
+            | News::WaitsForAnotherRun
+            | News::WaitsForAnApproval { .. }
+            | News::ServerNotReached
+            | News::ConnectionEnded
+            | News::RunNotRecorded { .. }
             | News::KeysClosed { .. }
             | News::AskingAgain { .. }
             | News::NotPassed { .. } => Line::OfTheErrors(text),
@@ -441,13 +451,26 @@ fn status_of_the_act(arguments: &[String]) -> Result<u8, Failure> {
             Ok(0)
         }
         Act::Run(order) => {
-            let socket = places_of_this_user()?.socket;
+            let asker = Asker {
+                places: places_of_this_user()?,
+                helper: helper_beside(&program),
+                sender: Sender::of_the_web().map_err(Failure::Sender)?,
+                clock: Box::new(SystemTime::now),
+                hear_signals: Box::new(signals::hear),
+            };
             with_its_news_written(
-                |surroundings| client::run(&socket, &order, &surroundings),
+                |surroundings| asker.run(&order, &surroundings),
                 &program,
                 None,
             )
-            .map_err(|failure| failure_of_a_run(failure, &program))
+            .map_err(|failure| match failure {
+                asking::Failure::Client(failure) => failure_of_a_run(failure, &program),
+                failure @ (asking::Failure::Ended(_)
+                | asking::Failure::Connection(_)
+                | asking::Failure::Question(_)
+                | asking::Failure::TurnNotTaken(_)
+                | asking::Failure::SignalsNotHeard(_)) => Failure::Asking(failure),
+            })
         }
         Act::Stand(names) => stand(names, &program),
         Act::Record { count } => print_the_record(count, &places_of_this_user()?.record_file),

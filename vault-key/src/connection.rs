@@ -14,6 +14,7 @@ use std::fmt;
 use std::fs;
 use std::io;
 use std::path::Path;
+use zeroize::Zeroizing;
 
 const LENGTHS_OF_THE_PARTS_OF_AN_ID: [usize; 5] = [8, 4, 4, 4, 12];
 
@@ -201,10 +202,16 @@ fn connection_offered_by(request: &[u8], places: &Places) -> Result<Connection, 
     })
 }
 
-fn check_that_its_key_opens(
+pub struct KeyOfTheQuestions {
+    pub person: String,
+    pub device: String,
+    pub bytes: Zeroizing<Vec<u8>>,
+}
+
+pub fn key_of_the_questions(
     connection: &Connection,
     helper: &HelperProgram,
-) -> Result<(), Failure> {
+) -> Result<KeyOfTheQuestions, Failure> {
     let given_to = AskingDevice {
         person: connection.person.clone(),
         device: connection.device.clone(),
@@ -216,7 +223,11 @@ fn check_that_its_key_opens(
     )
     .ok_or(Failure::NotAKeyForThisMac)?;
     match helper.opened(&ciphertext) {
-        Ok(key) if key.len() == BYTES_OF_THE_KEY => Ok(()),
+        Ok(bytes) if bytes.len() == BYTES_OF_THE_KEY => Ok(KeyOfTheQuestions {
+            person: given_to.person,
+            device: given_to.device,
+            bytes,
+        }),
         Ok(_) | Err(enclave::Failure::CiphertextNotOpened) => Err(Failure::NotAKeyForThisMac),
         Err(cause) => Err(Failure::Helper(cause)),
     }
@@ -225,7 +236,7 @@ fn check_that_its_key_opens(
 pub fn connect(places: &Places, helper: &HelperProgram, request: &[u8]) -> Result<(), Failure> {
     alone_with_the_connection(places, || {
         let connection = connection_offered_by(request, places)?;
-        check_that_its_key_opens(&connection, helper)?;
+        drop(key_of_the_questions(&connection, helper)?);
         fs::remove_file(&places.waiting_keys_file).map_err(Failure::NotRemoved)?;
         keep(&places.connection_file, &connection)
     })

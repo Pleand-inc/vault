@@ -22,6 +22,7 @@ pub struct AskingDevice {
     pub person: String,
     pub device: String,
     pub question_key: String,
+    pub key_of_the_questions: String,
 }
 
 pub fn asking_device() -> AskingDevice {

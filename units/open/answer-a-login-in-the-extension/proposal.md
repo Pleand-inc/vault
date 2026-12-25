@@ -9,11 +9,11 @@ An approval of another device is to give a locked extension one login, the one o
 ## What Changes
 
 - The popup of each connected device whose vault is open shows a card for a question of a login: which Mac asks, that its Chrome wants to sign in, for which site, for how long that Mac fills without asking again, and when it asked.
-- The card lists the logins of the vault of that device that fit the site, each by its name and its user name, with the company at a login of a company. It shows no password. With more than one, the person picks one before `승인` can be pressed.
+- The card lists the logins of the vault of that device that have a password and fit the site, each by its name and its user name, with the company at a login of a company, and with the site of its address where two would look the same without it. It shows no password. With more than one, the person picks one before `승인` can be pressed, and the last pick counts.
 - `승인` gives that Mac the address, the user name and the password of that one login, sealed as the keys of a run are.
-- When the vault holds no login for the site, the card says so and has `이유 보내기` in the place of `승인`. That answer is no refusal.
-- `거절`, `명령 연결 끊기`, the wait for an answer, the first second without a press and what a failure shows are as on the card of a run.
-- A question with a `kind` that the extension does not know is shown as one that it cannot confirm. Today such a field is passed over.
+- When the vault holds no such login, the card says so and has `이유 보내기` in the place of `승인`. That answer is no refusal.
+- `거절`, `명령 연결 끊기`, the wait for an answer, the first second without a press and what a failure shows are as on the card of a run. When a login comes to a card or goes from it, every card of the popup takes no press for a second.
+- A question with a `kind` that the extension does not know, and a question of a login with a further field, are shown as ones that it cannot confirm. Today a field that the extension does not know is passed over.
 - **The extension gives the password of a login in this one new way.** It gives one login for one press.
 - When this unit alone is merged, a person sees nothing new: nobody asks for a login yet. The unit `ask-another-device-for-a-login`, which follows, makes a locked extension ask.
 - Not in this unit:

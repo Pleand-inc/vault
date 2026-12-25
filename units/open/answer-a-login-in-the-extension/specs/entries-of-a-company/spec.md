@@ -14,6 +14,11 @@ The device SHALL send of an entry of a company only its company, its identifier,
 - **WHEN** E1 holds a key of A whose fields hold known values, Q presses `승인` at an approval of that key, and the request is read and its answer opened
 - **THEN** the body of the `PUT /api/approvals/<id>` has the field `answer` alone, the request holds none of those values and not the identifier of A, in clear, in base64 or in base64url, and the answer holds the key without its company
 
+#### Scenario: Keys of a company that are not given for an approval
+
+- **WHEN** E1 holds two keys of A of one name and one environment whose fields hold known values, Q presses `이유 보내기` at an approval of that name and environment, and the request is read and its answer opened
+- **THEN** the body of the `PUT /api/approvals/<id>` has the field `answer` alone, the request holds none of those values and not the identifier of A, in clear, in base64 or in base64url, and the answer holds the name, the environment and the reason `two-keys` and no other of those values
+
 #### Scenario: A login of a company that is given for an approval
 
 - **WHEN** E1 holds a login of A whose fields hold known values, Q presses `승인` at an approval of a login for its site, and the request is read and its answer opened

@@ -29,6 +29,11 @@ The device SHALL send of an entry only its identifier, its version, its mark of 
 - **WHEN** the card on D1 lists two logins whose titles, addresses, user names, passwords and notes hold known texts, the person picks one, waits for 2 minutes and presses `승인`, and each request and each storage of the extension is read after it
 - **THEN** D1 sent no `PUT /api/approvals/<id>` before the press, and no request and no storage holds one of those texts, in clear, in base64 or in base64url
 
+#### Scenario: A login at a refusal
+
+- **WHEN** the card on D1 lists a login whose title, address, user name, password and note hold known texts, the person presses `거절`, and each request and each storage of the extension is read after it
+- **THEN** D1 sent one `PUT /api/approvals/<id>` with `answer` null, and no request and no storage holds one of those texts, in clear, in base64 or in base64url
+
 #### Scenario: The requests for an entry of a company
 
 - **WHEN** D1 shares the entries of a company, and sends an entry of the company whose fields hold known texts

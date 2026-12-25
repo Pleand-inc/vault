@@ -1,8 +1,10 @@
 use super::commands_of_the_mac::CommandsOfTheMac;
+use super::login_of_another_device::Login;
 use super::sending::Peer;
 use super::Failure;
 use serde::Serialize;
 use serde_json::value::RawValue;
+use std::borrow::Cow;
 use std::io::{Read, Write};
 use std::sync::mpsc::Receiver;
 use vault_update::updates::Status;
@@ -19,7 +21,7 @@ pub struct Message {
     pub event: Option<&'static str>,
     pub ok: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub error: Option<&'static str>,
+    pub error: Option<Cow<'static, str>>,
     #[serde(rename = "message", skip_serializing_if = "Option::is_none")]
     pub explanation: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -46,6 +48,8 @@ pub struct Message {
     pub peers: Option<Vec<Peer>>,
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
     pub commands: Option<CommandsOfTheMac>,
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub login: Option<Login>,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub data: String,
 }
@@ -65,12 +69,16 @@ impl Message {
         }
     }
 
-    pub fn failure(error: &'static str, explanation: impl Into<String>) -> Self {
+    pub fn failure(error: impl Into<Cow<'static, str>>, explanation: impl Into<String>) -> Self {
         Self {
-            error: Some(error),
+            error: Some(error.into()),
             explanation: Some(explanation.into()),
             ..Self::default()
         }
+    }
+
+    pub fn bad_request() -> Self {
+        Self::failure("bad-request", "요청의 형식이 달라요")
     }
 
     fn text(&self) -> Result<String, Failure> {

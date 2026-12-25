@@ -19,6 +19,7 @@ pub struct Request {
     pub person: String,
     pub asking_device: String,
     pub question_key: String,
+    pub page: Option<String>,
 }
 
 fn value_or_none<Value: DeserializeOwned>(
@@ -55,6 +56,7 @@ impl Request {
             person: value_or_default(fields, "person")?,
             asking_device: value_or_default(fields, "device")?,
             question_key: value_or_default(fields, "questionKey")?,
+            page: value_or_none(fields, "page")?,
         })
     }
 }
@@ -71,12 +73,12 @@ mod tests {
     #[test]
     fn a_field_that_is_null_counts_as_one_that_is_not_there() {
         let request = read(
-            r#"{"type":null,"vault":null,"baseRevision":null,"addr":null,"port":null,"data":null,"waitMs":null,"name":null,"deviceId":null,"refresh":null,"server":null,"person":null,"device":null,"questionKey":null}"#,
+            r#"{"type":null,"vault":null,"baseRevision":null,"addr":null,"port":null,"data":null,"waitMs":null,"name":null,"deviceId":null,"refresh":null,"server":null,"person":null,"device":null,"questionKey":null,"page":null}"#,
         )
         .unwrap();
 
         assert!(request.vault.is_none());
-        assert_eq!(request.base_revision, None);
+        assert_eq!((request.base_revision, request.page), (None, None));
         assert_eq!((request.port, request.milliseconds_to_wait), (0, 0));
         assert!(!request.asks_again);
         assert_eq!(
@@ -111,6 +113,7 @@ mod tests {
             ("person", "1"),
             ("device", "{}"),
             ("questionKey", "true"),
+            ("page", "7"),
         ] {
             let read = read(&format!("{{\"{name}\":{value}}}"));
 

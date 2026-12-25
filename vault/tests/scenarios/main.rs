@@ -1,6 +1,8 @@
 #[cfg(target_os = "macos")]
 mod applying_updates;
 #[cfg(target_os = "macos")]
+mod askings_of_a_login;
+#[cfg(target_os = "macos")]
 mod changing_secrets;
 mod checking_for_updates;
 mod command_lines;

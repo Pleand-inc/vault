@@ -15,6 +15,8 @@ import type {
 } from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
 import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
+import { askingDevicesOfTheTests } from "chrome-vault/test/fake-asking-devices";
+import type { AskingDeviceOfTheFake } from "chrome-vault/test/fake-asking-devices";
 import {
   companiesOfTheTests,
   isTooLargeForACompany,
@@ -65,6 +67,7 @@ export interface PersonOfTheFake {
   id: string;
   hashOfTheProof: string | null;
   devices: DeviceOfTheFake[];
+  askingDevices: AskingDeviceOfTheFake[];
   wrappings: WrappingOfTheFake[];
   oneTimeWrappings: Map<DeviceOfTheFake["id"], OneTimeWrappingOfTheFake>;
   entries: Map<string, EntryOfTheFake>;
@@ -208,6 +211,11 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
     },
   });
 
+  const askingDevices = askingDevicesOfTheTests({
+    people,
+    now: () => new Date(time),
+  });
+
   const notRecognized = () =>
     ({
       status: 401,
@@ -223,6 +231,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
       id: randomUUID(),
       hashOfTheProof: null,
       devices: [],
+      askingDevices: [],
       wrappings: [],
       oneTimeWrappings: new Map<
         DeviceOfTheFake["id"],
@@ -374,6 +383,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
     const device = person.devices.find((each) => each.id === identifier);
     if (!device) return { status: 404, body: { reason: "not-found" } };
     device.endedAt ??= new Date(time);
+    askingDevices.endThoseAddedBy(person, device.id);
     person.oneTimeWrappings.delete(device.id);
     return { status: 200, body: { id: device.id, endedAt: device.endedAt } };
   }
@@ -554,6 +564,13 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
       text: request.text,
     });
     if (toldOfTheCompanies !== null) return toldOfTheCompanies;
+    const toldOfAskingDevices = askingDevices.told({
+      person,
+      device,
+      line,
+      text: request.text,
+    });
+    if (toldOfAskingDevices !== null) return toldOfAskingDevices;
     const [path = "", query] = request.path.split("?");
     if (request.method === "GET" && path === "/api/entries")
       return entriesOf(person, query);

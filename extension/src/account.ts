@@ -6,11 +6,11 @@ import {
   isAWrappingThatIsRead,
   keyOfANewAccount,
   keyOfAWrapping,
-  nameOfADescription,
+  nameUnderASeal,
   newConnectionKey,
   newOneTimeKey,
-  sealHolds,
   sealOf,
+  sealsOfDevices,
   wrappingOf,
 } from "chrome-vault/src/account-keys";
 import {
@@ -19,6 +19,7 @@ import {
   deviceThatIsNotSealed,
   mayNotManageTheCompany,
   messages,
+  questionOfAnotherAccount,
   questionOfTheEndInACompany,
   questionOfTheEndOf,
   questionOfTheEndOfTheLastDevice,
@@ -27,6 +28,8 @@ import {
   sentenceOfAnApproval,
   sentenceOfTheEndInACompany,
   sentenceOfTheEndOf,
+  sentenceOfTheEndOfAMac,
+  theCommandsAreConnected,
   theNeedOfTheCompaniesIsNotKnown,
   theNewRootIsAccepted,
   thisDevice,
@@ -40,10 +43,27 @@ import type {
   DeviceWithAClock,
   SessionOfTheBrowser,
 } from "chrome-vault/src/clock-of-a-device";
+import type { CommandsOfTheMac } from "chrome-vault/src/commands-of-the-mac";
 import {
   enrollmentSignedBy,
   rootBy,
 } from "chrome-vault/src/company-statements";
+import {
+  endAMac,
+  macConnectedTo,
+  macHoldsAnotherAccount,
+  macThatTheDeviceAdded,
+  macsOf,
+  macsThatWereNotRead,
+  macsWhenThePageIsOpened,
+  mayStillList,
+  sentencesOfTheMacsOf,
+} from "chrome-vault/src/connected-macs";
+import type {
+  DeviceAtItsMac,
+  Macs,
+  RowOfAMac,
+} from "chrome-vault/src/connected-macs";
 import {
   changeTheConnection,
   connectionOf,
@@ -188,6 +208,7 @@ export interface DevicesScreen {
   kind: "devices";
   device: string;
   rows: Row[];
+  macs: Macs;
   keyIsNotKept: boolean;
   sentence: string | null;
   message: Message | null;
@@ -209,7 +230,7 @@ export type Screen =
   | DevicesScreen
   | EndedScreen;
 
-export interface QuestionOfTheEnd {
+export interface QuestionBeforeAnAct {
   kind: "question";
   text: string;
   further: string[];
@@ -227,6 +248,7 @@ export interface World {
   startAMatch: () => Promise<void>;
   file: DeviceWithAFile["file"];
   write: DeviceWithAFile["write"];
+  commands: CommandsOfTheMac;
 }
 
 interface Pass {
@@ -429,24 +451,9 @@ async function deviceOf(held: Connection, name: string) {
   } satisfies NewDevice;
 }
 
-async function nameOf(keyOfTheAccount: Bytes, device: DeviceOfTheServer) {
-  const sealed = await sealHolds(
-    keyOfTheAccount,
-    {
-      encryption: device.encryptionPublicKey,
-      signature: device.signaturePublicKey,
-    },
-    device.seal,
-  );
-  if (!sealed) return deviceThatIsNotSealed;
-  return (
-    (await nameOfADescription(
-      keyOfTheAccount,
-      device.signaturePublicKey,
-      device.description,
-    )) ?? deviceThatIsNotSealed
-  );
-}
+const nameOf = async (keyOfTheAccount: Bytes, device: DeviceOfTheServer) =>
+  (await nameUnderASeal(keyOfTheAccount, device, sealsOfDevices)) ??
+  deviceThatIsNotSealed;
 
 const withAKeyNotKept =
   (keyNotKept: Connection["keyNotKept"]) => (held: Connection | null) =>
@@ -572,26 +579,18 @@ export class Account {
 
   askForTheEndOf(screen: DevicesScreen, row: Row) {
     return this.flight(async () => {
-      if (!row.isThisDevice)
-        return {
-          kind: "question",
-          text: questionOfTheEndOf(row.name),
-          further: await this.needsOfEachCompany({
-            device: row.id,
-            name: row.name,
-          }),
-        } satisfies QuestionOfTheEnd;
-      const isTheLastOne = screen.rows.length === 1 && screen.keyIsNotKept;
+      const ending = {
+        device: row.id,
+        name: row.isThisDevice ? thisDevice : row.name,
+      } satisfies DeviceToEnd;
       return {
         kind: "question",
-        text: isTheLastOne
-          ? await this.questionOfTheEndOfTheLastDevice()
-          : questionOfTheEndOfThisDevice,
-        further: await this.needsOfEachCompany({
-          device: row.id,
-          name: thisDevice,
-        }),
-      } satisfies QuestionOfTheEnd;
+        text: await this.questionOfTheEnd(screen, row),
+        further: [
+          ...(await this.needsOfEachCompany(ending)),
+          ...sentencesOfTheMacsOf(ending, screen.macs),
+        ],
+      } satisfies QuestionBeforeAnAct;
     });
   }
 
@@ -608,7 +607,7 @@ export class Account {
             device,
             name: deviceOfAMember(address),
           }),
-        }) satisfies QuestionOfTheEnd,
+        }) satisfies QuestionBeforeAnAct,
     );
   }
 
@@ -634,17 +633,60 @@ export class Account {
       const answer = await this.signed((server, device) =>
         endADevice(server, device, row.id),
       );
-      if (answer.kind === "taken")
+      if (answer.kind === "taken") {
+        const { macs } = screen;
+        const mac =
+          macs.kind === "listed"
+            ? macs.rows.find((each) => each.isThisMac)
+            : undefined;
+        if (mac?.addedBy === row.id) await this.world.commands.forget(mac.id);
         return this.list({
           sentence: sentenceOfTheEndOf(row.name),
           message: null,
         });
+      }
       if (isRefusedWith(answer, 404)) return this.list(nothingSaid);
       return {
         ...screen,
         sentence: null,
         message: atTheStep(sentenceOf(answer)),
       } satisfies DevicesScreen;
+    });
+  }
+
+  askToConnectTheCommands(screen: DevicesScreen) {
+    return this.flight(async () =>
+      (await macHoldsAnotherAccount(await this.atItsMac()))
+        ? ({
+            kind: "question",
+            text: questionOfAnotherAccount,
+            further: [],
+          } satisfies QuestionBeforeAnAct)
+        : this.commandsConnected(screen),
+    );
+  }
+
+  connectTheCommands(screen: DevicesScreen) {
+    return this.flight(() => this.commandsConnected(screen));
+  }
+
+  endTheCommandsOf(mac: RowOfAMac) {
+    return this.flight(async () => {
+      const answer = await endAMac(await this.atItsMac(), mac.id);
+      if (answer.kind === "taken") {
+        if (mac.isThisMac) await this.world.commands.forget(mac.id);
+        return this.list({
+          sentence: sentenceOfTheEndOfAMac(mac.name),
+          message: null,
+        });
+      }
+      const listed = await this.list(nothingSaid);
+      return mayStillList(listed.macs, mac.id)
+        ? ({
+            ...listed,
+            message: atTheStep(messages.away),
+          } satisfies DevicesScreen)
+        : listed;
     });
   }
 
@@ -838,14 +880,21 @@ export class Account {
     } satisfies Connected;
   }
 
-  private async signed<Got extends Answer>(
+  private async answered<Got extends Answer>(
     request: (server: Server, device: SigningDevice) => Promise<Got>,
     asked: WayToAskByTheClock = "asked",
   ) {
     const by = await this.connected();
-    const answer = await this.clock[asked](signingAs(by), (device) =>
+    return this.clock[asked](signingAs(by), (device) =>
       this.asked(() => request(by.server, device)),
     );
+  }
+
+  private async signed<Got extends Answer>(
+    request: (server: Server, device: SigningDevice) => Promise<Got>,
+    asked: WayToAskByTheClock = "asked",
+  ) {
+    const answer = await this.answered(request, asked);
     if (answer.kind === "not-recognized") throw new DeviceIsNotRecognized();
     return answer;
   }
@@ -906,7 +955,7 @@ export class Account {
       return this.firstStepOf(held);
     if (held.state.kind === "ended") return this.afterTheEnd();
     if (held.endedByItsPerson) return this.endThisDevice();
-    return this.list(nothingSaid);
+    return this.list(nothingSaid, macsWhenThePageIsOpened);
   }
 
   private firstStepOf(held: Connection | null) {
@@ -1272,6 +1321,53 @@ export class Account {
     } satisfies OneTimeKeyScreen;
   }
 
+  private async atItsMac() {
+    const { held, server, person, device } = await this.connected();
+    return {
+      commands: this.world.commands,
+      keyOfTheAccount: keyOfTheAccountOf(held),
+      server,
+      person,
+      device,
+      signed: (request) => this.signed(request),
+    } satisfies DeviceAtItsMac;
+  }
+
+  private async commandsConnected(screen: DevicesScreen) {
+    const connected = await macConnectedTo(
+      await this.atItsMac(),
+      await this.world.nameOfTheDevice(),
+    );
+    if (connected.kind === "connected")
+      return this.list({ sentence: theCommandsAreConnected, message: null });
+    const said = {
+      sentence: null,
+      message: atTheStep(connected.sentence),
+    } satisfies Said;
+    return connected.kind === "not-kept"
+      ? this.list(said)
+      : ({ ...screen, ...said } satisfies DevicesScreen);
+  }
+
+  private async macThatEndsWithThisDevice() {
+    try {
+      return await macThatTheDeviceAdded(
+        await this.atItsMac(),
+        this.listed?.macs,
+      );
+    } catch (error) {
+      if (error instanceof DeviceIsNotRecognized) return null;
+      throw error;
+    }
+  }
+
+  private async questionOfTheEnd(screen: DevicesScreen, row: Row) {
+    if (!row.isThisDevice) return questionOfTheEndOf(row.name);
+    return screen.rows.length === 1 && screen.keyIsNotKept
+      ? this.questionOfTheEndOfTheLastDevice()
+      : questionOfTheEndOfThisDevice;
+  }
+
   private async questionOfTheEndOfTheLastDevice() {
     const { passkeyDomain } = (await this.connected()).server.settings;
     const keys = await this.signed((server, device) => keysOf(server, device));
@@ -1286,14 +1382,16 @@ export class Account {
     await this.change((held) =>
       held === null ? null : { ...held, endedByItsPerson: true },
     );
-    const answer = await this.signed((server, device) =>
+    const mac = await this.macThatEndsWithThisDevice();
+    const answer = await this.answered((server, device) =>
       endADevice(server, device, by.device),
     );
-    if (answer.kind !== "taken")
+    if (answer.kind !== "taken" && answer.kind !== "not-recognized")
       return this.unlisted(by, {
         sentence: null,
         message: atTheStep(sentenceOf(answer)),
       });
+    if (mac !== null) await this.world.commands.forget(mac);
     await this.markAsEnded();
     this.forget();
     return this.afterTheEnd();
@@ -1337,6 +1435,7 @@ export class Account {
         kind: "devices",
         device: by.device,
         rows: [],
+        macs: macsThatWereNotRead,
         keyIsNotKept: by.held.keyNotKept !== null,
       }),
       ...said,
@@ -1376,7 +1475,7 @@ export class Account {
     ];
   }
 
-  private async list(said: Said) {
+  private async list(said: Said, macsRead: typeof macsOf = macsOf) {
     const by = await this.connected();
     const devices = await this.signed((server, device) =>
       devicesOf(server, device),
@@ -1399,6 +1498,7 @@ export class Account {
       kind: "devices",
       device: by.device,
       rows: await this.rowsOf(by, devices.body.devices),
+      macs: await macsRead(await this.atItsMac()),
       keyIsNotKept,
       sentence: null,
       message: null,

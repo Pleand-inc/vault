@@ -51,17 +51,6 @@ async function onlyDevice() {
   return { fake, company, d1 };
 }
 
-async function deviceNamed(name: string, fake: ServerOfTheTests) {
-  const device = new MemberDevice(fake, addresses.p);
-  device.pages.name = name;
-  await device.hold([]);
-  const { page, screen } = await codeGivenOn(device.pages);
-  const { key } = keyToKeep(screen);
-  await page.confirmKept(keyToKeep(screen), true);
-  device.key = key;
-  return device;
-}
-
 test("the question at the only device of a company adds the sentence of the device that may sign and then that of the key", async () => {
   const { d1 } = await onlyDevice();
 
@@ -74,7 +63,7 @@ test("the question at the only device of a company adds the sentence of the devi
 
 test("a device that was just connected and read no state names the other device in both sentences, and keeps no root from the question", async () => {
   const { fake, company } = companyWithItsPeople();
-  const d1 = await deviceNamed("사무실 PC", fake);
+  const d1 = await firstDeviceAt(fake, addresses.p, "사무실 PC");
   await d1.match();
   const d2 = await furtherDeviceBeside(d1);
 
@@ -188,7 +177,7 @@ test("the question adds nothing for a person in no company, for a server without
 
 test("the question at a device of a person that waits names the device that may sign by the name of the list", async () => {
   const { fake, company } = companyWithItsPeople();
-  const d1 = await deviceNamed("사무실 PC", fake);
+  const d1 = await firstDeviceAt(fake, addresses.p, "사무실 PC");
   const e1 = await firstDeviceAt(fake, addresses.q);
   await d1.match();
   await e1.match();

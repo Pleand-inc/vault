@@ -1,4 +1,6 @@
 import { partOfACompany } from "chrome-vault/account/companies";
+import { partOfTheMacs } from "chrome-vault/account/macs";
+import { rowThatEnds } from "chrome-vault/account/row-that-ends";
 import { Account, hasEnded } from "chrome-vault/src/account";
 import type {
   AddressScreen,
@@ -10,7 +12,7 @@ import type {
   KeyToKeepScreen,
   Message,
   OneTimeKeyScreen,
-  QuestionOfTheEnd,
+  QuestionBeforeAnAct,
   Row,
   Screen,
   ScreenWithoutAVault,
@@ -18,8 +20,9 @@ import type {
 } from "chrome-vault/src/account";
 import * as words from "chrome-vault/src/account-words";
 import { authenticatorOfTheBrowser } from "chrome-vault/src/authenticator";
+import { commandsReachedBy } from "chrome-vault/src/commands-of-the-mac";
 import { nameOfTheConnectionOf } from "chrome-vault/src/connection";
-import { HostUnavailableError } from "chrome-vault/src/host";
+import { HostUnavailableError, callHost } from "chrome-vault/src/host";
 import { takeTheCompaniesLeft } from "chrome-vault/src/left-companies";
 import { nameOfThisDevice } from "chrome-vault/src/name-of-a-device";
 import {
@@ -108,6 +111,7 @@ const account = new Account({
   startAMatch,
   file: fileOfThisDevice.file,
   write: fileOfThisDevice.write,
+  commands: commandsReachedBy(callHost),
 });
 
 const textAt = (message: Message | null, at: Message["at"]) =>
@@ -183,28 +187,23 @@ async function ask({ act, ...asked }: AskedAct) {
   tellOfTheCompaniesLeft().catch(sayAFault);
 }
 
-interface EndToAsk {
-  question: () => Promise<Screen | QuestionOfTheEnd | null>;
+interface ActAfterAQuestion {
+  question: () => Promise<Screen | QuestionBeforeAnAct | null>;
   confirm: string;
   act: Act;
 }
 
-async function askForAnEnd(end: EndToAsk) {
-  const got = await whileWaiting(end.question);
+async function askBefore({ question: asked, confirm, act }: ActAfterAQuestion) {
+  const got = await whileWaiting(asked);
   if (got?.kind !== "question") {
     show(got, "press");
     return;
   }
-  await ask({
-    text: got.text,
-    further: got.further,
-    confirm: end.confirm,
-    act: end.act,
-  });
+  await ask({ text: got.text, further: got.further, confirm, act });
 }
 
 const pressEnd = (screen: DevicesScreen, row: Row) =>
-  askForAnEnd({
+  askBefore({
     question: () => account.askForTheEndOf(screen, row),
     confirm: words.end,
     act: () => account.endADevice(screen, row),
@@ -503,35 +502,32 @@ const buttonThatAsks = (text: string, asked: AskedAct) =>
     text,
   );
 
-function rowOf(screen: DevicesScreen, row: Row, place: Place) {
-  const name = `device-${plain(place)}` as const;
-  return h(
-    "li",
-    {},
-    h(
-      "div",
-      { class: "device" },
-      h(
-        "p",
-        { class: "name", id: name },
-        row.name,
-        row.isThisDevice &&
-          h("span", { class: "this-device" }, words.thisDevice),
-      ),
-      h("p", { class: "added" }, row.added),
-    ),
-    h(
-      "button",
-      {
-        class: "btn",
-        type: "button",
-        "aria-describedby": name,
-        onclick: () => void pressEnd(screen, row),
-      },
-      words.end,
-    ),
+const rowOf = (screen: DevicesScreen, row: Row, place: Place) =>
+  rowThatEnds(
+    {
+      id: `device-${plain(place)}` as const,
+      name: row.name,
+      mark: row.isThisDevice ? words.thisDevice : null,
+      added: row.added,
+    },
+    () => void pressEnd(screen, row),
   );
-}
+
+const macsOn = (screen: DevicesScreen) =>
+  partOfTheMacs(screen.macs, {
+    connect: () =>
+      void askBefore({
+        question: () => account.askToConnectTheCommands(screen),
+        confirm: words.connectAfterTheQuestion,
+        act: () => account.connectTheCommands(screen),
+      }),
+    end: (mac) =>
+      void ask({
+        text: words.questionOfTheEndOfAMac(mac.name),
+        confirm: words.end,
+        act: () => account.endTheCommandsOf(mac),
+      }),
+  });
 
 async function drawTheEntries() {
   const section = document.querySelector<HTMLElement>("#entries");
@@ -584,7 +580,7 @@ async function drawTheCompanies() {
         accept: (company, offered) =>
           void press(() => account.acceptTheRoot(screen, company, offered)),
         end: (company, device) =>
-          void askForAnEnd({
+          void askBefore({
             question: () => account.askForTheEndInACompany(company, device),
             confirm: words.endInACompany,
             act: () => account.endInACompany(screen, company.id, device),
@@ -645,6 +641,7 @@ function listOfTheDevices(screen: DevicesScreen) {
           act: () => account.drawANewConnectionKey(),
         }),
       ),
+      macsOn(screen),
       h("div", { class: "companies", id: "companies" }),
       h("section", {
         class: "entries",

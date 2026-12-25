@@ -11,6 +11,7 @@ import {
   serverOfTheTests,
 } from "chrome-vault/test/fake-server";
 import { NativePort } from "chrome-vault/test/fakes";
+import type { MacOfTheTests } from "chrome-vault/test/mac-of-the-tests";
 import { twoDevices } from "chrome-vault/test/match-devices";
 import { plain } from "code-checks/values/kind";
 
@@ -50,6 +51,12 @@ class BuildOfTheExtension {
 }
 
 export const build = new BuildOfTheExtension();
+
+class ComputerOfThePage {
+  mac: MacOfTheTests | null = null;
+}
+
+export const computer = new ComputerOfThePage();
 
 const alarmListeners = new Array<(alarm: { name: string }) => void>();
 const changeListeners = new Array<(changes: Changes, area: string) => void>();
@@ -120,6 +127,10 @@ Object.assign(globalThis, {
         addListener: messageListeners.push.bind(messageListeners),
       },
       async sendNativeMessage(_: string, message: HostRequest) {
+        if (message.type.startsWith("asking-device-"))
+          return computer.mac === null
+            ? { ok: false, error: "unknown-type" }
+            : computer.mac.send(message);
         if (message.type === "write") {
           device.vault = message.vault;
           device.writes += 1;

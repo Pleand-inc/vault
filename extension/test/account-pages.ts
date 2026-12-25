@@ -9,10 +9,12 @@ import type {
   World,
 } from "chrome-vault/src/account";
 import type { Wrapping } from "chrome-vault/src/account-keys";
+import { commandsReachedBy } from "chrome-vault/src/commands-of-the-mac";
 import { connectionOf } from "chrome-vault/src/connection";
 import type { OpenVault } from "chrome-vault/src/connection";
 import { randomBytes } from "chrome-vault/src/crypto";
 import { bytesStoredAs } from "chrome-vault/src/device-keys";
+import { HostUnavailableError } from "chrome-vault/src/host";
 import { countOfBytes, moment } from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
 import type { WayToAServer } from "chrome-vault/src/server";
@@ -28,6 +30,7 @@ import type {
   StatusOfTheTests,
 } from "chrome-vault/test/fake-server";
 import { storageArea } from "chrome-vault/test/fakes";
+import type { MacOfTheTests } from "chrome-vault/test/mac-of-the-tests";
 import { plain } from "code-checks/values/kind";
 
 export const addressOfTheTests = "name@company.example";
@@ -91,6 +94,7 @@ export class DeviceOfTheTests {
   millisecondsAhead = 0;
   matchesStarted = 0;
   textOfTheLink = "";
+  mac: MacOfTheTests | null = null;
   holder: Holder;
   disk: FileOfADevice = {
     file: async () => {
@@ -156,6 +160,10 @@ export class DeviceOfTheTests {
         },
         file: () => this.disk.file(),
         write: (...written) => this.disk.write(...written),
+        commands: commandsReachedBy(async (message) => {
+          if (this.mac === null) throw new HostUnavailableError();
+          return this.mac.call(message);
+        }),
       },
       settings,
     );

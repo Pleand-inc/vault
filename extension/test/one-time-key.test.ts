@@ -369,6 +369,7 @@ for (const [name, plan] of [
       "DELETE /api/keys/admission",
       "GET /api/devices",
       "GET /api/keys",
+      "GET /api/asking-devices",
     ]);
   });
 

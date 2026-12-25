@@ -64,6 +64,34 @@ export const questionOfTheEndOfTheLastDevice =
 export const questionOfTheEndOfTheLastDeviceWithAPasskey =
   "이 기기의 연결을 끊을까요? 다시 쓰려면 패스키로 새로 연결해야 해요";
 
+export const headingOfTheMacs = "명령을 연결한 Mac";
+export const thisMac = "이 Mac";
+export const macThatIsNotConfirmed = "확인되지 않은 Mac";
+export const connectTheCommands = "이 Mac의 명령 연결하기";
+export const theCommandsAreConnected = "이 Mac의 명령을 연결했어요";
+export const questionOfAnotherAccount =
+  "이 Mac의 명령을 이 계정에 연결할까요? 지금 연결된 다른 계정에서는 끊겨요";
+export const connectAfterTheQuestion = "연결하기";
+
+export const messagesOfTheMacs = {
+  notConnected:
+    "이 Mac의 명령을 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요",
+  tooManyMacs:
+    "명령을 연결한 Mac이 이미 10대예요. 쓰지 않는 Mac의 연결을 끊고 다시 시도해 주세요",
+} as const;
+
+export const questionOfTheEndOfAMac = (name: string) =>
+  `${name}의 명령 연결을 끊을까요? 다시 쓰려면 그 Mac에서 새로 연결해야 해요` as const;
+
+export const sentenceOfTheEndOfAMac = (name: string) =>
+  `${name}의 명령 연결을 끊었어요` as const;
+
+export const sentenceOfTheMacsOf = (name: string) =>
+  `${name}에서 연결한 Mac의 명령도 함께 끊겨요` as const;
+
+export const sentenceOfTheMacsThatMayBeOf = (name: string) =>
+  `${name}에서 연결한 Mac이 있으면 그 명령도 함께 끊겨요` as const;
+
 export const theConnectionEnded = "이 기기의 연결이 끊겼어요";
 export const connectAgain = "다시 연결";
 

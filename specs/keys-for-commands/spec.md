@@ -8,6 +8,8 @@ A run asks at the Mac when it needs a presence for its keys, or a code. Every ru
 
 The keys are open while the window of a presence or of a code goes on. A key that another device gave is an open key too, for its own minutes, and does not make the keys open.
 
+The process may also hold logins that another device gave. The spec `logins-that-ask-another-device` says how, and what a run, `vault-key stand` and `vault-key hold` do with a process that holds one.
+
 ## Requirements
 
 ### Requirement: A key is an entry of the vault with a kind, an address and a scheme
@@ -683,7 +685,7 @@ A request is sent on to the host of the address of the key, over TLS that is che
 
 ### Requirement: Nothing that `vault-key` prints or answers holds a secret
 
-No command of `vault-key` prints the value of a key, the key of the vault, the master password or the recovery key, to its standard output or its standard error. No answer that `vault-key` itself makes, to a command of a run or to a program that speaks to the process which holds the keys, holds one of them.
+No command of `vault-key` prints the value of a key, the key of the vault, the master password or the recovery key, to its standard output or its standard error. No answer that `vault-key` itself makes, to a command of a run or to a program that speaks to the process which holds the keys, holds one of them. Where the user name and the password of a login that another device gave go is said in the spec `logins-that-ask-another-device`.
 
 #### Scenario: The output of the commands
 
@@ -700,9 +702,14 @@ No command of `vault-key` prints the value of a key, the key of the vault, the m
 - **WHEN** the command of a run sends one request of each kind that is refused, and a program sends the process which holds the keys each request that it answers and one that it does not know
 - **THEN** no answer holds a part of 8 characters or more of the master password, of the key of the vault in base64 or in hexadecimal, or of the value of a key
 
-### Requirement: The process that holds the keys answers six requests alone
+#### Scenario: The answers on a Mac that a recovery key enrolled
 
-The process that holds the keys open answers a program that speaks to it six requests: to open the keys, to take the keys that another device gave, to give a run its address and its token, to end that run with a status, to say whether the keys are open and when the window ends, with the end of the asked keys when a code opened them and with the end of each key that a device gave, and to close. It takes the request to end a run on the connection alone on which it gave the run its address, and answers whether the end was recorded. It takes keys that another device gave only when each is of the form in which an entry of the vault is a key, and its minutes are a whole number within the range of `keyMinutes`, or for an asked key within that of `askedMinutes`; else it refuses the request and holds none of its keys. It answers every other request that it does not know it.
+- **WHEN** a person ran `vault-key enroll` on a vault without a master password with its recovery key, the command of a run sends one request of each kind that is refused, and a program sends the process which holds the keys each request that it answers and one that it does not know
+- **THEN** no answer holds a part of 8 characters or more of the recovery key, with its hyphens and without them
+
+### Requirement: The process that holds the keys answers eight requests alone
+
+The process that holds the keys open answers a program that speaks to it eight requests: to open the keys, to take the keys that another device gave, to give a run its address and its token, to end that run with a status, to say whether the keys are open and when the window ends, with the end of the asked keys when a code opened them and with the end of each key that a device gave, to take a login that another device gave an asking device for an origin, to give the login that it holds for an origin, and to close. It takes the request to end a run on the connection alone on which it gave the run its address, and answers whether the end was recorded. It takes keys that another device gave only when each is of the form in which an entry of the vault is a key, and its minutes are a whole number within the range of `keyMinutes`, or for an asked key within that of `askedMinutes`; else it refuses the request and holds none of its keys. It takes a login only when the login fits the origin, in the sense of the spec `logins-that-ask-another-device`, and its minutes are a whole number within the range of `loginMinutes`; else it refuses the request and holds nothing of it. For each login that it gives, whichever program asked for it, it writes the line that the same spec describes into the record file before it answers. It answers every other request that it does not know it.
 
 #### Scenario: The three requests
 
@@ -744,9 +751,19 @@ The process that holds the keys open answers a program that speaks to it six req
 - **WHEN** a program hands the process `first` with an address that starts with `http://`, with a scheme that is not one of the four, and with 100,000 minutes, an asked key with 481 minutes, and in one request `second`, which fits, with `first` with 0 minutes
 - **THEN** each request is refused, and after them neither `first`, nor the asked key, nor `second` is open
 
+#### Scenario: The requests to take and to give a login
+
+- **WHEN** a program on a connected Mac hands the process a login with the address `https://shop.example.com`, which a device gave the asking device of that Mac, for the origin `https://www.shop.example.com` with 15 minutes, then asks for the login of that origin, and then for that of `https://shop.example.com`
+- **THEN** the first answer says that the login is held and holds neither its user name nor its password, the second holds both, the third says that no login is held, no presence was asked, and the record file holds one more line, that of the login which was given
+
+#### Scenario: Logins that the process does not take
+
+- **WHEN** a program hands the process, for the origin `https://shop.example.com`, a login with the address `https://bank.example.com`, one that fits with 0 minutes, and one that fits with 481 minutes
+- **THEN** each request is refused, and no login is held for that origin
+
 #### Scenario: A request that the process does not know
 
-- **WHEN** a program sends the process a request other than the six
+- **WHEN** a program sends the process a request other than the eight
 - **THEN** the process answers that it does not know the request
 
 ### Requirement: `scripts/install.sh` installs `vault-key` beside `vault`
@@ -1851,12 +1868,17 @@ A refusal of a standing address gets a line. It gets none when the last line of 
 
 ### Requirement: The record holds no secret, no address of a run and no argument
 
-No line of the record file holds the value of a key, the access key id of a key, the key of the vault, the master password, the token or the address of a run, the token of the settings file, an argument of a command, or a path, a header or a body of a request.
+No line of the record file holds the value of a key, the access key id of a key, the key of the vault, the master password, the token or the address of a run, the token of the settings file, an argument of a command, a path, a header or a body of a request, or the user name or the password of a login.
 
 #### Scenario: What a line leaves out
 
 - **WHEN** a run of a key with the scheme `sigv4` starts a command with the argument `an-argument-of-the-command`, the command sends `PUT /records/a-path-of-the-request` with a header and a body of known texts, the run ends, a run that names `absent` is refused with the same command, and a standing address is served and ended
 - **THEN** the record file holds no part of 8 characters or more of the value of a key, of the key of the vault in base64 or in hexadecimal, of the master password, or of the token of the run or of the settings file, and neither the access key id, nor the port of the run, nor any of those texts of the command and of its request
+
+#### Scenario: What the line of a login leaves out
+
+- **WHEN** another device gave a login, and it was given again while the process held it
+- **THEN** the record file holds neither its user name nor a part of 8 characters or more of its password
 
 ### Requirement: The record file is read by its owner alone
 

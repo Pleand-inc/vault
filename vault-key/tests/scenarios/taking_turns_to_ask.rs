@@ -7,7 +7,7 @@ use std::thread;
 use std::time::Duration;
 
 const TIME_IN_WHICH_NOTHING_HAPPENS: Duration = Duration::from_millis(400);
-const MESSAGE_OF_A_WAIT_THAT_WAS_TOO_LONG: &str = "키를 열지 못했습니다. 이 Mac의 다른 실행이 승인을 기다리고 있습니다. 그 실행이 끝난 뒤 다시 실행하세요.";
+const MESSAGE_OF_A_WAIT_THAT_WAS_TOO_LONG: &str = "키를 열지 못했습니다. 이 Mac의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝난 뒤 다시 실행하세요.";
 
 #[test]
 fn three_runs_of_one_key_ask_once_and_two_of_them_say_once_that_they_wait() {

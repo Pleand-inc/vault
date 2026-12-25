@@ -10,13 +10,22 @@ import {
   endToAskForTheApprovals,
   showNoApprovalWithoutAConnection,
 } from "chrome-vault/src/approvals-of-this-device";
+import {
+  askForTheLoginOf,
+  showTheAskingOf,
+  withdrawEachAsking,
+  withdrawTheAskingOf,
+} from "chrome-vault/src/askings-of-the-tabs";
 import { fillCredentials } from "chrome-vault/src/autofill";
+import { commandsReachedBy } from "chrome-vault/src/commands-of-the-mac";
 import { isTheNameOfAConnection } from "chrome-vault/src/connection";
 import {
   passwordBeingSetIn,
   standOfThePassword,
 } from "chrome-vault/src/fields-of-a-change";
-import { HostUnavailableError } from "chrome-vault/src/host";
+import { HostUnavailableError, callHost } from "chrome-vault/src/host";
+import { tab as tabKind } from "chrome-vault/src/kinds-of-numbers";
+import type { Tab } from "chrome-vault/src/kinds-of-numbers";
 import {
   MATCH_ALARM,
   giveAServerAndStartAMatch,
@@ -90,6 +99,7 @@ void ensureListening();
 answerTheCallsOfThePages();
 onLockStateChange((isUnlocked) => {
   if (isUnlocked) {
+    withdrawEachAsking();
     void ensureListening();
     giveAServerAndStartAMatch();
     beginToAskForTheApprovals();
@@ -227,6 +237,35 @@ const candidatesFor = (entries: Entry[], now: Date) =>
         : [present];
     });
 
+async function whatAPressDoesOnALockedVault() {
+  const connection = await commandsReachedBy(callHost).held();
+  return connection?.device ? "asks-a-device" : "locked";
+}
+
+async function answerAboutTheAskingOf(
+  tab: Tab,
+  origin: string,
+  message: Extract<
+    VaultInlineMessage,
+    { type: "inline-ask" | "inline-withdraw" | "inline-shown-again" }
+  >,
+) {
+  switch (message.type) {
+    case "inline-ask":
+      if (await getSessionDek())
+        return { ok: false, state: "ready" } satisfies VaultInlineResult;
+      askForTheLoginOf({ tab, origin });
+      break;
+    case "inline-withdraw":
+      withdrawTheAskingOf(tab);
+      break;
+    case "inline-shown-again":
+      showTheAskingOf(tab);
+      break;
+  }
+  return { ok: true } satisfies VaultInlineResult;
+}
+
 async function handleInline(
   message: VaultInlineMessage,
   sender: chrome.runtime.MessageSender,
@@ -245,7 +284,12 @@ async function handleInline(
       }
       const { state, entries = [] } = await entriesFor(pageUrl);
       const candidates = candidatesFor(entries, new Date());
-      return { ok: true, state, candidates } satisfies VaultInlineStatus;
+      return {
+        ok: true,
+        state:
+          state === "locked" ? await whatAPressDoesOnALockedVault() : state,
+        candidates,
+      } satisfies VaultInlineStatus;
     }
     case "inline-fill": {
       const { state, entries = [] } = await entriesFor(pageUrl);
@@ -267,7 +311,7 @@ async function handleInline(
           frameIds: sender.frameId === undefined ? undefined : [sender.frameId],
         },
         func: fillCredentials,
-        args: [new URL(pageUrl).hostname, entry.username ?? "", password],
+        args: [new URL(pageUrl).origin, entry.username ?? "", password],
       });
       await touch();
       return (
@@ -278,6 +322,16 @@ async function handleInline(
     case "inline-unlock":
       await chrome.action.openPopup();
       return { ok: true } satisfies VaultInlineResult;
+    case "inline-ask":
+    case "inline-withdraw":
+    case "inline-shown-again":
+      return sender.tab?.id === undefined
+        ? ({ ok: false, reason: "no-tab" } satisfies VaultInlineResult)
+        : answerAboutTheAskingOf(
+            tabKind.of(sender.tab.id),
+            new URL(pageUrl).origin,
+            message,
+          );
     default:
       return undefined;
   }

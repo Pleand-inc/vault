@@ -4,7 +4,7 @@
 
   function removeLeftoversOfEarlierInstance() {
     for (const el of document.querySelectorAll(
-      "vault-inline-icon, vault-inline-menu",
+      "vault-inline-icon, vault-inline-menu, vault-inline-box",
     ))
       el.remove();
   }
@@ -25,6 +25,7 @@
   function isInlineState(value: unknown): value is VaultInlineState {
     const states = {
       locked: true,
+      "asks-a-device": true,
       ready: true,
       none: true,
       disconnected: true,
@@ -71,6 +72,24 @@
     );
   }
 
+  function isBox(value: unknown): value is VaultBox {
+    return (
+      isRecord(value) &&
+      typeof value.text === "string" &&
+      typeof value.isWaiting === "boolean"
+    );
+  }
+
+  function isMessageToTheIcon(
+    message: unknown,
+  ): message is VaultMessageToTheIcon {
+    return (
+      isRecord(message) &&
+      message.type === "asking-box" &&
+      (message.box === null || isBox(message.box))
+    );
+  }
+
   async function send<Answer>(
     message: VaultInlineMessage,
     isAnswer: (answer: unknown) => answer is Answer,
@@ -91,6 +110,10 @@
   const ICON = 20;
   const icons = new Map<HTMLInputElement, Icon>();
   let menu: { host: HTMLElement; input: HTMLInputElement } | undefined;
+  let box: ReturnType<typeof makeBox> | undefined;
+  let fieldOfTheBox: HTMLInputElement | undefined;
+  let nextBoxTakesTheFocus = false;
+  let hasTakenTheAsking = false;
   let status: VaultInlineStatus | undefined;
   let statusAt = 0;
 
@@ -161,10 +184,13 @@
     return opacity >= 0.9;
   }
 
+  function pressedByKeyboard(event: MouseEvent) {
+    return event.detail === 0;
+  }
+
   function trustworthyClick(host: HTMLElement, event: MouseEvent) {
     if (!event.isTrusted || !opaque(host)) return false;
-    const pressedByKeyboard = event.detail === 0;
-    if (pressedByKeyboard) return true;
+    if (pressedByKeyboard(event)) return true;
     const topmostAtClick = document.elementFromPoint(
       event.clientX,
       event.clientY,
@@ -186,7 +212,7 @@
     root.innerHTML = `<style>
       button{all:unset;box-sizing:border-box;width:${ICON}px;height:${ICON}px;border-radius:6px;display:grid;place-items:center;
         cursor:pointer;background:#4f46e5;color:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25)}
-      button[data-state=locked]{background:#8b8b99}
+      button[data-state=locked],button[data-state=asks-a-device]{background:#8b8b99}
       button:focus-visible{outline:2px solid #4f46e5;outline-offset:2px}
     </style>`;
     const button = document.createElement("button");
@@ -198,16 +224,23 @@
       event.preventDefault();
       event.stopPropagation();
       if (!trustworthyClick(host, event)) return;
+      nextBoxTakesTheFocus = pressedByKeyboard(event);
       void onIconClick(input);
     });
     document.documentElement.append(host);
     return { host, kind, button } satisfies Icon;
   }
 
+  function whatAPressDoes(state: VaultInlineState) {
+    if (state === "locked") return "vault: 눌러서 잠금 해제";
+    if (state === "asks-a-device")
+      return "vault: 눌러서 다른 기기의 계정으로 채우기";
+    return "vault: 눌러서 채우기";
+  }
+
   function setIconState(icon: Icon, state: VaultInlineState) {
     icon.button.dataset.state = state;
-    icon.button.title =
-      state === "locked" ? "vault: 눌러서 잠금 해제" : "vault: 눌러서 채우기";
+    icon.button.title = whatAPressDoes(state);
     icon.button.setAttribute("aria-label", icon.button.title);
   }
 
@@ -220,6 +253,7 @@
   function placeAll() {
     for (const [input, icon] of icons) place(input, icon.host);
     if (menu) placeMenu();
+    if (box) placeBox();
   }
 
   async function scan() {
@@ -231,11 +265,13 @@
         icons.delete(input);
       }
     }
+    if (box) placeBox();
     if (!fields.length) return;
 
     const s = await getStatus();
     const show =
       s.state === "locked" ||
+      s.state === "asks-a-device" ||
       (s.state === "ready" && (s.candidates?.length ?? 0) > 0);
     for (const [input, kind] of fields) {
       let icon = icons.get(input);
@@ -279,6 +315,13 @@
     const s = await getStatus(true);
     if (s.state === "locked") {
       await send({ type: "inline-unlock" }, isInlineResult);
+      return;
+    }
+    if (s.state === "asks-a-device") {
+      fieldOfTheBox = input;
+      hasTakenTheAsking = true;
+      const result = await send({ type: "inline-ask" }, isInlineResult);
+      if (!result.ok) forgetStatus();
       return;
     }
     const candidates = s.candidates ?? [];
@@ -392,6 +435,109 @@
   }
   document.addEventListener("mousedown", closeMenuOnPressOutside, true);
 
+  function makeBox() {
+    const host = document.createElement("vault-inline-box");
+    host.style.cssText = "all:initial;position:fixed;z-index:2147483647;";
+    const root = host.attachShadow({ mode: "closed" });
+    root.innerHTML = `<style>
+      .box{box-sizing:border-box;width:max-content;max-width:min(320px,calc(100vw - 16px));font:13px/1.4 system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;
+        background:#fff;color:#17171f;border:1px solid #e2e2ea;border-radius:10px;box-shadow:0 6px 24px rgb(0 0 0/.18);padding:4px;word-break:keep-all}
+      .head{font-size:11px;color:#676779;padding:6px 8px 4px}
+      p{margin:0;padding:4px 8px 8px}
+      button{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 8px;border-radius:6px;cursor:pointer;color:#4f46e5;font-weight:500}
+      button:hover{background:#eef0ff}
+      button:focus-visible{outline:2px solid #4f46e5;outline-offset:-2px}
+    </style>`;
+    const whole = document.createElement("div");
+    whole.className = "box";
+    const head = document.createElement("div");
+    head.className = "head";
+    head.textContent = "vault";
+    const text = document.createElement("p");
+    text.setAttribute("role", "status");
+    const button = document.createElement("button");
+    button.type = "button";
+    whole.append(head, text, button);
+    root.append(whole);
+    whole.addEventListener("mousedown", keepFocusInField);
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!trustworthyClick(host, event)) return;
+      const isWaiting = box?.isWaiting === true;
+      closeBox();
+      if (isWaiting) void send({ type: "inline-withdraw" }, isInlineResult);
+    });
+    document.documentElement.append(host);
+    return {
+      host,
+      text,
+      button,
+      isWaiting: true,
+      hasTheFocus: () => root.activeElement === button,
+    };
+  }
+
+  function showBox({ text, isWaiting }: VaultBox) {
+    box ??= makeBox();
+    box.isWaiting = isWaiting;
+    if (box.text.textContent !== text) box.text.textContent = text;
+    box.button.textContent = isWaiting ? "취소" : "닫기";
+    placeBox();
+    if (nextBoxTakesTheFocus) box.button.focus();
+    nextBoxTakesTheFocus = false;
+  }
+
+  function placeBox() {
+    if (!box) return;
+    const { style, offsetWidth } = box.host;
+    const field = fieldOfTheBox?.getBoundingClientRect();
+    if (!field?.width) {
+      style.position = "fixed";
+      style.left = "auto";
+      style.right = "8px";
+      style.top = "8px";
+      return;
+    }
+    const page = document.documentElement.clientWidth;
+    const left = Math.min(field.left, page - offsetWidth - 8);
+    style.position = "absolute";
+    style.left = `${Math.max(left, 8) + window.scrollX}px`;
+    style.right = "auto";
+    style.top = `${field.bottom + window.scrollY + 4}px`;
+  }
+
+  function closeBox() {
+    if (!box) return;
+    const givesTheFocusBack = box.hasTheFocus();
+    box.host.remove();
+    box = undefined;
+    if (givesTheFocusBack) fieldOfTheBox?.focus();
+  }
+
+  function takeTheBox(shown: VaultBox | null) {
+    if (shown === null) {
+      closeBox();
+      return true;
+    }
+    hasTakenTheAsking ||= loginFields().length > 0;
+    if (hasTakenTheAsking) showBox(shown);
+    return hasTakenTheAsking;
+  }
+
+  chrome.runtime.onMessage.addListener(
+    (message: unknown, _sender, reply: (stands: boolean) => void) => {
+      if (isMessageToTheIcon(message)) reply(takeTheBox(message.box));
+    },
+  );
+  addEventListener("pagehide", () => {
+    closeBox();
+    hasTakenTheAsking = false;
+  });
+  addEventListener("pageshow", ({ persisted }) => {
+    if (persisted) void send({ type: "inline-shown-again" }, isInlineResult);
+  });
+
   let scheduled: ReturnType<typeof setTimeout> | undefined;
   function scheduleScan() {
     if (!alive()) {
@@ -409,6 +555,7 @@
     for (const icon of icons.values()) icon.host.remove();
     icons.clear();
     closeMenu();
+    closeBox();
   }
 
   const observer = new MutationObserver(scheduleScan);

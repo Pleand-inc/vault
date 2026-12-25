@@ -1,4 +1,5 @@
 use crate::keys_of_a_device::HandedKey;
+use crate::login_of_a_device::{HandedLogin, LoginToFill};
 use crate::news::News;
 use crate::protocol::{Act, Answer, Ask, Names, OpenKeyOfADevice, Why, Window};
 use crate::relay;
@@ -58,6 +59,10 @@ fn kind_of(answer: &Answer) -> &'static str {
         Answer::KeysOpenUntil { .. } => "keys-open-until",
         Answer::StateOfEachKey { .. } => "state-of-each-key",
         Answer::NeedsAPerson { .. } => "needs-a-person",
+        Answer::LoginHeld => "login-held",
+        Answer::LoginNotTaken => "login-not-taken",
+        Answer::Login(_) => "login",
+        Answer::NoLoginHeld => "no-login-held",
         Answer::NotOpen => "not-open",
         Answer::EndRecorded => "end-recorded",
         Answer::EndNotRecorded { .. } => "end-not-recorded",
@@ -144,6 +149,7 @@ pub struct Stand {
 
 pub enum State {
     Closed,
+    HeldForALoginAlone,
     HeldByAnOlderProcess,
     HeldByAProcessThatTakesNoKeys(Window),
     Open {
@@ -212,7 +218,7 @@ fn answer_to(
     let mut line = Zeroizing::new(serde_json::to_vec(ask).map_err(Failure::AskNotWritten)?);
     line.push(b'\n');
     let asked = agent.get_mut().write_all(&line);
-    let mut answer = Vec::new();
+    let mut answer = Zeroizing::new(Vec::new());
     loop {
         match agent.read_until(b'\n', &mut answer) {
             Ok(_) if answer.is_empty() => {
@@ -293,7 +299,7 @@ pub fn end_an_older_process_at(
             surroundings.tell(&News::KeysClosedByTheUpdate);
             Ok(true)
         }
-        Ok(State::Open { window: None, .. }) => {
+        Ok(State::Open { window: None, .. } | State::HeldForALoginAlone) => {
             match end_the_older_process(socket, agent, &nothing_ends_it) {
                 Ok(()) => Ok(true),
                 Err(Failure::OlderProcessGoesOn) => Err(Failure::ProcessWithKeysOfDevicesGoesOn),
@@ -338,6 +344,10 @@ fn opened(
                 | Answer::KeysOpenUntil { .. }
                 | Answer::StateOfEachKey { .. }
                 | Answer::NeedsAPerson { .. }
+                | Answer::LoginHeld
+                | Answer::LoginNotTaken
+                | Answer::Login(_)
+                | Answer::NoLoginHeld
                 | Answer::NotOpen
                 | Answer::EndRecorded
                 | Answer::EndNotRecorded { .. }
@@ -403,6 +413,7 @@ fn standing_run(
 fn keys_held_closed_are_closed(socket: &Path, goes_on: &dyn Fn() -> bool) -> Result<(), Failure> {
     match state_while(socket, goes_on)? {
         State::Open { .. }
+        | State::HeldForALoginAlone
         | State::HeldByAProcessThatTakesNoKeys(_)
         | State::HeldByAnOlderProcess => Ok(()),
         State::Closed => lock_while(socket, goes_on),
@@ -611,6 +622,83 @@ pub fn hand_over(
     opened(socket, &Ask::TakeKeys { keys }, around).map(drop)
 }
 
+fn tells_that_no_key_is_open(
+    agent: &mut BufReader<UnixStream>,
+    goes_on: &dyn Fn() -> bool,
+) -> Result<bool, Failure> {
+    match state_told_by(agent, goes_on)? {
+        State::Closed | State::HeldForALoginAlone => Ok(true),
+        State::Open { .. } | State::HeldByAProcessThatTakesNoKeys(_) => Ok(false),
+        State::HeldByAnOlderProcess => {
+            Ok(answer_to(&Ask::State, agent, goes_on)? == Answer::NotOpen)
+        }
+    }
+}
+
+fn answer_of_a_process_that_takes_logins(
+    ask: &Ask,
+    process: &dyn Fn() -> Result<Option<BufReader<UnixStream>>, Failure>,
+    goes_on: &dyn Fn() -> bool,
+) -> Result<Option<Answer>, Failure> {
+    let mut until = None;
+    loop {
+        let Some(mut agent) = process()? else {
+            return Ok(None);
+        };
+        let answered = answer_to(ask, &mut agent, goes_on);
+        let deadline =
+            *until.get_or_insert_with(|| Instant::now() + TIME_OF_AN_OLDER_PROCESS_TO_END);
+        let has_time = || Instant::now() < deadline && goes_on();
+        let looked = match answered {
+            Ok(Answer::Unknown) => tells_that_no_key_is_open(&mut agent, &has_time),
+            Ok(answer) => return Ok(Some(answer)),
+            Err(failure) => Err(failure),
+        };
+        drop(agent);
+        let failure = match looked {
+            Ok(false) => return Err(Failure::OlderProcessGoesOn),
+            Ok(true) => Failure::OlderProcessGoesOn,
+            Err(failure @ (Failure::NoAnswer(_) | Failure::NotAsked(_))) => failure,
+            Err(failure) => return Err(failure),
+        };
+        if !has_time() {
+            return Err(failure);
+        }
+        thread::sleep(PAUSE_BETWEEN_LOOKS);
+    }
+}
+
+pub fn held_login(
+    socket: &Path,
+    page: &str,
+    goes_on: &dyn Fn() -> bool,
+) -> Result<Option<LoginToFill>, Failure> {
+    let ask = Ask::GiveLogin {
+        page: page.to_owned(),
+    };
+    let process = || Ok(connected(socket).ok().map(BufReader::new));
+    match answer_of_a_process_that_takes_logins(&ask, &process, goes_on)? {
+        None | Some(Answer::NoLoginHeld) => Ok(None),
+        Some(Answer::Login(login)) => Ok(Some(login)),
+        Some(answer) => Err(failure_of_another(answer)),
+    }
+}
+
+pub fn hand_over_a_login(
+    socket: &Path,
+    handed: HandedLogin,
+    (surroundings, goes_on): (&dyn Surroundings, &dyn Fn() -> bool),
+) -> Result<(), Failure> {
+    let process = || reached(socket, surroundings, goes_on).map(Some);
+    match answer_of_a_process_that_takes_logins(&Ask::TakeLogin(handed), &process, goes_on)? {
+        Some(Answer::LoginHeld) => Ok(()),
+        Some(answer) => Err(failure_of_another(answer)),
+        None => Err(Failure::NoAnswer(io::Error::from(
+            io::ErrorKind::NotConnected,
+        ))),
+    }
+}
+
 pub fn run_at_the_mac(
     socket: &Path,
     order: &Order,
@@ -692,15 +780,17 @@ fn state_told_by(
     if let Answer::StateOfEachKey {
         window,
         keys_of_devices,
+        holds_a_login,
     } = answer
     {
-        return Ok(if window.is_none() && keys_of_devices.is_empty() {
-            State::Closed
-        } else {
-            State::Open {
+        let holds_an_open_key = window.is_some() || !keys_of_devices.is_empty();
+        return Ok(match (holds_an_open_key, holds_a_login) {
+            (true, _) => State::Open {
                 window,
                 keys_of_devices,
-            }
+            },
+            (false, true) => State::HeldForALoginAlone,
+            (false, false) => State::Closed,
         });
     }
     if answer != Answer::Unknown {
@@ -726,6 +816,10 @@ fn state_told_by(
         | Answer::KeysOpenUntil { .. }
         | Answer::StateOfEachKey { .. }
         | Answer::NeedsAPerson { .. }
+        | Answer::LoginHeld
+        | Answer::LoginNotTaken
+        | Answer::Login(_)
+        | Answer::NoLoginHeld
         | Answer::EndRecorded
         | Answer::EndNotRecorded { .. }
         | Answer::Closed

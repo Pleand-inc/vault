@@ -19,6 +19,12 @@ impl Heard {
         }
     }
 
+    pub fn until_a_signal_came(&self) {
+        match self.told_by_an_end.recv() {
+            Ok(()) | Err(RecvError) => {}
+        }
+    }
+
     pub fn answer_for_the_signal(&self) {
         match self.answered_for.send(()) {
             Ok(()) | Err(SendError(())) => {}

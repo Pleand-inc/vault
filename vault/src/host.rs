@@ -1,5 +1,6 @@
 mod commands_of_the_mac;
 mod file_of_the_vault;
+mod login_of_another_device;
 mod messages;
 mod request;
 mod sending;
@@ -9,6 +10,7 @@ mod update;
 
 use crate::registration::ORIGIN_OF_THE_EXTENSION;
 use crate::surroundings::Surroundings;
+use login_of_another_device::Askings;
 use messages::{next_request, write_each, Message};
 use request::Request;
 use sending::Sending;
@@ -26,6 +28,7 @@ pub use sending::Network;
 
 const START_OF_AN_ORIGIN: &str = "chrome-extension://";
 const VERSION_OF_THE_MESSAGES: &str = "1";
+const ASKS_FOR_A_LOGIN: &str = "login-ask";
 const MESSAGES_THAT_MAY_WAIT: usize = 16;
 
 #[derive(Debug)]
@@ -69,6 +72,7 @@ struct Answering {
     surroundings: Surroundings,
     update: UpdateOfTheHost,
     sending: Sending,
+    askings: Askings,
     said: SyncSender<Message>,
 }
 
@@ -111,29 +115,36 @@ impl Answering {
         }
     }
 
-    fn answer_to_the_bytes(&mut self, bytes: &[u8]) -> Message {
-        let no_request = || Message::failure("bad-request", "요청의 형식이 달라요");
+    fn answer_at_once_to(&mut self, bytes: &[u8]) -> Option<Message> {
         let Ok(fields) = Fields::read(bytes) else {
-            return no_request();
+            return Some(Message::bad_request());
         };
+        let id = fields.raw("id").map(ToOwned::to_owned);
         let answer = match Request::read(&fields) {
+            Ok(request) if request.kind == ASKS_FOR_A_LOGIN => {
+                self.askings.start(id, request.page);
+                return None;
+            }
             Ok(request) => self.answer_to(request),
-            Err(_) => no_request(),
+            Err(_) => Message::bad_request(),
         };
-        Message {
-            id: fields.raw("id").map(ToOwned::to_owned),
-            ..answer
-        }
+        Some(Message { id, ..answer })
     }
 
     fn answer_each(&mut self, input: &mut impl Read) -> Result<(), Failure> {
         while let Some(bytes) = next_request(input)? {
-            let answer = self.answer_to_the_bytes(&bytes);
-            if self.said.send(answer).is_err() {
-                break;
+            if let Some(answer) = self.answer_at_once_to(&bytes) {
+                if self.said.send(answer).is_err() {
+                    break;
+                }
             }
         }
         Ok(())
+    }
+
+    fn end(mut self) {
+        self.sending.close();
+        self.askings.end();
     }
 }
 
@@ -148,11 +159,11 @@ pub fn serve(
         surroundings: host.surroundings,
         update: UpdateOfTheHost { build: host.build },
         sending: Sending::over(host.network, said.clone()),
+        askings: Askings::that_say_over(said.clone()),
         said,
     };
     let answered = answering.answer_each(&mut input);
-    answering.sending.close();
-    drop(answering);
+    answering.end();
     match writer.join() {
         Ok(written) => written.and(answered),
         Err(_) => Err(Failure::BrokeOff),

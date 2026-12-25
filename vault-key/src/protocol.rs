@@ -1,9 +1,11 @@
 use crate::keys::label_of;
 use crate::keys_of_a_device::HandedKey;
+use crate::login_of_a_device::{HandedLogin, LoginToFill};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-pub const START_OF_A_REQUEST_TO_TAKE_KEYS: &[u8] = br#"{"ask":"take-keys","#;
+pub const STARTS_OF_THE_REQUESTS_TO_TAKE: [&[u8]; 2] =
+    [br#"{"ask":"take-keys","#, br#"{"ask":"take-login","#];
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct Names {
@@ -72,6 +74,10 @@ pub enum Ask {
         program: Option<String>,
     },
     StateOfEachKey,
+    TakeLogin(HandedLogin),
+    GiveLogin {
+        page: String,
+    },
     Close,
 }
 
@@ -155,10 +161,16 @@ pub enum Answer {
     StateOfEachKey {
         window: Option<Window>,
         keys_of_devices: Vec<OpenKeyOfADevice>,
+        #[serde(default)]
+        holds_a_login: bool,
     },
     NeedsAPerson {
         names: Vec<String>,
     },
+    LoginHeld,
+    LoginNotTaken,
+    Login(LoginToFill),
+    NoLoginHeld,
     NotOpen,
     EndRecorded,
     EndNotRecorded {

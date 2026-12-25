@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { z } from "chrome-vault/src/schemas";
 import {
   entryFillability,
   fillability,
@@ -8,6 +9,7 @@ import {
   pageSupport,
   siteLabel,
 } from "chrome-vault/src/site";
+import { fixtureOfTheCommands } from "chrome-vault/test/fixtures-of-the-commands";
 
 test("normalizeSiteUrl: 스킴이 없으면 https, 경로는 버리고 origin 만 남긴다", () => {
   assert.equal(normalizeSiteUrl("example.com"), "https://example.com");
@@ -101,6 +103,26 @@ test("entryFillability: 키는 그 주소의 호스트에 있는 로그인 폼�
       page,
     ),
     "ok",
+  );
+});
+
+test("fillability: 명령과 함께 쓰는 주소의 표에서 맞는 짝만 ok", () => {
+  const pairs = z.array(z.tuple([z.string(), z.string()]));
+  const { fit, doNotFit } = z
+    .object({ fit: pairs, doNotFit: pairs })
+    .parse(
+      JSON.parse(fixtureOfTheCommands("addresses-of-logins-and-pages.json")),
+    );
+  const fits = ([address, page]: z.infer<typeof pairs>[number]) =>
+    fillability(address, page) === "ok";
+
+  assert.deepEqual(
+    fit.filter((pair) => !fits(pair)),
+    [],
+  );
+  assert.deepEqual(
+    doNotFit.filter((pair) => fits(pair)),
+    [],
   );
 });
 

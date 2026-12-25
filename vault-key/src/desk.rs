@@ -1,10 +1,13 @@
 use crate::choosing::{Chosen, OpenKeys, Source};
+use crate::connection;
 use crate::keys::{label_of, Key, Level};
 use crate::keys_of_a_device::{held_when_each_fits, HandedKey, KeysOfDevices};
+use crate::login_of_a_device::{HandedLogin, LoginsOfDevices};
 use crate::opening::{opened_by_a_presence, unix_time_of, Approval, Open};
 use crate::parts::Parts;
+use crate::places::Places;
 use crate::protocol::{Act, Answer, Ask, Names, OpenKeyOfADevice, Why, Window};
-use crate::record::{self, By, FirstLine, KeyOfALine, Refusal, RunToRecord};
+use crate::record::{self, By, FirstLine, KeyOfALine, LineOfALogin, Refusal, RunToRecord};
 use crate::serving::{new_id, trouble, Granted, KeysOfARun, StandingAt};
 use std::time::{SystemTime, SystemTimeError};
 
@@ -37,6 +40,7 @@ pub struct Desk {
     keys: OpenKeys,
     approval_of_the_opening: Option<Approval>,
     way: Way,
+    logins: LoginsOfDevices,
 }
 
 fn why_of_the_record(failure: &record::Failure) -> Why {
@@ -125,6 +129,7 @@ impl Desk {
             },
             approval_of_the_opening: None,
             way,
+            logins: LoginsOfDevices::default(),
         }
     }
 
@@ -134,11 +139,21 @@ impl Desk {
 
     pub fn close_those_that_ended(&mut self, now: SystemTime) {
         self.keys.close_those_that_ended(now);
+        self.logins.drop_those_that_ended(now);
+    }
+
+    pub fn drop_logins_of_another_connection(&mut self, places: &Places) {
+        if self.logins.is_empty() {
+            return;
+        }
+        let connection = connection::of_the_commands(places).ok().flatten();
+        self.logins
+            .drop_those_of_others_than(connection.as_ref().map(|held| held.device.as_str()));
     }
 
     #[must_use]
-    pub fn has_no_open_key(&self) -> bool {
-        self.keys.are_all_closed()
+    pub fn holds_nothing(&self) -> bool {
+        self.keys.are_all_closed() && self.logins.is_empty()
     }
 
     fn gives_without_a_person(&self, run: &RunToRecord, now: SystemTime) -> bool {
@@ -155,7 +170,8 @@ impl Desk {
         {
             return Ok(());
         }
-        if self.way == Way::ByACode && self.keys.of_devices.is_empty() {
+        let holds_nothing_of_a_device = self.keys.of_devices.is_empty() && self.logins.is_empty();
+        if self.way == Way::ByACode && holds_nothing_of_a_device {
             return Err(Why::KeysNotOpen);
         }
         let (open, approval) = opened_by_a_presence(&asked.run.names, parts)?;
@@ -300,6 +316,32 @@ impl Desk {
         }
     }
 
+    fn login_taken(&mut self, handed: HandedLogin, now: SystemTime) -> Answer {
+        if self.logins.hold_when_it_fits(handed, now) {
+            Answer::LoginHeld
+        } else {
+            Answer::LoginNotTaken
+        }
+    }
+
+    fn login_given(&self, page: String, parts: &Parts) -> Result<Answer, Why> {
+        let Some(login) = self.logins.asked_for(&page) else {
+            return Ok(Answer::NoLoginHeld);
+        };
+        let written = record::utc_of((parts.clock)()).map(|time| (new_id(), time));
+        let (id, time) = written.map_err(|failure| why_of_the_record(&failure))?;
+        let line = LineOfALogin {
+            id: id?,
+            time,
+            page,
+            by: Some(By::Held),
+            refused: None,
+        };
+        record::write_a_login(&parts.places.record_file, &line)
+            .map_err(|failure| why_of_the_record(&failure))?;
+        Ok(Answer::Login(login))
+    }
+
     fn state(&self) -> Answer {
         self.told_when_open(|open| {
             open.unix_time_of_its_end()
@@ -347,6 +389,7 @@ impl Desk {
                 .each()
                 .map(|held| open_key_of_a_device(&held.key, held.until))
                 .collect::<Result<_, _>>()?,
+            holds_a_login: !self.logins.is_empty(),
         })
     }
 }
@@ -461,6 +504,11 @@ pub fn answer_to(ask: Ask, desk: &mut Desk, parts: &Parts) -> (Answer, Option<Gr
         Ask::StateOfEachKey => {
             let state = desk.state_of_each_key((parts.clock)());
             (answer_when_the_times_are_read(state), None)
+        }
+        Ask::TakeLogin(handed) => (desk.login_taken(handed, (parts.clock)()), None),
+        Ask::GiveLogin { page } => {
+            let given = desk.login_given(page, parts);
+            (given.unwrap_or_else(|why| Answer::Refused { why }), None)
         }
         Ask::Close => (Answer::Closed, None),
     }

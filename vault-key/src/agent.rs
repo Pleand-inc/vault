@@ -2,7 +2,7 @@ use crate::desk::{answer_to, Desk, Way};
 use crate::open_files::{self, Spare};
 use crate::opening::Open;
 use crate::parts::Parts;
-use crate::protocol::{Answer, Ask, START_OF_A_REQUEST_TO_TAKE_KEYS};
+use crate::protocol::{Answer, Ask, STARTS_OF_THE_REQUESTS_TO_TAKE};
 use crate::serving::{
     refusal_for_want_of_open_files, serve_a_run, write_an_answer, Program, RunOfAProgram,
     MOST_BYTES_OF_AN_ASK, PAUSE_BETWEEN_LOOKS, TROUBLE_OF_A_THREAD_THAT_STOPPED,
@@ -20,7 +20,7 @@ use zeroize::Zeroizing;
 
 const TIME_TO_ASK: Duration = Duration::from_secs(5);
 const MODE_OF_ITS_OWNER_ALONE: u32 = 0o700;
-const MOST_BYTES_OF_A_REQUEST_TO_TAKE_KEYS: usize = 4 * MOST_BYTES_OF_AN_ASK;
+const MOST_BYTES_OF_A_REQUEST_TO_TAKE: usize = 4 * MOST_BYTES_OF_AN_ASK;
 
 #[derive(Debug)]
 pub enum Failure {
@@ -98,8 +98,11 @@ struct Agent {
 }
 
 fn most_bytes_of(line: &[u8]) -> usize {
-    if line.starts_with(START_OF_A_REQUEST_TO_TAKE_KEYS) {
-        MOST_BYTES_OF_A_REQUEST_TO_TAKE_KEYS
+    if STARTS_OF_THE_REQUESTS_TO_TAKE
+        .iter()
+        .any(|start| line.starts_with(start))
+    {
+        MOST_BYTES_OF_A_REQUEST_TO_TAKE
     } else {
         MOST_BYTES_OF_AN_ASK
     }
@@ -150,6 +153,7 @@ fn serve_a_program(connection: UnixStream, agent: &mut Agent, parts: &Parts) -> 
             return Ok(Next::GoOn);
         }
         agent.waits_for_its_first_ask = false;
+        agent.desk.drop_logins_of_another_connection(&parts.places);
         let Ok(ask) = serde_json::from_slice::<Ask>(&line) else {
             write_an_answer(lines.get_mut(), &Answer::Unknown)?;
             continue;
@@ -265,7 +269,7 @@ fn serve_at(mut agent: Agent, parts: &Parts, log: &mut dyn Write) -> Result<(), 
             runs = still;
             write_the_troubles_of(ended, log)?;
             agent.desk.close_those_that_ended((parts.clock)());
-            let has_nothing_to_serve = agent.desk.has_no_open_key() && runs.is_empty();
+            let has_nothing_to_serve = agent.desk.holds_nothing() && runs.is_empty();
             if no_program_waits && !agent.waits_for_its_first_ask && has_nothing_to_serve {
                 break;
             }

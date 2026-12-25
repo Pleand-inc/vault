@@ -1,5 +1,4 @@
 use crate::connection::KeyOfTheQuestions;
-use crate::places::minutes_in;
 use crate::record;
 use crate::sealed;
 use ::vault_file::sealed::IV_BYTES;
@@ -7,7 +6,7 @@ use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::fmt;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 const VERSION_OF_THE_LAYOUT: u8 = 1;
 const NAME_OF_A_QUESTION: &str = "pleand-vault/approval/question/v1";
@@ -47,59 +46,63 @@ pub struct NamedKey {
     pub environment: Option<String>,
 }
 
-pub struct WhatIsAsked {
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeysThatAreAsked {
     pub program: String,
-    pub time_of_a_key: Duration,
-    pub time_of_an_asked_key: Duration,
+    pub key_minutes: u64,
+    pub asked_minutes: u64,
     pub keys: Vec<NamedKey>,
 }
 
 #[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Plaintext {
-    nonce: String,
-    asked_at: String,
-    program: String,
-    key_minutes: u64,
-    asked_minutes: u64,
-    keys: Vec<NamedKey>,
+#[serde(tag = "kind", rename = "login")]
+pub struct LoginThatIsAsked {
+    pub page: String,
+    pub minutes: u64,
 }
 
-impl WhatIsAsked {
-    fn plaintext(
-        &self,
-        nonce: [u8; BYTES_OF_THE_NONCE],
-        now: SystemTime,
-    ) -> Result<Vec<u8>, Failure> {
-        serde_json::to_vec(&Plaintext {
-            nonce: URL_SAFE_NO_PAD.encode(nonce),
-            asked_at: record::utc_of(now).map_err(Failure::TimeNotWritten)?,
-            program: self.program.clone(),
-            key_minutes: minutes_in(self.time_of_a_key),
-            asked_minutes: minutes_in(self.time_of_an_asked_key),
-            keys: self.keys.clone(),
-        })
-        .map_err(Failure::NotWrittenAsJson)
-    }
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Plaintext<What> {
+    nonce: String,
+    asked_at: String,
+    #[serde(flatten)]
+    what: What,
+}
 
-    pub fn fits(&self, now: SystemTime) -> Result<bool, Failure> {
-        let plaintext = self.plaintext([0; BYTES_OF_THE_NONCE], now)?;
+fn plaintext_of(
+    what: &impl Serialize,
+    nonce: [u8; BYTES_OF_THE_NONCE],
+    now: SystemTime,
+) -> Result<Vec<u8>, Failure> {
+    serde_json::to_vec(&Plaintext {
+        nonce: URL_SAFE_NO_PAD.encode(nonce),
+        asked_at: record::utc_of(now).map_err(Failure::TimeNotWritten)?,
+        what,
+    })
+    .map_err(Failure::NotWrittenAsJson)
+}
+
+impl KeysThatAreAsked {
+    pub fn fit(&self, now: SystemTime) -> Result<bool, Failure> {
+        let plaintext = plaintext_of(self, [0; BYTES_OF_THE_NONCE], now)?;
         Ok(plaintext.len() + BYTES_AROUND_THE_CIPHERTEXT <= MOST_BYTES)
     }
+}
 
-    pub fn sealed_with(
-        &self,
-        key: &KeyOfTheQuestions,
-        now: SystemTime,
-    ) -> Result<Vec<u8>, Failure> {
-        let nonce = sealed::random_bytes().map_err(Failure::NotSealed)?;
-        let asked_by = [NAME_OF_A_QUESTION, &key.person, &key.device].join("\n");
-        let sealed = sealed::seal(&key.bytes, &self.plaintext(nonce, now)?, &asked_by)
-            .map_err(Failure::NotSealed)?;
-        let mut question = vec![VERSION_OF_THE_LAYOUT];
-        for part in [&sealed.iv, &sealed.ct] {
-            question.extend(STANDARD.decode(part).map_err(Failure::NotBase64)?);
-        }
-        Ok(question)
+pub fn sealed_with(
+    key: &KeyOfTheQuestions,
+    what: &impl Serialize,
+    now: SystemTime,
+) -> Result<Vec<u8>, Failure> {
+    let nonce = sealed::random_bytes().map_err(Failure::NotSealed)?;
+    let asked_by = [NAME_OF_A_QUESTION, &key.person, &key.device].join("\n");
+    let sealed = sealed::seal(&key.bytes, &plaintext_of(what, nonce, now)?, &asked_by)
+        .map_err(Failure::NotSealed)?;
+    let mut question = vec![VERSION_OF_THE_LAYOUT];
+    for part in [&sealed.iv, &sealed.ct] {
+        question.extend(STANDARD.decode(part).map_err(Failure::NotBase64)?);
     }
+    Ok(question)
 }

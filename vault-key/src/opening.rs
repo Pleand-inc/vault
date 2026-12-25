@@ -92,7 +92,8 @@ pub fn why_of_the_minutes(failure: &places::Failure) -> Why {
     match failure {
         places::Failure::WindowOutOfRange(_)
         | places::Failure::ApprovalOutOfRange(_)
-        | places::Failure::ApprovalNoWholeNumber => Why::WindowOutOfRange {
+        | places::Failure::ApprovalNoWholeNumber
+        | places::Failure::LoginOutOfRange => Why::WindowOutOfRange {
             message: failure.to_string(),
         },
         places::Failure::ConfigNotRead(_)

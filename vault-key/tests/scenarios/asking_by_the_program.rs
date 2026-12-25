@@ -26,10 +26,10 @@ use vault_key::escapes::hex_of;
 const MOST_TIME_OF_A_CUT_RUN: Duration = Duration::from_secs(5);
 const START_OF_THE_LINE_THAT_WAITS: &str = "first, second의 승인을 기다립니다.";
 
-struct Mac {
-    server: ServerOfTheTests,
-    program: PathBuf,
-    home: Home,
+pub struct Mac {
+    pub server: ServerOfTheTests,
+    pub program: PathBuf,
+    pub home: Home,
 }
 
 impl Drop for Mac {
@@ -38,7 +38,7 @@ impl Drop for Mac {
     }
 }
 
-struct RunOfTheProgram {
+pub struct RunOfTheProgram {
     child: Child,
     started: PathBuf,
 }
@@ -61,7 +61,7 @@ impl RunOfTheProgram {
         assert!(status.success());
     }
 
-    fn output(mut self) -> Output {
+    pub fn output(mut self) -> Output {
         let status = self.child.wait().unwrap();
         let mut output = Output {
             status,
@@ -87,7 +87,7 @@ impl RunOfTheProgram {
 }
 
 impl Mac {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let home = Home::with_a_vault();
         home.world
             .write_vault(&entries_of(&vault_of_the_mac(AN_ADDRESS)));
@@ -120,7 +120,7 @@ impl Mac {
         (command, started)
     }
 
-    fn starts(&self, words: &[&str]) -> RunOfTheProgram {
+    pub fn starts(&self, words: &[&str]) -> RunOfTheProgram {
         let (mut command, started) = self.command_of_a_run(words);
         RunOfTheProgram {
             child: command.spawn().unwrap(),
@@ -128,7 +128,7 @@ impl Mac {
         }
     }
 
-    fn press_yes_at(&self, names: &[&str]) {
+    pub fn press_yes_at(&self, names: &[&str]) {
         self.server.until_an_approval_of(names);
         self.server.answer_from_the(vault_of_a_device(AN_ADDRESS));
     }
@@ -279,7 +279,7 @@ fn a_run_uses_no_proxy_and_no_certificate_of_its_environment() {
     assert!(server.received_nothing());
 }
 
-fn secrets_of(answers: &[Vec<u8>]) -> Vec<String> {
+pub fn parts_of_the_secrets(given: String, answers: &[Vec<u8>]) -> Vec<String> {
     let key = URL_SAFE_NO_PAD
         .decode(asking_device().key_of_the_questions)
         .unwrap();
@@ -287,7 +287,7 @@ fn secrets_of(answers: &[Vec<u8>]) -> Vec<String> {
         STANDARD.encode(&key),
         URL_SAFE_NO_PAD.encode(&key),
         hex_of(&key),
-        value_from_a_device("first"),
+        given,
     ]
     .into_iter()
     .chain(answers.iter().map(|answer| URL_SAFE_NO_PAD.encode(answer)))
@@ -313,7 +313,7 @@ fn answers_of_the_process(mac: &Mac) -> String {
         .join("\n")
 }
 
-fn text_of_the_files_in(folder: PathBuf) -> String {
+pub fn text_of_the_files_in(folder: PathBuf) -> String {
     let mut folders = vec![folder];
     let mut texts = Vec::new();
     while let Some(folder) = folders.pop() {
@@ -378,7 +378,7 @@ fn neither_the_output_nor_a_file_nor_an_answer_of_the_process_holds_a_secret_of_
         .collect::<Vec<_>>()
         .join("\n");
     assert!(texts.contains("first"));
-    let found: Vec<String> = secrets_of(&given)
+    let found: Vec<String> = parts_of_the_secrets(value_from_a_device("first"), &given)
         .into_iter()
         .filter(|part| texts.contains(part))
         .collect();

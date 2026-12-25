@@ -1,8 +1,8 @@
 #![cfg(test)]
 
 use crate::support::{
-    answer_to_a_line, key_entry, names_of, order_of, parts_of_8_characters, request, send, service,
-    value_of, Got, Reply, World, PASSWORD,
+    key_entry, names_of, order_of, parts_of_8_characters, request, send, service,
+    text_of_the_answer_to, value_of, Got, Reply, World, PASSWORD,
 };
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -66,14 +66,7 @@ fn what_enrolling_running_and_locking_write_holds_no_part_of_a_secret() {
     );
 }
 
-#[test]
-fn no_answer_of_its_own_holds_a_part_of_a_secret() {
-    let service = service(|_| Reply::of(200, "the answer of the service"));
-    let world = World::with_keys(&[key_entry(
-        "measuring-1",
-        &service.address("/v1/"),
-        "x-api-key",
-    )]);
+pub fn answers_of_its_own(world: &World) -> String {
     world.start_agent(Sender::of_the_web().unwrap());
     let mut connection = world.connect();
     let lines = [
@@ -83,13 +76,16 @@ fn no_answer_of_its_own_holds_a_part_of_a_secret() {
         r#"{"ask":"give","name":"measuring-1"}"#,
         r#"{"ask":"state"}"#,
         r#"{"ask":"state-of-keys"}"#,
+        r#"{"ask":"state-of-each-key"}"#,
+        r#"{"ask":"take-login","page":"https://shop.example.com","login":{"url":"https://shop.example.com","username":null,"password":"a login"},"minutes":15,"device":"a device"}"#,
+        r#"{"ask":"give-login","page":"https://shop.example.com"}"#,
         r#"{"ask":"end-run","status":7}"#,
         r#"{"ask":"run","name":"measuring-1"}"#,
         r#"{"ask":"end-run","status":7}"#,
     ];
     let mut answers: Vec<String> = lines
         .iter()
-        .map(|line| format!("{:?}", answer_to_a_line(&mut connection, line)))
+        .map(|line| text_of_the_answer_to(&mut connection, line))
         .collect();
     let run = world.grant("measuring-1");
     let with_the_token = [("host", run.address.as_str()), ("x-api-key", &run.token)];
@@ -113,9 +109,23 @@ fn no_answer_of_its_own_holds_a_part_of_a_secret() {
 
     let statuses: Vec<u16> = gots.iter().map(|got| got.status).collect();
     assert_eq!(statuses, [403, 403, 400, 502, 400, 403]);
+    answers.join("\n")
+}
+
+#[test]
+fn no_answer_of_its_own_holds_a_part_of_a_secret() {
+    let service = service(|_| Reply::of(200, "the answer of the service"));
+    let world = World::with_keys(&[key_entry(
+        "measuring-1",
+        &service.address("/v1/"),
+        "x-api-key",
+    )]);
+
+    let answers = answers_of_its_own(&world);
+
     assert!(service.received_nothing());
     assert_eq!(
-        part_of_a_secret_in(&answers.join("\n"), &secrets_of(&world, "measuring-1")),
+        part_of_a_secret_in(&answers, &secrets_of(&world, "measuring-1")),
         None
     );
 }

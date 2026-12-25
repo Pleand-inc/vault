@@ -259,7 +259,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
 
   async function signatureHolds(
     request: AskedOfTheFake,
-    device: DeviceOfTheFake,
+    device: Pick<DeviceOfTheFake, "signaturePublicKey">,
   ) {
     const signature = bytesOfBase64Url(
       request.headers.get("vault-signature") ?? "",
@@ -288,15 +288,19 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
     );
   }
 
-  async function signerOf(request: AskedOfTheFake) {
+  async function signerOf<
+    Signer extends DeviceOfTheFake | AskingDeviceOfTheFake,
+  >(request: AskedOfTheFake, devicesOf: (person: PersonOfTheFake) => Signer[]) {
     const person = [...people.values()].find(
       (each) => each.id === request.headers.get("vault-person"),
     );
-    const device = person?.devices.find(
-      (each) =>
-        each.id === request.headers.get("vault-device") &&
-        each.endedAt === null,
-    );
+    const device =
+      person &&
+      devicesOf(person).find(
+        (each) =>
+          each.id === request.headers.get("vault-device") &&
+          each.endedAt === null,
+      );
     const signedAt = Number(request.headers.get("vault-time"));
     if (!person || !device) return null;
     if (!(Math.abs(signedAt - seconds()) <= secondsOfASignature)) return null;
@@ -559,7 +563,17 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
   async function toldByADevice(request: AskedOfTheFake, line: string) {
     if (isTooLargeForACompany(request))
       return { status: 413, body: { reason: "too-large" } };
-    const signer = await signerOf(request);
+    const asking = await signerOf(request, ({ askingDevices: all }) => all);
+    if (asking)
+      return (
+        approvals.toldToAnAskingDevice({
+          person: asking.person,
+          askingDevice: asking.device,
+          line,
+          text: request.text,
+        }) ?? notRecognized()
+      );
+    const signer = await signerOf(request, ({ devices }) => devices);
     if (!signer) return notRecognized();
     const { person, device } = signer;
     const toldOfTheCompanies = companies.told({

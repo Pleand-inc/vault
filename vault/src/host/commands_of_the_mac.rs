@@ -50,9 +50,13 @@ struct Ended {
     device: String,
 }
 
-fn output_of(word: &str, input: &[u8]) -> io::Result<Output> {
+pub fn vault_key_beside_this_program() -> io::Result<Command> {
     let program = fs::canonicalize(env::current_exe()?)?.with_file_name(NAME_OF_THE_PROGRAM);
-    let mut started = Command::new(program)
+    Ok(Command::new(program))
+}
+
+fn output_of(word: &str, input: &[u8]) -> io::Result<Output> {
+    let mut started = vault_key_beside_this_program()?
         .args([ACT, word])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

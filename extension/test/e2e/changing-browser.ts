@@ -45,7 +45,12 @@ import { finite } from "code-checks/values/sets";
 import { milliseconds } from "code-checks/values/time";
 import type { Milliseconds } from "code-checks/values/time";
 import puppeteer, { TargetType } from "puppeteer-core";
-import type { Browser, EvaluateFunc, Page } from "puppeteer-core";
+import type {
+  Browser,
+  EvaluateFunc,
+  Page,
+  TargetFilterCallback,
+} from "puppeteer-core";
 
 export const pixelsOfAPage = kindOf(["pixelsOfAPage"], finite);
 
@@ -198,13 +203,13 @@ export class ChangingBrowser {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     execFileSync(
       this.program,
-      [
-        "connect-chrome",
-        "--dir",
-        path.join(this.profile, "NativeMessagingHosts"),
-      ],
+      ["connect-chrome", "--dir", this.folderOfTheHosts],
       { env: this.env },
     );
+  }
+
+  get folderOfTheHosts() {
+    return path.join(this.profile, "NativeMessagingHosts");
   }
 
   get browser() {
@@ -212,8 +217,8 @@ export class ChangingBrowser {
     return this.running;
   }
 
-  async start(...further: string[]) {
-    this.running = await puppeteer.launch({
+  private launched(further: string[], targetFilter?: TargetFilterCallback) {
+    return puppeteer.launch({
       executablePath: findChrome(),
       headless: !process.env.HEADFUL,
       pipe: true,
@@ -227,7 +232,19 @@ export class ChangingBrowser {
         ...further,
       ],
       env: this.env,
+      targetFilter,
     });
+  }
+
+  async startWithoutADebuggerOnTheScript() {
+    this.running = await this.launched(
+      [],
+      (target) => target.type() !== TargetType.SERVICE_WORKER,
+    );
+  }
+
+  async start(...further: string[]) {
+    this.running = await this.launched(further);
     const script = await this.script();
     this.id = new URL(script.url()).host;
     await waitUntil("the script of the extension runs", () =>

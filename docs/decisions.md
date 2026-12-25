@@ -41,7 +41,23 @@ At start, the script removes the `vault-inline-icon` and `vault-inline-menu` ele
 
 ### `src/background.ts` `inline-unlock` Pressing the icon while the vault is locked opens the toolbar popup to unlock
 
+On a Mac with connected commands the press asks another device for the login instead (`src/askings-of-the-tabs.ts`), and the popup opens only at an end after which the person has to unlock on that Mac.
+
 - Reason: the master password is not taken through an input inside a web page.
+- Reason for no popup after a refusal: it would ask for the same thing in another way.
+
+### `src/askings-of-the-tabs.ts` `askForTheLoginOf` An asking belongs to its tab and its origin
+
+A page of the origin that is loaded again, or another one with a sign-in form, goes on with the asking. It ends when the tab is closed, shows another origin, or has loaded a page without a sign-in form, and when the vault of the extension opens.
+
+- Reason: a site often loads its sign-in page again by itself, and the person would approve for nothing. A card for a page that nobody looks at would keep the runs of the Mac waiting for up to 10 minutes.
+- Reason for the vault that opens: the person has the login then, and an approval that comes later would write over what they filled.
+- The origin is that of the address that Chrome gives of the sender, and what a message says of it is not read.
+- Cost: a page that draws its sign-in form after it loaded counts as one without a form, and the person presses once more.
+
+### `src/autofill.ts` `fillCredentials` The injected code compares the whole origin before it reads the page
+
+- Reason: the tab may go to another page between the answer and the fill. With the name of the host alone, a page of another scheme or port would be filled.
 
 ## Popup
 
@@ -135,11 +151,30 @@ The vault is a file that the vault app keeps through native messaging, the same 
 
 - Reason: the master password is typed once a day.
 
-### `src/host.ts` The vault app only reads and writes the vault file
+### `src/host.ts` The vault app sees the vault file as ciphertext
 
-The app sees the vault file as ciphertext. The master password and the decryption are handled only inside the extension. The protocol is in `../vault/src/host.rs` and `../vault/src/host/`.
+The master password and the decryption are handled only inside the extension. The protocol is in `../vault/src/host.rs` and `../vault/src/host/`. The one login that the app carries in clear is one that a person approved on another device (`../vault/src/host/login_of_another_device.rs`).
 
 - Reason: not recorded.
+
+### `../vault/src/host/login_of_another_device.rs` A login that another device gave goes over the pipes alone
+
+It goes from `vault-key login ask` to the app and from the app to Chrome. No argument, file, event or line of the standard error holds it.
+
+- Reason: a pipe is read by no other program, while other programs read the arguments of a process.
+- Rejected: to seal the login for the extension. A key for it would have to come from the extension over the same pipes.
+
+### `src/asking-of-a-login.ts` `askTheHostForALogin` Each asking has a native port and an app of its own
+
+To disconnect the port withdraws the asking: the app ends, the standard input of its `vault-key` ends with it, and `vault-key` withdraws the approval.
+
+- Reason: a port tells the other side when nobody waits any more, also when Chrome or the extension ends, and a standard input ends after a SIGKILL of the app too. The port also keeps the service worker while the asking waits.
+- Rejected: `sendNativeMessage`, as for the other requests. Nothing would say that the person gave up, and no event would come.
+- Rejected: the port that receives from other devices. It is open while the vault is open, and this one is needed while it is locked.
+
+### `../vault/src/host.rs` The app answers its requests in their order, except an asking
+
+- Reason: an asking may take more than 10 minutes, and the answers to the other requests would wait for it.
 
 ## The server of a company
 
@@ -264,7 +299,7 @@ They are made in the Secure Enclave with `kSecAttrAccessibleAfterFirstUnlockThis
 - Reason: an agent asks while nobody sits at the Mac. The key of `vault-key enroll` asks for a presence.
 - Cost: a program of the same user that has the handle of a key can use it.
 
-### `../vault-key/src/asking.rs` `Asker` A Mac asks its devices while its screen is not locked
+### `../vault-key/src/asking_a_device.rs` `Asker` A Mac asks its devices while its screen is not locked
 
 The Secure Enclave uses no key while the screen is locked, as [platform-facts.md](platform-facts.md) says. A run that needs a key of the connection then ends, and asks neither a device nor at the Mac.
 
@@ -287,15 +322,15 @@ The file stands beside `vault-key.json`. The handles of the keys that wait for a
 
 - Reason: a program that rewrote `vault-key.json` could lose what a person wrote there. A press that fails halfway leaves a Mac that worked as it was.
 
-### `../vault-key/src/asking.rs` `Asker` A run asks the devices in the place of a presence, and asks at the Mac only when no approval of it is known
+### `../vault-key/src/asking.rs` `AskerOfARun` A run asks the devices in the place of a presence, and asks at the Mac only when no approval of it is known
 
 - Reason: two prompts for one run need one of them cancelled when the other is answered, which was not tried. A person who sits at the Mac answers in the extension there.
 - A first request without an answer is sent once more, with a new question. The server may have added the approval and only its answer was lost. The second then gets the id of that approval, and the run withdraws it.
 - After a 429 and after a 401 while it waits, the run ends and does not ask at the Mac: the person said no, or ended the connection, and a prompt would ask the same thing again.
 
-### `../vault-key/src/asking.rs` `Asker` The runs of a Mac ask one after another, by a lock that the system frees
+### `../vault-key/src/asking_a_device.rs` `turn_to_ask` The runs and the askings for a login of a Mac ask one after another, by a lock that the system frees
 
-- Reason: an agent starts commands side by side, and the server takes one waiting approval of a Mac. Runs of one key then need one press. A run that is killed leaves no lock behind.
+- Reason: an agent starts commands side by side, and the server takes one waiting approval of a Mac. Runs of one key, and tabs of one site, then need one press. A run that is killed leaves no lock behind.
 - Rejected: one question that gathers the keys of several runs. The first one is sealed and may be on a screen when the second run starts.
 
 ### `../vault-key/src/approvals.rs` `exchanged` The time of the server is taken as its difference to the clock of the Mac when the answer came
@@ -308,6 +343,29 @@ The file stands beside `vault-key.json`. The handles of the keys that wait for a
 - A key of the vault file that is open goes first, so that a program that hands the process a key of its own changes no run while the vault is open.
 - A process that holds such keys alone still asks for a presence for another key. Otherwise one given key would have each other name refused without a question.
 - Cost: whoever runs on that Mac as the user uses the key until its minutes end, as after a presence.
+
+### `../vault-key/src/asking_for_a_login.rs` `ask_for_the_login_of` An approval gives a locked extension one login, and the vault stays locked
+
+- Reason: a press gives what the card names and nothing else.
+- Rejected: an approval that opens the whole vault. It gives every entry for one press, and a copy of the key of the file would have to be left where the other devices can open it.
+- The Mac checks the address of the login against the page by the rule that fills (`../vault-key/src/address.rs`), because a device of an earlier or a changed version could send another one. One table of addresses, `../vault-key/tests/fixtures/addresses-of-logins-and-pages.json`, is read by the tests of both languages.
+- Only a Mac with connected commands asks. A locked extension holds nothing that signs, and a key that it could read while it is locked would be a key in a file.
+
+### `../vault-key/src/login_of_a_device.rs` `LoginsOfDevices` The process that holds the keys holds a login for its minutes
+
+A held login is no open key. It ends with its minutes, at `vault-key lock`, at a `vault-key hold` that opens the keys, and with the connection through which it came.
+
+- Reason: that process holds what an approval gave already, with a lock and a record. A storage of the extension would outlive the window that asked.
+- The login is given only while the Mac holds the connection that asked for it. A Mac that another person connected would otherwise fill the login of the one before.
+- The minutes are 15, and `loginMinutes` changes them. The password stands in a page after each fill, so that it takes the shorter of the two times of a Mac, and a person who raises the time of an asked key does not raise that of a password with it.
+- Cost: a program with the rights of the user gets the login without a question during these minutes. The record has a line for each time.
+
+### `../vault-key/src/asking_for_a_login.rs` An asking for a login closes no key that somebody uses
+
+A process of an earlier `vault-key` cannot hold a login. The asking waits up to 10 seconds for one without open keys to end, and ends with `older-process` when it holds one or serves a run.
+
+- Reason: a press on a page would otherwise cut a run, and nothing would say so.
+- Cost: after an update of `vault-key` a person with open keys gets no login until the keys end or they run `vault-key lock`.
 
 ### `src/connected-macs.ts` `macHoldsAnotherAccount` A Mac of another account is connected after a question
 
@@ -485,6 +543,7 @@ While the vault is unlocked, one host port stays open (`share-listen`) and the i
 The loaded version comes from `chrome.runtime.getManifest()` and the installed version from reading `manifest.json` in the folder; when they differ, `checkForUpdate` calls `chrome.runtime.reload()`. It compares when the icon script of a page with a login field asks the status (`inline-status`, throttled to 10 seconds) and when the toolbar popup opens (`init` sends `update-check`, and the reload closes the popup too). Only an extension page may send `update-check` (`fromExtensionPage` in `src/background.ts`); the `sender.url` of a content script is the address of its page. When the app was installed while the browser was closed, the next start reads the new files as they are. The tests of `test/update.test.ts` hold the reload and the throttle, and `test/e2e/update.ts` waits `UPDATE_CHECK_INTERVAL_MS` before it opens a login page again.
 
 - Reason: the extension does not keep checking on a timer. Opening a login page is also a moment of use, and the check is spaced 10 seconds apart so that not every page checks.
+- It does not reload while a tab asks another device for a login, because the reload would end the asking.
 
 ### `src/background.ts` `injectIntoOpenTabs` Just after an install or a reload, the icon script is put into the tabs that are already open
 

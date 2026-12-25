@@ -20,20 +20,23 @@ const writeAProgram = (file: string, script: string) =>
 
 export class MacWithCommands {
   private readonly folder: string;
+  private readonly home: string;
 
-  constructor(folder: string) {
+  constructor(folder: string, home = path.join(folder, "home")) {
     this.folder = folder;
+    this.home = home;
   }
 
-  private get home() {
-    return path.join(this.folder, "home");
+  private programNamed(name: string) {
+    return path.join(path.dirname(programIn(this.folder)), name);
   }
 
   private get presence() {
-    return path.join(
-      path.dirname(programIn(this.folder)),
-      "vault-key-presence",
-    );
+    return this.programNamed("vault-key-presence");
+  }
+
+  private get usesBeforeTheLock() {
+    return this.programNamed("uses-before-the-lock");
   }
 
   private get settings() {
@@ -98,14 +101,65 @@ export class MacWithCommands {
     );
   }
 
+  heldDevice() {
+    return fs.existsSync(this.connectionFile) ? this.connection().device : null;
+  }
+
   holds(connection: ConnectionOfTheCommands) {
     fs.writeFileSync(this.connectionFile, JSON.stringify(connection));
   }
 
   textOfItsFiles() {
     return fs
-      .readdirSync(this.settings)
-      .map((name) => fs.readFileSync(path.join(this.settings, name), "latin1"))
+      .readdirSync(this.settings, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map(({ parentPath, name }) =>
+        fs.readFileSync(path.join(parentPath, name), "latin1"),
+      )
       .join("\n");
+  }
+
+  linesOfTheRecord() {
+    return fs
+      .readFileSync(path.join(this.settings, "vault-key-record.jsonl"), "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => z.record(z.string(), z.unknown()).parse(JSON.parse(line)));
+  }
+
+  locksItsScreen() {
+    fs.writeFileSync(this.usesBeforeTheLock, "0");
+  }
+
+  unlocksItsScreen() {
+    fs.rmSync(this.usesBeforeTheLock);
+  }
+
+  closesItsKeys() {
+    execFileSync(this.programNamed("vault-key"), ["lock"], {
+      env: { ...process.env, HOME: this.home },
+      stdio: "ignore",
+    });
+  }
+
+  processes() {
+    return execFileSync("ps", ["-axo", "pid=,ppid=,comm="], {
+      encoding: "utf8",
+    })
+      .split("\n")
+      .map((line) => line.trim().split(/\s+/u))
+      .filter(([, , program = ""]) =>
+        program.includes(path.dirname(programIn(this.folder))),
+      )
+      .map(([id = "", parent = "", program = ""]) => ({
+        id,
+        parent,
+        name: path.basename(program),
+      }));
+  }
+
+  remove() {
+    if (fs.existsSync(this.programNamed("vault-key"))) this.closesItsKeys();
+    fs.rmSync(this.home, { recursive: true, force: true });
   }
 }

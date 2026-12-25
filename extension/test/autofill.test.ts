@@ -3,10 +3,10 @@ import { test } from "node:test";
 
 import { fillCredentials } from "chrome-vault/src/autofill";
 
-function onPage(hostname: string) {
+function onPage(origin: string) {
   const queries = new Array<string>();
   const page = {
-    location: { hostname },
+    location: { origin },
     document: {
       querySelectorAll: (selector: string) => {
         queries.push(selector);
@@ -20,18 +20,26 @@ function onPage(hostname: string) {
   return queries;
 }
 
-test("주입된 페이지의 호스트가 대조한 호스트와 다르면 페이지를 읽지도 채우지도 않는다", () => {
-  const queriesElsewhere = onPage("login.attacker.example");
-  assert.deepEqual(
-    fillCredentials("mail.example.com", "alice@example.com", "W0rk!secret"),
-    { ok: false, reason: "host-changed" },
-  );
-  assert.deepEqual(queriesElsewhere, []);
+const fillTheMail = () =>
+  fillCredentials("https://mail.example.com", "alice", "W0rk!secret");
 
-  const queriesHere = onPage("mail.example.com");
-  assert.deepEqual(fillCredentials("mail.example.com", "", "W0rk!secret"), {
-    ok: false,
-    reason: "no-password-field",
-  });
+test("주입된 페이지의 출처가 대조한 출처와 다르면 페이지를 읽지도 채우지도 않는다", () => {
+  for (const elsewhere of [
+    "https://mail.example.com:8443",
+    "http://mail.example.com",
+    "https://www.mail.example.com",
+    "https://login.attacker.example",
+  ]) {
+    const queries = onPage(elsewhere);
+    assert.deepEqual(
+      fillTheMail(),
+      { ok: false, reason: "origin-changed" },
+      elsewhere,
+    );
+    assert.deepEqual(queries, [], elsewhere);
+  }
+
+  const queriesHere = onPage("https://mail.example.com");
+  assert.deepEqual(fillTheMail(), { ok: false, reason: "no-fields" });
   assert.notDeepEqual(queriesHere, []);
 });

@@ -23,7 +23,8 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 use time::OffsetDateTime;
 use vault_key::agent;
-use vault_key::asking::{self, Asker};
+use vault_key::asking::{self, AskerOfARun};
+use vault_key::asking_a_device::Asker;
 use vault_key::client::{self, Failure, Look, Order, Surroundings};
 use vault_key::enclave::{self, Agreement, Enclave, EnclaveKey, HelperProgram};
 use vault_key::enroll;
@@ -40,7 +41,6 @@ use vault_key::protocol::{Act, Answer, Ask, Names, Why};
 use vault_key::record::{EndLine, FirstLine};
 use vault_key::sealed::{random_bytes, seal};
 use vault_key::sender::Sender;
-use vault_key::signals::Heard;
 use vault_key::vault_file::VaultKey;
 use zeroize::Zeroizing;
 
@@ -209,6 +209,8 @@ impl<Start: Fn() -> io::Result<()> + Sync> Surroundings for SurroundingsOfARun<S
             News::EndNotRecorded { message } => ToldOfARun::EndNotRecorded(message.clone()),
             News::WaitsForAnotherRun
             | News::WaitsForAnApproval { .. }
+            | News::LoginWaitsForItsTurn
+            | News::LoginWaitsForAnApproval
             | News::ServerNotReached
             | News::ConnectionEnded
             | News::RunNotRecorded { .. } => ToldOfARun::OfAnotherDevice(news.to_string()),
@@ -447,15 +449,15 @@ impl World {
     ) -> (Result<u8, Failure>, Vec<ToldOfARun>) {
         let (told, told_of_the_run) = mpsc::channel();
         let hears_nothing = || Err(io::Error::other("no signal is to be heard"));
-        let status = asker_in(&self.folder, Box::new(hears_nothing))
+        let asker = AskerOfARun {
+            asker: asker_in(&self.folder),
+            hear_signals: Box::new(hears_nothing),
+        };
+        let status = asker
             .run(order, &SurroundingsOfARun { start, told })
             .map_err(|failure| match failure {
                 asking::Failure::Client(failure) => failure,
-                asking::Failure::Ended(_)
-                | asking::Failure::Connection(_)
-                | asking::Failure::Question(_)
-                | asking::Failure::TurnNotTaken(_)
-                | asking::Failure::SignalsNotHeard(_) => {
+                asking::Failure::Ended(_) | asking::Failure::Fault(_) => {
                     panic!("a run asked another device: {failure}")
                 }
             });
@@ -867,7 +869,7 @@ pub fn no_service() -> Sender {
     Sender::with_roots(Vec::new()).unwrap()
 }
 
-pub fn asker_in(folder: &Path, hear_signals: Box<dyn Fn() -> io::Result<Heard>>) -> Asker {
+pub fn asker_in(folder: &Path) -> Asker {
     let of_the_clock = folder.to_owned();
     Asker {
         places: places_in(folder),
@@ -876,7 +878,6 @@ pub fn asker_in(folder: &Path, hear_signals: Box<dyn Fn() -> io::Result<Heard>>)
         },
         sender: no_service(),
         clock: Box::new(move || time_in(&of_the_clock)),
-        hear_signals,
     }
 }
 
@@ -903,14 +904,18 @@ pub fn ask_on(connection: &mut BufReader<UnixStream>, ask: &Ask) -> Answer {
     answer_to_a_line(connection, &serde_json::to_string(ask).unwrap())
 }
 
-pub fn answer_to_a_line(connection: &mut BufReader<UnixStream>, line: &str) -> Answer {
+pub fn text_of_the_answer_to(connection: &mut BufReader<UnixStream>, line: &str) -> String {
     connection
         .get_mut()
         .write_all(format!("{line}\n").as_bytes())
         .unwrap();
     let mut answer = String::new();
     connection.read_line(&mut answer).unwrap();
-    serde_json::from_str(&answer).unwrap()
+    answer
+}
+
+pub fn answer_to_a_line(connection: &mut BufReader<UnixStream>, line: &str) -> Answer {
+    serde_json::from_str(&text_of_the_answer_to(connection, line)).unwrap()
 }
 
 pub struct Granted {

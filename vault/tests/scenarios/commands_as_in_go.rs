@@ -25,6 +25,8 @@ const SAYS_INTO_FILES_WITHOUT_THE_VARIABLE: &str =
     r#"unset VAULT_FILE; "$0" "$@" >output.txt 2>error.txt"#;
 const SAYS_INTO_FILES_WITHOUT_A_HOME: &str = r#"unset HOME; "$0" "$@" >output.txt 2>error.txt"#;
 const PROMPT_FOR_A_KEY: &str = "복구 키 (입력은 화면에 보이지 않음): ";
+const PROMPT_FOR_A_TOKEN: &str =
+    "토큰 (https 출처는 클라이언트ID:비밀, github 출처는 GitHub 토큰. 비우면 지움): ";
 const NEW: &str = "새 마스터 비밀번호";
 const FIRST: &str = "마스터 비밀번호 (10자 이상)";
 const NEW_PASSWORD: &str = "another long secret";
@@ -362,13 +364,11 @@ fn a_command_line_that_needs_no_vault() {
             }),
             case(
                 &["update-source", "github:example/vault", "--token"],
-                |terminal, _| terminal.type_line("token-1"),
+                |terminal, _| terminal.answer(PROMPT_FOR_A_TOKEN, "token-1"),
             ),
             case(
                 &["update-source", "github:example/vault", "--token"],
-                |terminal, _| {
-                    terminal.type_line("");
-                },
+                |terminal, _| terminal.answer(PROMPT_FOR_A_TOKEN, ""),
             ),
             silent(&["use"]),
             silent(&["use", "a", "b"]),

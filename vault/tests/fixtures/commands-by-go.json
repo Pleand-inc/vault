@@ -520,7 +520,7 @@
         ]
       ],
       "output": "토큰을 저장했습니다. 설정 파일은 같은 사용자 권한의 프로그램이 읽을 수 있으므로, 업데이트 파일 읽기만 되는 토큰만 쓰세요.\n업데이트 출처: github:example/vault (설정 파일 <folder>/home/Library/Application Support/vault/config.json)\n토큰: 있음 (설정 파일 <folder>/home/Library/Application Support/vault/config.json)",
-      "screen": "token-1\n토큰 (https 출처는 클라이언트ID:비밀, github 출처는 GitHub 토큰. 비우면 지움): ",
+      "screen": "토큰 (https 출처는 클라이언트ID:비밀, github 출처는 GitHub 토큰. 비우면 지움): ",
       "status": "Some(0)"
     },
     {
@@ -561,7 +561,7 @@
         ]
       ],
       "output": "토큰을 지웠습니다.\n업데이트 출처: github:example/vault (설정 파일 <folder>/home/Library/Application Support/vault/config.json)\n토큰: 없음 (출처가 막혀 있으면 vault update-source --token)",
-      "screen": "\n토큰 (https 출처는 클라이언트ID:비밀, github 출처는 GitHub 토큰. 비우면 지움): ",
+      "screen": "토큰 (https 출처는 클라이언트ID:비밀, github 출처는 GitHub 토큰. 비우면 지움): ",
       "status": "Some(0)"
     },
     {

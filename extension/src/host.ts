@@ -19,7 +19,8 @@ export type HostRequest =
       device: string;
       questionKey: string;
     }
-  | { type: "asking-device-forget"; device: string };
+  | { type: "asking-device-forget"; device: string }
+  | { type: "login-ask"; page: string };
 
 export interface AppUpdateStatus {
   current: string;

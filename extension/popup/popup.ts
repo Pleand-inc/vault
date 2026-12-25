@@ -314,7 +314,7 @@ $("#form-unlock").addEventListener("submit", async (event) => {
 const FILL_ERRORS = {
   "no-password-field": "이 페이지에서 비밀번호 입력란을 찾지 못했어요",
   "no-fields": "이 페이지에서 아이디와 비밀번호 입력란을 찾지 못했어요",
-  "host-changed": "페이지 주소가 바뀌었어요. 팝업을 다시 열어 주세요",
+  "origin-changed": "페이지 주소가 바뀌었어요. 팝업을 다시 열어 주세요",
 } satisfies Record<FillReason, string>;
 
 function renderSiteBar() {
@@ -501,7 +501,7 @@ async function fill(entry: Entry, password: string) {
     const [injection] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: fillCredentials,
-      args: [new URL(tab.url).hostname, entry.username ?? "", password],
+      args: [new URL(tab.url).origin, entry.username ?? "", password],
     });
     const result = injection?.result;
     if (result?.ok) {

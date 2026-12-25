@@ -7,6 +7,7 @@ interface VaultCandidate {
 
 type VaultInlineState =
   | "locked"
+  | "asks-a-device"
   | "ready"
   | "none"
   | "disconnected"
@@ -17,7 +18,20 @@ type VaultInlineState =
 type VaultInlineMessage =
   | { type: "inline-status" }
   | { type: "inline-fill"; entryId: string; withTheNewPassword?: true }
-  | { type: "inline-unlock" };
+  | { type: "inline-unlock" }
+  | { type: "inline-ask" }
+  | { type: "inline-withdraw" }
+  | { type: "inline-shown-again" };
+
+interface VaultBox {
+  text: string;
+  isWaiting: boolean;
+}
+
+interface VaultMessageToTheIcon {
+  type: "asking-box";
+  box: VaultBox | null;
+}
 
 interface VaultInlineStatus {
   ok: boolean;

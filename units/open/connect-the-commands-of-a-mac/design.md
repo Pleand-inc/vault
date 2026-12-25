@@ -124,6 +124,7 @@ The server ends the asking devices that the ended device added. The question bef
 ### The words
 
 - The page says `명령` for the commands of a Mac and `Mac` for what is listed, because `기기` is the word for a device of the account.
+- An addition that the server refuses for another reason than ten Macs is told with the sentence of a Mac that makes no keys, `이 Mac의 명령을 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요` (chosen while building this unit). The person does the same after each of them, which is to press again: the next press makes new keys, so that keys that are taken do not stay taken. The requirement "An addition that the server does not take connects nothing" holds it, and no run searched its scenario.
 
 ## What the unit raises of the cost of an attack, and how each is checked
 

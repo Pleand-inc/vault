@@ -196,6 +196,15 @@ When the host answers `asking-device-keys` without the two public keys, or gives
 - **WHEN** the person presses the button on a Mac where `vault-key-presence` ends with 1, and in another run on one whose host ends without an answer to `asking-device-keys`
 - **THEN** each time the page shows the sentence and the button, and no request went to the server for the press
 
+### Requirement: An addition that the server does not take connects nothing
+
+When the server answers `POST /api/asking-devices` with a refusal other than 409 `another-state`, the device SHALL ask the host for no `asking-device-connect`, and the page SHALL show `이 Mac의 명령을 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요` and the button.
+
+#### Scenario: A server that refuses the addition
+
+- **WHEN** the person presses the button, and the server answers the addition with 503, in another run with 429, and in a third with 409 `keys-are-taken`
+- **THEN** each time the page shows the sentence and the button, and the host was asked for no `asking-device-connect`
+
 ### Requirement: An asking device that its Mac did not keep is ended
 
 When the host does not answer `asking-device-connect` with `ok` true, the device SHALL end the asking device that it added, and the page SHALL show the sentence of a Mac that makes no keys.

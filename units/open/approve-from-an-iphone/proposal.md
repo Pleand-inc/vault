@@ -14,7 +14,7 @@ A command and the Chrome of a connected Mac ask the devices of their person for 
 - The keys with which the iPhone signs and opens are made in its Secure Enclave. The key of the account lies in the keychain, on this iPhone alone, and is given only after the question of Face ID.
 - **A waiting command, and the box of a waiting login in Chrome, say `금고가 열린 기기에서` in the place of `금고가 열린 기기의 Chrome 확장에서`.**
 - The extension and the app check the bytes that they exchange against one file of examples, so that one cannot change them without the other.
-- When this unit is merged, nobody has the app on an iPhone yet: that needs the Apple Developer Program. It is built and tried in the simulator, on a Mac and in CI.
+- When this unit is merged, nobody has the app on an iPhone yet. To hand it to people needs the Apple Developer Program. A person can put it on their own iPhone from Xcode with a free account of Apple, for 7 days at a time. It is built and tried in the simulator, on a Mac and in CI.
 - Not in this unit:
   - A notification. Until there is one, a person learns of an approval by opening the app, or from the agent.
   - The entries of a company. The card says of such a key that this device does not hold it, and that another device can approve. Of two keys of one name, one of the person and one of a company, the app knows and gives that of the person, where the extension says that there are several.

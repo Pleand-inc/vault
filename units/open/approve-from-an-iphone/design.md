@@ -161,13 +161,13 @@ The app is built with `example.vault`. The identifier cannot be changed once an 
 | A picture of the app switcher | It holds no card | "The app covers its screen while it is not in front" |
 | The server, or one who holds it, wants a key | The key of the account | "The app shows a card as the extension does", with an asking device of the server |
 | A program that asks until the person presses `승인` | As at the extension: one approval of a Mac at a time, 30 in an hour, none for 10 minutes after a refusal | Tests of the server |
-| A press that the person did not mean | A card that comes under the finger | "A card of the app takes no press right after it appeared or changed" |
+| A press that the person did not mean | A card that comes under the finger | "A card of the app takes no press right after it appeared, changed or moved" |
 
 What gets no dearer: a person who approves what an agent of their own Mac asks for gives it to that Mac.
 
 ## Risks
 
-- [Nobody has the app until there is a membership of Apple] → it is built and tried in the simulator, so that only the registration is left then.
+- [The app cannot be handed to people until there is a membership of Apple] → it is built and tried in the simulator, so that only the registration is left then. A free account of Apple puts it on the person's own iPhone for 7 days at a time.
 - [What iOS does with the keychain on an iPhone was read and not run] → the scenarios that need an iPhone are listed as not verified in the pull request, and run on the first one.
 - [The last computer of an account can be ended while a phone is connected, and the extension warns only at the last device] → the kept connection key connects a new computer. The app gets `다른 기기 연결하기` with a later unit.
 - [The runners of GitHub have no simulator of iOS 18] → CI runs the newest, and the oldest is run by hand on a Mac with Xcode before the merge.
@@ -178,7 +178,7 @@ What gets no dearer: a person who approves what an agent of their own Mac asks f
 - The tests of `VaultCore` on a Mac: the bytes, the examples, the requests against a stand-in, and each state of a card.
 - One run through the screens in the simulator, against the stand-in of the server that the tests of the extension have, with the code that stands in for the asking Mac as the one that opens the answers.
 - One run by hand, with the app in a simulator, the development server and a connected Mac: a run and a login, from the question to the command that goes on.
-- On an iPhone, once there is a membership: "The key of the account is given only after the question of the iPhone", "The app asks for a passcode of the iPhone first", "The app opens with the question of the iPhone", "A press is finished after the app left the screen", "An app that was installed again starts without a connection".
+- On an iPhone, once the app can be put on one: "The key of the account is given only after the question of the iPhone", "The app asks for a passcode of the iPhone first", "The app opens with the question of the iPhone", "A press is finished after the app left the screen", "An app that was installed again starts without a connection".
 
 ## Scenario review
 

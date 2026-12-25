@@ -275,6 +275,28 @@ The file stands beside `vault-key.json`. The handles of the keys that wait for a
 
 - Reason: a program that rewrote `vault-key.json` could lose what a person wrote there. A press that fails halfway leaves a Mac that worked as it was.
 
+### `../vault-key/src/asking.rs` `Asker` A run asks the devices in the place of a presence, and asks at the Mac only when no approval of it is known
+
+- Reason: two prompts for one run need one of them cancelled when the other is answered, which was not tried. A person who sits at the Mac answers in the extension there.
+- A first request without an answer is sent once more, with a new question. The server may have added the approval and only its answer was lost. The second then gets the id of that approval, and the run withdraws it.
+- After a 429 and after a 401 while it waits, the run ends and does not ask at the Mac: the person said no, or ended the connection, and a prompt would ask the same thing again.
+
+### `../vault-key/src/asking.rs` `Asker` The runs of a Mac ask one after another, by a lock that the system frees
+
+- Reason: an agent starts commands side by side, and the server takes one waiting approval of a Mac. Runs of one key then need one press. A run that is killed leaves no lock behind.
+- Rejected: one question that gathers the keys of several runs. The first one is sealed and may be on a screen when the second run starts.
+
+### `../vault-key/src/approvals.rs` `exchanged` The time of the server is taken as its difference to the clock of the Mac when the answer came
+
+- Reason: a Mac that slept between the signature and the sending gets a 401 although its clock is right. A difference to the time of the signature would put a right clock off by the length of the sleep.
+
+### `../vault-key/src/keys_of_a_device.rs` A key that a device gave is open for its own minutes, stands behind the key of the vault file, and does not make the keys open
+
+- Reason: a question for each run would teach the person to press without reading. The minutes are those of the question, which the person read, and count on the clock of the day, so that a Mac that slept does not hold the key for longer.
+- A key of the vault file that is open goes first, so that a program that hands the process a key of its own changes no run while the vault is open.
+- A process that holds such keys alone still asks for a presence for another key. Otherwise one given key would have each other name refused without a question.
+- Cost: whoever runs on that Mac as the user uses the key until its minutes end, as after a presence.
+
 ### `src/connected-macs.ts` `macHoldsAnotherAccount` A Mac of another account is connected after a question
 
 - Reason: the press takes the commands of the Mac away from the other account, whose person may be another one on the same Mac. After an end in the same account there is nothing to lose, and the page asks nothing.

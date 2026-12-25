@@ -29,6 +29,9 @@
 | `GET /api/approvals` | 기기 | 그 사람의 기다리는 승인. `{ approvals: [{ id, askingDevice, question, askedAt, endsAt }] }` |
 | `PUT /api/approvals/<id>` `{ answer }` | 기기 | 승인에 답한다. `answer` 가 `null` 이면 거절이다. 기다리지 않는 승인이면 409 `another-state`, 그 사람에게 그런 것이 없으면 404 |
 | `GET /api/words-of-the-shops` | 기기 | `{ words }`. 비밀번호를 스스로 바꾸면 안 되는 쇼핑몰의 단어. 1000개까지이고, 비어 있을 수 있다. 단어는 1~200자이고 앞뒤 빈칸이 없다 |
+| `POST /api/approvals` `{ question }` | 묻는 기기 | 승인을 청한다. 201 `{ id, endsAt }`. `endsAt` 은 10분 뒤다. `question` 은 1~4096바이트다 |
+| `GET /api/approvals/<id>` | 그 승인을 청한 묻는 기기 | `{ state, answer }`. `state` 는 `waits`, `given`, `refused`, `ended` 가운데 하나이고, `answer` 는 `given` 일 때만 있고 나머지는 `null` 이다. `endsAt` 이 지나면 답을 받은 승인도 `ended` 이고 답이 없다 |
+| `DELETE /api/approvals/<id>` | 그 승인을 청한 묻는 기기 | 기다리는 승인을 끝내고, 답을 받은 승인이면 질문과 답을 지운다. 끝내거나 지울 것이 없어도 200 |
 
 서버의 설정은 넷이다. 기기는 넷이 모두 맞는 200 만 받고, 다른 주소로 넘기는 답은 따라가지 않는다.
 
@@ -50,7 +53,17 @@
 묻는 기기는 한 Mac 의 명령이 그 사람의 기기들에게 물을 때의 신분이다. id 하나와 키 쌍 둘이고, 계정의 기기가 아니어서 `GET /api/devices` 에
 나오지 않는다. `addedBy` 는 그것을 더한 기기의 id 다.
 
+묻는 기기는 요청에 [기기의 서명](#티켓과-기기의-서명)을 붙이고, `vault-device` 에 자기 id 를 적는다. 승인을 청하는 세 요청만 부른다.
+
 `description` 과 `seal` 은 계정의 키를 가진 기기가 만들고, 서버는 풀지 않는다. `seal` 은 32바이트다.
+
+`POST /api/approvals` 가 거부되는 것은 셋이다.
+
+| 상태 | `reason` | 언제 |
+| --- | --- | --- |
+| 409 | `another-state` 와 기다리는 승인의 `id` | 그 묻는 기기가 청한 승인이 이미 기다릴 때. 그 승인을 `DELETE` 로 끝내고 다시 청할 수 있다 |
+| 409 | `another-state` | 그 묻는 기기가 같은 바이트의 `question` 을 전에 보냈을 때 |
+| 429 | `asked-too-often` | 그 묻는 기기가 한 시간에 30번을 청한 뒤, 그리고 그 승인이 거절된 지 10분이 안 됐을 때 |
 
 `POST /api/asking-devices` 의 409 는 둘이다.
 

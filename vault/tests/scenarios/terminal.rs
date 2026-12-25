@@ -120,6 +120,10 @@ impl Terminal {
     }
 
     pub fn press(&mut self, keys: &str) {
+        assert!(
+            self.seen > 0,
+            "a test typed before anything that it waited for was shown"
+        );
         self.keys
             .as_mut()
             .unwrap()

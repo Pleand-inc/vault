@@ -326,7 +326,12 @@ The file stands beside `vault-key.json`. The handles of the keys that wait for a
 ### `src/approvals.ts` `ApprovalsOfADevice` The background script asks for the approvals and seals the answers, and the popup only tells it what to do
 
 - Reason: the key that signs and the state of the connection are in one place, and a refusal of the server has to end the connection once.
-- The opened questions are kept in no storage, because they name the Mac, the program and the keys, and would stay in clear after a lock. The popup holds the cards that it shows, and `src/number-on-the-icon.ts` keeps the number alone.
+- The opened questions are kept in no storage, because they name the Mac and the program with its keys or the site, and would stay in clear after a lock. The popup holds the cards that it shows, with the login that the person picked, and `src/number-on-the-icon.ts` keeps the number alone.
+
+### `src/question-of-an-approval.ts` `question` A question of a login is told by its `kind`, and one of an unknown kind or with a further field is not confirmed
+
+- Reason: a question of a later kind would otherwise be shown as one for keys, with `승인`, and the card would say nothing of a field that it does not know. A question of a run has no `kind`, as `vault-key` wrote it before there was a second kind.
+- `page` is taken only as a browser writes an origin. The asking side takes it from the browser, so that every other text comes from somewhere else, and a path or a user name in it could hide the host.
 
 ### `src/approvals.ts` `list`, `popup/approvals.ts` Asking for the approvals is no use of the vault, and a press on a card is one
 
@@ -338,12 +343,29 @@ The file stands beside `vault-key.json`. The handles of the keys that wait for a
 
 ### `src/approvals.ts` `prepare` A press reads the vault anew and sends nothing when the card would show another thing
 
-- Reason: a match can change the vault under a card. The press would then give one of two keys of one name, or send a reason that no longer holds. A value that changed stops no press, because the card shows no value.
+- Reason: a match can change the vault under a card. The press would then give one of two keys of one name or a login that the card shows otherwise, or send a reason that no longer holds. A value or a password that changed stops no press, because the card shows neither.
 
-### `src/keys-for-an-approval.ts` `contentsOfAnAnswer` A vault that cannot give a key sends the reason, and not a refusal
+### `src/logins-for-an-approval.ts` `loginsFittingIn` The logins of a card come from the vault of the approving device, by the rule that fills a form
 
-- Reason: a refusal keeps every run of that Mac from asking for 10 minutes, and the run would not learn why.
-- Rejected: to send the reason without a press. Another device of the person may hold the key, when this one has not matched it yet, and the server takes one answer.
+- Reason: a page that imitates a site fits no login of the person, whatever the person noticed on the card. `entryFillability` of `src/site.ts` serves `채우기`, the icon in a field and the card, so that an approval gives no login that the device itself would not fill.
+- A login without a password does not fit, although `채우기` fills its user name. An answer with an empty password signs nobody in, and the card would not say so.
+
+### `src/logins-for-an-approval.ts` `answerAboutALogin` An approval gives one login, and not the vault
+
+- Reason: a press gives what the card names and nothing else, so that a Mac that was taken over gets one login for its minutes.
+- Rejected: an approval that opens the whole vault. It gives every entry for one press, and a copy of the key of the file would have to be left where the other devices of the person can open it.
+- For a login whose change of the password was cut, the answer holds the present password, as `채우기` fills it. A row for each of the two would ask the person to choose between passwords that they cannot tell apart on the card.
+
+### `popup/logins-of-a-card.ts` `LoginsOfACard` With more than one login the person picks, and nothing is picked for them
+
+- Reason: a login that is picked beforehand is given by a press that was meant for another one.
+- The rows are kept and the one with the focus is not moved when the card is drawn again, because an element that is put in anew loses the focus of the keyboard.
+- The pick stands still from the press until the server answered, and once the server took an answer. An answer that may have arrived is sent again as it was, and beside `승인했어요` the picked login is read as the one that was given.
+
+### `src/keys-for-an-approval.ts` `answerAboutKeys`, `src/logins-for-an-approval.ts` `answerAboutALogin` A vault that cannot give what is asked for sends the reason, and not a refusal
+
+- Reason: a refusal keeps that Mac from asking for 10 minutes, for its commands and its Chrome, and the Mac would not learn why.
+- Rejected: to send the reason without a press. Another device of the person may hold the key or the login, when this one has not matched it yet, and the server takes one answer.
 
 ### `popup/card-of-an-approval.ts` `answerThatMayHaveArrived` A press without an answer of the server can only be sent again as it was
 
@@ -353,6 +375,7 @@ The file stands beside `vault-key.json`. The handles of the keys that wait for a
 ### `popup/card-of-an-approval.ts` `takeNoPressForAMoment` The buttons of a card take no press in the first second, and no card takes the focus
 
 - Reason: a card appears where an entry of the list stood a moment before, and a person who types in the search field presses Enter. The list may also come back after the edit screen with the pointer where a card now stands.
+- The same holds after the logins of a card changed, because a login that a match brings can move another one under the pointer. When their count changed it holds for every card, because a card that grows or shrinks moves those below it.
 
 ## Changes of passwords
 

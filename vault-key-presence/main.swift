@@ -6,7 +6,7 @@ enum Failure: Error {
   case theActIsNotNamed
   case theRequestIsNoJSON(any Error)
   case noKeyMayAskForPresence
-  case noKeyMayBeUsedWhileLocked
+  case noKeyMayBeUsedWithoutPresence
   case theKeyWasNotMade(any Error)
   case theKeyIsNotOfThisMac(any Error)
   case thePeerIsNoKey(any Error)
@@ -94,7 +94,7 @@ func madeAskingKeys() throws(Failure) -> MadeAskingKeys {
     let access = SecAccessControlCreateWithFlags(
       nil, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, [.privateKeyUsage], nil)
   else {
-    throw Failure.noKeyMayBeUsedWhileLocked
+    throw Failure.noKeyMayBeUsedWithoutPresence
   }
   do {
     let encryption = try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: access)
@@ -259,8 +259,8 @@ func message(of failure: Failure) -> String {
     return "the request is not the JSON that the act takes: \(cause)"
   case .noKeyMayAskForPresence:
     return "this Mac gives no key that asks for the presence of a person"
-  case .noKeyMayBeUsedWhileLocked:
-    return "this Mac gives no key that can be used while its screen is locked"
+  case .noKeyMayBeUsedWithoutPresence:
+    return "this Mac gives no key that is used without the presence of a person"
   case .theKeyWasNotMade(let cause):
     return "the Secure Enclave made no key: \(cause)"
   case .theKeyIsNotOfThisMac(let cause):
@@ -284,7 +284,7 @@ func status(of failure: Failure) -> Int32 {
   switch failure {
   case .theActIsNotNamed, .theRequestIsNoJSON, .thePeerIsNoKey:
     return 2
-  case .noKeyMayAskForPresence, .noKeyMayBeUsedWhileLocked, .theKeyWasNotMade,
+  case .noKeyMayAskForPresence, .noKeyMayBeUsedWithoutPresence, .theKeyWasNotMade,
     .theKeyIsNotOfThisMac, .theKeyWasNotUsed, .theAnswerWasNotWritten:
     return 1
   case .thePersonCancelledThePrompt:

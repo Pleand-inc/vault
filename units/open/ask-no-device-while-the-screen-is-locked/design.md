@@ -81,7 +81,7 @@ A run on a connected Mac asks a device only while the Secure Enclave uses the ke
 
 ## Risks / Trade-offs
 
-- [A cause of `errSecInteractionNotAllowed` that is no lock] → The line names a lock that is not there. The message of the helper goes to the standard error of the run before the line, as it does for its other failures, so the cause can be read.
+- [A cause of `errSecInteractionNotAllowed` that is no lock] → The line names a lock that is not there, and the run gives no other cause: a run that asks a device passes no message of the helper on. The cause is read by starting the helper by hand.
 - [A Mac with the T2 chip behaves otherwise] → Not tried with a locked screen. If its Secure Enclave uses the keys then, a run there asks while the screen is locked, and no sentence of this unit forbids it.
 
 ## Scenario review

@@ -109,12 +109,24 @@ struct MacOfTheTests {
   func opened(
     _ answer: Data, to question: Data, of approval: Identifier
   ) throws -> OpenedAnswer {
+    try ReaderOfTheTests(encryption: encryption, saltOfTheKey: questionKey.bytes)
+      .opened(answer, to: question, of: approval.text)
+  }
+}
+
+struct ReaderOfTheTests {
+  let encryption: P256.KeyAgreement.PrivateKey
+  let saltOfTheKey: Data
+
+  func opened(
+    _ answer: Data, to question: Data, of approval: String
+  ) throws -> OpenedAnswer {
     let point = answer.dropFirst().prefix(PublicKeys.bytesOfAKey)
     let sender = try P256.KeyAgreement.PublicKey(x963Representation: point)
     let digest = Base64Url(question.digest).text
     let key = try encryption.sharedSecretFromKeyAgreement(with: sender).hkdfDerivedSymmetricKey(
-      using: SHA256.self, salt: questionKey.bytes,
-      sharedInfo: Data(ofLines: ["pleand-vault/approval/answer/v1", approval.text, digest]),
+      using: SHA256.self, salt: saltOfTheKey,
+      sharedInfo: Data(ofLines: ["pleand-vault/approval/answer/v1", approval, digest]),
       outputByteCount: 32)
     let layout = answer.prefix(1) + answer.dropFirst(1 + PublicKeys.bytesOfAKey)
     return try JSONDecoder().decode(

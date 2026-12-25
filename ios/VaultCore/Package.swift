@@ -13,7 +13,11 @@ let package = Package(
   products: [.library(name: "VaultCore", targets: ["VaultCore"])],
   targets: [
     .target(name: "VaultCore", swiftSettings: settings),
-    .testTarget(name: "VaultCoreTests", dependencies: ["VaultCore"], swiftSettings: settings),
+    .executableTarget(
+      name: "ExamplesOfTheAccount", dependencies: ["VaultCore"], swiftSettings: settings),
+    .testTarget(
+      name: "VaultCoreTests", dependencies: ["VaultCore", "ExamplesOfTheAccount"],
+      swiftSettings: settings),
   ],
   swiftLanguageModes: [.v6]
 )

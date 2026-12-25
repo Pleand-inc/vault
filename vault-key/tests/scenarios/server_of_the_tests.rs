@@ -39,6 +39,16 @@ pub struct Question {
     pub keys: Vec<NamedKey>,
 }
 
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct QuestionOfALogin {
+    pub nonce: String,
+    pub asked_at: String,
+    pub kind: String,
+    pub page: String,
+    pub minutes: u64,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StateOfAnApproval {
     Waits,
@@ -85,9 +95,17 @@ impl Received {
         format!("{} {}", self.request.method, self.request.target)
     }
 
-    pub fn question(&self) -> Question {
+    fn plaintext(&self) -> Vec<u8> {
         let asked: Asked = serde_json::from_slice(&self.request.body).unwrap();
-        question_in(&URL_SAFE_NO_PAD.decode(asked.question).unwrap())
+        plaintext_in(&URL_SAFE_NO_PAD.decode(asked.question).unwrap())
+    }
+
+    pub fn question(&self) -> Question {
+        serde_json::from_slice(&self.plaintext()).unwrap()
+    }
+
+    pub fn question_of_a_login(&self) -> QuestionOfALogin {
+        serde_json::from_slice(&self.plaintext()).unwrap()
     }
 }
 
@@ -150,10 +168,13 @@ pub fn opened_for_the_device(question: &[u8], device: &str) -> Option<Vec<u8>> {
     bytes_opened(&key_of_the_questions(), &question[1..], asked_by.as_bytes())
 }
 
-pub fn question_in(bytes: &[u8]) -> Question {
+fn plaintext_in(bytes: &[u8]) -> Vec<u8> {
     assert_eq!(bytes[0], 1);
-    let opened = opened_for_the_device(bytes, &asking_device().device).unwrap();
-    serde_json::from_slice(&opened).unwrap()
+    opened_for_the_device(bytes, &asking_device().device).unwrap()
+}
+
+pub fn question_in(bytes: &[u8]) -> Question {
+    serde_json::from_slice(&plaintext_in(bytes)).unwrap()
 }
 
 impl Approval {
@@ -161,7 +182,18 @@ impl Approval {
         question_in(&self.question)
     }
 
+    pub fn plaintext(&self) -> Vec<u8> {
+        plaintext_in(&self.question)
+    }
+
+    pub fn question_of_a_login(&self) -> QuestionOfALogin {
+        serde_json::from_slice(&self.plaintext()).unwrap()
+    }
+
     pub fn names(&self) -> Vec<String> {
+        if let Ok(of_a_login) = serde_json::from_slice::<QuestionOfALogin>(&self.plaintext()) {
+            return vec![of_a_login.page];
+        }
         self.question()
             .keys
             .into_iter()

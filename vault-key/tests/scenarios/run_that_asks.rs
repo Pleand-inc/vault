@@ -13,7 +13,8 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
-use vault_key::asking::Asker;
+use vault_key::asking::AskerOfARun;
+use vault_key::asking_a_device::Asker;
 use vault_key::client::{self, Order};
 use vault_key::escapes::hex_of;
 use vault_key::keys_of_a_device::KeyOfADevice;
@@ -36,7 +37,7 @@ pub struct ConnectedMac {
     pub world: World,
     pub screen: ScreenOfAMac,
     pub address_of_the_keys: String,
-    roots: Vec<CertificateDer<'static>>,
+    pub roots: Vec<CertificateDer<'static>>,
 }
 
 pub struct RunThatGoesOn {
@@ -182,9 +183,12 @@ impl ConnectedMac {
                 start_agent_in(folder.clone(), Sender::with_roots(roots.clone()).unwrap());
                 Ok(())
             };
-            let asker = Asker {
-                helper,
-                ..asker_in(&folder, Box::new(hear))
+            let asker = AskerOfARun {
+                asker: Asker {
+                    helper,
+                    ..asker_in(&folder)
+                },
+                hear_signals: Box::new(hear),
             };
             asker
                 .run(&order, &SurroundingsOfARun { start, told: tells })

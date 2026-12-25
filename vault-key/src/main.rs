@@ -14,7 +14,9 @@ use std::sync::mpsc::{self, Receiver, SendError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 use vault_key::agent;
-use vault_key::asking::{self, Asker};
+use vault_key::asking::{self, AskerOfARun};
+use vault_key::asking_a_device::{Asker, Fault};
+use vault_key::asking_for_a_login::EndOfAnAsking;
 use vault_key::client::{self, Stand, State, Surroundings};
 use vault_key::command::{self, act_from, Act, ActOnTheConnection, USAGE};
 use vault_key::connection;
@@ -27,13 +29,15 @@ use vault_key::parts::Parts;
 use vault_key::places::{self, places, Places};
 use vault_key::protocol::{Names, Why};
 use vault_key::record;
+use vault_key::request_for_a_login::{self, Received};
 use vault_key::sender::{self, Sender};
-use vault_key::signals;
+use vault_key::signals::{self, Heard};
 use vault_key::standing;
 use vault_key::state::{
     self, local_time_now, local_time_of, words_of_each_open_key, WORDS_OF_CLOSED_KEYS,
     WORDS_OF_KEYS_OF_AN_OLDER_PROCESS,
 };
+use zeroize::Zeroizing;
 
 const NAME_OF_THE_HELPER: &str = "vault-key-presence";
 const STATUS_OF_A_FAILURE: u8 = 1;
@@ -64,6 +68,7 @@ enum Failure {
     RequestNotRead(io::Error),
     Connection(connection::Failure),
     AnswerNotWrittenAsJson(serde_json::Error),
+    NoOriginOfAPage,
 }
 
 impl fmt::Display for Failure {
@@ -107,13 +112,16 @@ impl fmt::Display for Failure {
             Self::AnswerNotWrittenAsJson(cause) => {
                 write!(formatter, "답을 만들지 못했습니다: {cause}.")
             }
+            Self::NoOriginOfAPage => formatter.write_str("요청의 형식이 아닙니다."),
         }
     }
 }
 
 fn status_of(failure: &Failure) -> u8 {
     match failure {
-        Failure::Misuse(_) | Failure::Enroll(enroll::Failure::NoTerminal(_)) => STATUS_OF_A_MISUSE,
+        Failure::Misuse(_)
+        | Failure::NoOriginOfAPage
+        | Failure::Enroll(enroll::Failure::NoTerminal(_)) => STATUS_OF_A_MISUSE,
         Failure::Connection(cause) if cause.is_of_the_request() => STATUS_OF_A_MISUSE,
         Failure::NoHome
         | Failure::ItsOwnPathNotRead(_)
@@ -204,7 +212,9 @@ impl Surroundings for SurroundingsOfThisMac {
     fn tell(&self, news: &News) {
         let text = news.to_string();
         let line = match news {
-            News::Stands { .. } => Line::OfTheOutput(text),
+            News::Stands { .. } | News::LoginWaitsForItsTurn | News::LoginWaitsForAnApproval => {
+                Line::OfTheOutput(text)
+            }
             News::KeysClosedByTheUpdate
             | News::EndNotRecorded { .. }
             | News::WaitsForAnotherRun
@@ -346,7 +356,7 @@ fn tell_the_state(places: &Places) -> Result<u8, Failure> {
     let state = client::state(&places.socket).map_err(Failure::Client)?;
     let now = local_time_now().map_err(Failure::State)?;
     let words = match state {
-        State::Closed => {
+        State::Closed | State::HeldForALoginAlone => {
             println!("{WORDS_OF_CLOSED_KEYS}");
             return Ok(STATUS_OF_CLOSED_KEYS);
         }
@@ -384,8 +394,10 @@ fn print_the_record(count: usize, record_file: &Path) -> Result<u8, Failure> {
 }
 
 fn print_as_json(answer: &impl Serialize) -> Result<(), Failure> {
-    let text = serde_json::to_string(answer).map_err(Failure::AnswerNotWrittenAsJson)?;
-    writeln!(io::stdout(), "{text}").map_err(Failure::LinesNotPrinted)
+    let text = serde_json::to_string(answer)
+        .map(Zeroizing::new)
+        .map_err(Failure::AnswerNotWrittenAsJson)?;
+    writeln!(io::stdout(), "{}", *text).map_err(Failure::LinesNotPrinted)
 }
 
 fn request_on_the_input() -> Result<Vec<u8>, Failure> {
@@ -430,6 +442,46 @@ fn failure_of_a_run(failure: client::Failure, program: &Path) -> Failure {
     }
 }
 
+fn asker_of_this_mac(program: &Path) -> Result<Asker, Failure> {
+    Ok(Asker {
+        places: places_of_this_user()?,
+        helper: helper_beside(program),
+        sender: Sender::of_the_web().map_err(Failure::Sender)?,
+        clock: Box::new(SystemTime::now),
+    })
+}
+
+fn end_of_an_asking(page: &str, heard: Heard, program: &Path) -> EndOfAnAsking {
+    match asker_of_this_mac(program) {
+        Ok(asker) => with_its_news_written(
+            |surroundings| asker.ask_for_the_login_of(page, (&surroundings, heard)),
+            program,
+            None,
+        ),
+        Err(fault) => EndOfAnAsking::by_the_fault(&fault),
+    }
+}
+
+fn ask_for_a_login(program: &Path) -> Result<u8, Failure> {
+    let end = match request_for_a_login::receive(io::stdin()) {
+        Ok(Received::Page(page, heard)) => end_of_an_asking(&page, heard, program),
+        Ok(Received::NoOrigin) => return Err(Failure::NoOriginOfAPage),
+        Ok(Received::EndedBeforeALine) => return Ok(STATUS_OF_A_FAILURE),
+        Err(cause) => EndOfAnAsking::by_the_fault(&Fault::SignalsNotHeard(cause)),
+    };
+    for fault in &end.faults {
+        eprintln!("{fault}");
+    }
+    if let Some(last_line) = &end.last_line {
+        print_as_json(last_line)?;
+    }
+    Ok(if end.has_given_a_login() {
+        0
+    } else {
+        STATUS_OF_A_FAILURE
+    })
+}
+
 fn status_of_the_act(arguments: &[String]) -> Result<u8, Failure> {
     let act = act_from(arguments).map_err(Failure::Misuse)?;
     let program = env::current_exe()
@@ -451,11 +503,8 @@ fn status_of_the_act(arguments: &[String]) -> Result<u8, Failure> {
             Ok(0)
         }
         Act::Run(order) => {
-            let asker = Asker {
-                places: places_of_this_user()?,
-                helper: helper_beside(&program),
-                sender: Sender::of_the_web().map_err(Failure::Sender)?,
-                clock: Box::new(SystemTime::now),
+            let asker = AskerOfARun {
+                asker: asker_of_this_mac(&program)?,
                 hear_signals: Box::new(signals::hear),
             };
             with_its_news_written(
@@ -465,11 +514,9 @@ fn status_of_the_act(arguments: &[String]) -> Result<u8, Failure> {
             )
             .map_err(|failure| match failure {
                 asking::Failure::Client(failure) => failure_of_a_run(failure, &program),
-                failure @ (asking::Failure::Ended(_)
-                | asking::Failure::Connection(_)
-                | asking::Failure::Question(_)
-                | asking::Failure::TurnNotTaken(_)
-                | asking::Failure::SignalsNotHeard(_)) => Failure::Asking(failure),
+                failure @ (asking::Failure::Ended(_) | asking::Failure::Fault(_)) => {
+                    Failure::Asking(failure)
+                }
             })
         }
         Act::Stand(names) => stand(names, &program),
@@ -483,6 +530,7 @@ fn status_of_the_act(arguments: &[String]) -> Result<u8, Failure> {
         Act::Hold => hold_the_keys(places_of_this_user()?, &program),
         Act::State => tell_the_state(&places_of_this_user()?),
         Act::AskingDevice(act) => act_on_the_connection(&act, &program),
+        Act::AskForALogin => ask_for_a_login(&program),
     }
 }
 

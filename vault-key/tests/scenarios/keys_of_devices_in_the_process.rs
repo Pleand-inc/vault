@@ -96,6 +96,7 @@ fn a_process_without_an_open_key_takes_one_of_a_device_serves_it_and_tells_its_e
                 environment: None,
                 unix_time: SECONDS_AT_THE_START + u64::from(MINUTES_OF_A_KEY) * 60,
             }],
+            holds_a_login: false,
         }
     );
     assert!(matches!(answers[2], Answer::Run { .. }), "{:?}", answers[2]);
@@ -156,6 +157,7 @@ fn keys_of_which_one_is_no_key_or_has_minutes_out_of_range_are_not_taken() {
         Answer::StateOfEachKey {
             window: None,
             keys_of_devices: Vec::new(),
+            holds_a_login: false,
         }
     );
 }

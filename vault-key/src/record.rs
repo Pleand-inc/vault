@@ -58,6 +58,7 @@ pub enum By {
     Presence,
     Window,
     Device,
+    Held,
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -91,6 +92,11 @@ pub enum Refusal {
     ConnectionEnded,
     Withdrawn,
     ScreenLocked,
+    ServerNotReached,
+    NotConnected,
+    OlderProcess,
+    NotRecorded,
+    Failed,
 }
 
 impl From<&Why> for Refusal {
@@ -130,6 +136,16 @@ pub struct EndLine {
     pub time: String,
     pub requests: usize,
     pub status: Option<u8>,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(tag = "act", rename = "login")]
+pub struct LineOfALogin {
+    pub id: String,
+    pub time: String,
+    pub page: String,
+    pub by: Option<By>,
+    pub refused: Option<Refusal>,
 }
 
 fn keys_of_a_refusal(names: &Names) -> Vec<KeyOfALine> {
@@ -307,6 +323,10 @@ pub fn write_a_first_line(file: &Path, line: &FirstLine) -> Result<(), Failure> 
 }
 
 pub fn write_an_end(file: &Path, line: &EndLine) -> Result<(), Failure> {
+    write_unless(&|_last| false, file, line)
+}
+
+pub fn write_a_login(file: &Path, line: &LineOfALogin) -> Result<(), Failure> {
     write_unless(&|_last| false, file, line)
 }
 

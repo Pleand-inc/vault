@@ -104,6 +104,8 @@ impl Surroundings for SurroundingsOfATest {
             News::NotPassed { .. } => Told::NotPassed,
             News::WaitsForAnotherRun
             | News::WaitsForAnApproval { .. }
+            | News::LoginWaitsForItsTurn
+            | News::LoginWaitsForAnApproval
             | News::ServerNotReached
             | News::ConnectionEnded
             | News::RunNotRecorded { .. } => panic!("a standing address asked another device"),

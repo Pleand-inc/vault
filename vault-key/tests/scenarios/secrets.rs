@@ -1,8 +1,8 @@
 #![cfg(test)]
 
 use crate::support::{
-    answer_to_a_line, key_entry, names_of, order_of, parts_of_8_characters, request, send, service,
-    value_of, Got, Reply, World, PASSWORD,
+    key_entry, names_of, order_of, parts_of_8_characters, request, send, service,
+    text_of_the_answer_to, value_of, Got, Reply, World, PASSWORD,
 };
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -83,13 +83,16 @@ fn no_answer_of_its_own_holds_a_part_of_a_secret() {
         r#"{"ask":"give","name":"measuring-1"}"#,
         r#"{"ask":"state"}"#,
         r#"{"ask":"state-of-keys"}"#,
+        r#"{"ask":"state-of-each-key"}"#,
+        r#"{"ask":"take-login","page":"https://shop.example.com","login":{"url":"https://shop.example.com","username":null,"password":"a login"},"minutes":15,"device":"a device"}"#,
+        r#"{"ask":"give-login","page":"https://shop.example.com"}"#,
         r#"{"ask":"end-run","status":7}"#,
         r#"{"ask":"run","name":"measuring-1"}"#,
         r#"{"ask":"end-run","status":7}"#,
     ];
     let mut answers: Vec<String> = lines
         .iter()
-        .map(|line| format!("{:?}", answer_to_a_line(&mut connection, line)))
+        .map(|line| text_of_the_answer_to(&mut connection, line))
         .collect();
     let run = world.grant("measuring-1");
     let with_the_token = [("host", run.address.as_str()), ("x-api-key", &run.token)];

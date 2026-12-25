@@ -104,6 +104,7 @@ pub enum Act {
     Agent,
     Hold,
     State,
+    AskForALogin,
     Help,
 }
 
@@ -214,6 +215,13 @@ fn act_without_words(act: Act, name: &str, rest: &[String]) -> Result<Act, Failu
     }
 }
 
+fn act_on_a_login_from(arguments: &[String]) -> Result<Act, Failure> {
+    match arguments {
+        [ask, rest @ ..] if ask == "ask" => act_without_words(Act::AskForALogin, "login ask", rest),
+        _ => Err(Failure::UnknownAct(String::from("login"))),
+    }
+}
+
 pub fn act_from(arguments: &[String]) -> Result<Act, Failure> {
     let Some((act, rest)) = arguments.split_first() else {
         return Err(Failure::NoAct);
@@ -228,6 +236,7 @@ pub fn act_from(arguments: &[String]) -> Result<Act, Failure> {
         "hold" => act_without_words(Act::Hold, act, rest),
         "state" => act_without_words(Act::State, act, rest),
         "asking-device" => act_on_the_connection_from(rest),
+        "login" => act_on_a_login_from(rest),
         "help" | "--help" | "-h" => Ok(Act::Help),
         unknown => Err(Failure::UnknownAct(unknown.to_owned())),
     }

@@ -13,6 +13,8 @@ const FEWEST_MINUTES: i64 = 1;
 const MOST_MINUTES: i64 = 1440;
 const MINUTES_OF_AN_APPROVAL: i64 = 15;
 const MOST_MINUTES_OF_AN_APPROVAL: i64 = 480;
+const MINUTES_OF_A_LOGIN: i64 = 15;
+const MOST_MINUTES_OF_A_LOGIN: i64 = 480;
 const SECONDS_OF_A_MINUTE: u64 = 60;
 
 #[derive(Debug)]
@@ -24,6 +26,7 @@ pub enum Failure {
     WindowOutOfRange(i64),
     ApprovalOutOfRange(i64),
     ApprovalNoWholeNumber,
+    LoginOutOfRange,
 }
 
 impl fmt::Display for Failure {
@@ -52,6 +55,10 @@ impl fmt::Display for Failure {
             Self::ApprovalNoWholeNumber => write!(
                 formatter,
                 "askedMinutes 가 정수가 아닙니다. {FEWEST_MINUTES} 에서 {MOST_MINUTES_OF_AN_APPROVAL} 사이의 정수로 고치세요"
+            ),
+            Self::LoginOutOfRange => write!(
+                formatter,
+                "설정 파일의 loginMinutes에 {FEWEST_MINUTES}에서 {MOST_MINUTES_OF_A_LOGIN} 사이의 정수를 적어 주세요"
             ),
         }
     }
@@ -85,10 +92,13 @@ enum Minutes {
 }
 
 #[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct Settings {
-    key_minutes: Option<i64>,
-    asked_minutes: Option<Minutes>,
+    #[serde(rename = "keyMinutes")]
+    window: Option<i64>,
+    #[serde(rename = "askedMinutes")]
+    approval: Option<Minutes>,
+    #[serde(rename = "loginMinutes")]
+    login: Option<Minutes>,
 }
 
 pub fn text_of(path: &Path) -> io::Result<Option<String>> {
@@ -156,22 +166,38 @@ pub fn time_of_an_approval_of(minutes: i64) -> Option<Duration> {
 }
 
 #[must_use]
+pub fn time_of_a_login_of(minutes: i64) -> Option<Duration> {
+    time_of(minutes, MOST_MINUTES_OF_A_LOGIN)
+}
+
+#[must_use]
 pub fn minutes_in(time: Duration) -> u64 {
     time.as_secs() / SECONDS_OF_A_MINUTE
 }
 
 pub fn window(settings_file: &Path) -> Result<Duration, Failure> {
     let minutes = settings_in(settings_file)?
-        .key_minutes
+        .window
         .unwrap_or(MINUTES_OF_THE_WINDOW);
     time_of_a_window(minutes).ok_or(Failure::WindowOutOfRange(minutes))
 }
 
 pub fn time_of_an_approval(settings_file: &Path) -> Result<Duration, Failure> {
-    let minutes = match settings_in(settings_file)?.asked_minutes {
+    let minutes = match settings_in(settings_file)?.approval {
         None => MINUTES_OF_AN_APPROVAL,
         Some(Minutes::Whole(minutes)) => minutes,
         Some(Minutes::NotWhole(_)) => return Err(Failure::ApprovalNoWholeNumber),
     };
     time_of_an_approval_of(minutes).ok_or(Failure::ApprovalOutOfRange(minutes))
+}
+
+pub fn time_of_a_login(settings_file: &Path) -> Result<Duration, Failure> {
+    let minutes = match settings_in(settings_file)?.login {
+        None => Some(MINUTES_OF_A_LOGIN),
+        Some(Minutes::Whole(minutes)) => Some(minutes),
+        Some(Minutes::NotWhole(_)) => None,
+    };
+    minutes
+        .and_then(time_of_a_login_of)
+        .ok_or(Failure::LoginOutOfRange)
 }

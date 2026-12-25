@@ -90,6 +90,7 @@ impl OlderProcess {
                     environment: None,
                     unix_time: END_OF_ITS_WINDOW,
                 }],
+                holds_a_login: false,
             },
             "end-run" => Answer::EndRecorded,
             "close" => Answer::Closed,
@@ -124,7 +125,7 @@ impl OlderProcess {
     }
 }
 
-fn next_program_that_stays_at(listener: &UnixListener) -> Option<BufReader<UnixStream>> {
+pub fn next_program_that_stays_at(listener: &UnixListener) -> Option<BufReader<UnixStream>> {
     let (program, _) = listener.accept().ok()?;
     program.set_nonblocking(false).ok()?;
     program.set_read_timeout(Some(PAUSE_BETWEEN_LOOKS)).ok()?;

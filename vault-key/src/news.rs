@@ -13,6 +13,8 @@ pub enum News {
     WaitsForAnApproval {
         keys: String,
     },
+    LoginWaitsForItsTurn,
+    LoginWaitsForAnApproval,
     ServerNotReached,
     ConnectionEnded,
     RunNotRecorded {
@@ -49,6 +51,12 @@ impl fmt::Display for News {
                 formatter,
                 "{keys}의 승인을 기다립니다. 금고가 열린 기기의 Chrome 확장에서 10분 안에 승인하세요."
             ),
+            Self::LoginWaitsForItsTurn => {
+                formatter.write_str(r#"{"event":"login-waits-for-its-turn"}"#)
+            }
+            Self::LoginWaitsForAnApproval => {
+                formatter.write_str(r#"{"event":"login-waits-for-an-approval"}"#)
+            }
             Self::ServerNotReached => formatter.write_str(
                 "승인을 청할 서버에 연결하지 못했습니다. 이 Mac의 인증으로 키를 엽니다.",
             ),

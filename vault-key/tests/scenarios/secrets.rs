@@ -66,14 +66,7 @@ fn what_enrolling_running_and_locking_write_holds_no_part_of_a_secret() {
     );
 }
 
-#[test]
-fn no_answer_of_its_own_holds_a_part_of_a_secret() {
-    let service = service(|_| Reply::of(200, "the answer of the service"));
-    let world = World::with_keys(&[key_entry(
-        "measuring-1",
-        &service.address("/v1/"),
-        "x-api-key",
-    )]);
+pub fn answers_of_its_own(world: &World) -> String {
     world.start_agent(Sender::of_the_web().unwrap());
     let mut connection = world.connect();
     let lines = [
@@ -116,9 +109,23 @@ fn no_answer_of_its_own_holds_a_part_of_a_secret() {
 
     let statuses: Vec<u16> = gots.iter().map(|got| got.status).collect();
     assert_eq!(statuses, [403, 403, 400, 502, 400, 403]);
+    answers.join("\n")
+}
+
+#[test]
+fn no_answer_of_its_own_holds_a_part_of_a_secret() {
+    let service = service(|_| Reply::of(200, "the answer of the service"));
+    let world = World::with_keys(&[key_entry(
+        "measuring-1",
+        &service.address("/v1/"),
+        "x-api-key",
+    )]);
+
+    let answers = answers_of_its_own(&world);
+
     assert!(service.received_nothing());
     assert_eq!(
-        part_of_a_secret_in(&answers.join("\n"), &secrets_of(&world, "measuring-1")),
+        part_of_a_secret_in(&answers, &secrets_of(&world, "measuring-1")),
         None
     );
 }

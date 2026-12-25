@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use crate::secrets::answers_of_its_own;
 use crate::support::{
     command_of_the_program_at, error_of, holding_with_its_line, key_entry, names_of, no_service,
     order_of, parts_of_8_characters, program_whose_presence_marks_a_file, service, value_of, Home,
@@ -126,6 +127,20 @@ fn what_an_enrollment_with_a_recovery_key_writes_holds_no_part_of_a_key() {
             !written.to_lowercase().contains(&part.to_lowercase()),
             "{part} in {written}"
         );
+    }
+}
+
+#[test]
+fn no_answer_after_an_enrollment_with_a_recovery_key_holds_a_part_of_it() {
+    let world = world_without_a_master_password();
+    world.enroll_with(RECOVERY_KEY).unwrap();
+
+    let answers = answers_of_its_own(&world).to_lowercase();
+
+    for recovery_key in [RECOVERY_KEY.to_owned(), RECOVERY_KEY.replace('-', "")] {
+        for part in parts_of_8_characters(&recovery_key.to_lowercase()) {
+            assert!(!answers.contains(&part), "{part} in {answers}");
+        }
     }
 }
 

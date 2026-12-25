@@ -160,13 +160,18 @@ fn public_key_for_the_server(public_key: &str) -> Result<String, Failure> {
         .map_err(Failure::NotAPublicKey)
 }
 
+pub fn of_the_commands(places: &Places) -> Result<Option<Connection>, Failure> {
+    kept_in(&places.connection_file)
+}
+
 pub fn status(places: &Places) -> Result<Status, Failure> {
-    let kept: Option<Connection> = kept_in(&places.connection_file)?;
-    Ok(kept.map_or_else(Status::default, |connection| Status {
-        server: Some(connection.server),
-        person: Some(connection.person),
-        device: Some(connection.device),
-    }))
+    Ok(
+        of_the_commands(places)?.map_or_else(Status::default, |connection| Status {
+            server: Some(connection.server),
+            person: Some(connection.person),
+            device: Some(connection.device),
+        }),
+    )
 }
 
 pub fn new_keys(places: &Places, helper: &HelperProgram) -> Result<PublicKeys, Failure> {
@@ -228,9 +233,12 @@ pub fn connect(places: &Places, helper: &HelperProgram, request: &[u8]) -> Resul
 
 pub fn forget(places: &Places, request: &[u8]) -> Result<(), Failure> {
     let ended: Ended = serde_json::from_slice(request).map_err(Failure::NotARequest)?;
+    take_away_that_of(&ended.device, places)
+}
+
+pub fn take_away_that_of(device: &str, places: &Places) -> Result<(), Failure> {
     alone_with_the_connection(places, || {
-        let kept: Option<Connection> = kept_in(&places.connection_file)?;
-        if kept.is_some_and(|connection| connection.device == ended.device) {
+        if of_the_commands(places)?.is_some_and(|connection| connection.device == device) {
             fs::remove_file(&places.connection_file).map_err(Failure::NotRemoved)?;
         }
         Ok(())

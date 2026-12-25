@@ -52,10 +52,9 @@ fn text_of(written: Option<&Word>) -> Option<String> {
 }
 
 fn key_of(entry: Entry) -> Option<Key> {
-    let is_of_the_form_of_a_key = entry.kind.as_deref() == Some(KIND_OF_A_KEY)
-        && is_missing_or(is_an_environment, entry.environment.as_ref())
+    let has_words_of_a_key = is_missing_or(is_an_environment, entry.environment.as_ref())
         && is_missing_or(is_the_level_of_an_asked_key, entry.level.as_ref());
-    if !is_of_the_form_of_a_key {
+    if !has_words_of_a_key {
         return None;
     }
     let level = if entry.level.is_some() {
@@ -63,17 +62,47 @@ fn key_of(entry: Entry) -> Option<Key> {
     } else {
         Level::Open
     };
-    let scheme = Scheme::of_the_name(entry.scheme.as_deref()?)?;
-    let (host, path) = host_and_path_of(&entry.url)?;
-    Some(Key {
+    key_of_its_fields(FieldsOfAKey {
+        kind: entry.kind?,
         name: entry.title,
         environment: text_of(entry.environment.as_ref()),
         level,
+        address: entry.url,
+        scheme: entry.scheme?,
+        access_key_id: entry.username,
+        value: entry.password,
+    })
+}
+
+pub struct FieldsOfAKey {
+    pub kind: String,
+    pub name: String,
+    pub environment: Option<String>,
+    pub level: Level,
+    pub address: String,
+    pub scheme: String,
+    pub access_key_id: String,
+    pub value: Zeroizing<String>,
+}
+
+#[must_use]
+pub fn key_of_its_fields(fields: FieldsOfAKey) -> Option<Key> {
+    let is_of_the_form_of_a_key =
+        fields.kind == KIND_OF_A_KEY && fields.environment.as_deref().is_none_or(is_an_environment);
+    if !is_of_the_form_of_a_key {
+        return None;
+    }
+    let scheme = Scheme::of_the_name(&fields.scheme)?;
+    let (host, path) = host_and_path_of(&fields.address)?;
+    Some(Key {
+        name: fields.name,
+        environment: fields.environment,
+        level: fields.level,
         host,
         path,
         scheme,
-        access_key_id: entry.username,
-        value: entry.password,
+        access_key_id: fields.access_key_id,
+        value: fields.value,
     })
 }
 

@@ -14,21 +14,23 @@ use std::sync::mpsc::{self, Receiver, SendError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 use vault_key::agent;
-use vault_key::client::{self, News, Stand, State, Surroundings};
+use vault_key::client::{self, Stand, State, Surroundings};
 use vault_key::command::{self, act_from, Act, ActOnTheConnection, USAGE};
 use vault_key::connection;
 use vault_key::enclave::HelperProgram;
 use vault_key::enroll;
 use vault_key::hold;
+use vault_key::news::News;
 use vault_key::open_files;
 use vault_key::parts::Parts;
 use vault_key::places::{self, places, Places};
-use vault_key::protocol::{AskedKeys, Names, Why};
+use vault_key::protocol::{Names, Why};
 use vault_key::record;
 use vault_key::sender::{self, Sender};
 use vault_key::standing;
 use vault_key::state::{
-    self, WORDS_OF_CLOSED_ASKED_KEYS, WORDS_OF_CLOSED_KEYS, WORDS_OF_KEYS_OF_AN_OLDER_PROCESS,
+    self, local_time_now, local_time_of, words_of_each_open_key, WORDS_OF_CLOSED_KEYS,
+    WORDS_OF_KEYS_OF_AN_OLDER_PROCESS,
 };
 
 const NAME_OF_THE_HELPER: &str = "vault-key-presence";
@@ -177,28 +179,6 @@ fn write_each_while_it_is_read(lines: Receiver<Line>) {
     }
 }
 
-fn text_of(news: &News) -> String {
-    match news {
-        News::KeysClosedByTheUpdate => {
-            String::from("vault-key 가 업데이트되어 열려 있던 키를 닫았습니다.")
-        }
-        News::EndNotRecorded { message } => {
-            format!("실행의 끝을 기록하지 못했습니다. {message}.")
-        }
-        News::Stands { address } => {
-            format!("고정 주소 {address} 에서 받습니다. Ctrl-C 로 끝냅니다.")
-        }
-        News::KeysClosed { cause: None } => String::from("키가 닫혔습니다. 다시 엽니다."),
-        News::KeysClosed { cause: Some(cause) } => {
-            format!("키가 닫혔습니다({cause}). 다시 엽니다.")
-        }
-        News::AskingAgain { failure, after } => {
-            format!("{failure}\n{}초 뒤에 다시 엽니다.", after.as_secs())
-        }
-        News::NotPassed { failure } => format!("{failure}."),
-    }
-}
-
 fn start_an_agent_that_is_waited_for(program: &Path) -> io::Result<()> {
     let mut agent = Command::new(program)
         .arg("agent")
@@ -217,7 +197,7 @@ impl Surroundings for SurroundingsOfThisMac {
     }
 
     fn tell(&self, news: &News) {
-        let text = text_of(news);
+        let text = news.to_string();
         let line = match news {
             News::Stands { .. } => Line::OfTheOutput(text),
             News::KeysClosedByTheUpdate
@@ -352,37 +332,32 @@ fn hold_the_keys(places: Places, program: &Path) -> Result<u8, Failure> {
         .map_err(Failure::Agent)
 }
 
-fn tell_the_state(socket: &Path) -> Result<u8, Failure> {
-    let (unix_time, asked_keys) = match client::state(socket).map_err(Failure::Client)? {
+fn tell_the_state(places: &Places) -> Result<u8, Failure> {
+    let state = client::state(&places.socket).map_err(Failure::Client)?;
+    let now = local_time_now().map_err(Failure::State)?;
+    let words = match state {
         State::Closed => {
             println!("{WORDS_OF_CLOSED_KEYS}");
             return Ok(STATUS_OF_CLOSED_KEYS);
         }
-        State::HeldByAnOlderProcess => {
+        State::HeldByAProcessThatTakesNoKeys(window)
+            if connection::of_the_commands(places)
+                .map_err(Failure::Connection)?
+                .is_none() =>
+        {
+            words_of_each_open_key((Some(&window), &[]), now, &local_time_of)
+        }
+        State::HeldByAnOlderProcess | State::HeldByAProcessThatTakesNoKeys(_) => {
             println!("{WORDS_OF_KEYS_OF_AN_OLDER_PROCESS}");
             return Ok(STATUS_OF_CLOSED_KEYS);
         }
         State::Open {
-            unix_time,
-            asked_keys,
-        } => (unix_time, asked_keys),
+            window,
+            keys_of_devices,
+        } => words_of_each_open_key((window.as_ref(), &keys_of_devices), now, &local_time_of),
     };
-    let until = state::local_time_of(unix_time).map_err(Failure::State)?;
-    let now = state::local_time_now().map_err(Failure::State)?;
-    println!(
-        "{}",
-        state::words_of_open_keys(until, now).map_err(Failure::State)?
-    );
-    match asked_keys {
-        None => {}
-        Some(AskedKeys::Closed) => println!("{WORDS_OF_CLOSED_ASKED_KEYS}"),
-        Some(AskedKeys::OpenUntil { unix_time }) => {
-            let until = state::local_time_of(unix_time).map_err(Failure::State)?;
-            println!(
-                "{}",
-                state::words_of_open_asked_keys(until, now).map_err(Failure::State)?
-            );
-        }
+    for line in words.map_err(Failure::State)? {
+        println!("{line}");
     }
     Ok(0)
 }
@@ -483,7 +458,7 @@ fn status_of_the_act(arguments: &[String]) -> Result<u8, Failure> {
         }
         Act::Agent => serve_as_the_agent(places_of_this_user()?, &program),
         Act::Hold => hold_the_keys(places_of_this_user()?, &program),
-        Act::State => tell_the_state(&places_of_this_user()?.socket),
+        Act::State => tell_the_state(&places_of_this_user()?),
         Act::AskingDevice(act) => act_on_the_connection(&act, &program),
     }
 }

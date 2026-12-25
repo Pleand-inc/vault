@@ -73,6 +73,7 @@ pub struct Places {
     pub record_file: PathBuf,
     pub connection_file: PathBuf,
     pub waiting_keys_file: PathBuf,
+    pub turn_file: PathBuf,
     pub socket: PathBuf,
 }
 
@@ -124,6 +125,7 @@ pub fn places(home: &Path, variable_of_the_vault_file: Option<&str>) -> Result<P
         record_file: folder.join("vault-key-record.jsonl"),
         connection_file: folder.join("vault-key-connection.json"),
         waiting_keys_file: folder.join("vault-key-waiting-keys.json"),
+        turn_file: folder.join("vault-key-turn-to-ask.lock"),
         socket: folder.join("key").join("agent.sock"),
     })
 }
@@ -143,11 +145,26 @@ fn time_of(minutes: i64, most: i64) -> Option<Duration> {
         .map(|minutes| Duration::from_secs(minutes * SECONDS_OF_A_MINUTE))
 }
 
+#[must_use]
+pub fn time_of_a_window(minutes: i64) -> Option<Duration> {
+    time_of(minutes, MOST_MINUTES)
+}
+
+#[must_use]
+pub fn time_of_an_approval_of(minutes: i64) -> Option<Duration> {
+    time_of(minutes, MOST_MINUTES_OF_AN_APPROVAL)
+}
+
+#[must_use]
+pub fn minutes_in(time: Duration) -> u64 {
+    time.as_secs() / SECONDS_OF_A_MINUTE
+}
+
 pub fn window(settings_file: &Path) -> Result<Duration, Failure> {
     let minutes = settings_in(settings_file)?
         .key_minutes
         .unwrap_or(MINUTES_OF_THE_WINDOW);
-    time_of(minutes, MOST_MINUTES).ok_or(Failure::WindowOutOfRange(minutes))
+    time_of_a_window(minutes).ok_or(Failure::WindowOutOfRange(minutes))
 }
 
 pub fn time_of_an_approval(settings_file: &Path) -> Result<Duration, Failure> {
@@ -156,5 +173,5 @@ pub fn time_of_an_approval(settings_file: &Path) -> Result<Duration, Failure> {
         Some(Minutes::Whole(minutes)) => minutes,
         Some(Minutes::NotWhole(_)) => return Err(Failure::ApprovalNoWholeNumber),
     };
-    time_of(minutes, MOST_MINUTES_OF_AN_APPROVAL).ok_or(Failure::ApprovalOutOfRange(minutes))
+    time_of_an_approval_of(minutes).ok_or(Failure::ApprovalOutOfRange(minutes))
 }

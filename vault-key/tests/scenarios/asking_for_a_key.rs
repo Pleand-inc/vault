@@ -551,7 +551,7 @@ fn a_later_asked_key_that_the_opening_did_not_name_is_asked_for_by_itself() {
     assert!(prompts[1].contains("second"), "{prompts:?}");
 }
 
-fn assert_says_that_the_keys_are_closed(run: &Granted) {
+pub fn assert_says_that_the_keys_are_closed(run: &Granted) {
     let got = run.sends_after_bearer("/v1/models").unwrap();
     assert_eq!(got.status, 403);
     assert!(got.text().contains("키가 닫혔습니다"), "{}", got.text());
@@ -574,7 +574,7 @@ fn the_end_of_an_approval_closes_the_run_of_its_key_and_no_other() {
     assert_eq!(world.prompts().len(), 1);
 }
 
-fn sent_in_the_background(run: &Granted) -> TcpStream {
+pub fn sent_in_the_background(run: &Granted) -> TcpStream {
     let mut connection = TcpStream::connect(&run.address).unwrap();
     write!(
         connection,
@@ -585,7 +585,7 @@ fn sent_in_the_background(run: &Granted) -> TcpStream {
     connection
 }
 
-fn service_that_holds_its_answer_until(released: Receiver<()>) -> Service {
+pub fn service_that_holds_its_answer_until(released: Receiver<()>) -> Service {
     service(move |_request| {
         released.recv().unwrap();
         Reply::of(200, "the answer of the service")

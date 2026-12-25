@@ -1,8 +1,11 @@
-use crate::protocol::{Act, Answer, Ask, AskedKeys, Names, Why};
+use crate::keys_of_a_device::HandedKey;
+use crate::news::News;
+use crate::protocol::{Act, Answer, Ask, Names, OpenKeyOfADevice, Why, Window};
 use crate::relay;
 use crate::standing::Standing;
 use std::fmt;
 use std::io::{self, BufRead, BufReader, Read, Write};
+use std::iter;
 use std::net::{AddrParseError, SocketAddr};
 use std::os::unix::net::UnixStream;
 use std::os::unix::process::ExitStatusExt;
@@ -11,6 +14,7 @@ use std::process::{Command, ExitStatus};
 use std::sync::mpsc::{self, SendError};
 use std::thread;
 use std::time::{Duration, Instant};
+use zeroize::Zeroizing;
 
 const PAUSE_BETWEEN_TRIES: Duration = Duration::from_millis(50);
 const TRIES_TO_REACH_THE_AGENT: u32 = 100;
@@ -35,6 +39,7 @@ pub enum Failure {
     NotEnrolledAfterTheUpdate,
     AnotherAnswer(Answer),
     OlderProcessGoesOn,
+    ProcessWithKeysOfDevicesGoesOn,
     AddressOfTheRunNotRead(AddrParseError),
     PortInUse { port: u16, cause: io::Error },
     RelayNotStarted(io::Error),
@@ -51,6 +56,8 @@ fn kind_of(answer: &Answer) -> &'static str {
         Answer::Run { .. } => "run",
         Answer::OpenUntil { .. } => "open-until",
         Answer::KeysOpenUntil { .. } => "keys-open-until",
+        Answer::StateOfEachKey { .. } => "state-of-each-key",
+        Answer::NeedsAPerson { .. } => "needs-a-person",
         Answer::NotOpen => "not-open",
         Answer::EndRecorded => "end-recorded",
         Answer::EndNotRecorded { .. } => "end-not-recorded",
@@ -93,6 +100,9 @@ impl fmt::Display for Failure {
             Self::OlderProcessGoesOn => formatter.write_str(
                 "업데이트하기 전의 vault-key 프로세스가 아직 키를 쥐고 있습니다. 잠시 뒤에 다시 실행하세요.",
             ),
+            Self::ProcessWithKeysOfDevicesGoesOn => formatter.write_str(
+                "다른 기기가 준 키를 쥔 vault-key 프로세스가 아직 끝나지 않았습니다. 잠시 뒤에 다시 실행하세요.",
+            ),
             Self::AddressOfTheRunNotRead(cause) => {
                 write!(formatter, "키를 쥐는 프로세스가 준 주소를 읽지 못했습니다: {cause}")
             }
@@ -132,21 +142,13 @@ pub struct Stand {
     pub standing: Standing,
 }
 
-pub enum News {
-    KeysClosedByTheUpdate,
-    EndNotRecorded { message: String },
-    Stands { address: String },
-    KeysClosed { cause: Option<io::Error> },
-    AskingAgain { failure: Failure, after: Duration },
-    NotPassed { failure: relay::Failure },
-}
-
 pub enum State {
     Closed,
     HeldByAnOlderProcess,
+    HeldByAProcessThatTakesNoKeys(Window),
     Open {
-        unix_time: u64,
-        asked_keys: Option<AskedKeys>,
+        window: Option<Window>,
+        keys_of_devices: Vec<OpenKeyOfADevice>,
     },
 }
 
@@ -207,7 +209,7 @@ fn answer_to(
     agent: &mut BufReader<UnixStream>,
     goes_on: &dyn Fn() -> bool,
 ) -> Result<Answer, Failure> {
-    let mut line = serde_json::to_vec(ask).map_err(Failure::AskNotWritten)?;
+    let mut line = Zeroizing::new(serde_json::to_vec(ask).map_err(Failure::AskNotWritten)?);
     line.push(b'\n');
     let asked = agent.get_mut().write_all(&line);
     let mut answer = Vec::new();
@@ -248,6 +250,13 @@ fn until_it_has_ended(
     }
 }
 
+fn failure_of_another(answer: Answer) -> Failure {
+    if let Answer::Refused { why } = answer {
+        return Failure::Refused(why);
+    }
+    Failure::AnotherAnswer(answer)
+}
+
 fn end_the_older_process(
     socket: &Path,
     mut agent: BufReader<UnixStream>,
@@ -278,13 +287,26 @@ pub fn end_an_older_process_at(
         return Ok(true);
     };
     let mut agent = BufReader::new(agent);
-    match answer_to(&Ask::StateOfKeys, &mut agent, &nothing_ends_it) {
-        Ok(Answer::Unknown) => {
+    match state_told_by(&mut agent, &nothing_ends_it) {
+        Ok(State::HeldByAnOlderProcess) => {
             end_the_older_process(socket, agent, &nothing_ends_it)?;
             surroundings.tell(&News::KeysClosedByTheUpdate);
             Ok(true)
         }
-        Ok(_) => Ok(false),
+        Ok(State::Open { window: None, .. }) => {
+            match end_the_older_process(socket, agent, &nothing_ends_it) {
+                Ok(()) => Ok(true),
+                Err(Failure::OlderProcessGoesOn) => Err(Failure::ProcessWithKeysOfDevicesGoesOn),
+                Err(failure) => Err(failure),
+            }
+        }
+        Ok(
+            State::Open {
+                window: Some(_), ..
+            }
+            | State::HeldByAProcessThatTakesNoKeys(_)
+            | State::Closed,
+        ) => Ok(false),
         Err(Failure::NoAnswer(_) | Failure::NotAsked(_)) => Ok(true),
         Err(failure) => Err(failure),
     }
@@ -314,6 +336,8 @@ fn opened(
                 answer @ (Answer::Run { .. }
                 | Answer::OpenUntil { .. }
                 | Answer::KeysOpenUntil { .. }
+                | Answer::StateOfEachKey { .. }
+                | Answer::NeedsAPerson { .. }
                 | Answer::NotOpen
                 | Answer::EndRecorded
                 | Answer::EndNotRecorded { .. }
@@ -333,18 +357,11 @@ fn address_and_token(
     agent: &mut BufReader<UnixStream>,
     goes_on: &dyn Fn() -> bool,
 ) -> Result<(String, String), Failure> {
-    match answer_to(ask, agent, goes_on)? {
-        Answer::Run { address, token } => Ok((address, token)),
-        Answer::Refused { why } => Err(Failure::Refused(why)),
-        answer @ (Answer::Opened
-        | Answer::OpenUntil { .. }
-        | Answer::KeysOpenUntil { .. }
-        | Answer::NotOpen
-        | Answer::EndRecorded
-        | Answer::EndNotRecorded { .. }
-        | Answer::Closed
-        | Answer::Unknown) => Err(Failure::AnotherAnswer(answer)),
+    let answer = answer_to(ask, agent, goes_on)?;
+    if let Answer::Run { address, token } = answer {
+        return Ok((address, token));
     }
+    Err(failure_of_another(answer))
 }
 
 fn tell_the_end(
@@ -385,7 +402,9 @@ fn standing_run(
 
 fn keys_held_closed_are_closed(socket: &Path, goes_on: &dyn Fn() -> bool) -> Result<(), Failure> {
     match state_while(socket, goes_on)? {
-        State::Open { .. } | State::HeldByAnOlderProcess => Ok(()),
+        State::Open { .. }
+        | State::HeldByAProcessThatTakesNoKeys(_)
+        | State::HeldByAnOlderProcess => Ok(()),
         State::Closed => lock_while(socket, goes_on),
     }
 }
@@ -402,6 +421,7 @@ fn pause_before_asking_again(failure: &Failure) -> Duration {
         | Failure::AskNotWritten(_)
         | Failure::AnotherAnswer(_)
         | Failure::OlderProcessGoesOn
+        | Failure::ProcessWithKeysOfDevicesGoesOn
         | Failure::AddressOfTheRunNotRead(_)
         | Failure::PortInUse { .. }
         | Failure::RelayNotStarted(_)
@@ -523,51 +543,141 @@ pub fn stand(socket: &Path, order: &Stand, surroundings: &dyn Surroundings) -> F
     })
 }
 
-pub fn run(socket: &Path, order: &Order, surroundings: &dyn Surroundings) -> Result<u8, Failure> {
-    let Some((program, arguments)) = order.command.split_first() else {
-        return Err(Failure::NoCommand);
+pub struct GrantedRun {
+    agent: BufReader<UnixStream>,
+    address: String,
+    token: String,
+}
+
+pub enum Look {
+    Granted(GrantedRun),
+    NeedsAPerson { names: Vec<String> },
+    OlderProcessEnded,
+}
+
+pub fn run_without_a_person(
+    socket: &Path,
+    order: &Order,
+    (surroundings, goes_on): (&dyn Surroundings, &dyn Fn() -> bool),
+) -> Result<Look, Failure> {
+    let ask = Ask::RunWithoutAPerson {
+        names: order.names.clone(),
+        program: order.command.first().cloned(),
     };
-    let around: (&dyn Surroundings, &dyn Fn() -> bool) = (surroundings, &nothing_ends_it);
+    let mut last = Failure::OlderProcessGoesOn;
+    for _ in 0..TRIES_TO_BE_ANSWERED {
+        let Ok(agent) = connected(socket) else {
+            return Ok(Look::NeedsAPerson {
+                names: iter::once(&order.names.name)
+                    .chain(&order.names.then)
+                    .cloned()
+                    .collect(),
+            });
+        };
+        let mut agent = BufReader::new(agent);
+        let answer = match answer_to(&ask, &mut agent, goes_on) {
+            Ok(answer) => answer,
+            Err(failure @ (Failure::NoAnswer(_) | Failure::NotAsked(_))) if goes_on() => {
+                last = failure;
+                continue;
+            }
+            Err(failure) => return Err(failure),
+        };
+        if answer == Answer::Unknown {
+            end_the_older_process(socket, agent, goes_on)?;
+            surroundings.tell(&News::KeysClosedByTheUpdate);
+            return Ok(Look::OlderProcessEnded);
+        }
+        if let Answer::Run { address, token } = answer {
+            return Ok(Look::Granted(GrantedRun {
+                agent,
+                address,
+                token,
+            }));
+        }
+        if let Answer::NeedsAPerson { names } = answer {
+            return Ok(Look::NeedsAPerson { names });
+        }
+        return Err(failure_of_another(answer));
+    }
+    Err(last)
+}
+
+pub fn hand_over(
+    socket: &Path,
+    keys: Vec<HandedKey>,
+    around: (&dyn Surroundings, &dyn Fn() -> bool),
+) -> Result<(), Failure> {
+    opened(socket, &Ask::TakeKeys { keys }, around).map(drop)
+}
+
+pub fn run_at_the_mac(
+    socket: &Path,
+    order: &Order,
+    surroundings: &dyn Surroundings,
+) -> Result<GrantedRun, Failure> {
+    let program = order.command.first().cloned();
     let opening = Ask::OpenFor {
         act: Act::Run,
         names: order.names.clone(),
-        program: Some(program.clone()),
+        program: program.clone(),
     };
-    let mut agent = opened(socket, &opening, around)?;
+    let mut agent = opened(socket, &opening, (surroundings, &nothing_ends_it))?;
     let of_the_run = Ask::RunOfNames {
         names: order.names.clone(),
-        program: Some(program.clone()),
+        program,
     };
     let (address, token) = address_and_token(&of_the_run, &mut agent, &nothing_ends_it)?;
+    Ok(GrantedRun {
+        agent,
+        address,
+        token,
+    })
+}
+
+pub fn status_of_the_command(
+    order: &Order,
+    mut run: GrantedRun,
+    surroundings: &dyn Surroundings,
+) -> Result<u8, Failure> {
+    let Some((program, arguments)) = order.command.split_first() else {
+        return Err(Failure::NoCommand);
+    };
     let ended = Command::new(program)
         .args(arguments)
-        .env(&order.variable_of_the_address, address)
-        .env(&order.variable_of_the_token, token)
+        .env(&order.variable_of_the_address, run.address)
+        .env(&order.variable_of_the_token, run.token)
         .status()
         .map(status_of);
     let status = match &ended {
         Ok(status) => *status,
         Err(_) => STATUS_OF_A_FAILURE,
     };
-    tell_the_end(Some(status), &mut agent, around);
+    tell_the_end(
+        Some(status),
+        &mut run.agent,
+        (surroundings, &nothing_ends_it),
+    );
     ended.map_err(Failure::CommandNotStarted)
+}
+
+pub fn run(socket: &Path, order: &Order, surroundings: &dyn Surroundings) -> Result<u8, Failure> {
+    if order.command.is_empty() {
+        return Err(Failure::NoCommand);
+    }
+    let run = run_at_the_mac(socket, order, surroundings)?;
+    status_of_the_command(order, run, surroundings)
 }
 
 fn lock_while(socket: &Path, goes_on: &dyn Fn() -> bool) -> Result<(), Failure> {
     let Ok(agent) = connected(socket) else {
         return Ok(());
     };
-    match answer_to(&Ask::Close, &mut BufReader::new(agent), goes_on)? {
-        Answer::Closed => Ok(()),
-        Answer::Refused { why } => Err(Failure::Refused(why)),
-        answer @ (Answer::Opened
-        | Answer::Run { .. }
-        | Answer::OpenUntil { .. }
-        | Answer::KeysOpenUntil { .. }
-        | Answer::NotOpen
-        | Answer::EndRecorded
-        | Answer::EndNotRecorded { .. }
-        | Answer::Unknown) => Err(Failure::AnotherAnswer(answer)),
+    let answer = answer_to(&Ask::Close, &mut BufReader::new(agent), goes_on)?;
+    if answer == Answer::Closed {
+        Ok(())
+    } else {
+        Err(failure_of_another(answer))
     }
 }
 
@@ -579,23 +689,55 @@ fn state_while(socket: &Path, goes_on: &dyn Fn() -> bool) -> Result<State, Failu
     let Ok(agent) = connected(socket) else {
         return Ok(State::Closed);
     };
-    match answer_to(&Ask::StateOfKeys, &mut BufReader::new(agent), goes_on)? {
-        Answer::KeysOpenUntil {
+    state_told_by(&mut BufReader::new(agent), goes_on)
+}
+
+fn state_told_by(
+    agent: &mut BufReader<UnixStream>,
+    goes_on: &dyn Fn() -> bool,
+) -> Result<State, Failure> {
+    let answer = answer_to(&Ask::StateOfEachKey, agent, goes_on)?;
+    if let Answer::StateOfEachKey {
+        window,
+        keys_of_devices,
+    } = answer
+    {
+        return Ok(if window.is_none() && keys_of_devices.is_empty() {
+            State::Closed
+        } else {
+            State::Open {
+                window,
+                keys_of_devices,
+            }
+        });
+    }
+    if answer != Answer::Unknown {
+        return Err(failure_of_another(answer));
+    }
+    let answer = answer_to(&Ask::StateOfKeys, agent, goes_on)?;
+    if let Answer::KeysOpenUntil {
+        unix_time,
+        asked_keys,
+    } = answer
+    {
+        return Ok(State::HeldByAProcessThatTakesNoKeys(Window {
             unix_time,
             asked_keys,
-        } => Ok(State::Open {
-            unix_time,
-            asked_keys,
-        }),
+        }));
+    }
+    match answer {
         Answer::NotOpen => Ok(State::Closed),
         Answer::Unknown => Ok(State::HeldByAnOlderProcess),
-        Answer::Refused { why } => Err(Failure::Refused(why)),
         answer @ (Answer::Opened
         | Answer::Run { .. }
         | Answer::OpenUntil { .. }
+        | Answer::KeysOpenUntil { .. }
+        | Answer::StateOfEachKey { .. }
+        | Answer::NeedsAPerson { .. }
         | Answer::EndRecorded
         | Answer::EndNotRecorded { .. }
-        | Answer::Closed) => Err(Failure::AnotherAnswer(answer)),
+        | Answer::Closed
+        | Answer::Refused { .. }) => Err(failure_of_another(answer)),
     }
 }
 

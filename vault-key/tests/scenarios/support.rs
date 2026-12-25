@@ -22,7 +22,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 use time::OffsetDateTime;
 use vault_key::agent;
-use vault_key::client::{self, Failure, News, Order, Surroundings};
+use vault_key::client::{self, Failure, Look, Order, Surroundings};
 use vault_key::enclave::{self, Agreement, Enclave, EnclaveKey};
 use vault_key::enroll;
 use vault_key::escapes::hex_of;
@@ -30,6 +30,7 @@ use vault_key::hold;
 use vault_key::http::{
     length_in, read_head, read_head_of_an_answer, values_of, write_head, BodyInChunks,
 };
+use vault_key::news::News;
 use vault_key::parts::Parts;
 use vault_key::places::{presence_file_of, Places};
 use vault_key::presence;
@@ -432,6 +433,19 @@ impl World {
         (status, told_of_the_run.try_iter().collect())
     }
 
+    pub fn look_of_a_run(&self, names: &Names) -> Result<Look, Failure> {
+        let (told, _told_of_the_run) = mpsc::channel();
+        let surroundings = SurroundingsOfARun {
+            start: || Err(io::Error::other("no process is to be started")),
+            told,
+        };
+        client::run_without_a_person(
+            &self.places().socket,
+            &order_of(names.clone(), "true"),
+            (&surroundings, &|| true),
+        )
+    }
+
     pub fn run(&self, order: &Order) -> Result<u8, Failure> {
         self.run_that_starts(order, || {
             Err(io::Error::other("no process is to be started"))
@@ -514,7 +528,7 @@ impl World {
     }
 }
 
-fn granted_on(mut connection: BufReader<UnixStream>, ask: &Ask) -> Result<Granted, Why> {
+pub fn granted_on(mut connection: BufReader<UnixStream>, ask: &Ask) -> Result<Granted, Why> {
     let answer = ask_on(&mut connection, ask);
     if let Answer::Refused { why } = answer {
         return Err(why);
@@ -585,6 +599,11 @@ impl Home {
     pub fn settings_file(&self) -> PathBuf {
         self.folder
             .join("Library/Application Support/vault/vault-key.json")
+    }
+
+    pub fn connection_file(&self) -> PathBuf {
+        self.folder
+            .join("Library/Application Support/vault/vault-key-connection.json")
     }
 
     pub fn record_file(&self) -> PathBuf {
@@ -795,6 +814,7 @@ fn places_in(folder: &Path) -> Places {
         record_file: folder.join("vault-key-record.jsonl"),
         connection_file: folder.join("vault-key-connection.json"),
         waiting_keys_file: folder.join("vault-key-waiting-keys.json"),
+        turn_file: folder.join("vault-key-turn-to-ask.lock"),
         socket: folder.join("agent.sock"),
     }
 }

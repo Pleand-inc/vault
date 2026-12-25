@@ -9,13 +9,27 @@ use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
-use vault_key::protocol::Answer;
+use vault_key::protocol::{Answer, OpenKeyOfADevice};
 
 const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(5);
 const END_OF_ITS_WINDOW: u64 = 4_000_000_000;
 pub const REQUESTS_OF_ONE_NAME: &[&str] = &["open", "run", "close"];
 pub const REQUESTS_BEFORE_THE_ENVIRONMENTS: &[&str] =
     &["open", "run", "run-of-keys", "stand", "state", "close"];
+pub const REQUESTS_BEFORE_THE_KEYS_OF_DEVICES: &[&str] = &[
+    "open",
+    "run",
+    "run-of-keys",
+    "stand",
+    "state",
+    "open-for",
+    "run-of-names",
+    "stand-of-names",
+    "end-run",
+    "state-of-keys",
+    "close",
+];
+pub const REQUESTS_WITH_A_KEY_OF_A_DEVICE: &[&str] = &["state-of-each-key", "close"];
 
 pub struct OlderProcess {
     pub knows: &'static [&'static str],
@@ -61,10 +75,23 @@ impl OlderProcess {
             return Answer::Unknown;
         }
         match ask {
-            "open" => Answer::Opened,
+            "open" | "open-for" => Answer::Opened,
             "state" => Answer::OpenUntil {
                 unix_time: END_OF_ITS_WINDOW,
             },
+            "state-of-keys" => Answer::KeysOpenUntil {
+                unix_time: END_OF_ITS_WINDOW,
+                asked_keys: None,
+            },
+            "state-of-each-key" => Answer::StateOfEachKey {
+                window: None,
+                keys_of_devices: vec![OpenKeyOfADevice {
+                    name: String::from("third"),
+                    environment: None,
+                    unix_time: END_OF_ITS_WINDOW,
+                }],
+            },
+            "end-run" => Answer::EndRecorded,
             "close" => Answer::Closed,
             _ => Answer::Run {
                 address: format!("http://{}", run.local_addr().unwrap()),

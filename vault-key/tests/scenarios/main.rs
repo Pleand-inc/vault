@@ -2,6 +2,7 @@
 
 mod asking_for_a_key;
 mod asking_the_helper;
+mod connected_mac;
 mod connecting;
 mod ending_an_older_process;
 mod enrolling;
@@ -11,6 +12,8 @@ mod folder_of_a_test;
 mod forwarding;
 mod holding;
 mod keeping_the_record;
+mod key_of_a_device;
+mod keys_of_devices_in_the_process;
 mod naming_an_environment;
 mod naming_more_keys;
 mod older_process;

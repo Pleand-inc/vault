@@ -1,15 +1,14 @@
 # 금고 서버의 요청
 
-금고 서버는 한 사람의 기기들과 데이터베이스 사이에 선다. 암호문, 감싼 키, 기기의 공개 키를 옮기기만 하고 아무것도 풀지 않는다. 서버는 이 저장소에 없다.
+금고 서버는 한 사람의 기기들과 데이터베이스 사이에 선다. 암호문, 감싼 키, 기기의 공개 키를 옮기기만 하고 아무것도 풀지 않는다. 스스로 정해 알려 주는 것은 서버의 설정과, 비밀번호를 바꾸면 안 되는 쇼핑몰의 단어다. 서버는 이 저장소에 없다.
 
 이 문서는 기기가 서버에 보내는 요청과, 서버가 그 요청에 하는 답을 적는다. 금고 서버를 직접 운영하는 사람은 이 요청들에 답하는 서버를 둔다.
-
-서버의 주소는 확장을 빌드할 때 `VAULT_SERVER_ADDRESS` 로 준다.
 
 ## 요청
 
 | 요청 | 누가 | 하는 일 |
 | --- | --- | --- |
+| `GET /api/settings` | 누구나 | 서버의 설정 `{ address, name, mailDomain, passkeyDomain }` |
 | `POST /api/codes` `{ email }` | 누구나 | 회사 주소면 로그인이 코드를 메일로 보낸다. 어느 주소든 202 |
 | `POST /api/tickets` `{ email, code }` | 누구나 | 맞는 코드면 10분짜리 티켓 `{ ticket }` |
 | `GET /api/keys` | 티켓 또는 기기 | `{ keys: [{ id, kind, salt, wrappedKey }], hasProof }`. `kind` 가 `admission` 이면 일회용 키로 감싼 키이고, `id` 는 그것을 둔 기기의 id. `kind` 가 `passkey` 이면 패스키로 감싼 키이고, `credential` 과 `rpId` 가 더 있다 |
@@ -24,6 +23,16 @@
 | `DELETE /api/keys/passkeys/<id>` | 기기 | 패스키로 감싼 키를 지운다. 그런 것이 없어도 200, `id` 가 UUID 가 아니면 404 |
 | `GET /api/devices` | 기기 | 기기 목록 |
 | `POST /api/devices/<id>/end` | 기기 | 기기를 끝낸다 |
+| `GET /api/words-of-the-shops` | 기기 | `{ words }`. 비밀번호를 스스로 바꾸면 안 되는 쇼핑몰의 단어. 1000개까지이고, 비어 있을 수 있다. 단어는 1~200자이고 앞뒤 빈칸이 없다 |
+
+서버의 설정은 넷이다. 기기는 넷이 모두 맞는 200 만 받고, 다른 주소로 넘기는 답은 따라가지 않는다.
+
+| 이름 | 한 줄 |
+| --- | --- |
+| `address` | 그 요청이 온 주소. `https://vault.company.example` 처럼 경로 없이 적는다. 주소가 여럿인 서버는 주소마다 그 주소를 답한다 |
+| `name` | 사람에게 보일 서버의 이름. 1~64자이고, 앞뒤 빈칸과 보이지 않는 글자가 없다 |
+| `mailDomain` | 회사 메일의 도메인. 소문자로 적고 IP 주소는 쓰지 않는다 |
+| `passkeyDomain` | 패스키의 도메인. 적는 법은 `mailDomain` 과 같다. 두 도메인은 `address` 의 호스트와 달라도 된다 |
 
 바이트는 모두 패딩 없는 base64url 로 오간다. 시각은 ISO 8601 이다. 말할 것이 없는 200 과 201 은 본문이 없다.
 
@@ -121,7 +130,7 @@
 서명하는 글은 다섯 줄을 `\n` 으로 이은 것이다.
 
 ```text
-<서버의 주소, 예: https://vault.company.example>
+<요청이 온 서버의 주소, 예: https://vault.company.example>
 <메서드>
 <경로와 쿼리, 예: /api/entries?id=…>
 <vault-time 의 값>

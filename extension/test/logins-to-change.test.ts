@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { giveAServerToTheConnection } from "chrome-vault/src/connection";
 import type { Entry } from "chrome-vault/src/vault";
+import {
+  keepTheWordsOfTheShops,
+  nameOfTheWordsOfTheShopsOf,
+} from "chrome-vault/src/words-of-the-shops";
 import { answeredWith, atTheCode } from "chrome-vault/test/account-pages";
 import {
   ChangesOfADevice,
@@ -10,7 +15,7 @@ import {
   agoFromTheStart,
   bobAtTheTestSite,
   companyWith,
-  deviceAloneWith,
+  oneDeviceWith,
   loginThatIsDue,
   oneDay,
   oneHour,
@@ -19,6 +24,7 @@ import {
 } from "chrome-vault/test/changing-devices";
 import type { TimeAgo } from "chrome-vault/test/changing-devices";
 import { sharedCompany } from "chrome-vault/test/company-devices";
+import { takeTheServerOutOfTheConnection } from "chrome-vault/test/connections-of-an-earlier-version";
 import {
   aThirdMemberIn,
   saveInThePopupOf,
@@ -29,17 +35,17 @@ import {
   MatchingDevice,
   connectedAgain,
   firstDevice,
+  lineOfThePutOf,
 } from "chrome-vault/test/match-devices";
 import {
   recipeOfTheTestSite,
-  recipesOfTheTestsWith,
   shopsOfTheTests,
 } from "chrome-vault/test/recipes-of-the-tests";
 
 const { origin: anotherSite } = new URL("https://www.example.com");
 
 const beganAt = async (entries: Entry[]) => {
-  const { changes, device } = await deviceAloneWith(...entries);
+  const { changes, device } = await oneDeviceWith(...entries);
   const before = device.file();
   const { began } = await changes.alarm();
   if (!began) assert.deepEqual(device.file(), before);
@@ -54,7 +60,7 @@ const theLastChangeWas = (ago: TimeAgo, days = 30) =>
 
 test("a recipe that a storage or an entry holds begins no change", async () => {
   const whole = { ...recipeOfTheTestSite(), hosts: ["www.example.com"] };
-  const { changes, device, site } = await deviceAloneWith(
+  const { changes, device, site } = await oneDeviceWith(
     loginThatIsDue({
       url: anotherSite,
       change: { ...whole, recipe: "own", days: 30 },
@@ -67,11 +73,7 @@ test("a recipe that a storage or an entry holds begins no change", async () => {
   assert.deepEqual(site.asked, []);
 });
 
-test("the password of a shop of a customer is never changed, also with a recipe that the build refuses", async () => {
-  const ofAShop = {
-    ...recipeOfTheTestSite(),
-    hosts: shopsOfTheTests.map((shop) => `${shop.toLowerCase()}.example.com`),
-  };
+test("the password of a shop of a customer is never changed", async () => {
   for (const fields of shopsOfTheTests.flatMap(
     (shop) =>
       [
@@ -84,19 +86,116 @@ test("the password of a shop of a customer is never changed, also with a recipe 
           change: { recipe: "test-site", days: 90 },
           passwordToChangeSince: agoFromTheStart(timeAgo.of(oneHour)),
         },
-        {
-          url: `https://${shop}.example.com`,
-          change: { recipe: "of-a-shop", days: 30 },
-        },
+        { url: `${addressOfTheTestSite}/${shop}` },
       ] satisfies Partial<Entry>[],
-  )) {
-    const { changes, device } = await deviceAloneWith(loginThatIsDue(fields));
-    changes.recipes = recipesOfTheTestsWith({ "of-a-shop": ofAShop });
-    const before = device.file();
+  ))
+    assert.equal(await beganAt([loginThatIsDue(fields)]), false);
+});
 
-    assert.deepEqual(await changes.alarm(), { began: false });
-    assert.deepEqual(device.file(), before);
+test("no change begins with a recipe whose host or opened address is of a shop, for a login without a word", async () => {
+  const recipe = recipeOfTheTestSite();
+  const ofTheTestSite = [...recipe.hosts];
+  for (const ofAShop of [
+    { ...recipe, hosts: [...ofTheTestSite, "samplemall1.example.net"] },
+    {
+      ...recipe,
+      steps: [
+        ...recipe.steps,
+        { open: `${addressOfTheTestSite}/samplestore2` as const },
+      ],
+    },
+  ]) {
+    const { changes, fake, site } = await oneDeviceWith(loginThatIsDue());
+    changes.recipes = { "test-site": ofAShop };
+    site.hostsOfTheRecipe = ofAShop.hosts;
+
+    await changes.alarm();
+    assert.deepEqual(site.asked, []);
+
+    fake.giveTheWords([]);
+    await changes.match();
+    assert.deepEqual(await changes.alarm(), { began: true });
   }
+});
+
+test("a word that came after the change was turned on holds the change back, and `change` stays", async () => {
+  const x = loginThatIsDue({ username: "newmall" });
+  const { changes, device, fake, site } = await oneDeviceWith(x);
+  fake.giveTheWords([...shopsOfTheTests, "newmall"]);
+
+  await changes.alarm();
+
+  assert.deepEqual(site.asked, []);
+  assert.deepEqual(await device.entryOf(x.id), x);
+});
+
+test("a change that waited for the match begins only after the words were answered", async () => {
+  const { changes, device, site } = await oneDeviceWith(loginThatIsDue());
+  const before = device.file();
+  const held = device.pages.holdAt("GET /api/words-of-the-shops");
+
+  const alarm = changes.alarm();
+  await held.arrived;
+  await new Promise((resolve) => {
+    setTimeout(resolve, 20);
+  });
+  assert.deepEqual(site.asked, []);
+  assert.deepEqual(device.file(), before);
+
+  held.release();
+  assert.deepEqual(await alarm, { began: true });
+});
+
+test("a list from before a word that another program puts back begins no change of the login of that word", async () => {
+  const ofAShop = loginThatIsDue({ username: "newmall" });
+  const x = loginThatIsDue();
+  const { changes, device, fake, site } = await oneDeviceWith(ofAShop, x);
+  const name = nameOfTheWordsOfTheShopsOf(device.holder().vault);
+  const { data } = device.pages.storage;
+  const listBefore = structuredClone(data.get(name));
+  fake.giveTheWords([...shopsOfTheTests, "newmall"]);
+  await device.match();
+  data.set(name, listBefore);
+  fake.next("GET /api/words-of-the-shops", answeredWith(503));
+
+  assert.deepEqual(await changes.alarm(), { began: false });
+  assert.deepEqual(await changes.alarm(), { began: true });
+  assert.deepEqual(site.signIns, [x.username]);
+});
+
+test("a word that comes while a change waits for the account takes the change back before the site is asked", async () => {
+  for (const words of [["alice@example.com"], null]) {
+    const x = loginThatIsDue();
+    const { changes, device, fake, site } = await oneDeviceWith(x);
+    const line = lineOfThePutOf(x.id);
+    device.pages.beforeARequest = async ({ method, url }) => {
+      if (`${method} ${new URL(url).pathname}` === line)
+        fake.giveTheWords(words);
+    };
+
+    await changes.alarm();
+
+    assert.deepEqual(site.asked, []);
+    const { updatedAt: _updatedAt, ...held } = await device.entryOf(x.id);
+    const { updatedAt: _before, ...before } = x;
+    assert.deepEqual(held, before);
+  }
+});
+
+test("a device without the words begins no change and leaves the file, and one whose list has no word changes each login", async () => {
+  const x = loginThatIsDue({ username: "smplst" });
+  const fake = serverOfTheTests();
+  fake.giveTheWords(null);
+  const { device } = await firstDevice(fake, [x]);
+  await device.match();
+  const before = device.file();
+  const changes = new ChangesOfADevice(device, new TestSite());
+
+  assert.deepEqual(await changes.alarm(), { began: false });
+  assert.deepEqual(device.file(), before);
+
+  fake.giveTheWords([]);
+  assert.deepEqual(await changes.alarm(), { began: true });
 });
 
 test("a change begins for no key, for no login without a password and for none whose `change` does not serve it", async () => {
@@ -116,7 +215,7 @@ test("two logins of one sign-in are left until one of them is deleted", async ()
     url: `${addressOfTheTestSite}/login`,
     username: "Alice@example.com",
   });
-  const { changes, device } = await deviceAloneWith(x, same);
+  const { changes, device } = await oneDeviceWith(x, same);
 
   assert.deepEqual(await changes.alarm(), { began: false });
   await device.takeOut(same.id);
@@ -127,13 +226,13 @@ test("a login at another host of the recipe shares the sign-in", async () => {
   const { change: _change, ...other } = loginThatIsDue({
     url: "http://localhost:47320",
   });
-  const { changes } = await deviceAloneWith(loginThatIsDue(), other);
-  changes.recipes = recipesOfTheTestsWith({
+  const { changes } = await oneDeviceWith(loginThatIsDue(), other);
+  changes.recipes = {
     "test-site": {
       ...recipeOfTheTestSite(),
       hosts: ["localhost:47318", "localhost:47320"],
     },
-  });
+  };
 
   assert.deepEqual(await changes.alarm(), { began: false });
 });
@@ -206,7 +305,7 @@ test("a mark without `change` begins no change", async () => {
 });
 
 test("a locked vault begins no change", async () => {
-  const { changes, device } = await deviceAloneWith(loginThatIsDue());
+  const { changes, device } = await oneDeviceWith(loginThatIsDue());
   const before = device.file();
   device.isLocked = true;
 
@@ -217,7 +316,7 @@ test("a locked vault begins no change", async () => {
 test("an alarm changes one of two due logins, and the next alarm the other", async () => {
   const x = loginThatIsDue();
   const bob = loginThatIsDue({ username: bobAtTheTestSite });
-  const { changes, site } = await deviceAloneWith(x, bob);
+  const { changes, site } = await oneDeviceWith(x, bob);
 
   await changes.alarm();
   assert.equal(site.tabsOpened, 1);
@@ -268,7 +367,7 @@ test("a login that holds a password being set is left, however old that is", asy
 
 test("of two browsers that read one file before either wrote it, one begins the change", async () => {
   const x = loginThatIsDue();
-  const { device, site, changes } = await deviceAloneWith(x);
+  const { device, site, changes } = await oneDeviceWith(x);
   const another = new ChangesOfADevice(device, site);
   const { write } = device.pages.disk;
   const arrivals = new Array<() => void>();
@@ -289,18 +388,24 @@ test("of two browsers that read one file before either wrote it, one begins the 
   assert.equal((await device.entryOf(x.id)).password, site.givenPassword());
 });
 
-test("a vault that never was connected is changed without a request to the server, also while a first connection waits for its code", async () => {
-  for (const waitsForItsCode of [false, true]) {
-    const x = loginThatIsDue();
-    const { fake, device, site, changes } = await deviceAloneWith(x);
-    if (waitsForItsCode) await atTheCode(device.pages.page());
-    const asked = fake.asked.length;
+test("a device that never was connected, and one whose first connection waits, begin no change and send no request, whether or not they hold a list", async () => {
+  for (const waitsForItsCode of [false, true])
+    for (const holdsAList of [false, true]) {
+      const fake = serverOfTheTests();
+      const device = new MatchingDevice(fake);
+      const { connectedAt: _connectedAt, ...vault } = device.file();
+      device.restore(vault);
+      await device.hold([loginThatIsDue()]);
+      if (waitsForItsCode) await atTheCode(device.pages.page());
+      if (holdsAList) await keepTheWordsOfTheShops(device.holder(), []);
+      const asked = fake.asked.length;
+      const before = device.file();
+      const changes = new ChangesOfADevice(device, new TestSite());
 
-    await changes.alarm();
-
-    assert.equal((await device.entryOf(x.id)).password, site.givenPassword());
-    assert.equal(fake.asked.length, asked);
-  }
+      assert.deepEqual(await changes.alarm(), { began: false });
+      assert.deepEqual(device.file(), before);
+      assert.equal(fake.asked.length, asked);
+    }
 });
 
 test("a device that lost its connection begins a change only after it is connected again", async () => {
@@ -368,17 +473,16 @@ test("a device whose other device was first takes the new password and begins no
   assert.equal((await d1.entryOf(x.id)).password, site.givenPassword());
 });
 
-test("a device that was connected begins no change on an extension without a server, and one that never was changes there", async () => {
-  const { d1, changes, site } = await twoDevicesWith(loginThatIsDue());
-  changes.hasAServer = false;
-  const before = d1.file();
-  const alone = await deviceAloneWith(loginThatIsDue());
-  alone.changes.hasAServer = false;
+test("a device whose connection has no server begins a change only after the server was written into it", async () => {
+  const { device, changes, fake } = await oneDeviceWith(loginThatIsDue());
+  await takeTheServerOutOfTheConnection(device.holder());
+  const before = device.file();
 
   assert.deepEqual(await changes.alarm(), { began: false });
-  assert.equal(site.tabsOpened, 0);
-  assert.deepEqual(d1.file(), before);
-  assert.deepEqual(await alone.changes.alarm(), { began: true });
+  assert.deepEqual(device.file(), before);
+  await giveAServerToTheConnection(device.holder(), fake.settings);
+  await changes.match();
+  assert.deepEqual(await changes.alarm(), { began: true });
 });
 
 test("a server that is away holds the change back until a match goes to its end", async () => {

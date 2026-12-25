@@ -109,7 +109,6 @@ impl Computer {
         let build = Build::with(&ValuesOfABuild {
             version: Some("1.1.7"),
             default_source: None,
-            access_token: None,
         });
         let world = World::new();
         Self {

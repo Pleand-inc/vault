@@ -50,14 +50,25 @@ impl fmt::Display for Failure {
     }
 }
 
+fn identifier_and_secret_in(token: &str) -> Option<(&str, &str)> {
+    token
+        .trim()
+        .split_once(':')
+        .filter(|(identifier, secret)| !identifier.is_empty() && !secret.is_empty())
+}
+
+#[must_use]
+pub fn is_a_token_of_a_folder(token: &str) -> bool {
+    identifier_and_secret_in(token).is_some()
+}
+
 fn headers_with(token: &str) -> Vec<Header> {
-    match token.trim().split_once(':') {
-        Some((identifier, secret)) if !identifier.is_empty() && !secret.is_empty() => vec![
+    identifier_and_secret_in(token).map_or_else(Vec::new, |(identifier, secret)| {
+        vec![
             (HEADER_OF_THE_IDENTIFIER, identifier.to_owned()),
             (HEADER_OF_THE_SECRET, secret.to_owned()),
-        ],
-        Some(_) | None => Vec::new(),
-    }
+        ]
+    })
 }
 
 pub struct Folder {

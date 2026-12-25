@@ -8,7 +8,7 @@ import {
 import type { DeviceOfTheChanges } from "chrome-vault/src/change-of-a-password";
 import { moment } from "chrome-vault/src/kinds-of-numbers";
 import { oneAtATime } from "chrome-vault/src/match-turns";
-import type { RecipesOfABuild, ThingOfAPage } from "chrome-vault/src/recipes";
+import type { ThingOfAPage } from "chrome-vault/src/recipes";
 import type {
   ActWithALimit,
   AddressOfATab,
@@ -19,11 +19,15 @@ import type { Entry } from "chrome-vault/src/vault";
 import { sharedCompany } from "chrome-vault/test/company-devices";
 import { serverOfTheTests } from "chrome-vault/test/fake-server";
 import {
-  MatchingDevice,
   entryOf,
+  firstDevice,
   twoDevicesThatMatched,
 } from "chrome-vault/test/match-devices";
-import { recipesOfTheTests } from "chrome-vault/test/recipes-of-the-tests";
+import type { MatchingDevice } from "chrome-vault/test/match-devices";
+import {
+  builtRecipesOfTheTests,
+  shopsOfTheTests,
+} from "chrome-vault/test/recipes-of-the-tests";
 import { kindOf, plain } from "code-checks/values/kind";
 import type { Kind } from "code-checks/values/kind";
 import { finite } from "code-checks/values/sets";
@@ -79,6 +83,7 @@ export class TestSite {
   readonly newPasswords = new Array<string>();
   readonly signIns = new Array<string>();
   readonly atARequest = new Map<string, () => Promise<unknown>>();
+  hostsOfTheRecipe = ["localhost:47318"];
   tabsOpened = 0;
   tabsOpen = 0;
   isTheButtonDisabled = false;
@@ -140,7 +145,7 @@ class FakeTab implements TabOfAChange {
   }
 
   async acts({ hosts, act, milliseconds }: ActWithALimit) {
-    assert.deepEqual(hosts, ["localhost:47318"]);
+    assert.deepEqual(hosts, this.site.hostsOfTheRecipe);
     assert.ok(plain(milliseconds) >= 0 && plain(this.clock.now()) > 0);
     return this.answerTo(act);
   }
@@ -203,8 +208,7 @@ export class ChangesOfADevice {
   readonly device: MatchingDevice;
   readonly site: TestSite;
   readonly match: DeviceOfTheChanges["match"];
-  recipes: RecipesOfABuild = recipesOfTheTests;
-  hasAServer = true;
+  recipes = builtRecipesOfTheTests;
   clockIsAheadBy = 0;
 
   constructor(device: MatchingDevice, site: TestSite) {
@@ -233,7 +237,6 @@ export class ChangesOfADevice {
       keyOfTheFile: async () => (device.isLocked ? null : device.dek),
       local: device.pages.storage,
       recipes: async () => this.recipes,
-      hasAServer: async () => this.hasAServer,
       match: this.match,
       tab: () => new FakeTab(this.site, { now }),
       now,
@@ -244,22 +247,22 @@ export class ChangesOfADevice {
   }
 }
 
-export function forgetsItsConnection(device: MatchingDevice) {
-  const { connectedAt: _connectedAt, ...vault } = device.file();
-  device.vault = vault;
+function serverWithTheWords() {
+  const fake = serverOfTheTests();
+  fake.giveTheWords(shopsOfTheTests);
+  return fake;
 }
 
-export async function deviceAloneWith(...entries: Entry[]) {
-  const fake = serverOfTheTests();
-  const device = new MatchingDevice(fake);
-  forgetsItsConnection(device);
-  await device.hold(entries);
+export async function oneDeviceWith(...entries: Entry[]) {
+  const fake = serverWithTheWords();
+  const { device } = await firstDevice(fake, entries);
+  await device.match();
   const site = new TestSite();
   return { fake, device, site, changes: new ChangesOfADevice(device, site) };
 }
 
 export async function twoDevicesWith(...entries: Entry[]) {
-  const fake = serverOfTheTests();
+  const fake = serverWithTheWords();
   const { one: d1, two: d2, key } = await twoDevicesThatMatched(fake, entries);
   const site = new TestSite();
   return {
@@ -275,7 +278,8 @@ export async function twoDevicesWith(...entries: Entry[]) {
 
 export async function companyWith(login: Entry) {
   const shared = await sharedCompany();
-  const { company, d1, e1 } = shared;
+  const { fake, company, d1, e1 } = shared;
+  fake.giveTheWords(shopsOfTheTests);
   const entry = { ...login, company: company.id } satisfies Entry;
   await d1.add(entry);
   await d1.match();

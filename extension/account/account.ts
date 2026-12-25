@@ -5,6 +5,7 @@ import type {
   CodeScreen,
   ConnectionKeyScreen,
   DevicesScreen,
+  FoundServerScreen,
   Holder,
   KeyToKeepScreen,
   Message,
@@ -13,6 +14,7 @@ import type {
   Row,
   Screen,
   ScreenWithoutAVault,
+  ServerScreen,
 } from "chrome-vault/src/account";
 import * as words from "chrome-vault/src/account-words";
 import { authenticatorOfTheBrowser } from "chrome-vault/src/authenticator";
@@ -32,6 +34,10 @@ import {
   sentencesOfTheEntries,
 } from "chrome-vault/src/state-of-the-match";
 import {
+  drawTheStepOfTheServer,
+  nameAndAddressOf,
+} from "chrome-vault/src/step-of-the-server";
+import {
   STATE_OF_THE_COMPANIES,
   STATE_OF_THE_MATCH,
   getSessionDek,
@@ -41,11 +47,11 @@ import {
 } from "chrome-vault/src/store";
 import {
   fileOfThisDevice,
-  serverOfTheBuild,
   storageOf,
+  wayToAServer,
 } from "chrome-vault/src/this-device";
+import { typedField } from "chrome-vault/src/typed-field";
 import { $, download, h, toast } from "chrome-vault/src/ui";
-import type { Props } from "chrome-vault/src/ui";
 import { plain } from "code-checks/values/kind";
 import { placed } from "code-checks/values/places";
 import type { Place } from "code-checks/values/places";
@@ -85,7 +91,6 @@ async function holder() {
     keyOfTheFile,
     vault: vaultOfThisPage,
     storage,
-    hasAServer: true,
   } satisfies Holder;
 }
 
@@ -93,18 +98,9 @@ async function startAMatch() {
   await chrome.runtime.sendMessage(messageThatStartsAMatch);
 }
 
-async function serverOfThisPage() {
-  const built = await serverOfTheBuild();
-  if (built === null)
-    throw new TypeError("the page of the account was built without a server");
-  return built;
-}
-
-const server = await serverOfThisPage();
-const settings = server.settings;
-
 const account = new Account({
-  server,
+  way: wayToAServer,
+  textOfTheLink: location.hash.slice(1),
   authenticator: authenticatorOfTheBrowser,
   session: storageOf(chrome.storage.session),
   holder,
@@ -214,36 +210,49 @@ const pressEnd = (screen: DevicesScreen, row: Row) =>
     act: () => account.endADevice(screen, row),
   });
 
-function typedField(field: {
-  name: string;
-  label: string;
-  description: string | null;
-  value: string;
-  message: Message | null;
-  hints: Props;
-}) {
-  const id = `field-${field.name}` as const;
-  const idOfTheDescription = `${id}-description` as const;
-  const idOfTheMessage = `${id}-message` as const;
-  const message = textAt(field.message, "field");
-  const input = h("input", {
-    class: "typed",
-    id,
-    name: field.name,
-    value: field.value,
-    "aria-describedby": `${idOfTheDescription} ${idOfTheMessage}` as const,
-    "aria-invalid": message !== null && "true",
-    ...field.hints,
-  });
-  const box = h(
-    "div",
-    { class: "typed-field" },
-    h("label", { for: id }, field.label),
-    h("p", { class: "description", id: idOfTheDescription }, field.description),
-    input,
-    h("p", { class: "field-message", id: idOfTheMessage }, message),
+const buttonThatChangesTheServer = () =>
+  buttonOf(words.changeTheServer, () => account.changeTheServer());
+
+function stepOfTheServer(screen: ServerScreen) {
+  const box = h("div");
+  const { field, button } = drawTheStepOfTheServer(
+    box,
+    wayToAServer,
+    (settings) => void press(() => account.takeTheServer(settings)),
   );
-  return { input, box };
+  button.className = "btn btn-primary";
+  field.value = screen.typed;
+  return {
+    heading: words.headingOfTheConnection,
+    body: h(
+      "div",
+      { class: "parts" },
+      screen.isForAConnection && sentence(words.theServerIsAskedOnceMore),
+      box,
+    ),
+    field,
+  };
+}
+
+function serverForTheConnection(screen: FoundServerScreen) {
+  return {
+    heading: words.headingOfTheConnection,
+    body: h(
+      "form",
+      {
+        class: "parts",
+        onsubmit: submitted(() => account.connectToTheServer()),
+      },
+      nameAndAddressOf(screen.server),
+      h(
+        "div",
+        { class: "actions" },
+        buttonThatSubmits(words.connectToThisServer),
+        buttonThatChangesTheServer(),
+      ),
+    ),
+    field: null,
+  };
 }
 
 function stepOfTheFixedAddress(screen: AddressScreen, address: string) {
@@ -255,8 +264,14 @@ function stepOfTheFixedAddress(screen: AddressScreen, address: string) {
         class: "parts",
         onsubmit: submitted(() => account.askForACode(screen, "")),
       },
+      nameAndAddressOf(screen.server),
       sentence(words.sentenceOfTheFixedAddress(address)),
-      h("div", { class: "actions" }, buttonThatSubmits(words.askForACode)),
+      h(
+        "div",
+        { class: "actions" },
+        buttonThatSubmits(words.askForACode),
+        buttonThatChangesTheServer(),
+      ),
     ),
     field: null,
   };
@@ -267,9 +282,9 @@ function stepOfTheAddress(screen: AddressScreen) {
   const address = typedField({
     name: "address",
     label: words.labelOfTheAddress,
-    description: words.descriptionOfTheAddress(settings.mailDomain),
+    description: words.descriptionOfTheAddress(screen.server.mailDomain),
     value: screen.typed,
-    message: screen.message,
+    message: textAt(screen.message, "field"),
     hints: {
       type: "email",
       autocomplete: "email",
@@ -289,8 +304,14 @@ function stepOfTheAddress(screen: AddressScreen) {
           account.askForACode(screen, address.input.value),
         ),
       },
+      nameAndAddressOf(screen.server),
       address.box,
-      h("div", { class: "actions" }, buttonThatSubmits(words.askForACode)),
+      h(
+        "div",
+        { class: "actions" },
+        buttonThatSubmits(words.askForACode),
+        buttonThatChangesTheServer(),
+      ),
     ),
     field: address.input,
   };
@@ -302,7 +323,7 @@ function stepOfTheCode(screen: CodeScreen) {
     label: words.labelOfTheCode,
     description: words.sentenceOfTheSentCode(screen.address),
     value: screen.typed,
-    message: screen.message,
+    message: textAt(screen.message, "field"),
     hints: {
       type: "text",
       inputmode: "numeric",
@@ -342,7 +363,7 @@ function stepOfTheConnectionKey(screen: ConnectionKeyScreen) {
     label: words.labelOfTheConnectionKey,
     description: words.descriptionOfTheConnectionKey,
     value: screen.typed,
-    message: screen.message,
+    message: textAt(screen.message, "field"),
     hints: {
       class: "typed connection-key",
       type: "text",
@@ -544,7 +565,7 @@ async function drawTheCompanies() {
   const parts = await partsOfTheCompanies(
     await stateOfTheCompanies(),
     screen.device,
-    new Date(plain(server.now())),
+    new Date(plain(wayToAServer.now())),
   );
   const isOvertaken = draw !== drawsOfTheCompanies || screen !== listShown;
   if (isOvertaken || question.isOpen()) return;
@@ -684,6 +705,8 @@ function endedConnection() {
 function drawingOf(screen: Screen) {
   if (screen.kind === "no-vault" || screen.kind === "locked")
     return withoutAVault(screen);
+  if (screen.kind === "server") return stepOfTheServer(screen);
+  if (screen.kind === "found-server") return serverForTheConnection(screen);
   if (screen.kind === "address") return stepOfTheAddress(screen);
   if (screen.kind === "code") return stepOfTheCode(screen);
   if (screen.kind === "connection-key") return stepOfTheConnectionKey(screen);
@@ -709,7 +732,7 @@ let looksAtTheClock: ReturnType<typeof setInterval> | undefined;
 
 function leaveWhenItEnds(screen: OneTimeKeyScreen) {
   looksAtTheClock = setInterval(() => {
-    if (!hasEnded(screen, server.now())) return;
+    if (!hasEnded(screen, wayToAServer.now())) return;
     clearInterval(looksAtTheClock);
     void follow(() => account.leaveTheOneTimeKeyThatEnded(), "event");
   }, millisecondsBetweenTwoLooksAtTheClock);
@@ -737,7 +760,7 @@ function show(screen: Screen | null, after: Cause) {
   drawTheEntries().catch(sayAFault);
 }
 
-function loaded() {
+async function loaded() {
   vaultOfThisPage = undefined;
   return account.load();
 }

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
+import type { Bytes } from "chrome-vault/src/crypto";
 import { tab as numberOfATab } from "chrome-vault/src/kinds-of-numbers";
 import type { Tab } from "chrome-vault/src/kinds-of-numbers";
 import {
@@ -16,17 +18,26 @@ import {
   validateVault,
   writeEntries,
 } from "chrome-vault/src/vault";
-import type { Entry } from "chrome-vault/src/vault";
+import type { Entry, Vault } from "chrome-vault/src/vault";
+import { keepTheWordsOfTheShops } from "chrome-vault/src/words-of-the-shops";
 import {
-  folderOfTheBuild,
-  serverOfABuild,
-} from "chrome-vault/test/copied-extension";
+  DeviceOfTheTests,
+  codeGivenOn,
+  keyToKeep,
+  listOfDevices,
+} from "chrome-vault/test/account-pages";
+import { folderOfTheBuild } from "chrome-vault/test/copied-extension";
 import { siteOfTheTests } from "chrome-vault/test/e2e/changing-site";
 import {
   buildTheProgramIn,
   programIn,
 } from "chrome-vault/test/e2e/program-of-the-vault";
-import { fileOfTheWordsIn } from "chrome-vault/test/recipes-of-the-tests";
+import {
+  millisecondsMoved,
+  serverOfTheTests,
+} from "chrome-vault/test/fake-server";
+import type { ServerOfTheTests } from "chrome-vault/test/fake-server";
+import { shopsOfTheTests } from "chrome-vault/test/recipes-of-the-tests";
 import { kindOf, plain } from "code-checks/values/kind";
 import type { Kind } from "code-checks/values/kind";
 import { finite } from "code-checks/values/sets";
@@ -85,6 +96,76 @@ export function findChrome() {
   return found;
 }
 
+interface VaultToConnect {
+  vault: Vault;
+  dek: Bytes;
+}
+
+export class ServerOfTheChanges {
+  isAway = true;
+  private fake: ServerOfTheTests | undefined;
+  private readonly server = http.createServer((request, response) => {
+    this.answerTo(request).then(
+      async (answer) =>
+        response
+          .writeHead(answer.status, { "content-type": "application/json" })
+          .end(await answer.text()),
+      () => request.socket.destroy(),
+    );
+  });
+
+  async listen() {
+    await new Promise<void>((resolve) => {
+      this.server.listen(0, "127.0.0.1", () => resolve());
+    });
+    const address = this.server.address();
+    assert.ok(address !== null && typeof address === "object");
+    this.fake = serverOfTheTests({
+      address: `http://127.0.0.1:${address.port}` as const,
+    });
+    this.fake.giveTheWords(shopsOfTheTests);
+  }
+
+  async itemsOfADeviceWith({ vault, dek }: VaultToConnect) {
+    const device = new DeviceOfTheTests(this.fakeOfNow());
+    const holder = { ...device.vault(vault.id), keyOfTheFile: dek };
+    device.holder = holder;
+    const { page, screen } = await codeGivenOn(device);
+    listOfDevices(await page.confirmKept(keyToKeep(screen), true));
+    await keepTheWordsOfTheShops(holder, shopsOfTheTests);
+    return Object.fromEntries(device.storage.data);
+  }
+
+  close() {
+    this.server.close();
+    this.server.closeAllConnections();
+  }
+
+  private fakeOfNow() {
+    assert.ok(this.fake);
+    this.fake.advance(
+      millisecondsMoved.of(Date.now() - plain(this.fake.now())),
+    );
+    return this.fake;
+  }
+
+  private async answerTo(request: http.IncomingMessage) {
+    const chunks = new Array<Buffer>();
+    for await (const chunk of request)
+      if (Buffer.isBuffer(chunk)) chunks.push(chunk);
+    if (this.isAway) return new Response("{}", { status: 503 });
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(request.headers))
+      if (typeof value === "string") headers.set(name, value);
+    const fake = this.fakeOfNow();
+    return fake.fetch(`${fake.settings.address}${request.url}`, {
+      method: request.method,
+      headers,
+      body: chunks.length === 0 ? undefined : Buffer.concat(chunks),
+    });
+  }
+}
+
 export class ChangingBrowser {
   readonly folder = fs.mkdtempSync(path.join(os.tmpdir(), "vault-change-"));
   readonly extension = path.join(this.folder, "extension");
@@ -95,16 +176,13 @@ export class ChangingBrowser {
   private readonly profile = path.join(this.folder, "profile");
   private readonly env = { ...process.env, VAULT_FILE: this.file };
   private readonly made = createVault(passwordOfTheVault, []);
+  private readonly server = new ServerOfTheChanges();
   private running: Browser | undefined;
   private id = "";
 
   prepare() {
     buildTheProgramIn(this.folder);
-    const built = folderOfTheBuild({
-      ...serverOfABuild,
-      VAULT_WORDS_FILE: fileOfTheWordsIn(this.folder),
-    });
-    fs.cpSync(built, this.extension, { recursive: true });
+    fs.cpSync(folderOfTheBuild({}), this.extension, { recursive: true });
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     execFileSync(
       this.program,
@@ -146,6 +224,16 @@ export class ChangingBrowser {
     return script;
   }
 
+  async connect() {
+    await this.server.listen();
+    const items = await this.server.itemsOfADeviceWith(await this.made);
+    const script = await this.script();
+    await script.evaluate(
+      (given: typeof items) => chrome.storage.local.set(given),
+      items,
+    );
+  }
+
   async end() {
     await this.running?.close();
     this.running = undefined;
@@ -153,6 +241,7 @@ export class ChangingBrowser {
 
   async remove() {
     await this.end();
+    this.server.close();
     fs.rmSync(this.folder, { recursive: true, force: true });
   }
 
@@ -272,6 +361,7 @@ export class ChangingBrowser {
   }
 
   async alarm() {
+    this.server.isAway = false;
     const script = await this.script();
     await script.evaluate(() =>
       chrome.alarms.create("change-passwords", { delayInMinutes: 0.001 }),
@@ -304,6 +394,7 @@ export class ChangingBrowser {
   }
 
   async hold(entries: Entry[]) {
+    this.server.isAway = true;
     const { vault, dek } = await this.made;
     const latest = fs.existsSync(this.file)
       ? validateVault(JSON.parse(this.bytes()))

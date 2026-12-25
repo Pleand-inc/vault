@@ -353,7 +353,7 @@ A match SHALL read the list of the entries of the account once, and SHALL read a
 #### Scenario: A match with nothing new
 
 - **WHEN** D1, whose person is in no company, matched, nothing changed on either side, and D1 matches again
-- **THEN** the match sent one `GET /api/entries` without an identifier, and the run sent after it one `GET /api/companies` and no other request
+- **THEN** the match sent one `GET /api/entries` without an identifier, and the run sent after it one `GET /api/companies`, one `GET /api/words-of-the-shops` as the spec `passwords-that-the-vault-changes` gives it, and no other request
 
 #### Scenario: Two entries of ten changed on the account
 

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -7,33 +6,25 @@ import { recipesUnder } from "chrome-vault/scripts/checked-recipes";
 import type {
   Recipe,
   Recipes,
-  RecipesOfABuild,
+  RecipesOfADevice,
 } from "chrome-vault/src/recipes";
 
 export const shopsOfTheTests = ["samplemall1", "SampleStore2", "smplst"];
 
-export const recipesOfTheTests = {
-  shopsOfCustomers: shopsOfTheTests,
-  recipes: recipesUnder(
-    path.resolve(fileURLToPath(import.meta.url), "../../recipes"),
-    shopsOfTheTests,
-  ),
-} satisfies RecipesOfABuild;
+export const builtRecipesOfTheTests = recipesUnder(
+  path.resolve(fileURLToPath(import.meta.url), "../../recipes"),
+) satisfies Recipes;
 
 export const recipesOfTheTestsWith = (more: Recipes) =>
   ({
-    ...recipesOfTheTests,
-    recipes: { ...recipesOfTheTests.recipes, ...more },
-  }) satisfies RecipesOfABuild;
+    wordsOfTheShops: shopsOfTheTests,
+    recipes: { ...builtRecipesOfTheTests, ...more },
+  }) satisfies RecipesOfADevice;
+
+export const recipesOfTheTests = recipesOfTheTestsWith({});
 
 export function recipeOfTheTestSite() {
-  const recipe = recipesOfTheTests.recipes["test-site"];
+  const recipe = builtRecipesOfTheTests["test-site"];
   assert.ok(recipe);
   return recipe satisfies Recipe;
-}
-
-export function fileOfTheWordsIn(folder: string) {
-  const file = path.join(folder, "words.txt");
-  writeFileSync(file, `${shopsOfTheTests.join("\n")}\n`);
-  return file;
 }

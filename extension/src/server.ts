@@ -18,13 +18,17 @@ import type {
   Version,
 } from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
-import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
+import { settingsOfTheServer } from "chrome-vault/src/server-settings";
+import type { ServerOfAConnection } from "chrome-vault/src/server-settings";
 import { plain } from "code-checks/values/kind";
 
-export interface Server {
-  settings: SettingsOfTheServer;
+export interface WayToAServer {
   fetch: typeof fetch;
   now: () => Moment;
+}
+
+export interface Server extends WayToAServer {
+  settings: ServerOfAConnection;
 }
 
 export interface Ticket {
@@ -156,8 +160,8 @@ export type WrappingOfTheServer = z.infer<typeof wrappingOfTheServer>;
 
 export type DeviceOfTheServer = z.infer<typeof deviceOfTheServer>;
 
-export const secondsOf = (server: Server) =>
-  secondSince1970.of(Math.floor(plain(server.now()) / 1000));
+export const secondsOf = (way: WayToAServer) =>
+  secondSince1970.of(Math.floor(plain(way.now()) / 1000));
 
 async function hashOf(text: string) {
   return base64UrlOf(
@@ -266,6 +270,25 @@ export async function readAs<
 export type Answer = Awaited<ReturnType<typeof readAs>>;
 
 export type AnswerNotTaken = Exclude<Answer, { kind: "taken" }>;
+
+async function answerWithTheSettings(way: WayToAServer, address: string) {
+  try {
+    return await way.fetch(`${address}/api/settings`, {
+      cache: "no-store",
+      credentials: "omit",
+      redirect: "error",
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function settingsAt(way: WayToAServer, address: string) {
+  const response = await answerWithTheSettings(way, address);
+  if (response?.status !== 200) return null;
+  const read = settingsOfTheServer.safeParse(await bodyOf(response));
+  return read.success && read.data.address === address ? read.data : null;
+}
 
 export async function askForACode(server: Server, email: string) {
   return readAs(

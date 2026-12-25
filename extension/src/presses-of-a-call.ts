@@ -24,7 +24,6 @@ import {
 } from "chrome-vault/src/passkey-of-a-service";
 import type { PasskeyOfAService } from "chrome-vault/src/passkey-of-a-service";
 import { companiesOnThisDevice } from "chrome-vault/src/places-of-an-entry";
-import { thisBuildHasAServer } from "chrome-vault/src/server-settings";
 import {
   getSessionDek,
   lock,
@@ -108,7 +107,6 @@ export const companiesBeside = async (vault: Vault, keyOfTheFile: Bytes) =>
     keyOfTheFile,
     vault: vault.id,
     storage: storageOf(chrome.storage.local),
-    hasAServer: await thisBuildHasAServer(),
   } satisfies OpenVault);
 
 const noAnswer = (reason: ReasonOfNoAnswer) =>

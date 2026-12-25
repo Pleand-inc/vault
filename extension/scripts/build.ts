@@ -9,13 +9,8 @@ import {
   joinedScriptOf,
 } from "chrome-vault/scripts/joined-script";
 import { serverIn } from "chrome-vault/scripts/server-of-the-build";
-import {
-  variableOfTheWords,
-  wordsOfTheShopsIn,
-} from "chrome-vault/scripts/words-of-the-shops";
 import { fileOfThePublicSuffixes } from "chrome-vault/src/public-suffixes";
 import { fileOfTheRecipes } from "chrome-vault/src/recipes";
-import type { RecipesOfABuild } from "chrome-vault/src/recipes";
 import { fileOfTheServer } from "chrome-vault/src/server-settings";
 import { build } from "rolldown";
 
@@ -26,12 +21,7 @@ const folderOfContentScripts = "content";
 
 const server = serverIn(process.env);
 
-const foldersOfModules = [
-  "src",
-  "popup",
-  "options",
-  ...(server === null ? [] : (["account"] as const)),
-] as const;
+const foldersOfModules = ["src", "popup", "options", "account"] as const;
 const filesCopiedAsTheyAre = [
   "manifest.json",
   fileOfThePublicSuffixes,
@@ -44,7 +34,8 @@ const filesCopiedAsTheyAre = [
   "popup/passkey-question.css",
   "options/options.html",
   "options/options.css",
-  ...(server === null ? [] : ["account/account.html", "account/account.css"]),
+  "account/account.html",
+  "account/account.css",
 ];
 
 const isModule = (fileName: string) =>
@@ -65,24 +56,11 @@ const sourceOfEachBuiltFile = Object.fromEntries(
     .map((module) => [module, sourceOf(module)]),
 );
 
-function recipesOfTheBuild() {
-  const file = process.env[variableOfTheWords];
-  if (!file) {
-    recipesUnder(folderOfTheRecipes, []);
-    return null;
-  }
-  const shopsOfCustomers = wordsOfTheShopsIn(file);
-  return {
-    shopsOfCustomers,
-    recipes: recipesUnder(folderOfTheRecipes, shopsOfCustomers),
-  } satisfies RecipesOfABuild;
-}
-
 checkTheListAt(path.join(extensionFolder, fileOfThePublicSuffixes));
 
 const filesWrittenByTheBuild = {
   [fileOfTheServer]: server,
-  [fileOfTheRecipes]: recipesOfTheBuild(),
+  [fileOfTheRecipes]: recipesUnder(folderOfTheRecipes),
 };
 
 rmSync(builtFolder, { recursive: true, force: true });

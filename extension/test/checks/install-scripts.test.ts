@@ -165,22 +165,6 @@ test("the name of a build says that a file of the clone differs from its commit,
   assert.equal(stamped.version, versionOfTheRepository);
 });
 
-test("a file of words is found from the folder of the clone", () => {
-  const { repository } = repositoryIn(newPlace());
-  writeFileSync(path.join(repository, "words.txt"), "example-shop\n");
-  const folder = newPlace();
-
-  const { status, stderr } = prepared(repository, folder, {
-    VAULT_WORDS_FILE: "words.txt",
-  });
-
-  assert.equal(status, 0, stderr);
-  assert.match(
-    readFileSync(path.join(folder, "extension", "recipes.json"), "utf8"),
-    /example-shop/u,
-  );
-});
-
 for (const [name, breakIt] of [
   [
     "program",

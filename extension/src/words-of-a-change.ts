@@ -13,14 +13,14 @@ import {
 import type { Step } from "chrome-vault/src/kinds-of-numbers";
 import { servedChangeOf } from "chrome-vault/src/logins-to-change";
 import { sharesItsSignIn } from "chrome-vault/src/recipes";
-import type { RecipesOfABuild } from "chrome-vault/src/recipes";
+import type { RecipesOfADevice } from "chrome-vault/src/recipes";
 import type { Entry } from "chrome-vault/src/vault";
 import { plain } from "code-checks/values/kind";
 
 export interface PlaceOfTheChanges {
   entries: Entry[];
-  recipes: RecipesOfABuild;
-  hasLostItsConnection: boolean;
+  recipes: RecipesOfADevice | null;
+  isConnected: boolean;
 }
 
 export const askWhichPasswordIsTaken =
@@ -41,7 +41,7 @@ export const keptUntil = (until: Date, now: Date) =>
 const isChanging = "지금 비밀번호를 바꾸고 있어요";
 const anotherLoginSharesTheSignIn =
   "사이트와 아이디가 같은 항목이 또 있어서 바꾸지 않아요. 하나만 남겨 주세요";
-const isNotConnected =
+const theDeviceIsNotConnected =
   "이 기기가 계정에 연결되어 있지 않아서 바꾸지 않아요. 계정에 연결해 주세요";
 const theFirstChangeComes = "곧 처음으로 바꿔요";
 
@@ -58,7 +58,7 @@ function triesAgain({ at, step }: { at: string; step?: Step }, now: Date) {
 
 export function howTheChangeStands(
   login: Entry,
-  { entries, recipes, hasLostItsConnection }: PlaceOfTheChanges,
+  { entries, recipes, isConnected }: PlaceOfTheChanges,
   now: Date,
 ) {
   const served = servedChangeOf(login, recipes);
@@ -70,7 +70,7 @@ export function howTheChangeStands(
     return stopped(failure.step);
   if (sharesItsSignIn(login, entries, served.recipe))
     return anotherLoginSharesTheSignIn;
-  if (hasLostItsConnection) return isNotConnected;
+  if (!isConnected) return theDeviceIsNotConnected;
   if (failure !== null) return triesAgain(failure, now);
   const last = lastChangeIn(login);
   return last === null

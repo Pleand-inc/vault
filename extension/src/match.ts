@@ -12,6 +12,7 @@ import {
   connectedDeviceOf,
   connectionOf,
   markAsEnded,
+  whileConnectedAs,
 } from "chrome-vault/src/connection";
 import type {
   OpenVault,
@@ -42,6 +43,7 @@ import type {
   ReadEntry,
 } from "chrome-vault/src/match-of-a-place";
 import type { ListedEntry, Send } from "chrome-vault/src/match-plan";
+import { askForTheWordsOfTheShops } from "chrome-vault/src/request-for-the-words-of-the-shops";
 import { ciphertextsOf, entriesOf, putAnEntry } from "chrome-vault/src/server";
 import type {
   OutcomeOfAMatch,
@@ -51,6 +53,8 @@ import { Stopped } from "chrome-vault/src/stopped";
 import type { ReasonToStop } from "chrome-vault/src/stopped";
 import { STATE_OF_THE_MATCH } from "chrome-vault/src/store";
 import type { Entry } from "chrome-vault/src/vault";
+import { keepTheWordsOfTheShops } from "chrome-vault/src/words-of-the-shops";
+import type { WordsOfTheShops } from "chrome-vault/src/words-of-the-shops";
 import { plain } from "code-checks/values/kind";
 
 export interface DeviceOfAMatch extends AsksOfADevice, DeviceWithAFile {
@@ -60,16 +64,16 @@ export interface DeviceOfAMatch extends AsksOfADevice, DeviceWithAFile {
 
 export interface WhatAMatchReached {
   again: boolean;
-  isEnded: boolean;
   companies: string[];
   notTaken: string[];
+  wordsOfTheShops: WordsOfTheShops | null;
 }
 
-export const nothingReached = {
+const nothingReached = {
   again: false,
-  isEnded: false,
   companies: [],
   notTaken: [],
+  wordsOfTheShops: null,
 } satisfies WhatAMatchReached;
 
 async function openedVaultOn(device: DeviceOfAMatch) {
@@ -83,7 +87,6 @@ async function openedVaultOn(device: DeviceOfAMatch) {
       keyOfTheFile,
       vault: opened.vault.id,
       storage: device.local,
-      hasAServer: true,
     },
     file: new FileOfAMatch(device, opened.vault.id, opened),
   } satisfies VaultWithCompanies;
@@ -181,7 +184,7 @@ class MatchOfADevice {
     );
     try {
       await this.by.file.keepTheTimeOfTheConnection(
-        new Date(plain(this.device.server.now())),
+        new Date(plain(this.device.way.now())),
       );
       const counts = await ofThePerson.matched();
       await this.tell(
@@ -201,9 +204,9 @@ class MatchOfADevice {
     const companies = await this.companiesMatched();
     return {
       again: ofThePerson.isToRunAgain || companies.again,
-      isEnded: true,
       companies: companies.shared,
       notTaken: [...ofThePerson.notTaken, ...companies.notTaken],
+      wordsOfTheShops: await this.wordsAnswered(),
     } satisfies WhatAMatchReached;
   }
 
@@ -211,10 +214,36 @@ class MatchOfADevice {
     try {
       return await matchTheCompanies(this.by);
     } catch (error) {
-      if (!(error instanceof Stopped)) throw error;
-      if (error.reason === "not-recognized") await this.end();
+      await this.endIfItIsNotRecognized(error);
       return noCompanyIsMatched;
     }
+  }
+
+  private async wordsAnswered() {
+    if ((await connectedDeviceOf(this.by.holder)) === null) return null;
+    try {
+      const { asks } = this.by;
+      const answer = await asks.asked((device) =>
+        askForTheWordsOfTheShops(asks.server, device),
+      );
+      return answer.kind === "taken" ? this.kept(answer.body.words) : null;
+    } catch (error) {
+      await this.endIfItIsNotRecognized(error);
+      return null;
+    }
+  }
+
+  private kept(words: WordsOfTheShops) {
+    const { holder, asks } = this.by;
+    return whileConnectedAs(holder, asks.signing.device, async () => {
+      await keepTheWordsOfTheShops(holder, words);
+      return words;
+    });
+  }
+
+  private async endIfItIsNotRecognized(error: unknown) {
+    if (!(error instanceof Stopped)) throw error;
+    if (error.reason === "not-recognized") await this.end();
   }
 
   private async stopped(reason: ReasonToStop) {
@@ -244,7 +273,7 @@ class MatchOfADevice {
 
 export async function leaveAfterTheEnd(vault: VaultWithCompanies) {
   const held = await connectionOf(vault.holder);
-  if (held?.state.kind !== "ended") return true;
+  if (held?.state.kind !== "ended" || held.server === null) return true;
   if (!(await leaveEachCompany(vault))) return false;
   if (held.endedByItsPerson)
     await changeTheConnection(vault.holder, (now) =>
@@ -264,7 +293,7 @@ export async function match(device: DeviceOfAMatch) {
   return new MatchOfADevice(device, {
     ...opened,
     keyOfTheAccount: connected.keyOfTheAccount,
-    asks: new AsksOfAMatch(device, connected.signing),
+    asks: new AsksOfAMatch(device, connected),
     taken: await identifiersTakenBy(opened.holder),
     nameOfTheDevice: device.nameOfTheDevice,
   }).run();

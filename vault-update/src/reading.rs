@@ -1,5 +1,5 @@
 use crate::client::{self, Answer, Client};
-use crate::folder::{self, Folder};
+use crate::folder::{self, is_a_token_of_a_folder, Folder};
 use crate::github::{self, Release, Repository};
 use crate::manifest::{LONGEST_ENVELOPE, NAME_OF_THE_MANIFEST};
 use crate::source::Source;
@@ -43,7 +43,9 @@ impl Files {
                 let repository = Repository {
                     name: source.to_string(),
                     path: format!("{owner}/{name}"),
-                    token: access.token,
+                    token: Some(access.token)
+                        .filter(|token| !is_a_token_of_a_folder(token))
+                        .unwrap_or_default(),
                     api: access.api_of_github,
                 };
                 let release = repository

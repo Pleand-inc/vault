@@ -16,6 +16,7 @@ import {
 import type { AskedPasskey } from "chrome-vault/src/passkey-asks";
 import {
   nameOfTheUserOn,
+  noPasskeyIsAdded,
   reasonsOfNoAddition,
   reasonsOfNoOpening,
   sentenceOfTheAddition,
@@ -34,8 +35,11 @@ import type { updateTheVaultOf } from "chrome-vault/src/store";
 import { errorMessage } from "chrome-vault/src/ui";
 import {
   createVaultWithAPasskey,
+  hasMasterPassword,
   hasToKeep,
+  passkeysMadeFor,
   rotateRecoveryKey,
+  rpIdOf,
   slotOfAPasskey,
   unlockWithPasskey,
   usablePasskeysOf,
@@ -51,7 +55,6 @@ type ReasonsOfAnAsk = Record<keyof typeof reasonsOfNoOpening, string>;
 
 interface PageOfPasskeys {
   authenticator: Authenticator;
-  rpId: string | null;
   account: Pick<PasskeysOfTheAccount, "leave" | "takeAway">;
   vault: () => Promise<Vault>;
 }
@@ -202,7 +205,7 @@ export async function addAPasskey(page: PageThatAdds) {
     const vault = await page.vault();
     const { created, passkey } = await madeOn(
       page,
-      usablePasskeysOf(vault, page.rpId),
+      passkeysMadeFor(vault, page.rpId),
     );
     isMade = true;
     const outputs =
@@ -256,11 +259,10 @@ export async function drawAVaultWithAPasskey(page: PageWithoutAVault) {
 }
 
 async function givenOn(page: PageOfPasskeys, reasons: ReasonsOfAnAsk) {
-  const { rpId } = page;
   const vault = await page.vault();
-  const slots = usablePasskeysOf(vault, rpId);
-  if (rpId === null || slots.length === 0)
-    throw new Error(reasons.opensNothing);
+  const rpId = rpIdOf(vault);
+  if (rpId === null) throw new Error(reasons.opensNothing);
+  const slots = usablePasskeysOf(vault);
   const { credential, outputs } = await answered(
     page.authenticator.get(askForOneOf(slots.map(askedAs), rpId)),
     (error) => reasonOfNoAnswer(error, reasons),
@@ -315,8 +317,7 @@ async function withoutAWordAfterALock<Result>(
 export const removeAPasskey = (page: PageThatAsksFirst, credential: string) =>
   withoutAWordAfterALock(page, async () => {
     const refuseTheLastOneOf = (vault: Vault) => {
-      if (hasToKeep(vault, { credential, rpId: page.rpId }))
-        throw new Error(thePasskeyHasToStay);
+      if (hasToKeep(vault, credential)) throw new Error(thePasskeyHasToStay);
     };
     const vault = await page.vault();
     refuseTheLastOneOf(vault);
@@ -376,11 +377,28 @@ export const drawANewRecoveryKey = (page: PageOfAnOpenVault) =>
     } as const;
   });
 
-export const rowOfAPasskey = (
-  slot: PasskeySlot,
-  rpId: string | null,
+const rowsOfThePasskeysOf = (vault: Vault, now: Date) =>
+  (vault.passkeys ?? []).map(({ credential, rpId, addedAt }) => ({
+    credential,
+    added: sentenceOfTheAddition(new Date(addedAt), now),
+    note: rpId === rpIdOf(vault) ? null : thePasskeyIsNotUsable,
+  }));
+
+export type RowOfAPasskey = ReturnType<typeof rowsOfThePasskeysOf>[number];
+
+export function cardOfThePasskeysOf(
+  vault: Vault,
+  domainOfTheDevice: string | null,
   now: Date,
-) => ({
-  added: sentenceOfTheAddition(new Date(slot.addedAt), now),
-  note: slot.rpId === rpId ? null : thePasskeyIsNotUsable,
-});
+) {
+  const rows = rowsOfThePasskeysOf(vault, now);
+  const offersANewOne = domainOfTheDevice !== null;
+  if (rows.length === 0 && !offersANewOne) return null;
+  return {
+    rows,
+    sentenceWithoutARow: rows.length === 0 ? noPasskeyIsAdded : "",
+    offersANewOne,
+    offersToRemoveTheMasterPassword:
+      hasMasterPassword(vault) && rows.length > 0,
+  };
+}

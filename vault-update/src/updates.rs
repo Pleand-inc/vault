@@ -53,16 +53,13 @@ pub struct Surroundings {
 pub enum Token {
     OfTheEnvironment(String),
     OfTheConfiguration(String),
-    OfTheBuild(String),
     None,
 }
 
 impl Token {
     fn into_text(self) -> String {
         match self {
-            Self::OfTheEnvironment(token)
-            | Self::OfTheConfiguration(token)
-            | Self::OfTheBuild(token) => token,
+            Self::OfTheEnvironment(token) | Self::OfTheConfiguration(token) => token,
             Self::None => String::new(),
         }
     }
@@ -84,31 +81,14 @@ impl Surroundings {
             .map(|token| token.to_string_lossy().into_owned())
     }
 
-    fn is_the_folder_of_the_build(&self, build: &Build) -> bool {
-        let folder_in = |text: &String| match Source::read(text) {
-            Ok(Source::Folder(address)) => Some(address),
-            Ok(Source::Repository { .. }) | Err(_) => None,
-        };
-        let default = build.default_source.as_ref();
-        let used = self.source_of_the_configuration().or(default);
-        default
-            .and_then(folder_in)
-            .is_some_and(|default| used.and_then(folder_in) == Some(default))
-    }
-
     #[must_use]
-    pub fn token_in(&self, build: &Build) -> Token {
+    pub fn token(&self) -> Token {
         if let Some(token) = self.token_of_the_environment() {
             return Token::OfTheEnvironment(token);
         }
-        if let Some(token) = filled(self.configuration.update_token.as_ref()) {
-            return Token::OfTheConfiguration(token.clone());
-        }
-        build
-            .access_token
-            .as_ref()
-            .filter(|token| token.contains(':') && self.is_the_folder_of_the_build(build))
-            .map_or(Token::None, |token| Token::OfTheBuild(token.clone()))
+        filled(self.configuration.update_token.as_ref()).map_or(Token::None, |token| {
+            Token::OfTheConfiguration(token.clone())
+        })
     }
 }
 
@@ -174,7 +154,7 @@ impl Updates {
             ProxyOfTheEnvironment::read(self.surroundings.value_of),
         );
         let access = Access {
-            token: self.surroundings.token_in(&self.build).into_text(),
+            token: self.surroundings.token().into_text(),
             api_of_github: self.build.api_of_github.clone(),
         };
         let latest = Latest::at(source, access, client).map_err(Failure::NotRead)?;

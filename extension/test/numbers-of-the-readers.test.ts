@@ -118,7 +118,6 @@ const openVault = () =>
     keyOfTheFile: new Uint8Array(randomBytes(32)),
     vault: "vault-1",
     storage: storageArea(),
-    hasAServer: true,
   }) satisfies OpenVault;
 
 function useChrome(chrome: object) {

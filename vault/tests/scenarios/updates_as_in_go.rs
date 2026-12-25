@@ -15,7 +15,7 @@ use vault_update::manifest::platform_of_this_program;
 const CHECK: &[&str] = &["update", "--check"];
 const INSTALL: &[&str] = &["update", "--yes"];
 const LENGTH_OF_A_TIME: usize = "2026-12-24T03:04:05Z".len();
-const TOKEN_OF_THE_BUILD: &str = "build:1";
+const TOKEN_OF_THE_REQUESTS_OF_GO: &str = "build:1";
 const OF_GO: KnownOutcomes = KnownOutcomes {
     file: include_str!("../fixtures/updates-by-go.json"),
 };
@@ -65,10 +65,8 @@ fn without_the_ends_of_folders(text: &str) -> String {
 impl Runs {
     fn new() -> Self {
         let server = Server::that_answers(|_| Answer::of(404));
-        let mut computer = Computer::with_the_source(&server);
-        computer.build.access_token = Some(TOKEN_OF_THE_BUILD.to_owned());
         Self {
-            computer,
+            computer: Computer::with_the_source(&server),
             server,
             outcomes: Vec::new(),
         }
@@ -101,7 +99,9 @@ impl Runs {
 
     fn say(&mut self, arguments: &[&str]) {
         self.run(|computer| {
-            let said = everything_said_by(&mut computer.command_without_a_terminal(arguments));
+            let mut command = computer.command_without_a_terminal(arguments);
+            let said =
+                everything_said_by(command.env("VAULT_UPDATE_TOKEN", TOKEN_OF_THE_REQUESTS_OF_GO));
             format!("{arguments:?}\n{said}")
         });
     }
@@ -198,7 +198,9 @@ fn a_check_and_a_download() {
 fn the_two_messages_of_an_update() {
     let mut runs = Runs::new();
     let talk = |computer: &Computer| {
-        let mut host = HostProcess::started_by(&mut computer.command(&[ORIGIN]));
+        let mut command = computer.command(&[ORIGIN]);
+        let mut host =
+            HostProcess::started_by(command.env("VAULT_UPDATE_TOKEN", TOKEN_OF_THE_REQUESTS_OF_GO));
         [
             r#"{"type":"update-status","id":1}"#,
             r#"{"type":"update-status","id":2}"#,

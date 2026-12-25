@@ -253,18 +253,12 @@ fn a_press_in_the_extension_is_answered_while_the_question_waits() {
 
 #[test]
 fn no_token_is_shown_or_kept_elsewhere() {
-    let tokens = [
-        "build:secret-one",
-        "file:secret-two",
-        "environment:secret-three",
-    ];
-    let (server, mut installation, release) = installation_that_finds_a_bundle();
+    const TOKEN_OF_THE_ENVIRONMENT: &str = "environment:secret-two";
+    let (server, installation, release) = installation_that_finds_a_bundle();
     installation.is_asked_by(DECLINES);
-    let build = installation.computer.build.clone();
-    installation.computer.build.access_token = Some(tokens[0].to_owned());
     installation
         .world()
-        .write_the_configuration(&format!(r#"{{"updateToken":"{}"}}"#, tokens[1]));
+        .write_the_configuration(r#"{"updateToken":"file:secret-one"}"#);
     for is_refused in [true, false] {
         if is_refused {
             server.now_answers(|_| Answer::of(403));
@@ -278,17 +272,16 @@ fn no_token_is_shown_or_kept_elsewhere() {
             &["where"],
         ] {
             let mut command = installation.computer.command(line);
-            let said = said_by(command.env("VAULT_UPDATE_TOKEN", tokens[2]));
+            let said = said_by(command.env("VAULT_UPDATE_TOKEN", TOKEN_OF_THE_ENVIRONMENT));
             assert_that_no_token_is_in(&said);
         }
         let mut command = installation.computer.command(&[ORIGIN]);
-        let mut host = HostProcess::started_by(command.env("VAULT_UPDATE_TOKEN", tokens[2]));
+        let mut host =
+            HostProcess::started_by(command.env("VAULT_UPDATE_TOKEN", TOKEN_OF_THE_ENVIRONMENT));
         let answers = [r#"{"type":"update-status","refresh":true}"#, APPLY]
             .map(|request| host.ask_for_the_text(request));
         assert!(!answers.concat().contains("secret-"), "{answers:?}");
     }
-    installation.computer.build = build;
-    installation.computer.said(&["version"]);
 
     let holding = Command::new("/usr/bin/grep")
         .args(["-rl", "secret-"])

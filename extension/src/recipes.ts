@@ -2,6 +2,7 @@ import { lengthOfAPassword } from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
 import { isKey } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
+import type { WordsOfTheShops } from "chrome-vault/src/words-of-the-shops";
 
 export const fileOfTheRecipes = "recipes.json";
 
@@ -48,12 +49,7 @@ export const recipe = z.strictObject({
   steps: z.array(stepOfARecipe).min(1),
 });
 
-export const recipesOfABuild = z
-  .strictObject({
-    shopsOfCustomers: z.array(z.string().min(1)).min(1),
-    recipes: z.record(z.string(), recipe),
-  })
-  .nullable();
+const recipesByTheirIdentifier = z.record(z.string(), recipe);
 
 export type ThingOfAPage = z.infer<typeof thingOfAPage>;
 
@@ -61,9 +57,12 @@ export type StepOfARecipe = z.infer<typeof stepOfARecipe>;
 
 export type Recipe = z.infer<typeof recipe>;
 
-export type RecipesOfABuild = z.infer<typeof recipesOfABuild>;
+export type Recipes = z.infer<typeof recipesByTheirIdentifier>;
 
-export type Recipes = NonNullable<RecipesOfABuild>["recipes"];
+export interface RecipesOfADevice {
+  wordsOfTheShops: WordsOfTheShops;
+  recipes: Recipes;
+}
 
 export type SiteOfALogin = Pick<Entry, "url" | "username">;
 
@@ -73,21 +72,44 @@ export async function recipesOfTheBuild() {
   const file = await fetch(chrome.runtime.getURL(fileOfTheRecipes), {
     cache: "no-store",
   });
-  return recipesOfABuild.parse(await file.json());
+  return recipesByTheirIdentifier.parse(await file.json());
 }
 
-export function namesAShopOfACustomer(text: string, shops: string[]) {
+function namesAShopOfACustomer(text: string, words: WordsOfTheShops) {
   const lower = text.toLowerCase();
-  return shops.some((shop) => lower.includes(shop.toLowerCase()));
+  return words.some((word) => lower.includes(word.toLowerCase()));
 }
 
 export const isOfAShopOfACustomer = (
   { title, url, username, notes }: TextsOfALogin,
-  shops: string[],
+  words: WordsOfTheShops,
 ) =>
   [title, url, username, notes].some((text) =>
-    namesAShopOfACustomer(text ?? "", shops),
+    namesAShopOfACustomer(text ?? "", words),
   );
+
+export const addressesOpenedBy = ({ steps }: Pick<Recipe, "steps">) =>
+  steps.flatMap((step) => ("open" in step ? [step.open] : []));
+
+const isARecipeOfAShop = (each: Recipe, words: WordsOfTheShops) =>
+  [...each.hosts, ...addressesOpenedBy(each)].some((address) =>
+    namesAShopOfACustomer(address, words),
+  );
+
+export const recipesOfADevice = (
+  words: WordsOfTheShops | null,
+  built: Recipes,
+) =>
+  words === null
+    ? null
+    : ({
+        wordsOfTheShops: words,
+        recipes: Object.fromEntries(
+          Object.entries(built).filter(
+            ([, each]) => !isARecipeOfAShop(each, words),
+          ),
+        ),
+      } satisfies RecipesOfADevice);
 
 export const isASafeAddress = ({ protocol, hostname }: URL) =>
   protocol === "https:" ||

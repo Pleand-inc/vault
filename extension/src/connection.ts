@@ -5,12 +5,15 @@ import { dropTheKeysOfTheCompanies } from "chrome-vault/src/kept-companies";
 import { z } from "chrome-vault/src/schemas";
 import { keepASealedItem, sealedItemOf } from "chrome-vault/src/sealed-items";
 import type { PlaceOfAnItem } from "chrome-vault/src/sealed-items";
+import { serverOfAConnection } from "chrome-vault/src/server-settings";
+import type { ServerOfAConnection } from "chrome-vault/src/server-settings";
 import {
   nameOfTheAgreementsOf,
   nameOfTheAgreementsOfTheCompaniesOf,
   nameOfTheCompaniesOf,
   nameOfTheLeftPasskeysOf,
 } from "chrome-vault/src/store";
+import { nameOfTheWordsOfTheShopsOf } from "chrome-vault/src/words-of-the-shops";
 
 const storedKeyPair = z.object({
   publicKey: z.string(),
@@ -18,6 +21,7 @@ const storedKeyPair = z.object({
 });
 
 const connection = z.object({
+  server: serverOfAConnection.nullable().default(null),
   address: z.string(),
   keyOfTheAccount: z.string(),
   keyPairs: z.object({ signature: storedKeyPair, encryption: storedKeyPair }),
@@ -48,7 +52,6 @@ export interface OpenVault {
   keyOfTheFile: Bytes;
   vault: string;
   storage: StorageOfAConnection;
-  hasAServer: boolean;
 }
 
 const startOfTheNameOfAConnection = "account-connection/";
@@ -74,10 +77,11 @@ export const connectionOf = (holder: OpenVault) =>
   sealedItemOf(holder, placeOfTheConnectionOf(holder.vault), connection);
 
 export async function connectedDeviceOf(holder: OpenVault) {
-  if (!holder.hasAServer) return null;
   const held = await connectionOf(holder);
-  if (held?.state.kind !== "connected" || held.endedByItsPerson) return null;
+  if (held?.state.kind !== "connected") return null;
+  if (held.server === null || held.endedByItsPerson) return null;
   return {
+    server: held.server,
     signing: {
       by: "device",
       person: held.state.person,
@@ -93,22 +97,53 @@ const namesThatGoWithTheConnectionOf = (vault: string) => [
   nameOfTheAgreementsOf(vault),
   nameOfTheCompaniesOf(vault),
   nameOfTheAgreementsOfTheCompaniesOf(vault),
+  nameOfTheWordsOfTheShopsOf(vault),
 ];
 
-async function keep(holder: OpenVault, held: Connection | null) {
-  if (held?.state.kind !== "connected")
-    await holder.storage.remove(nameOfTheLeftPasskeysOf(holder.vault));
-  if (held === null) {
-    for (const name of namesThatGoWithTheConnectionOf(holder.vault))
-      await holder.storage.remove(name);
-    return;
-  }
-  if (held.state.kind === "ended") await dropTheKeysOfTheCompanies(holder);
-  await keepASealedItem(
+const isTheSameServer = (
+  one: ServerOfAConnection | null,
+  another: ServerOfAConnection | null,
+) =>
+  serverOfAConnection
+    .keyof()
+    .options.every((value) => one?.[value] === another?.[value]);
+
+const seal = (holder: OpenVault, held: Connection) =>
+  keepASealedItem(
     holder,
     placeOfTheConnectionOf(holder.vault),
     textOfAConnection(held),
   );
+
+async function keep(
+  holder: OpenVault,
+  held: Connection | null,
+  next: Connection | null,
+) {
+  if (next?.state.kind !== "connected")
+    await holder.storage.remove(nameOfTheLeftPasskeysOf(holder.vault));
+  if (next === null) {
+    for (const name of namesThatGoWithTheConnectionOf(holder.vault))
+      await holder.storage.remove(name);
+    return;
+  }
+  if (!isTheSameServer(held?.server ?? null, next.server))
+    await holder.storage.remove(nameOfTheWordsOfTheShopsOf(holder.vault));
+  if (next.state.kind === "ended") await dropTheKeysOfTheCompanies(holder);
+  await seal(holder, next);
+}
+
+export async function giveAServerToTheConnection(
+  holder: OpenVault,
+  server: ServerOfAConnection,
+) {
+  return navigator.locks.request(lockOf(holder.vault), async () => {
+    const held = await connectionOf(holder);
+    if (held === null || held.server !== null) return held;
+    const next = { ...held, server } satisfies Connection;
+    await seal(holder, next);
+    return next;
+  });
 }
 
 export async function changeTheConnection(
@@ -116,8 +151,9 @@ export async function changeTheConnection(
   change: (held: Connection | null) => Connection | null,
 ) {
   return navigator.locks.request(lockOf(holder.vault), async () => {
-    const next = change(await connectionOf(holder));
-    await keep(holder, next);
+    const held = await connectionOf(holder);
+    const next = change(held);
+    await keep(holder, held, next);
     return next;
   });
 }

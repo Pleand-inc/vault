@@ -25,6 +25,8 @@ import { addressOfTheTests } from "chrome-vault/test/account-pages";
 import { entryWith } from "chrome-vault/test/asks-of-a-service";
 import { CredentialOfTheTests } from "chrome-vault/test/authenticators";
 import { setMember } from "chrome-vault/test/company-devices";
+import { takeTheServerOutOfTheConnection } from "chrome-vault/test/connections-of-an-earlier-version";
+import { serverOfABuild } from "chrome-vault/test/copied-extension";
 import { sleep, waitUntil } from "chrome-vault/test/e2e/changing-browser";
 import {
   SigningBrowser,
@@ -41,14 +43,13 @@ const password = "pw of a vault without a server";
 const nextPassword = "next pw of a vault without a server";
 const passwordOfAnEntry = "S3cret!pw#42";
 const domainOfAnotherBuild = "vault.company.example";
-const offersOfAPasskey = [
-  "패스키로 열기",
-  "패스키로 금고 만들기",
-  "패스키 추가",
-  "마스터 비밀번호 없애기",
-];
-const noPasskeyIsUsable =
-  "이 버전에서 쓸 수 있는 패스키가 없어요. 복구 키로 마스터 비밀번호를 만들어 주세요";
+const offersOfAPasskey = {
+  open: "패스키로 열기",
+  makeAVault: "패스키로 금고 만들기",
+  add: "패스키 추가",
+  removeThePassword: "마스터 비밀번호 없애기",
+};
+type OfferOfAPasskey = keyof typeof offersOfAPasskey;
 const opensByAFinger = "지문이나 얼굴, 기기 암호로 금고를 열 수 있어요";
 const iconInThePage = '<link rel="icon" href="data:,">';
 const loginForm =
@@ -128,6 +129,16 @@ const shows = (page: Page, selector: string) =>
     parts.some((part) => part.checkVisibility()),
   );
 
+const rowsOf = (page: Page) =>
+  page.$$eval("#passkeys-list li", (rows) =>
+    rows.map((row) => [
+      ...[...(row.querySelector(".device-main")?.childNodes ?? [])].map(
+        (part) => part.textContent,
+      ),
+      row.querySelector("button")?.textContent,
+    ]),
+  );
+
 const untilShown = (page: Page, selector: string) =>
   waitUntil(`${selector} is shown`, () => shows(page, selector));
 
@@ -138,26 +149,56 @@ const untilTheTextIs = (page: Page, selector: string, text: string) =>
       (await page.$eval(selector, (part) => part.textContent)) === text,
   );
 
-async function pageWithoutAnOffer(file: string, isReady: string) {
-  const page = await browser.pageOfTheExtension(file, recordTheAsksForAPasskey);
-  await untilShown(page, isReady);
-  const text = await textOf(page);
-  for (const offer of offersOfAPasskey)
-    assert.equal(text.includes(offer), false, `${file}: ${offer}`);
-  return page;
-}
+const untilItOffers = (page: Page, offers: OfferOfAPasskey[]) =>
+  waitUntil(`the page offers ${offers.join() || "nothing"}`, async () => {
+    const text = await textOf(page);
+    return Object.entries(offersOfAPasskey).every(
+      ([name, offer]) =>
+        text.includes(offer) === offers.some((expected) => expected === name),
+    );
+  });
 
 type StateOfTheOptions = "none" | "locked" | "unlocked";
 type ScreenOfThePopup = "locked" | "list";
 
-const optionsAt = (state: StateOfTheOptions, hash = "") =>
-  pageWithoutAnOffer(
-    `options/options.html${hash}`,
-    `#status[data-state="${state}"]`,
+async function optionsAt(
+  state: StateOfTheOptions,
+  offers: OfferOfAPasskey[] = [],
+) {
+  const page = await browser.pageOfTheExtension(
+    "options/options.html",
+    recordTheAsksForAPasskey,
   );
+  await untilShown(page, `#status[data-state="${state}"]`);
+  await untilItOffers(page, offers);
+  await untilShown(page, "#way-to-the-account a");
+  assert.deepEqual(
+    await page.$$eval("a", (links) =>
+      links
+        .filter(
+          (link) => link.checkVisibility() && link.textContent === "회사 계정",
+        )
+        .map((link) => link.href),
+    ),
+    [browser.address("account/account.html")],
+  );
+  return page;
+}
 
-const popupAt = (screen: ScreenOfThePopup) =>
-  pageWithoutAnOffer("popup/popup.html", `#screen-${screen}`);
+async function popupAt(
+  screen: ScreenOfThePopup,
+  offers: OfferOfAPasskey[] = [],
+) {
+  const page = await browser.pageOfTheExtension(
+    "popup/popup.html",
+    recordTheAsksForAPasskey,
+  );
+  await untilShown(page, `#screen-${screen}`);
+  await untilItOffers(page, offers);
+  return page;
+}
+
+const optionsWithoutAVault = () => optionsAt("none", ["makeAVault"]);
 
 const untilTheOptionsAre = (page: Page, state: StateOfTheOptions) =>
   page.waitForSelector(`#status[data-state="${state}"]`);
@@ -229,10 +270,10 @@ async function addAnEntry(popup: Page, title: string) {
   await untilShown(popup, "#screen-list");
 }
 
-async function connectedDevice() {
+async function deviceOfAnEarlierVersion() {
   const fake = serverOfTheTests();
   const { one: device, two: other } = await twoDevices(fake);
-  const company = fake.companies.add("플리앤드", randomUUID());
+  const company = fake.companies.add("보기 회사", randomUUID());
   setMember(fake, company, { address: addressOfTheTests, mayManage: true });
   await device.match();
   await device.match();
@@ -242,6 +283,7 @@ async function connectedDevice() {
   );
   await other.match();
   await device.match();
+  await takeTheServerOutOfTheConnection(device.holder());
   const vault = device.file();
   const names = [
     nameOfTheConnectionOf(vault.id),
@@ -285,42 +327,34 @@ async function requestsOfAPageWithALoginForm() {
 }
 
 const scenarios = {
-  "The options page without the link": async () => {
-    for (const [state, begun] of [
-      ["none", { vault: null }],
-      ["locked", { vault: plainVault }],
-      ["unlocked", { vault: plainVault, key: dek }],
-    ] as const) {
-      await beginWith(begun);
-      const options = await optionsAt(state);
-      assert.doesNotMatch(await textOf(options), /회사|서버/u, state);
-      assert.equal((await options.$$('a[href*="account"]')).length, 0, state);
-    }
-  },
-
-  "A vault on one device": async () => {
-    await beginWith({ vault: null });
-    await noRequestWasSentIn(async () => {
-      const options = await optionsAt("none");
-      await options.type("#setup-pw", password);
-      await options.type("#setup-pw2", password);
-      await options.click("#btn-setup");
-      await confirmTheRecoveryKey(options);
-      await untilTheOptionsAre(options, "unlocked");
-      const popup = await popupAt("list");
-      await popup.click("#btn-lock");
-      await untilShown(popup, "#screen-locked");
-      await popup.type("#unlock-password", password);
-      await popup.click("#btn-unlock");
-      await untilShown(popup, "#screen-list");
-      await addAnEntry(popup, "한 기기의 항목");
-      const key = await unlockWithPassword(vaultOfTheFile(), password);
-      const [entry] = await readEntries(vaultOfTheFile(), key);
-      assert.ok(entry);
-      await ringTheMatch();
-    });
-    assert.deepEqual(browser.requestsOverTheNetwork, []);
-  },
+  "A vault on one device, in a build with an address and in one without":
+    async () => {
+      for (const variables of [serverOfABuild, {}]) {
+        browser.putTheBuild(variables);
+        await browser.restart();
+        await beginWith({ vault: null });
+        await noRequestWasSentIn(async () => {
+          const options = await optionsWithoutAVault();
+          await options.type("#setup-pw", password);
+          await options.type("#setup-pw2", password);
+          await options.click("#btn-setup");
+          await confirmTheRecoveryKey(options);
+          await untilTheOptionsAre(options, "unlocked");
+          const popup = await popupAt("list");
+          await popup.click("#btn-lock");
+          await untilShown(popup, "#screen-locked");
+          await popup.type("#unlock-password", password);
+          await popup.click("#btn-unlock");
+          await untilShown(popup, "#screen-list");
+          await addAnEntry(popup, "한 기기의 항목");
+          const key = await unlockWithPassword(vaultOfTheFile(), password);
+          const [entry] = await readEntries(vaultOfTheFile(), key);
+          assert.ok(entry);
+          await ringTheMatch();
+        });
+        assert.deepEqual(browser.requestsOverTheNetwork, []);
+      }
+    },
 
   "A fill of a form": async () => {
     await browser.begin();
@@ -350,7 +384,7 @@ const scenarios = {
       key: dek,
       storage: {},
     };
-    const vaults = [vaultWithoutAConnection, await connectedDevice()];
+    const vaults = [vaultWithoutAConnection, await deviceOfAnEarlierVersion()];
     const login = entryWith(undefined, {
       url: browser.site,
       password: passwordOfAnEntry,
@@ -378,7 +412,7 @@ const scenarios = {
 
   "A connection of an earlier build, and entries while there is no server":
     async () => {
-      const { vault, key, storage } = await connectedDevice();
+      const { vault, key, storage } = await deviceOfAnEarlierVersion();
       const before = await readEntries(vault, key);
       await beginWith({ vault, storage });
       await browser.restart();
@@ -414,13 +448,15 @@ const scenarios = {
 
   "There is no vault": async () => {
     await beginWith({ vault: null });
-    const options = await optionsAt("none");
+    const options = await optionsWithoutAVault();
     assert.ok((await headingsOf(options)).includes("새 금고 만들기"));
     await options.type("#setup-pw", password);
     await options.type("#setup-pw2", password);
     await options.click("#btn-setup");
     await confirmTheRecoveryKey(options);
     await untilTheOptionsAre(options, "unlocked");
+    assert.deepEqual(await textsKeptIn(options, "asksForAPasskey"), []);
+    assert.equal("passkeys" in vaultOfTheFile(), false);
     assert.deepEqual(
       await readEntries(
         vaultOfTheFile(),
@@ -430,10 +466,10 @@ const scenarios = {
     );
   },
 
-  "A locked vault": async () => {
-    await beginWith({ vault: vaultWithAPasskey });
+  "The popup of a vault without a passkey": async () => {
+    await beginWith({ vault: plainVault });
     const popup = await popupAt("locked");
-    const options = await optionsAt("locked", "#passkey");
+    const options = await optionsAt("locked");
     for (const [page, field, open] of [
       [popup, "#unlock-password", "#btn-unlock"],
       [options, "#unlock-pw", "#btn-unlock"],
@@ -460,10 +496,19 @@ const scenarios = {
 
   "A locked vault without a master password": async () => {
     await beginWith({ vault: vaultWithoutAPassword });
-    const popup = await popupAt("locked");
-    assert.ok((await textOf(popup)).includes(noPasskeyIsUsable));
-    const options = await optionsAt("locked");
-    assert.ok((await textOf(options)).includes(noPasskeyIsUsable));
+    const popup = await popupAt("locked", ["open"]);
+    const options = await optionsAt("locked", ["open"]);
+    for (const [page, field] of [
+      [popup, "#unlock-password"],
+      [options, "#unlock-pw"],
+    ] as const)
+      for (const part of [field, "#btn-unlock"])
+        assert.equal(await shows(page, part), false, part);
+    await untilTheTextIs(
+      popup,
+      "#btn-recover",
+      "복구 키로 마스터 비밀번호 만들기",
+    );
     await makeAPasswordWithTheRecoveryKey(options);
   },
 
@@ -481,29 +526,35 @@ const scenarios = {
       slotOfAnotherBuild(),
     ]);
     await beginWith({ vault: { ...plainVault, passkeys }, key: dek });
-    const options = await optionsAt("unlocked");
+    const options = await optionsAt("unlocked", ["removeThePassword"]);
     assert.ok((await headingsOf(options)).includes("패스키"));
     assert.deepEqual(
-      await options.$$eval("#passkeys-list li", (rows) =>
-        rows.map((row) => [
-          ...[...(row.querySelector(".device-main")?.childNodes ?? [])].map(
-            (part) => part.textContent,
-          ),
-          row.querySelector("button")?.textContent,
-        ]),
-      ),
-      passkeys.map(() => [
-        "방금 추가",
-        "이 버전에서는 쓸 수 없는 패스키예요",
-        "지우기",
-      ]),
+      await rowsOf(options),
+      passkeys.map(() => ["방금 추가", "지우기"]),
     );
-    assert.equal((await textOf(options)).includes(opensByAFinger), false);
+    assert.ok((await textOf(options)).includes(opensByAFinger));
+  },
+
+  "An open vault with a passkey": async () => {
+    const earlier = await deviceOfAnEarlierVersion();
+    const slot = await new CredentialOfTheTests().slotIn(
+      earlier.vault,
+      earlier.key,
+      domainOfAnotherBuild,
+    );
+    for (const state of [
+      { vault: vaultWithAPasskey, key: dek },
+      { ...earlier, vault: { ...earlier.vault, passkeys: [slot] } },
+    ]) {
+      await beginWith(state);
+      const options = await optionsAt("unlocked", ["removeThePassword"]);
+      assert.equal((await rowsOf(options)).length, 1);
+    }
   },
 
   "The last passkey is taken out": async () => {
     await beginWith({ vault: vaultWithAPasskey, key: dek });
-    const options = await optionsAt("unlocked");
+    const options = await optionsAt("unlocked", ["removeThePassword"]);
     await options.click("#passkeys-list li button");
     await untilShown(options, "#question-confirm");
     await options.click("#question-confirm");
@@ -515,9 +566,9 @@ const scenarios = {
     );
   },
 
-  "The recovery key on an extension without an RP ID": async () => {
+  "A device without a connection": async () => {
     await beginWith({ vault: null });
-    const options = await optionsAt("none");
+    const options = await optionsWithoutAVault();
     await restoreIn(options, {
       backup: vaultWithoutAPassword,
       label: "#restore-secret-of-recovery",
@@ -526,14 +577,15 @@ const scenarios = {
     await untilTheTextIs(
       options,
       "#page-msg",
-      "백업을 복원했어요. 복구 키로 금고를 열어 주세요",
+      "백업을 복원했어요. 패스키나 복구 키로 금고를 열어 주세요",
     );
     assert.deepEqual(vaultOfTheFile(), vaultWithoutAPassword);
+    await untilItOffers(options, ["open"]);
     await makeAPasswordWithTheRecoveryKey(options);
   },
 
   "The agreements after a restore": async () => {
-    const { vault, storage } = await connectedDevice();
+    const { vault, storage } = await deviceOfAnEarlierVersion();
     const renamed = Object.fromEntries(
       Object.entries(storage).map(([name, kept]) => [
         name.replace(vault.id, plainVault.id),
@@ -541,7 +593,7 @@ const scenarios = {
       ]),
     );
     await beginWith({ vault: null, storage: renamed });
-    await restoreIn(await optionsAt("none"), {
+    await restoreIn(await optionsWithoutAVault(), {
       backup: plainVault,
       label: "#restore-secret-of-either",
       secret: password,

@@ -450,7 +450,7 @@
       "[\"update-source\"]",
       "0",
       "업데이트 출처: https://<server>/ (기본값)",
-      "토큰: 이 빌드에 들어 있음 (기본 출처용)",
+      "토큰: 없음 (출처가 막혀 있으면 vault update-source --token)",
       "",
       ""
     ],
@@ -494,7 +494,7 @@
       "[\"update-source\", \"default\"]",
       "0",
       "업데이트 출처: https://<server>/ (기본값)",
-      "토큰: 이 빌드에 들어 있음 (기본 출처용)",
+      "토큰: 없음 (출처가 막혀 있으면 vault update-source --token)",
       "",
       "",
       "{}"
@@ -503,7 +503,7 @@
       "[\"update-source\", \"https://<server>/\"]",
       "0",
       "업데이트 출처: https://<server>/ (설정 파일 <folder>/home/Library/Application Support/vault/config.json)",
-      "토큰: 이 빌드에 들어 있음 (기본 출처용)",
+      "토큰: 없음 (출처가 막혀 있으면 vault update-source --token)",
       "",
       "",
       "{",

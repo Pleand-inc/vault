@@ -13,7 +13,7 @@ import {
   nameOfTheRecipeServing,
   sharesItsSignIn,
 } from "chrome-vault/src/recipes";
-import type { Recipe, RecipesOfABuild } from "chrome-vault/src/recipes";
+import type { Recipe, RecipesOfADevice } from "chrome-vault/src/recipes";
 import { isKey } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
 import { plain } from "code-checks/values/kind";
@@ -26,19 +26,22 @@ export interface LoginToChange {
 export const loginsIn = (entries: Entry[]) =>
   entriesInUse(entries).filter((entry) => !isKey(entry));
 
-export const nameOfTheRecipeFor = (entry: Entry, built: RecipesOfABuild) =>
-  built === null ||
+export const nameOfTheRecipeFor = (
+  entry: Entry,
+  held: RecipesOfADevice | null,
+) =>
+  held === null ||
   entry.password === "" ||
   isKey(entry) ||
-  isOfAShopOfACustomer(entry, built.shopsOfCustomers)
+  isOfAShopOfACustomer(entry, held.wordsOfTheShops)
     ? null
-    : nameOfTheRecipeServing(built.recipes, entry);
+    : nameOfTheRecipeServing(held.recipes, entry);
 
-export function servedChangeOf(login: Entry, built: RecipesOfABuild) {
+export function servedChangeOf(login: Entry, held: RecipesOfADevice | null) {
   const change = changeIn(login);
-  if (change === null || nameOfTheRecipeFor(login, built) !== change.recipe)
+  if (change === null || nameOfTheRecipeFor(login, held) !== change.recipe)
     return null;
-  const recipe = built?.recipes[change.recipe];
+  const recipe = held?.recipes[change.recipe];
   return recipe === undefined ? null : { change, recipe };
 }
 
@@ -62,12 +65,12 @@ function waitsAfterAFailure(login: Entry, now: Date) {
 
 export function loginsToChange(
   entries: Entry[],
-  built: RecipesOfABuild,
+  held: RecipesOfADevice | null,
   now: Date,
 ) {
   const logins = loginsIn(entries);
   return logins.flatMap((login) => {
-    const served = servedChangeOf(login, built);
+    const served = servedChangeOf(login, held);
     return served !== null &&
       login.passwordBeingSet === undefined &&
       isDue(login, served.change, now) &&

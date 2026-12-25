@@ -1,0 +1,233 @@
+name: release
+on:
+  workflow_dispatch:
+concurrency:
+  group: release
+  cancel-in-progress: false
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.look.outputs.version }}
+      release: ${{ steps.look.outputs.release }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: extension/.node-version
+          package-manager-cache: false
+      - name: Fail when the commit cannot be released, and end when it is not newer than the latest release
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/look-at-the-commit.ts
+
+  macos:
+    needs: look
+    if: needs.look.outputs.release == 'true'
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    outputs:
+      files: ${{ steps.files.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: extension/.node-version
+          package-manager-cache: false
+      - run: rustup target add x86_64-apple-darwin
+      - run: softwareupdate --install-rosetta --agree-to-license
+      - name: Build the bundles and the installer
+        env:
+          VAULT_UPDATE_SOURCE: github:${{ github.repository }}
+        run: scripts/bundle-macos.sh build
+      - name: Fail when a file holds another source, a token or a server
+        env:
+          VERSION: ${{ needs.look.outputs.version }}
+        run: node scripts/release/check-the-files-for-macos.ts
+      - id: files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: files-for-macos
+          path: |
+            build/vault-*-darwin-*.tar.gz
+            build/vault-setup-*.pkg
+          if-no-files-found: error
+          overwrite: true
+
+  windows:
+    needs: look
+    if: needs.look.outputs.release == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    outputs:
+      files: ${{ steps.files.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: extension/.node-version
+          package-manager-cache: false
+      - run: choco upgrade innosetup -y --no-progress
+      - name: Build the installer
+        shell: pwsh
+        env:
+          VAULT_UPDATE_SOURCE: github:${{ github.repository }}
+        run: .\scripts\build-installer.ps1
+      - name: Install it, and fail when it holds another source, a token or a server
+        env:
+          VERSION: ${{ needs.look.outputs.version }}
+        run: node scripts/release/check-the-installer-for-windows.ts
+      - id: files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: files-for-windows
+          path: build/vault-setup-*.exe
+          if-no-files-found: error
+          overwrite: true
+
+  tool:
+    needs: look
+    if: needs.look.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tool: ${{ steps.tool.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build the tool of a release
+        run: cargo build --locked --release -p vault-release
+      - id: tool
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tool
+          path: target/release/release
+          if-no-files-found: error
+          overwrite: true
+
+  sign:
+    needs: [look, macos, windows, tool]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+    outputs:
+      manifest: ${{ steps.manifest.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: extension/.node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.macos.outputs.files }},${{ needs.windows.outputs.files }}
+          path: files
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.tool.outputs.tool }}
+          path: tool
+          merge-multiple: true
+      - name: Fail when the files are not those of a release
+        env:
+          VERSION: ${{ needs.look.outputs.version }}
+        run: node scripts/release/check-the-files-to-sign.ts
+      - run: chmod +x tool/release
+      - name: Sign the files
+        env:
+          VAULT_UPDATE_SIGNING_KEY: ${{ secrets.VAULT_UPDATE_SIGNING_KEY }}
+          VERSION: ${{ needs.look.outputs.version }}
+        run: >-
+          tool/release manifest --version "$VERSION"
+          --asset "darwin-arm64=files/vault-$VERSION-darwin-arm64.tar.gz"
+          --asset "darwin-amd64=files/vault-$VERSION-darwin-amd64.tar.gz"
+          --asset "windows-amd64=files/vault-setup-$VERSION.exe"
+          > files/latest.json
+      - name: Fail when the public key of the source does not prove the signature
+        run: tool/release verify files/latest.json
+      - id: manifest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: manifest
+          path: files/latest.json
+          if-no-files-found: error
+          overwrite: true
+
+  try:
+    needs: [look, windows, sign]
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: extension/.node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.windows.outputs.files }},${{ needs.sign.outputs.manifest }}
+          path: files
+          merge-multiple: true
+      - name: Install the installer, and apply the update while a host holds vault.exe
+        env:
+          VERSION: ${{ needs.look.outputs.version }}
+        run: node scripts/release/try-the-update-on-windows.ts
+
+  publish:
+    needs: [look, macos, windows, tool, sign, try]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: extension/.node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.macos.outputs.files }},${{ needs.windows.outputs.files }},${{ needs.sign.outputs.manifest }}
+          path: files
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.tool.outputs.tool }}
+          path: tool
+          merge-multiple: true
+      - run: chmod +x tool/release
+      - name: Publish the files as the latest release once the draft of them is proven
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.look.outputs.version }}
+        run: node scripts/release/publish.ts

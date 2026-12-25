@@ -3,11 +3,12 @@ import { test } from "node:test";
 
 import { base64UrlOf } from "chrome-vault/src/base64url";
 import { bytesToB64 } from "chrome-vault/src/crypto";
-import { rowOfAPasskey } from "chrome-vault/src/passkeys";
+import { cardOfThePasskeysOf } from "chrome-vault/src/passkeys";
 import { LOCK_ALARM } from "chrome-vault/src/store";
 import {
   readEntries,
-  usablePasskeysOf,
+  unlockWithPassword,
+  withoutTheMasterPassword,
   writeEntries,
 } from "chrome-vault/src/vault";
 import {
@@ -23,10 +24,12 @@ import {
   keyDerivedByNode,
   keyOfTheFileOpenedByNode,
   openDevice,
+  passwordOfTheTests,
   slotsOf,
   waysToOpenNoSlot,
 } from "chrome-vault/test/passkey-pages";
 
+const anotherDomain = "another.example.test";
 const added = "패스키를 추가했어요";
 const alreadyAdded = "이 기기의 패스키는 이미 추가했어요";
 const noOutput = "이 기기의 패스키로는 금고를 열 수 없어요";
@@ -48,7 +51,7 @@ function onlySlotOf(device: DeviceWithPasskeys) {
   return slot;
 }
 
-test("the creation asks for a resident key of the domain of the build with user verification, a user of 32 bytes and the two salts of the slot that is then written", async () => {
+test("the creation asks once for a resident key of the domain that it is made for with user verification, a user of 32 bytes and the two salts of the slot that is then written", async () => {
   const device = await openDevice();
   await device.add();
   const [asked, ...others] = device.authenticator.creations;
@@ -98,15 +101,15 @@ test("two additions draw four salts and two users", async () => {
   assert.equal(new Set(users).size, 2);
 });
 
-test("the creation excludes the usable passkeys of the file and no passkey of another domain", async () => {
+test("the creation excludes the passkeys of the file for its own domain, and none for the domain that was added last", async () => {
   const device = await openDevice();
-  const usable = new CredentialOfTheTests();
-  await device.hold(usable);
-  await device.hold(new CredentialOfTheTests(), "another.example.test");
+  const ofTheDomain = new CredentialOfTheTests();
+  await device.hold(ofTheDomain);
+  await device.hold(new CredentialOfTheTests(), anotherDomain);
   await device.add();
 
   assert.deepEqual(device.authenticator.creations[0]?.excludeCredentials, [
-    { type: "public-key", id: usable.id },
+    { type: "public-key", id: ofTheDomain.id },
   ]);
 });
 
@@ -290,32 +293,69 @@ test("a vault that locks during the creation is not asked for again, and one tha
   assert.equal(slotsOf(reopened).length, 0);
 });
 
-test("a row tells the time of the addition from now for less than thirty days and as a date after that, and names a passkey of another domain", async () => {
+const now = new Date(2026, 11, 22, 15);
+
+const cardOf = (device: DeviceWithPasskeys, domain: string | null) =>
+  cardOfThePasskeysOf(device.file, domain, now);
+
+test("the rows stand in the order of the additions and tell their time from now for less than thirty days and as a date after that", async () => {
   const device = await openDevice();
   const slot = await device.hold(new CredentialOfTheTests());
-  const now = new Date(2026, 11, 22, 15);
-  const rowAddedAt = (time: Date, rpId = domainOfTheTests) =>
-    rowOfAPasskey({ ...slot, addedAt: time.toISOString() }, rpId, now);
-
-  assert.deepEqual(rowAddedAt(new Date(2026, 9, 7)), {
-    added: "10월 7일 추가",
-    note: null,
+  const times = [
+    new Date(2026, 9, 7),
+    new Date(2026, 10, 21, 15),
+    new Date(2026, 10, 23, 15),
+    new Date(2026, 11, 22, 14, 57),
+  ];
+  device.put({
+    ...device.file,
+    passkeys: times.map((time) => ({ ...slot, addedAt: time.toISOString() })),
   });
-  assert.equal(rowAddedAt(new Date(2026, 11, 22, 14, 57)).added, "3분 전 추가");
-  assert.equal(rowAddedAt(new Date(2026, 10, 21, 15)).added, "11월 21일 추가");
-  assert.equal(rowAddedAt(new Date(2026, 10, 23, 15)).added, "29일 전 추가");
-  assert.equal(
-    rowAddedAt(now, "another.example.test").note,
-    "이 버전에서는 쓸 수 없는 패스키예요",
+
+  assert.deepEqual(
+    cardOf(device, domainOfTheTests)?.rows.map((row) => row.added),
+    ["10월 7일 추가", "11월 21일 추가", "29일 전 추가", "3분 전 추가"],
   );
+});
+
+test("the row of a passkey for another domain than the one that was added last says that it cannot be used now, whatever the domain of the device", async () => {
+  const device = await openDevice();
+  await device.hold(new CredentialOfTheTests(), anotherDomain);
+  await device.hold(new CredentialOfTheTests());
+
+  for (const domain of [domainOfTheTests, anotherDomain, null])
+    assert.deepEqual(
+      cardOf(device, domain)?.rows.map((row) => row.note),
+      ["나중에 추가한 패스키와 도메인이 달라서 지금은 쓸 수 없어요", null],
+    );
+});
+
+test("a device without a passkey domain has no card without a passkey, and lists the passkeys of a file without the offer of a new one", async () => {
+  const device = await openDevice();
+  assert.equal(cardOf(device, null), null);
+  assert.deepEqual(cardOf(device, domainOfTheTests), {
+    rows: [],
+    sentenceWithoutARow: "추가한 패스키가 없어요",
+    offersANewOne: true,
+    offersToRemoveTheMasterPassword: false,
+  });
+
+  await device.hold(new CredentialOfTheTests());
+  const card = cardOf(device, null);
+  assert.equal(card?.rows.length, 1);
+  assert.equal(card?.sentenceWithoutARow, "");
+  assert.equal(card?.offersANewOne, false);
+  assert.equal(card?.offersToRemoveTheMasterPassword, true);
+
+  device.put(withoutTheMasterPassword(device.file));
+  assert.equal(cardOf(device, null)?.offersToRemoveTheMasterPassword, false);
 });
 
 test("the ask of a locked vault allows the usable passkeys alone, each with its own salts, and the one that is given opens the vault without a write", async () => {
   const device = new DeviceWithPasskeys();
-  await device.hold(new CredentialOfTheTests());
-  await device.hold(new CredentialOfTheTests(), "another.example.test");
-  await device.hold(new CredentialOfTheTests());
-  const usable = usablePasskeysOf(device.file, domainOfTheTests);
+  const first = await device.hold(new CredentialOfTheTests());
+  await device.hold(new CredentialOfTheTests(), anotherDomain);
+  const usable = [first, await device.hold(new CredentialOfTheTests())];
   device.authenticator.credentials.splice(0, 2);
   const before = device.revision;
 
@@ -361,26 +401,46 @@ test("a passkey without an output, one whose slot was changed and one whose slot
   }
 });
 
-test("an extension without an RP ID asks for no passkey of a file, which none is usable in, and names each as one that is not usable", async () => {
+test("a file with passkeys for two domains is opened with the domain that was added last, and with the other one after that passkey was taken out", async () => {
+  const device = await openDevice();
+  const first = await device.hold(new CredentialOfTheTests());
+  const second = await device.hold(new CredentialOfTheTests(), anotherDomain);
+  await device.lock();
+
+  assert.deepEqual(await device.openByAPasskey(), { isOpen: true });
+  assert.equal((await device.remove(second)).isDone, true);
+  await device.lock();
+  assert.deepEqual(await device.openByAPasskey(), { isOpen: true });
+
+  const [ofTheSecond, ofTheFirst] = device.authenticator.asks;
+  assertAnAskFor(ofTheSecond, [second], anotherDomain);
+  assertAnAskFor(ofTheFirst, [first]);
+});
+
+test("a slot whose domain another program changed asks for that domain, for which the browser gives no passkey, and the master password opens the vault still", async () => {
   const device = new DeviceWithPasskeys();
   const slot = await device.hold(new CredentialOfTheTests());
-  device.losesItsServer();
+  const changed = { ...slot, rpId: "passkeys.attacker.example" };
+  device.put({ ...device.file, passkeys: [changed] });
+  device.authenticator.beforeTheAnswer = async () => {
+    if (device.authenticator.asks.at(-1)?.rpId !== domainOfTheTests)
+      throw failureOf("NotAllowedError");
+  };
 
   assert.deepEqual(await device.openByAPasskey(), {
     isOpen: false,
-    reason: opensNothing,
+    reason: stillLocked,
   });
-  assert.equal(device.authenticator.asks.length, 0);
-  assert.deepEqual(usablePasskeysOf(device.file, null), []);
-  assert.equal(
-    rowOfAPasskey(slot, null, new Date()).note,
-    "이 버전에서는 쓸 수 없는 패스키예요",
+  assertAnAskFor(device.authenticator.asks[0], [changed], changed.rpId);
+  assert.equal(device.isOpen(), false);
+  assert.deepEqual(
+    await unlockWithPassword(device.file, passwordOfTheTests),
+    device.dek,
   );
 });
 
-test("a file whose usable passkeys are gone is not asked for any passkey of the domain", async () => {
+test("a file without a passkey is asked for none", async () => {
   const device = new DeviceWithPasskeys();
-  await device.hold(new CredentialOfTheTests(), "another.example.test");
 
   assert.deepEqual(await device.openByAPasskey(), {
     isOpen: false,

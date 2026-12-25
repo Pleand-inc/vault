@@ -53,7 +53,7 @@ $version = "$($Matches[1]).$count"
 $stamp = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mmZ')
 $versionName = if ($env:VAULT_VERSION_NAME) { $env:VAULT_VERSION_NAME } else { "$version ($commit $stamp)" }
 
-$saved = @{ RUSTFLAGS = $env:RUSTFLAGS; VAULT_BUILD_VERSION = $env:VAULT_BUILD_VERSION; VAULT_WORDS_FILE = $env:VAULT_WORDS_FILE }
+$saved = @{ RUSTFLAGS = $env:RUSTFLAGS; VAULT_BUILD_VERSION = $env:VAULT_BUILD_VERSION }
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('vault-install-' + [IO.Path]::GetRandomFileName())
 New-Item -ItemType Directory -Path $stage | Out-Null
 try {
@@ -71,9 +71,6 @@ try {
     Invoke-Native fnm @('install', $nodeVersion) -Quiet -AllowFailure | Out-Null
     $nodeExe = Invoke-Native fnm @('exec', "--using=$nodeVersion", 'node', '-e', 'process.stdout.write(process.execPath)') -Capture
     $env:Path = (Split-Path $nodeExe) + ';' + $env:Path
-  }
-  if ($env:VAULT_WORDS_FILE -and -not [IO.Path]::IsPathRooted($env:VAULT_WORDS_FILE)) {
-    $env:VAULT_WORDS_FILE = Join-Path (Get-Location).Path $env:VAULT_WORDS_FILE
   }
   Push-Location extension
   try {
@@ -115,7 +112,6 @@ exit 0
 } finally {
   $env:RUSTFLAGS = $saved.RUSTFLAGS
   $env:VAULT_BUILD_VERSION = $saved.VAULT_BUILD_VERSION
-  $env:VAULT_WORDS_FILE = $saved.VAULT_WORDS_FILE
   Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
 }
 

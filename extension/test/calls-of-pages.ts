@@ -22,8 +22,6 @@ import type {
 } from "chrome-vault/src/messages-of-a-question";
 import type { PasskeyOfAService } from "chrome-vault/src/passkey-of-a-service";
 import { fileOfThePublicSuffixes } from "chrome-vault/src/public-suffixes";
-import { fileOfTheServer } from "chrome-vault/src/server-settings";
-import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
 import { createVault, readEntries, writeEntries } from "chrome-vault/src/vault";
 import type { Entry, Vault } from "chrome-vault/src/vault";
 import type { KindOfAView, ViewOfACall } from "chrome-vault/src/view-of-a-call";
@@ -47,12 +45,6 @@ const listOfTheRepository = readFileSync(
   path.join(extensionFolder, fileOfThePublicSuffixes),
   "utf8",
 );
-
-const serverOfTheExtension = {
-  address: "https://vault.company.example",
-  mailDomain: "company.example",
-  passkeyDomain: "company.example",
-} satisfies SettingsOfTheServer;
 
 type Listener<Message> = (message: Message) => void;
 
@@ -118,7 +110,6 @@ class ExtensionOfTheTests {
   readonly windowsOfThePopup = new Array<WindowOfTheBrowser>();
   readonly filesFetched = new Array<string>();
   list = listOfTheRepository;
-  server: SettingsOfTheServer | null = serverOfTheExtension;
   vault: Vault | null = emptyVault;
   isAway = false;
   refusesWrites = false;
@@ -177,7 +168,6 @@ class ExtensionOfTheTests {
         keyOfTheFile: dek,
         vault: emptyVault.id,
         storage: this.local,
-        hasAServer: true,
       },
       { [company]: companyNotKeptYet(nameOfTheCompany) },
     );
@@ -196,7 +186,6 @@ class ExtensionOfTheTests {
   async beginAnew() {
     for (const end of connectedEnds.splice(0)) end.disconnect();
     this.vault = emptyVault;
-    this.server = serverOfTheExtension;
     this.isAway = false;
     this.refusesWrites = false;
     this.beforeAWrite = () => undefined;
@@ -216,8 +205,6 @@ export const extension = new ExtensionOfTheTests();
 
 Object.assign(globalThis, {
   fetch: async (address: string) => {
-    if (address.endsWith(`/${fileOfTheServer}`))
-      return Response.json(extension.server);
     extension.filesFetched.push(address);
     return new Response(extension.list);
   },

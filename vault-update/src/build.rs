@@ -24,7 +24,6 @@ pub struct Times {
 pub struct Build {
     pub version: String,
     pub default_source: Option<String>,
-    pub access_token: Option<String>,
     pub public_key: String,
     pub roots: Roots,
     pub api_of_github: String,
@@ -35,7 +34,6 @@ pub struct Build {
 pub struct ValuesOfABuild {
     pub version: Option<&'static str>,
     pub default_source: Option<&'static str>,
-    pub access_token: Option<&'static str>,
 }
 
 fn given(value: Option<&str>) -> Option<String> {
@@ -49,7 +47,6 @@ impl Build {
             version: given(values.version)
                 .unwrap_or_else(|| VERSION_OF_A_BUILD_WITHOUT_ONE.to_owned()),
             default_source: given(values.default_source),
-            access_token: given(values.access_token),
             public_key: PUBLIC_KEY_OF_THIS_SOURCE.to_owned(),
             roots: Roots::OfTheComputer,
             api_of_github: ADDRESS_OF_THE_API.to_owned(),
@@ -75,11 +72,10 @@ mod tests {
             let build = Build::with(&ValuesOfABuild {
                 version: nothing,
                 default_source: nothing,
-                access_token: nothing,
             });
 
             assert_eq!(build.version, "dev");
-            assert_eq!((build.default_source, build.access_token), (None, None));
+            assert_eq!(build.default_source, None);
         }
     }
 
@@ -88,7 +84,6 @@ mod tests {
         let build = Build::with(&ValuesOfABuild {
             version: Some("1.1.7"),
             default_source: Some("https://updates.example.com/"),
-            access_token: Some("name:secret"),
         });
 
         assert!(matches!(build.roots, Roots::OfTheComputer));

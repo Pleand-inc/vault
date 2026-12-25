@@ -12,6 +12,7 @@ enum Failure: Error {
   case thePeerIsNoKey(any Error)
   case thePersonCancelledThePrompt(any Error)
   case theKeyWasNotUsed(any Error)
+  case theScreenIsLocked(any Error)
   case theCiphertextWasNotOpened(any Error)
   case theAnswerWasNotWritten(any Error)
 }
@@ -167,17 +168,31 @@ func secret(for request: Request) throws(Failure) -> Data {
   }
 }
 
+func isARefusalOfALockedMac(_ failure: NSError) -> Bool {
+  if failure.domain == NSOSStatusErrorDomain && failure.code == Int(errSecInteractionNotAllowed) {
+    return true
+  }
+  guard let cause = failure.userInfo[NSUnderlyingErrorKey] as? NSError else {
+    return false
+  }
+  return isARefusalOfALockedMac(cause)
+}
+
+func lockedScreen(in error: any Error, orElse failure: Failure) -> Failure {
+  isARefusalOfALockedMac(error as NSError) ? .theScreenIsLocked(error) : failure
+}
+
 func signature(for request: RequestToSign) throws(Failure) -> Data {
   let key: SecureEnclave.P256.Signing.PrivateKey
   do {
     key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: request.key)
   } catch {
-    throw Failure.theKeyIsNotOfThisMac(error)
+    throw lockedScreen(in: error, orElse: .theKeyIsNotOfThisMac(error))
   }
   do {
     return try key.signature(for: request.text).rawRepresentation
   } catch {
-    throw Failure.theKeyWasNotUsed(error)
+    throw lockedScreen(in: error, orElse: .theKeyWasNotUsed(error))
   }
 }
 
@@ -186,14 +201,14 @@ func keyOfTheCiphertext(for request: RequestToOpen) throws(Failure) -> Symmetric
   do {
     own = try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: request.key)
   } catch {
-    throw Failure.theKeyIsNotOfThisMac(error)
+    throw lockedScreen(in: error, orElse: .theKeyIsNotOfThisMac(error))
   }
   let other = try peer(from: request.publicKeyOfThePeer)
   do {
     return try own.sharedSecretFromKeyAgreement(with: other).hkdfDerivedSymmetricKey(
       using: SHA256.self, salt: request.salt, sharedInfo: request.info, outputByteCount: 32)
   } catch {
-    throw Failure.theKeyWasNotUsed(error)
+    throw lockedScreen(in: error, orElse: .theKeyWasNotUsed(error))
   }
 }
 
@@ -256,6 +271,8 @@ func message(of failure: Failure) -> String {
     return "the prompt was cancelled: \(cause)"
   case .theKeyWasNotUsed(let cause):
     return "the key was not used: \(cause)"
+  case .theScreenIsLocked(let cause):
+    return "the key was not used, because the screen of this Mac is locked: \(cause)"
   case .theCiphertextWasNotOpened(let cause):
     return "the ciphertext does not open with the key: \(cause)"
   case .theAnswerWasNotWritten(let cause):
@@ -274,6 +291,8 @@ func status(of failure: Failure) -> Int32 {
     return 3
   case .theCiphertextWasNotOpened:
     return 4
+  case .theScreenIsLocked:
+    return 5
   }
 }
 

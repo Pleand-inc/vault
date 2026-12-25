@@ -8,7 +8,10 @@ use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use std::env;
 use std::fmt;
+use std::fs;
 use std::io;
+use std::num::ParseIntError;
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::string::FromUtf8Error;
 use vault_file::sealed::{self, random_bytes, Sealed, IV_BYTES};
@@ -17,9 +20,15 @@ use zeroize::Zeroizing;
 
 const STATUS_OF_A_FAILURE: u8 = 1;
 const STATUS_OF_A_CIPHERTEXT_THAT_DOES_NOT_OPEN: u8 = 4;
+const STATUS_OF_A_LOCKED_SCREEN: u8 = 5;
+const NAME_OF_THE_USES_BEFORE_THE_LOCK: &str = "uses-before-the-lock";
 
 enum Failure {
     NoSuchAct,
+    ScreenLocked,
+    UsesNotRead(io::Error),
+    UsesNotCounted(ParseIntError),
+    UsesNotWritten(io::Error),
     NotJson(serde_json::Error),
     NotBase64(base64::DecodeError),
     NotAKey(p256::elliptic_curve::Error),
@@ -34,6 +43,10 @@ impl fmt::Display for Failure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NoSuchAct => formatter.write_str("the tests have no such act"),
+            Self::ScreenLocked => formatter.write_str("the screen is locked"),
+            Self::UsesNotRead(cause) => write!(formatter, "uses not read: {cause}"),
+            Self::UsesNotCounted(cause) => write!(formatter, "uses not counted: {cause}"),
+            Self::UsesNotWritten(cause) => write!(formatter, "uses not written: {cause}"),
             Self::NotJson(cause) => write!(formatter, "no JSON: {cause}"),
             Self::NotBase64(cause) => write!(formatter, "no base64: {cause}"),
             Self::NotAKey(cause) => write!(formatter, "no key: {cause}"),
@@ -134,12 +147,30 @@ fn json_of(answer: &impl Serialize) -> Result<String, Failure> {
     serde_json::to_string(answer).map_err(Failure::NotJson)
 }
 
+fn use_a_key() -> Result<(), Failure> {
+    let own_file = env::args().next().ok_or(Failure::NoSuchAct)?;
+    let uses_file = PathBuf::from(own_file).with_file_name(NAME_OF_THE_USES_BEFORE_THE_LOCK);
+    let uses: u32 = match fs::read_to_string(&uses_file) {
+        Ok(text) => text.parse().map_err(Failure::UsesNotCounted)?,
+        Err(cause) if cause.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(cause) => return Err(Failure::UsesNotRead(cause)),
+    };
+    let uses_after_this_one = uses.checked_sub(1).ok_or(Failure::ScreenLocked)?;
+    fs::write(uses_file, uses_after_this_one.to_string()).map_err(Failure::UsesNotWritten)
+}
+
+fn request_for_a_key() -> Result<Request, Failure> {
+    let request = request()?;
+    use_a_key()?;
+    Ok(request)
+}
+
 fn answer() -> Result<String, Failure> {
     match env::args().nth(1).as_deref() {
         Some("make-asking-keys") => json_of(&new_keys()?),
-        Some("sign") => json_of(&signed(&request()?)?),
+        Some("sign") => json_of(&signed(&request_for_a_key()?)?),
         Some("open") => json_of(&Opened {
-            opened: STANDARD.encode(opened(&request()?)?),
+            opened: STANDARD.encode(opened(&request_for_a_key()?)?),
         }),
         Some(_) | None => Err(Failure::NoSuchAct),
     }
@@ -156,7 +187,11 @@ fn main() -> ExitCode {
         }
         Err(cause) => {
             eprintln!("{cause}");
-            ExitCode::from(STATUS_OF_A_FAILURE)
+            ExitCode::from(if matches!(cause, Failure::ScreenLocked) {
+                STATUS_OF_A_LOCKED_SCREEN
+            } else {
+                STATUS_OF_A_FAILURE
+            })
         }
     }
 }

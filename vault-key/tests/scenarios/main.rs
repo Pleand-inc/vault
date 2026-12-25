@@ -20,6 +20,7 @@ mod keeping_the_record;
 mod key_of_a_device;
 mod keys_of_an_approval;
 mod keys_of_devices_in_the_process;
+mod locking_the_screen;
 mod naming_an_environment;
 mod naming_more_keys;
 mod older_process;

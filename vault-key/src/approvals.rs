@@ -1,5 +1,5 @@
 use crate::connection::Connection;
-use crate::enclave::HelperProgram;
+use crate::enclave::{self, HelperProgram};
 use crate::opening::unix_time_of;
 use crate::policy::Outgoing;
 use crate::sender::{addresses_of, send_in_the_clear, Sender, PORT_OF_HTTPS};
@@ -32,6 +32,7 @@ pub enum AnswerToAQuestion {
     AnotherWaits { id: String },
     TooOften,
     DeviceNotRecognized,
+    ScreenLocked,
     Nothing,
     OfNoUse,
 }
@@ -42,6 +43,13 @@ pub enum StateOfAnApproval {
     Refused,
     Ended,
     DeviceNotRecognized,
+    ScreenLocked,
+}
+
+pub enum AnswerToAWithdrawal {
+    Something,
+    ScreenLocked,
+    Nothing,
 }
 
 #[derive(Clone)]
@@ -74,6 +82,10 @@ struct Answered {
 enum Exchanged {
     Answered(Answered),
     DeviceNotRecognized,
+}
+
+enum NotExchanged {
+    ScreenLocked,
     Nothing,
 }
 
@@ -152,8 +164,8 @@ impl SigningDevice {
         }
     }
 
-    fn signed(&self, request: Request, time: u64) -> Option<Outgoing> {
-        let (_scheme, host) = self.server.split_once("://")?;
+    fn signed(&self, request: Request, time: u64) -> Result<Outgoing, NotExchanged> {
+        let (_scheme, host) = self.server.split_once("://").ok_or(NotExchanged::Nothing)?;
         let time = time.to_string();
         let text = [
             self.server.as_str(),
@@ -163,10 +175,14 @@ impl SigningDevice {
             &URL_SAFE_NO_PAD.encode(Sha256::digest(&request.body)),
         ]
         .join("\n");
-        let signature = self
+        let signature = match self
             .helper
             .signature_of(text.as_bytes(), &self.key_that_signs)
-            .ok()?;
+        {
+            Ok(signature) => signature,
+            Err(enclave::Failure::ScreenLocked(_)) => return Err(NotExchanged::ScreenLocked),
+            Err(_another_failure) => return Err(NotExchanged::Nothing),
+        };
         let kind_of_the_body =
             (!request.body.is_empty()).then(|| ("content-type", String::from("application/json")));
         let headers = [
@@ -175,7 +191,7 @@ impl SigningDevice {
             ("vault-time", time),
             ("vault-signature", URL_SAFE_NO_PAD.encode(signature)),
         ];
-        Some(Outgoing {
+        Ok(Outgoing {
             host: host.to_owned(),
             method: request.method.to_owned(),
             target: request.target,
@@ -257,46 +273,48 @@ impl Approvals {
         &mut self,
         (request, until): (&Request, Option<Instant>),
         (clock, goes_on): (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
-    ) -> Exchanged {
+    ) -> Result<Exchanged, NotExchanged> {
         let end = || until.unwrap_or_else(|| Instant::now() + TIME_FOR_AN_ANSWER);
         let once = |approvals: &Self| {
-            let time = approvals.time_to_sign(clock)?;
+            let time = approvals.time_to_sign(clock).ok_or(NotExchanged::Nothing)?;
             let (signing, sending) = (approvals.device.clone(), approvals.device.clone());
             let request = request.clone();
-            let outgoing = done_within(move || signing.signed(request, time), (end(), goes_on))?;
+            let outgoing = done_within(
+                move || Some(signing.signed(request, time)),
+                (end(), goes_on),
+            )
+            .ok_or(NotExchanged::Nothing)??;
             let until = end();
             let answered =
-                done_within(move || sending.answered(&outgoing, until), (until, goes_on))?;
-            Some((answered, time))
+                done_within(move || sending.answered(&outgoing, until), (until, goes_on))
+                    .ok_or(NotExchanged::Nothing)?;
+            Ok((answered, time))
         };
-        let Some((answered, time)) = once(self) else {
-            return Exchanged::Nothing;
-        };
+        let (answered, time) = once(self)?;
         if answered.status != NOT_RECOGNIZED {
-            return Exchanged::Answered(answered);
+            return Ok(Exchanged::Answered(answered));
         }
         let Some(TimeOfTheServer {
             time: of_the_server,
         }) = read_as(&answered)
         else {
-            return Exchanged::Answered(answered);
+            return Ok(Exchanged::Answered(answered));
         };
         if of_the_server.abs_diff(time) <= MOST_SECONDS_BETWEEN_TWO_CLOCKS {
-            return Exchanged::DeviceNotRecognized;
+            return Ok(Exchanged::DeviceNotRecognized);
         }
         let Some(seconds) = unix_time_of(clock())
             .ok()
             .and_then(|now| of_the_server.checked_signed_diff(now))
         else {
-            return Exchanged::Answered(answered);
+            return Ok(Exchanged::Answered(answered));
         };
         self.seconds_ahead = seconds;
-        match once(self) {
-            None => Exchanged::Nothing,
-            Some((answered, _)) if answered.status == NOT_RECOGNIZED => {
-                Exchanged::DeviceNotRecognized
-            }
-            Some((answered, _)) => Exchanged::Answered(answered),
+        let (answered, _time) = once(self)?;
+        if answered.status == NOT_RECOGNIZED {
+            Ok(Exchanged::DeviceNotRecognized)
+        } else {
+            Ok(Exchanged::Answered(answered))
         }
     }
 
@@ -317,9 +335,10 @@ impl Approvals {
             body,
         };
         let answered = match self.exchanged((&request, None), around) {
-            Exchanged::Answered(answered) => answered,
-            Exchanged::DeviceNotRecognized => return AnswerToAQuestion::DeviceNotRecognized,
-            Exchanged::Nothing => return AnswerToAQuestion::Nothing,
+            Ok(Exchanged::Answered(answered)) => answered,
+            Ok(Exchanged::DeviceNotRecognized) => return AnswerToAQuestion::DeviceNotRecognized,
+            Err(NotExchanged::ScreenLocked) => return AnswerToAQuestion::ScreenLocked,
+            Err(NotExchanged::Nothing) => return AnswerToAQuestion::Nothing,
         };
         match answered.status {
             ADDED => read_as(&answered)
@@ -346,9 +365,10 @@ impl Approvals {
         around: (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
     ) -> StateOfAnApproval {
         let answered = match self.exchanged((&request_for("GET", id), None), around) {
-            Exchanged::Answered(answered) => answered,
-            Exchanged::DeviceNotRecognized => return StateOfAnApproval::DeviceNotRecognized,
-            Exchanged::Nothing => return StateOfAnApproval::Waits,
+            Ok(Exchanged::Answered(answered)) => answered,
+            Ok(Exchanged::DeviceNotRecognized) => return StateOfAnApproval::DeviceNotRecognized,
+            Err(NotExchanged::ScreenLocked) => return StateOfAnApproval::ScreenLocked,
+            Err(NotExchanged::Nothing) => return StateOfAnApproval::Waits,
         };
         if answered.status != FOUND {
             return StateOfAnApproval::Waits;
@@ -363,19 +383,25 @@ impl Approvals {
         })
     }
 
-    pub fn is_answered_when_it_withdraws(
+    pub fn withdraw(
         &mut self,
         id: &str,
         around: (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
-    ) -> bool {
-        let withdrawn = self.exchanged((&request_for("DELETE", id), None), around);
-        !matches!(withdrawn, Exchanged::Nothing)
+    ) -> AnswerToAWithdrawal {
+        match self.exchanged((&request_for("DELETE", id), None), around) {
+            Ok(Exchanged::Answered(_) | Exchanged::DeviceNotRecognized) => {
+                AnswerToAWithdrawal::Something
+            }
+            Err(NotExchanged::ScreenLocked) => AnswerToAWithdrawal::ScreenLocked,
+            Err(NotExchanged::Nothing) => AnswerToAWithdrawal::Nothing,
+        }
     }
 
     pub fn remove_within(&mut self, time: Duration, (id, clock): (&str, &dyn Fn() -> SystemTime)) {
         let until = Some(Instant::now() + time);
         match self.exchanged((&request_for("DELETE", id), until), (clock, &|| true)) {
-            Exchanged::Answered(_) | Exchanged::DeviceNotRecognized | Exchanged::Nothing => {}
+            Ok(Exchanged::Answered(_) | Exchanged::DeviceNotRecognized)
+            | Err(NotExchanged::ScreenLocked | NotExchanged::Nothing) => {}
         }
     }
 }

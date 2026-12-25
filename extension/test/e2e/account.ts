@@ -1123,7 +1123,11 @@ async function connectsTheCommandsOfAMac() {
   assert.deepEqual(another.buttons, [connectAfterTheQuestion, "취소"]);
   await fitsANarrowWindow(page, "question-another-account");
   await press(page, connectAfterTheQuestion, "dialog");
-  await settled(page);
+  await until(
+    page,
+    (said: string) => document.body.innerText.includes(said),
+    theCommandsAreConnected,
+  );
   assert.equal(mac.connection().person, fake.personOf(ADDRESS_WITH_A_MAC).id);
   log("다른 계정에 연결된 Mac: 물은 뒤에 이 계정에 연결함");
 }

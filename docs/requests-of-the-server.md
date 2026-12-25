@@ -22,7 +22,10 @@
 | `POST /api/keys/passkeys` `{ credential, rpId, salt, wrappedKey }` | 기기 | 패스키로 감싼 키를 더한다. 201 `{ id }`. 그 사람에게 그 `credential` 의 것이 이미 있으면 바꾸지 않고 200 과 그 `id` |
 | `DELETE /api/keys/passkeys/<id>` | 기기 | 패스키로 감싼 키를 지운다. 그런 것이 없어도 200, `id` 가 UUID 가 아니면 404 |
 | `GET /api/devices` | 기기 | 기기 목록 |
-| `POST /api/devices/<id>/end` | 기기 | 기기를 끝낸다 |
+| `POST /api/devices/<id>/end` | 기기 | 기기를 끝낸다. 그 기기가 더한, 묻는 기기도 함께 끝난다 |
+| `POST /api/asking-devices` `{ encryptionPublicKey, signaturePublicKey, description, seal }` | 기기 | 묻는 기기를 더한다. 201 `{ device }`. 끝나지 않은 것은 한 사람에게 10대까지다 |
+| `GET /api/asking-devices` | 기기 | 그 사람의 묻는 기기 목록. `{ devices: [{ id, encryptionPublicKey, signaturePublicKey, description, seal, addedBy, addedAt, endedAt }] }`. 끝난 것도 들어 있고, 끝나지 않은 것의 `endedAt` 은 `null` 이다 |
+| `POST /api/asking-devices/<id>/end` | 기기 | 묻는 기기를 끝낸다. 이미 끝난 것이어도 200, 그 사람에게 그런 것이 없으면 404 |
 | `GET /api/words-of-the-shops` | 기기 | `{ words }`. 비밀번호를 스스로 바꾸면 안 되는 쇼핑몰의 단어. 1000개까지이고, 비어 있을 수 있다. 단어는 1~200자이고 앞뒤 빈칸이 없다 |
 
 서버의 설정은 넷이다. 기기는 넷이 모두 맞는 200 만 받고, 다른 주소로 넘기는 답은 따라가지 않는다.
@@ -39,6 +42,20 @@
 `/api/keys/admission` 의 두 요청은 서명한 시각의 차례로 듣는다. 서명한 시각이 그 기기가 보낸 둘 중 마지막으로 들은 것보다 늦지 않으면, 서버는 200 으로 답하고 아무것도 바꾸지 않는다.
 
 `credential` 은 패스키의 id 로 1~1023바이트이고, `rpId` 는 그 패스키를 만든 도메인이다. `salt` 와 `wrappedKey` 는 각각 1~1024바이트다.
+
+## 묻는 기기
+
+묻는 기기는 한 Mac 의 명령이 그 사람의 기기들에게 물을 때의 신분이다. id 하나와 키 쌍 둘이고, 계정의 기기가 아니어서 `GET /api/devices` 에
+나오지 않는다. `addedBy` 는 그것을 더한 기기의 id 다.
+
+`description` 과 `seal` 은 계정의 키를 가진 기기가 만들고, 서버는 풀지 않는다. `seal` 은 32바이트다.
+
+`POST /api/asking-devices` 의 409 는 둘이다.
+
+| `reason` | 언제 |
+| --- | --- |
+| `keys-are-taken` | 공개 키 하나를 이미 다른 기기나 묻는 기기가 가지고 있을 때. 끝나지 않은 묻는 기기가 10대이면, 그 키를 같은 사람의 것이 가지고 있을 때만 |
+| `another-state` | 끝나지 않은 묻는 기기가 10대일 때. 그 키를 다른 사람의 것이 가지고 있어도 이것이다 |
 
 ## 회사의 요청
 
@@ -109,7 +126,7 @@
 | 401 | `not-recognized`, 그리고 서버의 시각 `time` (유닉스 초) |
 | 403 | `another-proof` |
 | 404 | `not-found` |
-| 409 | `another-version` 과 데이터베이스의 `version`, `deleted` / `another-wrapping` / `keys-are-taken` / `taken-away` (지운 지 10분이 안 된 `credential` 로 패스키로 감싼 키를 더할 때) |
+| 409 | `another-version` 과 데이터베이스의 `version`, `deleted` / `another-wrapping` / `keys-are-taken` / `another-state` (묻는 기기가 이미 10대일 때) / `taken-away` (지운 지 10분이 안 된 `credential` 로 패스키로 감싼 키를 더할 때) |
 | 413 | `too-large` (본문이 128 KiB 를 넘음) |
 | 429 | `asked-too-often` |
 | 503 | `a-service-is-away`. 쓰는 요청이면 쓰였을 수도 있으니 읽고 나서 다시 쓴다 |

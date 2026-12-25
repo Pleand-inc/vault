@@ -8,7 +8,7 @@ const partOfAPage =
 
 const attributeOfAPart = /(?<name>[a-z-]+)(?:="(?<value>[^"]*)")?/gu;
 
-const tagsWithoutAnEnd = ["meta", "link", "input"];
+const tagsWithoutAnEnd = ["meta", "link", "input", "img"];
 
 const nameInADataset = (attribute: string) =>
   attribute
@@ -40,6 +40,15 @@ class ElementOfTheTests extends EventTarget {
 
   set className(names: string) {
     this.setAttribute("class", names);
+  }
+
+  get hidden() {
+    return this.hasAttribute("hidden");
+  }
+
+  set hidden(isHidden: boolean) {
+    if (isHidden) this.setAttribute("hidden", "");
+    else this.removeAttribute("hidden");
   }
 
   get textOfItsOwn() {
@@ -281,6 +290,17 @@ export const textsIn = (selector: string) =>
     .querySelectorAll(selector)
     .flatMap((element) => element.within)
     .map((element) => element.textOfItsOwn)
+    .filter((text) => text !== "");
+
+const isShown = (element: ElementOfTheTests) =>
+  !element.upwards.some(({ hidden }) => hidden);
+
+export const shownWithin = (element: object) =>
+  element instanceof ElementOfTheTests ? element.within.filter(isShown) : [];
+
+export const textsShownWithin = (element: object) =>
+  shownWithin(element)
+    .map((each) => each.textOfItsOwn)
     .filter((text) => text !== "");
 
 export function field(name: string) {

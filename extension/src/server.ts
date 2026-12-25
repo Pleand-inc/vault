@@ -21,6 +21,7 @@ import { z } from "chrome-vault/src/schemas";
 import { settingsOfTheServer } from "chrome-vault/src/server-settings";
 import type { ServerOfAConnection } from "chrome-vault/src/server-settings";
 import { plain } from "code-checks/values/kind";
+import { milliseconds } from "code-checks/values/time";
 
 export interface WayToAServer {
   fetch: typeof fetch;
@@ -231,6 +232,45 @@ export async function answeredTo(server: Server, caller: Caller, asked: Asked) {
     );
   } catch {
     return null;
+  }
+}
+
+const longestWaitForAnAnswer = milliseconds.of(10_000);
+
+async function readToItsEnd(response: Response) {
+  const bytes = await response.arrayBuffer();
+  return new Response(bytes.byteLength === 0 ? null : bytes, {
+    status: response.status,
+    headers: response.headers,
+  });
+}
+
+export class WayWithALimit implements WayToAServer {
+  gotAnAnswer = false;
+  readonly now: WayToAServer["now"];
+  private readonly way: WayToAServer;
+  private readonly limit = new AbortController();
+  private readonly timer = setTimeout(
+    () => this.limit.abort(),
+    plain(longestWaitForAnAnswer),
+  );
+
+  constructor(way: WayToAServer) {
+    this.way = way;
+    this.now = way.now;
+  }
+
+  readonly fetch = async (...[address, letter]: Parameters<typeof fetch>) => {
+    this.gotAnAnswer = false;
+    const answer = await readToItsEnd(
+      await this.way.fetch(address, { ...letter, signal: this.limit.signal }),
+    );
+    this.gotAnAnswer = true;
+    return answer;
+  };
+
+  close() {
+    clearTimeout(this.timer);
   }
 }
 

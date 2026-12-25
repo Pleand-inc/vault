@@ -65,6 +65,12 @@ const messageListeners = new Array<
 >();
 export const alarmsMade = new Array<[string, unknown]>();
 export const alarmsCleared = new Array<string>();
+
+class IconOfTheExtension {
+  text = "";
+}
+
+export const icon = new IconOfTheExtension();
 export const tabsClosed = new Array<Tab>();
 
 async function answerOfTheNetwork(request: Request) {
@@ -108,6 +114,12 @@ Object.assign(globalThis, {
         return true;
       },
     },
+    action: {
+      async setBadgeBackgroundColor() {},
+      async setBadgeText({ text }: { text: string }) {
+        icon.text = text;
+      },
+    },
     idle: { onStateChanged: { addListener() {} } },
     tabs: {
       onCreated: { addListener() {} },
@@ -147,6 +159,8 @@ Object.assign(globalThis, {
   },
 });
 
+export const { APPROVALS_ALARM } =
+  await import("chrome-vault/src/approvals-of-this-device");
 export const { MATCH_ALARM } = await import("chrome-vault/src/matches");
 export const { CHANGE_ALARM } =
   await import("chrome-vault/src/password-changes");
@@ -162,7 +176,11 @@ export async function linesAfter(start: () => void) {
     network.servers.map((server) => [server, server.asked.length]),
   );
   start();
-  for (let waited = 0; waited < 20; waited += 1) await moment();
+  for (let quiet = 0; quiet < 20; quiet += 1) {
+    const asked = network.asked.length;
+    await moment();
+    if (network.asked.length > asked) quiet = 0;
+  }
   return network.servers.flatMap((server) =>
     linesOf(server.asked.slice(before.get(server))),
   );

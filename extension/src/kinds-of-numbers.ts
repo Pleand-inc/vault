@@ -5,6 +5,8 @@ const fewestIterations = 100_000;
 const mostIterations = 10_000_000;
 const shortestPassword = 12;
 const longestPassword = 64;
+const mostMinutesOfAKey = 1440;
+const mostMinutesOfAnAskedKey = 480;
 
 const heldExactly = {
   names: ["whole"],
@@ -142,6 +144,30 @@ export type CountOfCharacters = Kind<typeof countOfCharacters>;
 export const countOfBytes = kindOf(["countOfBytes"], heldExactlyFromZero);
 
 export type CountOfBytes = Kind<typeof countOfBytes>;
+
+export const countOfApprovals = kindOf(
+  ["countOfApprovals"],
+  heldExactlyFromZero,
+);
+
+export type CountOfApprovals = Kind<typeof countOfApprovals>;
+
+export const minutesOfAKey = kindOf(["minutesOfAKey"], {
+  names: count.names,
+  holds: (value) =>
+    heldExactlyFromOne.holds(value) && value <= mostMinutesOfAKey,
+});
+
+export type MinutesOfAKey = Kind<typeof minutesOfAKey>;
+
+export const minutesOfAnAskedKey = kindOf(
+  ["minutesOfAKey", "minutesOfAnAskedKey"],
+  {
+    names: count.names,
+    holds: (value) =>
+      heldExactlyFromOne.holds(value) && value <= mostMinutesOfAnAskedKey,
+  },
+);
 
 export const partOfADate = kindOf(["partOfADate"], heldExactlyFromZero);
 

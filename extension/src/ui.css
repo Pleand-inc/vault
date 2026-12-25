@@ -154,7 +154,8 @@ button:focus-visible {
   background: var(--surface-2);
 }
 
-.btn:disabled {
+.btn:disabled,
+button[aria-disabled="true"] {
   opacity: 0.5;
   cursor: not-allowed;
 }

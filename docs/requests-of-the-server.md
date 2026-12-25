@@ -26,6 +26,8 @@
 | `POST /api/asking-devices` `{ encryptionPublicKey, signaturePublicKey, description, seal }` | 기기 | 묻는 기기를 더한다. 201 `{ device }`. 끝나지 않은 것은 한 사람에게 10대까지다 |
 | `GET /api/asking-devices` | 기기 | 그 사람의 묻는 기기 목록. `{ devices: [{ id, encryptionPublicKey, signaturePublicKey, description, seal, addedBy, addedAt, endedAt }] }`. 끝난 것도 들어 있고, 끝나지 않은 것의 `endedAt` 은 `null` 이다 |
 | `POST /api/asking-devices/<id>/end` | 기기 | 묻는 기기를 끝낸다. 이미 끝난 것이어도 200, 그 사람에게 그런 것이 없으면 404 |
+| `GET /api/approvals` | 기기 | 그 사람의 기다리는 승인. `{ approvals: [{ id, askingDevice, question, askedAt, endsAt }] }` |
+| `PUT /api/approvals/<id>` `{ answer }` | 기기 | 승인에 답한다. `answer` 가 `null` 이면 거절이다. 기다리지 않는 승인이면 409 `another-state`, 그 사람에게 그런 것이 없으면 404 |
 | `GET /api/words-of-the-shops` | 기기 | `{ words }`. 비밀번호를 스스로 바꾸면 안 되는 쇼핑몰의 단어. 1000개까지이고, 비어 있을 수 있다. 단어는 1~200자이고 앞뒤 빈칸이 없다 |
 
 서버의 설정은 넷이다. 기기는 넷이 모두 맞는 200 만 받고, 다른 주소로 넘기는 답은 따라가지 않는다.
@@ -56,6 +58,17 @@
 | --- | --- |
 | `keys-are-taken` | 공개 키 하나를 이미 다른 기기나 묻는 기기가 가지고 있을 때. 끝나지 않은 묻는 기기가 10대이면, 그 키를 같은 사람의 것이 가지고 있을 때만 |
 | `another-state` | 끝나지 않은 묻는 기기가 10대일 때. 그 키를 다른 사람의 것이 가지고 있어도 이것이다 |
+
+## 승인
+
+승인은 묻는 기기의 질문 하나와 그 답이다. 답을 받거나, 거절되거나, 물은 지 10분이 지나거나, 그 묻는 기기가 끝날 때까지 기다린다. 답은 하나만 받는다.
+
+`askingDevice` 는 물은 묻는 기기의 id 이고, `askedAt` 과 `endsAt` 은 서버의 시각이다. `question` 과 `answer` 는 봉인되어 있고 서버는 풀지 않는다. `answer` 는 1~65,536바이트다.
+
+| 바이트 | 자리 |
+| --- | --- |
+| `question` | `1 ‖ 벡터 12 ‖ 암호문과 태그` |
+| `answer` | `1 ‖ 임시 공개 키 65 ‖ 벡터 12 ‖ 암호문과 태그`. 승인과, 키를 줄 수 없는 이유가 같은 모양이어서 서버는 둘을 길이로만 가늠한다 |
 
 ## 회사의 요청
 
@@ -126,7 +139,7 @@
 | 401 | `not-recognized`, 그리고 서버의 시각 `time` (유닉스 초) |
 | 403 | `another-proof` |
 | 404 | `not-found` |
-| 409 | `another-version` 과 데이터베이스의 `version`, `deleted` / `another-wrapping` / `keys-are-taken` / `another-state` (묻는 기기가 이미 10대일 때) / `taken-away` (지운 지 10분이 안 된 `credential` 로 패스키로 감싼 키를 더할 때) |
+| 409 | `another-version` 과 데이터베이스의 `version`, `deleted` / `another-wrapping` / `keys-are-taken` / `another-state` (묻는 기기가 이미 10대이거나, 승인이 기다리지 않을 때) / `taken-away` (지운 지 10분이 안 된 `credential` 로 패스키로 감싼 키를 더할 때) |
 | 413 | `too-large` (본문이 128 KiB 를 넘음) |
 | 429 | `asked-too-often` |
 | 503 | `a-service-is-away`. 쓰는 요청이면 쓰였을 수도 있으니 읽고 나서 다시 쓴다 |

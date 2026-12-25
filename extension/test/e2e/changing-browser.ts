@@ -5,6 +5,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
+import { bytesToB64 } from "chrome-vault/src/crypto";
 import type { Bytes } from "chrome-vault/src/crypto";
 import { tab as numberOfATab } from "chrome-vault/src/kinds-of-numbers";
 import type { Tab } from "chrome-vault/src/kinds-of-numbers";
@@ -104,6 +105,7 @@ interface VaultToConnect {
 export class ServerOfTheChanges {
   isAway = true;
   private fake: ServerOfTheTests | undefined;
+  private device: DeviceOfTheTests | undefined;
   private readonly server = http.createServer((request, response) => {
     this.answerTo(request).then(
       async (answer) =>
@@ -128,6 +130,7 @@ export class ServerOfTheChanges {
 
   async itemsOfADeviceWith({ vault, dek }: VaultToConnect) {
     const device = new DeviceOfTheTests(this.fakeOfNow());
+    this.device = device;
     const holder = { ...device.vault(vault.id), keyOfTheFile: dek };
     device.holder = holder;
     const { page, screen } = await codeGivenOn(device);
@@ -136,12 +139,21 @@ export class ServerOfTheChanges {
     return Object.fromEntries(device.storage.data);
   }
 
+  async accountOfTheDevice() {
+    assert.ok(this.device);
+    return {
+      fake: this.fakeOfNow(),
+      address: this.device.address,
+      keyOfTheAccount: await this.device.keyOfTheAccount(),
+    };
+  }
+
   close() {
     this.server.close();
     this.server.closeAllConnections();
   }
 
-  private fakeOfNow() {
+  fakeOfNow() {
     assert.ok(this.fake);
     this.fake.advance(
       millisecondsMoved.of(Date.now() - plain(this.fake.now())),
@@ -175,8 +187,8 @@ export class ChangingBrowser {
   private readonly file = path.join(this.folder, "data", "vault.json");
   private readonly profile = path.join(this.folder, "profile");
   private readonly env = { ...process.env, VAULT_FILE: this.file };
+  readonly server = new ServerOfTheChanges();
   private readonly made = createVault(passwordOfTheVault, []);
-  private readonly server = new ServerOfTheChanges();
   private running: Browser | undefined;
   private id = "";
 
@@ -450,8 +462,17 @@ export class ChangingBrowser {
     return popup;
   }
 
-  async unlock() {
-    const site = await this.pageAt(`${siteOfTheTests}/elsewhere`);
+  async unlockWithoutAPage() {
+    const { dek } = await this.made;
+    const script = await this.script();
+    await script.evaluate(
+      (given: string) => chrome.storage.session.set({ dek: given }),
+      bytesToB64(dek),
+    );
+  }
+
+  async unlock(address = `${siteOfTheTests}/elsewhere`) {
+    const site = await this.pageAt(address);
     const popup = await this.popupOver(site);
     await popup.type("#unlock-password", passwordOfTheVault);
     await popup.click("#btn-unlock");

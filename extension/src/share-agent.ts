@@ -8,16 +8,16 @@ import {
 } from "chrome-vault/src/devices";
 import type { PairedDevice } from "chrome-vault/src/devices";
 import { HostUnavailableError } from "chrome-vault/src/host";
-import {
-  countOfEntries,
-  countOfEntriesNotSeen,
-  moment,
-} from "chrome-vault/src/kinds-of-numbers";
+import { countOfEntries, moment } from "chrome-vault/src/kinds-of-numbers";
 import type {
   CountOfEntries,
   Moment,
   Port,
 } from "chrome-vault/src/kinds-of-numbers";
+import {
+  countFurtherEntriesNotSeen,
+  forgetTheEntriesNotSeen,
+} from "chrome-vault/src/number-on-the-icon";
 import {
   ConnectionClosedError,
   HandshakeError,
@@ -48,12 +48,10 @@ import {
 } from "chrome-vault/src/store";
 import { readEntries, writeEntries } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
-import { plain } from "code-checks/values/kind";
 
 export const SHARE_ALARM = "share-listen";
 const PAIRING_MS = 2 * 60_000;
 const STATE_KEY = "share";
-const UNSEEN_KEY = "unseenReceived";
 
 interface RespondingPairing {
   until: Moment;
@@ -332,7 +330,7 @@ async function receiveEntries({ port, session, u, peer }: PeerConnection) {
     }
   }
   if (count) {
-    await bumpUnseen(countOfEntries.of(count));
+    await countFurtherEntriesNotSeen(countOfEntries.of(count));
     await touchDevice(u, peer.id);
     await publish();
   }
@@ -642,20 +640,6 @@ export async function restartListening() {
   await ensureListening();
 }
 
-async function bumpUnseen(received: CountOfEntries) {
-  const { [UNSEEN_KEY]: current } = await chrome.storage.local.get(UNSEEN_KEY);
-  const next =
-    (countOfEntriesNotSeen.is(current) ? plain(current) : 0) + plain(received);
-  await chrome.storage.local.set({ [UNSEEN_KEY]: next });
-  await chrome.action.setBadgeBackgroundColor({ color: "#4f46e5" });
-  await chrome.action.setBadgeText({ text: String(next) });
-}
-
-export async function markSeen() {
-  await chrome.storage.local.remove(UNSEEN_KEY);
-  await chrome.action.setBadgeText({ text: "" });
-}
-
 export type ShareMessage =
   | { type: "share-state" }
   | { type: "share-seen" }
@@ -684,7 +668,7 @@ export async function handleShareMessage(m: ShareMessage) {
     case "share-state":
       return { ok: true, state: await getShareState() };
     case "share-seen":
-      await markSeen();
+      await forgetTheEntriesNotSeen();
       return { ok: true };
     case "share-devices":
       return { ok: true, devices: await listDevices() };

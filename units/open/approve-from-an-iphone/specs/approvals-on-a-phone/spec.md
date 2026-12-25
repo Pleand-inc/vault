@@ -71,7 +71,7 @@ For each approval that waits the app SHALL show what these requirements of the s
 #### Scenario: A run
 
 - **WHEN** A asks for `first` and for `records` of `production` for the program `deploy`
-- **THEN** the card shows `작업실 맥의 명령이 키를 쓰려고 해요`, `deploy`, `first` with `8시간 동안 열려요`, `records (production)` with `15분 동안 열려요` and `쓸 때마다 묻는 키`, `방금 전`, and as its buttons `승인` and `거절` alone
+- **THEN** the card shows `작업실 맥의 명령이 키를 쓰려고 해요`, `deploy`, `first` with `8시간 동안 열려요`, `records (production)` with `15분 동안 열려요` and `쓸 때마다 묻는 키`, `방금`, and as its buttons `승인` and `거절` alone
 
 #### Scenario: A login
 

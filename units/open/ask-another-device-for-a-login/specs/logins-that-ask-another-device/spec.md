@@ -19,12 +19,12 @@ While the vault is locked and the host answers `asking-device-status` with `inst
 #### Scenario: A connected Mac
 
 - **WHEN** the page is opened on M
-- **THEN** the icon has the title `vault: 눌러서 다른 기기의 계정으로 채우기`
+- **THEN** the title and the label of the icon are `vault: 눌러서 다른 기기의 계정으로 채우기`
 
 #### Scenario: A computer without connected commands
 
 - **WHEN** the vault is locked, the host answers `installed` false, in a second run `device` null, and in a third nothing, and the person presses the icon
-- **THEN** each time the icon had the title `vault: 눌러서 잠금 해제`, the popup is open, and the host got no `login-ask`
+- **THEN** each time the title and the label of the icon were `vault: 눌러서 잠금 해제`, the popup is open, and the host got no `login-ask`
 
 #### Scenario: An open vault
 
@@ -50,9 +50,14 @@ When a person presses the icon that offers a login of another device, the extens
 - **WHEN** a script of the page calls `click()` on the element of the icon
 - **THEN** the host gets no `login-ask`
 
+#### Scenario: A port for each asking
+
+- **WHEN** the person presses the icon in two tabs, and then `취소` in the first
+- **THEN** each press opened a port of its own, the port of the first is disconnected, and the asking of the second goes on
+
 ### Requirement: The box says what an asking waits for
 
-From the press until the asking ends, the box SHALL stand with one of these texts and the button `취소`, and a screen reader SHALL be told each text as it changes:
+From the press until the asking ends, but for the time in which a page loads in the tab, the box SHALL stand with one of these texts and the button `취소`, and a screen reader SHALL be told each text as it changes:
 
 | While | Text |
 | --- | --- |
@@ -72,12 +77,17 @@ From the press until the asking ends, the box SHALL stand with one of these text
 
 ### Requirement: The box is worked with the keyboard
 
-When the icon was pressed with the keyboard, the focus SHALL go to the button of the box, and SHALL go back to the field when the box goes away. When it was pressed with a pointer, the box SHALL take no focus.
+When the icon was pressed with the keyboard, the focus SHALL go to the button of the box, and SHALL go back to the field when the box goes away. When `닫기` takes the place of `취소` while the focus is on `취소`, the focus SHALL be on `닫기`. When the icon was pressed with a pointer, the box SHALL take no focus.
 
 #### Scenario: The keyboard
 
 - **WHEN** the person presses the icon with the space key, and then `취소` with the return key
 - **THEN** the focus was on `취소` after the first press, and is in the field after the second
+
+#### Scenario: An asking that ends while the focus is on `취소`
+
+- **WHEN** the person presses the icon with the space key, `거절` is pressed on D2, and the person presses the return key on M
+- **THEN** the focus was on `닫기` after `거절`, and after the return key the box is gone and the focus is in the field
 
 #### Scenario: A pointer
 
@@ -142,21 +152,36 @@ The code that fills SHALL compare the origin of the page that it runs in with th
 
 ### Requirement: An asking goes on over the pages of its origin
 
-An asking SHALL belong to its tab. While the tab shows pages of the asked origin, the asking SHALL go on when the page is loaded again or another one is opened. The box SHALL stand on the page that is shown, once that page holds a sign-in form, and the login SHALL fill that page.
+An asking SHALL belong to its tab. When the page is loaded again or another page of the asked origin is opened in the tab, and that page holds a sign-in form when it has loaded, the asking SHALL go on. The box SHALL then stand on that page, and the login SHALL fill it.
 
 #### Scenario: A page that is loaded again
 
 - **WHEN** an asking waits for its approval, the person loads the page again, and `승인` is pressed on D2 after it
 - **THEN** the box stood on the new page with the text of an asking that waits for an approval, its form is filled, and the server got one `POST /api/approvals`
 
+#### Scenario: Another page of the origin
+
+- **WHEN** an asking waits for its approval, the tab opens `https://shop.example.com/member/login`, which holds a sign-in form, and `승인` is pressed on D2 after it
+- **THEN** the box stood on that page with the text of an asking that waits for an approval, its form is filled, and the server got one `POST /api/approvals`
+
 ### Requirement: An asking ends with the page that it is for
 
-When the tab of an asking is closed, or shows a page of another origin or one whose address Chrome does not give, the extension SHALL disconnect the port of the asking.
+When the tab of an asking is closed, shows a page of another origin or one whose address Chrome does not give, or has loaded a page of the asked origin that holds no sign-in form, the extension SHALL disconnect the port of the asking. A page that the tab shows again as it stood SHALL show a box only for an asking that still goes on.
 
 #### Scenario: A tab that left
 
 - **WHEN** an asking waits for its approval, a run on M waits for its turn, and the tab is closed, in a second run opens `https://other.example.com`, and in a third `chrome://settings`
 - **THEN** each time the approval waits no longer within 5 seconds, no form is filled, and the run adds its approval
+
+#### Scenario: A page of the origin without a sign-in form
+
+- **WHEN** an asking waits for its approval, a run on M waits for its turn, and the tab opens `https://shop.example.com/orders`, which holds no sign-in form
+- **THEN** the approval waits no longer within 5 seconds, the page shows no box, and the run adds its approval
+
+#### Scenario: A page that is shown again
+
+- **WHEN** an asking waits for its approval, and in another run the box says why it ended, the tab opens `https://other.example.com`, and the person goes back, so that Chrome shows the first page as it stood
+- **THEN** each time the page shows no box, and no approval of A waits
 
 ### Requirement: An asking ends when the vault of its extension opens
 
@@ -169,7 +194,7 @@ When the vault of the extension opens while an asking goes on, the extension SHA
 
 ### Requirement: The box says why an asking ended
 
-When the host answers `login-ask` with `ok` false, the box SHALL show the `message` of the answer and the button `닫기`, until the person presses it or the icon. For these it SHALL show this text in that place:
+When the host answers `login-ask` with `ok` false, the box SHALL show the `message` of the answer and the button `닫기`, until the person presses it or the icon, or the tab leaves the page. For these it SHALL show this text in that place:
 
 | The answer | Text |
 | --- | --- |
@@ -180,6 +205,11 @@ When the host answers `login-ask` with `ok` false, the box SHALL show the `messa
 
 - **WHEN** an asking waits, and the person presses `거절` on D2
 - **THEN** the box shows `승인이 거절됐어요` and `닫기` and no `취소`, and no field is filled
+
+#### Scenario: A reason that nobody has read yet
+
+- **WHEN** the box says why an asking ended, and for 10 minutes nobody presses anything on the page
+- **THEN** the box still shows that text and `닫기`
 
 #### Scenario: A press after the end
 
@@ -210,9 +240,14 @@ When an asking ends with `not-connected`, `server-not-reached`, `unknown-type` o
 - **WHEN** M has no network, and the person presses the icon
 - **THEN** the popup of the locked vault opens, and the box shows `승인을 청할 서버에 연결하지 못했어요. 금고를 잠금 해제해 채워 주세요`
 
-#### Scenario: A person who refuses
+#### Scenario: The other ends that open it
 
-- **WHEN** the person presses `거절` on D2
+- **WHEN** askings end with `not-connected`, `unknown-type` and `bad-request`
+- **THEN** each time the popup of the locked vault opens, and the box shows the text of that end
+
+#### Scenario: Every other end
+
+- **WHEN** askings end for each reason of the requirement "An asking that ended says why" but `not-connected` and `server-not-reached`, and one because its host is ended by a signal
 - **THEN** no popup opens on M
 
 ### Requirement: The box says when the page has nothing to fill
@@ -222,7 +257,7 @@ When the login came and the page of the asked origin holds no field that it fill
 #### Scenario: A form that went away
 
 - **WHEN** an asking waits, the page takes its form away and shows a text alone, `승인` is pressed on D2, the page shows its form again, and the person presses the icon
-- **THEN** the box showed that text after `승인`, and the form is filled after the press without a further card on D2
+- **THEN** the box showed that text and `닫기` after `승인`, and the form is filled after the press without a further card on D2
 
 ### Requirement: The extension does not reload itself while an asking goes on
 
@@ -239,22 +274,37 @@ The extension SHALL write the user name and the password of a login that a devic
 
 #### Scenario: What is left after a fill
 
-- **WHEN** a form was filled after `승인`, and each storage of the extension and each message that its background script sent are read
+- **WHEN** a form was filled after `승인`, the code that fills ended, and each storage of the extension, each message that its background script sent and each value that the background script still holds are read
 - **THEN** none holds the user name or the password of the login
 
 ### Requirement: The host hands on what an asking says
 
-For `login-ask` with a `page` the host SHALL start the `vault-key` of its own folder with `login ask`, and hand it the page on its standard input. It SHALL send the event `login-waits-for-its-turn` or `login-waits-for-an-approval` when `vault-key` says so, and answer when `vault-key` gave its last line: with `ok` true, `username` and `password`, or with `ok` false and the `error` and the `message` of that line. A `page` that is missing, that is no text or that `vault-key` refuses SHALL be answered with `bad-request`, and a `vault-key` that cannot be started or that ends without a last line with the `error` `failed` and the `message` `계정을 받지 못했어요. 다시 눌러 주세요`.
+For `login-ask` with a `page` the host SHALL start the `vault-key` of its own folder with `login ask`, and hand it the page on its standard input. It SHALL send the event `login-waits-for-its-turn` or `login-waits-for-an-approval` when `vault-key` says so, and answer when `vault-key` gave its last line: with `ok` true, `username` and `password`, or with `ok` false and the `error` and the `message` of that line. It SHALL answer `bad-request` when the `page` is missing or no text, and when `vault-key` ends with the status 2 and wrote no line to its standard output, as one does that refuses the page and one from before this spec. When `vault-key` cannot be started, or ends in another way without a last line, it SHALL answer with the `error` `failed` and the `message` `계정을 받지 못했어요. 다시 눌러 주세요`.
 
 #### Scenario: An asking that is given
 
 - **WHEN** the host on M gets `login-ask` with the id 7 and the page `https://shop.example.com`, and the person presses `승인` on D2
 - **THEN** it sends the event `login-waits-for-an-approval`, and then an answer that holds the id 7, `ok` true, and the user name and the password of the login, and no other field
 
+#### Scenario: An asking that waits for its turn
+
+- **WHEN** a run on M waits for its approval, the host gets `login-ask`, and the person gives the approval of the run
+- **THEN** the host sends the event `login-waits-for-its-turn` before the approval of the run is given, and `login-waits-for-an-approval` after it
+
+#### Scenario: An asking that is refused
+
+- **WHEN** the host gets `login-ask` with the id 7, and the person presses `거절` on D2
+- **THEN** its answer holds the id 7, `ok` false, the `error` `device-refused` and the `message` `승인이 거절됐어요`
+
 #### Scenario: Pages that are none
 
 - **WHEN** the host gets `login-ask` without a `page`, with the `page` 7, and with `https://shop.example.com/login`
 - **THEN** each is answered with `bad-request`, and the server gets no request
+
+#### Scenario: A `vault-key` from before this spec
+
+- **WHEN** the `vault-key` in the folder of the host does not know `login`, so that it writes how it is used to its standard error, nothing to its standard output and ends with 2, and the person presses the icon
+- **THEN** the host answers `login-ask` with `bad-request`, and the box says that `vault-key` is of an earlier version
 
 #### Scenario: A `vault-key` that gives no last line
 
@@ -284,6 +334,11 @@ When the input of the host ends while an asking goes on, the host SHALL end the 
 - **WHEN** `vault-key login ask` gets the page `https://shop.example.com`, and the person presses `승인` on D2
 - **THEN** its standard output holds two lines, the event `login-waits-for-an-approval` and the user name and the password of the login, its standard error is empty, and it ends with 0
 
+#### Scenario: The lines of an asking that waits for its turn
+
+- **WHEN** a run waits for its approval, `vault-key login ask` gets a page, and the person gives the approval of the run and then that of the login
+- **THEN** its standard output holds three lines, the event `login-waits-for-its-turn`, the event `login-waits-for-an-approval` and the last line
+
 #### Scenario: The lines of an asking that is refused
 
 - **WHEN** `vault-key login ask` waits for its approval, and the person presses `거절` on D2
@@ -305,13 +360,13 @@ The `page` SHALL be an origin with the scheme `https`, or with `http` and the ho
 
 #### Scenario: A page of the own computer
 
-- **WHEN** `vault-key login ask` gets `http://localhost:3000`
-- **THEN** it adds an approval whose question holds that page
+- **WHEN** `vault-key login ask` gets `http://localhost:3000`, `http://127.0.0.1:3000` and `http://[::1]:3000`
+- **THEN** each time it adds an approval whose question holds that page
 
 #### Scenario: A page as an argument
 
 - **WHEN** `vault-key login ask https://shop.example.com` is run
-- **THEN** it ends with 2 and read nothing from its standard input
+- **THEN** it ends with 2 and read nothing from its standard input, its standard output is empty, the record file holds no further line, and the server got no request
 
 ### Requirement: A question of a login names its page and its minutes
 
@@ -336,6 +391,11 @@ The question of a login SHALL be sealed as that of a run is, and its plaintext S
 - **WHEN** the settings file holds `loginMinutes: 60`, and an asking adds its approval
 - **THEN** its question holds the `minutes` 60
 
+#### Scenario: Minutes that change while an asking waits for its turn
+
+- **WHEN** the settings file holds `loginMinutes: 5`, a run waits for its approval, an asking waits for the lock, the settings file is given `loginMinutes: 60`, and the person then gives the approval of the run
+- **THEN** the question of the asking holds the `minutes` 60
+
 #### Scenario: Minutes that are out of range
 
 - **WHEN** the settings file holds `loginMinutes` with 0, 481, 1.5 or `"60"`, and `vault-key login ask` gets a page
@@ -354,6 +414,11 @@ What the spec `runs-that-ask-another-device` says of these SHALL hold for an ask
 
 - **WHEN** an asking waits 60 seconds and is then given
 - **THEN** the server of the connection got one `POST`, 28 to 31 `GET` and one `DELETE`, each with A in `vault-device` and a signature that holds under `signaturePublicKey` of A
+
+#### Scenario: An approval that waits for as long as it is asked for
+
+- **WHEN** the server says of the approval of an asking at each `GET` that it still waits, also after 10 minutes
+- **THEN** the asking sent one `GET` after the 10 minutes and none after that one, and ended with `device-did-not-answer`
 
 #### Scenario: A clock that is off
 
@@ -388,6 +453,11 @@ An asking SHALL look for a held login of its page before it waits for the lock a
 - **WHEN** the person presses the icon in two tabs of `https://shop.example.com`, and `승인` on D2 once
 - **THEN** the forms of both tabs are filled, and the server got one `POST /api/approvals`
 
+#### Scenario: A held login beside a run that waits
+
+- **WHEN** a login is held, a run waits for its approval, and the person presses the icon on a page of the origin of that login
+- **THEN** the form is filled while the approval of the run still waits
+
 #### Scenario: A connection that ended meanwhile
 
 - **WHEN** a run waits for its approval, an asking waits for the lock, and the person ends A on D2
@@ -409,7 +479,7 @@ An asking SHALL take an answer that opens and holds `login` alone, with `url`, `
 
 #### Scenario: Answers of another form
 
-- **WHEN** the answer opens and holds the keys of an answer to a run, a login without a `password`, one with an empty `password`, a login and `notGiven`, `notGiven` with `other`, or no JSON object
+- **WHEN** the answer opens and holds the keys of an answer to a run, a login without a `url`, without a `username` or without a `password`, one whose `url`, `username` or `password` is the number 7, one with an empty `password`, one with a further field `title`, a login and `notGiven`, `notGiven` with `other`, or no JSON object
 - **THEN** each time the asking ends with `answer-not-opened`, and no login is held
 
 #### Scenario: An answer that the server took from elsewhere
@@ -434,7 +504,7 @@ An asking that ends without a login SHALL give this `error` and this `message`, 
 | the server does not recognize the asking device while the asking waits | `connection-ended` | `이 Mac의 명령 연결이 끊겼어요. 다시 연결하려면 확장의 회사 계정 페이지를 열어 주세요` |
 | the screen of the Mac is locked | `screen-locked` | `이 Mac의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못했어요. 화면 잠금을 풀고 다시 눌러 주세요` |
 | `loginMinutes` is out of range | `minutes-out-of-range` | `설정 파일의 loginMinutes에 1에서 480 사이의 정수를 적어 주세요: <the path of the settings file>` |
-| a process from before this spec holds the keys and goes on | `older-process` | `업데이트하기 전의 vault-key 프로세스가 아직 키를 쥐고 있어요. 잠시 뒤에 다시 눌러 주세요` |
+| a process from before this spec holds an open key, serves a run or goes on | `older-process` | `업데이트하기 전의 vault-key가 아직 키를 열어 두고 있어요. 터미널에서 vault-key lock을 실행해 키를 닫은 뒤 다시 눌러 주세요` |
 | the record file could not be written | `not-recorded` | `기록 파일에 쓰지 못해 계정을 받지 않았어요: <the path of the record file>` |
 | any other fault | `failed` | `계정을 받지 못했어요. 다시 눌러 주세요` |
 
@@ -490,9 +560,14 @@ When the standard input of `vault-key login ask` ends, or it gets SIGINT, SIGTER
 - **WHEN** a run waits for its approval, an asking waits for the lock, and its standard input ends
 - **THEN** it ended with 1 within 5 seconds and sent no request, and the approval of the run still waits
 
+#### Scenario: An asking whose approval is not known yet
+
+- **WHEN** the server added the approval of an asking and holds its answer to the `POST` back, and the standard input of the asking ends
+- **THEN** it wrote no last line, ended with 1 within 5 seconds and sent no further request, and the approval waits until the next run or asking of M withdraws it
+
 ### Requirement: The process holds a given login for its minutes
 
-When an asking took a login, it SHALL hand it to the process that holds the keys, and start that process when there is none. The process SHALL hold it by the asked origin from that moment for the `minutes` of the question, counted on the clock of the day, so that those in which the Mac sleeps count. An asking for that origin SHALL give the held login without an approval, and SHALL not lengthen its minutes.
+When an asking took a login, it SHALL hand it to the process that holds the keys, and start that process when there is none. The process SHALL hold it by the asked origin from that moment for the `minutes` of the question, counted on the clock of the day, so that those in which the Mac sleeps count. An asking for that origin SHALL give the held login without an approval, and SHALL not lengthen its minutes. Before the end of its minutes the login is taken away by `vault-key lock`, by a `vault-key hold` that opens the keys, and by the end of the connection through which it came, as the requirements on these say.
 
 #### Scenario: Presses within and after the minutes
 
@@ -530,12 +605,22 @@ The process SHALL give a held login for the origin with which it was asked, and 
 
 ### Requirement: A Mac that is no longer connected gives no held login
 
-An asking on a Mac that holds no connection SHALL end with `not-connected`, also when the process holds a login for its page.
+An asking on a Mac that holds no connection SHALL end with `not-connected`, also when the process holds a login for its page. The process SHALL keep with a held login the asking device that asked for it, and SHALL give the login, whichever program asks for it, only while the connection that the Mac holds is that of this asking device. At the next request that it gets, the process SHALL drop a held login whose asking device the Mac no longer holds.
 
 #### Scenario: A connection that was taken away
 
 - **WHEN** a login is held, the page of the account has M forget its connection, and `vault-key login ask` gets the page of that login
 - **THEN** it ends with `not-connected`, and its output holds no user name
+
+#### Scenario: A Mac that was connected again
+
+- **WHEN** a login is held, the connection of M is taken away, another person connects the commands of M to their account within the minutes, and the icon is pressed on a page of the origin of that login
+- **THEN** no field is filled from the held login, and an approval of the new asking device waits
+
+#### Scenario: A program that asks the process itself after the end
+
+- **WHEN** a login is held, the connection of M is taken away, a program other than `vault-key login ask` asks the process for the login of that origin, the file of the connection is put back with the bytes that it had, and the program asks once more
+- **THEN** both answers say that no login is held, and neither holds the user name or the password
 
 ### Requirement: `vault-key lock` takes the held logins away
 
@@ -557,8 +642,8 @@ A held login SHALL count as no open key: a run, `vault-key stand` and `vault-key
 
 #### Scenario: A run and the state beside a held login
 
-- **WHEN** a login is held and no key is open, and `vault-key state` and a run of a key are started
-- **THEN** the first says that the keys are closed and ends with 3, and the second adds an approval
+- **WHEN** a login is held and no key is open, and `vault-key state`, a run of a key and `vault-key stand` with a key are started, each in a case of its own
+- **THEN** the first says that the keys are closed and ends with 3, the second adds an approval, the third asks for a presence, and the output of none names the origin or the user name of the login
 
 #### Scenario: A key whose minutes end before those of a login
 
@@ -584,18 +669,23 @@ A run that asks at the Mac, `vault-key stand` and `vault-key hold` SHALL treat a
 - **WHEN** a login is held and no key is open, and `vault-key hold` is started with the key of the vault
 - **THEN** the keys are open, and a press of the icon adds an approval
 
-### Requirement: An asking ends a process that takes no login
+### Requirement: An asking ends a process that takes no login only when nothing uses it
 
-An asking that meets a process of a `vault-key` from before this spec SHALL end it as `vault-key lock` does, before it adds an approval, and go on as when no process holds the keys. When that process has not ended within 10 seconds, the asking SHALL end with `older-process` and add no approval.
+An asking that meets a process of a `vault-key` from before this spec SHALL end that process only when it holds no open key and serves no run. It SHALL do so before it adds an approval, and then go on as when no process holds the keys. When that process holds an open key or serves a run, and when it has not ended within 10 seconds, the asking SHALL end with `older-process`, add no approval, and leave the keys and the runs of that process as they are.
 
-#### Scenario: A process that ends, and one that goes on
+#### Scenario: A process that nothing uses
 
-- **WHEN** the person presses the icon while a process that answers six requests holds the keys and ends 8 seconds after it was told to close, and in another case goes on
+- **WHEN** the person presses the icon while a process that answers six requests holds no open key and serves no run, and that process ends 8 seconds after the press, and in another case does not end
 - **THEN** the first asking adds an approval after that process ended, and the second ends with `older-process` within 15 seconds and sent no request
+
+#### Scenario: A process that is in use
+
+- **WHEN** the person presses the icon while a process that answers six requests holds a key open that a presence opened, in a second case one that a device gave, and in a third holds no open key and serves a run that goes on after the window
+- **THEN** each time the asking ends with `older-process` within 15 seconds and sent no request, the keys that were open are open, and the run goes on
 
 ### Requirement: Each asking of a login leaves a line in the record file
 
-`vault-key` SHALL append one line to the record file for each asking that read an origin, with the mode and the number of lines kept that the spec `keys-for-commands` gives. The line SHALL be one JSON object with these fields:
+`vault-key` SHALL append one line to the record file for each asking that read an origin, with the mode and the number of lines kept that the spec `keys-for-commands` gives. The process SHALL write the line of each held login that it gives, whichever program asked for it, before it answers, and an asking that got its login so SHALL write no further one. The line SHALL be one JSON object with these fields:
 
 - `id` and `time`: as in the first line of a run.
 - `act`: `login`.
@@ -607,6 +697,11 @@ An asking that meets a process of a `vault-key` from before this spec SHALL end 
 
 - **WHEN** a login is given for `https://shop.example.com` at 09:00:00 UTC on 2026-12-25, and the person presses the icon there again 5 minutes later
 - **THEN** the record file holds two more lines with different `id`s, `login`, that origin and null for `refused`, the first with `2026-12-25T09:00:00Z` and `device`, the second with `2026-12-25T09:05:00Z` and `held`
+
+#### Scenario: A program that asks the process itself
+
+- **WHEN** a login is held for `https://shop.example.com`, and a program other than `vault-key login ask` asks the process for the login of that origin
+- **THEN** the program gets the login, and the record file holds one more line, with `login`, that origin, `held` and null for `refused`
 
 #### Scenario: Askings that ended without a login
 
@@ -638,5 +733,5 @@ The user name and the password of a login that a device gave SHALL leave `vault-
 
 #### Scenario: The output, the files and the arguments
 
-- **WHEN** a login is given and filled, filled again while it is held, and in another run its answer does not fit the page, and the arguments and the variables of each process that was started, the standard error of `vault-key` and of the host, and each file that they wrote are read
+- **WHEN** a login is given and filled, filled again while it is held, and in another run its answer does not fit the page, the host gets `asking-device-status` and the process each other request that it answers while the login is held, and these are read: the arguments and the variables of each process that was started, the standard error of `vault-key` and of the host, each file that they wrote, each line of `vault-key login ask` before the last, each other answer of the process, and each event and each other answer of the host
 - **THEN** none holds the user name, or a part of 8 characters or more of the password, of the bytes of the answer in base64url or of the key of the questions in base64, base64url or hexadecimal

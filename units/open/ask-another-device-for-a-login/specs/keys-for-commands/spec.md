@@ -36,9 +36,14 @@ No command of `vault-key` prints the value of a key, the key of the vault, the m
 - **WHEN** the command of a run sends one request of each kind that is refused, and a program sends the process which holds the keys each request that it answers and one that it does not know
 - **THEN** no answer holds a part of 8 characters or more of the master password, of the key of the vault in base64 or in hexadecimal, or of the value of a key
 
+#### Scenario: The answers on a Mac that a recovery key enrolled
+
+- **WHEN** a person ran `vault-key enroll` on a vault without a master password with its recovery key, the command of a run sends one request of each kind that is refused, and a program sends the process which holds the keys each request that it answers and one that it does not know
+- **THEN** no answer holds a part of 8 characters or more of the recovery key, with its hyphens and without them
+
 ### Requirement: The process that holds the keys answers eight requests alone
 
-The process that holds the keys open answers a program that speaks to it eight requests: to open the keys, to take the keys that another device gave, to give a run its address and its token, to end that run with a status, to say whether the keys are open and when the window ends, with the end of the asked keys when a code opened them and with the end of each key that a device gave, to take a login that another device gave for an origin, to give the login that it holds for an origin, and to close. It takes the request to end a run on the connection alone on which it gave the run its address, and answers whether the end was recorded. It takes keys that another device gave only when each is of the form in which an entry of the vault is a key, and its minutes are a whole number within the range of `keyMinutes`, or for an asked key within that of `askedMinutes`; else it refuses the request and holds none of its keys. It takes a login only when the login fits the origin, in the sense of the spec `logins-that-ask-another-device`, and its minutes are a whole number within the range of `loginMinutes`; else it refuses the request and holds nothing of it. It answers every other request that it does not know it.
+The process that holds the keys open answers a program that speaks to it eight requests: to open the keys, to take the keys that another device gave, to give a run its address and its token, to end that run with a status, to say whether the keys are open and when the window ends, with the end of the asked keys when a code opened them and with the end of each key that a device gave, to take a login that another device gave an asking device for an origin, to give the login that it holds for an origin, and to close. It takes the request to end a run on the connection alone on which it gave the run its address, and answers whether the end was recorded. It takes keys that another device gave only when each is of the form in which an entry of the vault is a key, and its minutes are a whole number within the range of `keyMinutes`, or for an asked key within that of `askedMinutes`; else it refuses the request and holds none of its keys. It takes a login only when the login fits the origin, in the sense of the spec `logins-that-ask-another-device`, and its minutes are a whole number within the range of `loginMinutes`; else it refuses the request and holds nothing of it. For each login that it gives, whichever program asked for it, it writes the line that the same spec describes into the record file before it answers. It answers every other request that it does not know it.
 
 #### Scenario: The three requests
 
@@ -82,8 +87,8 @@ The process that holds the keys open answers a program that speaks to it eight r
 
 #### Scenario: The requests to take and to give a login
 
-- **WHEN** a program hands the process a login with the address `https://shop.example.com` for the origin `https://www.shop.example.com` with 15 minutes, then asks for the login of that origin, and then for that of `https://shop.example.com`
-- **THEN** the first answer says that the login is held and holds neither its user name nor its password, the second holds both, the third says that no login is held, and no presence was asked
+- **WHEN** a program on a connected Mac hands the process a login with the address `https://shop.example.com`, which a device gave the asking device of that Mac, for the origin `https://www.shop.example.com` with 15 minutes, then asks for the login of that origin, and then for that of `https://shop.example.com`
+- **THEN** the first answer says that the login is held and holds neither its user name nor its password, the second holds both, the third says that no login is held, no presence was asked, and the record file holds one more line, that of the login which was given
 
 #### Scenario: Logins that the process does not take
 

@@ -104,7 +104,7 @@ impl fmt::Display for Ending {
                 " 한 번에 청할 수 있는 키보다 많습니다. 키를 나누어 실행하세요.",
             ),
             Self::AnotherRunAsks => formatter.write_str(
-                " 이 Mac의 다른 실행이 승인을 기다리고 있습니다. 그 실행이 끝난 뒤 다시 실행하세요.",
+                " 이 Mac의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝난 뒤 다시 실행하세요.",
             ),
             Self::ConnectionEnded => formatter.write_str(
                 " 이 Mac의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.",
@@ -126,7 +126,7 @@ impl fmt::Display for Failure {
             Self::Question(cause) => write!(formatter, "{START_OF_EACH_MESSAGE} {cause}."),
             Self::TurnNotTaken(cause) => write!(
                 formatter,
-                "{START_OF_EACH_MESSAGE} 이 Mac의 다른 실행과 차례를 나누지 못했습니다: {cause}."
+                "{START_OF_EACH_MESSAGE} 이 Mac의 다른 요청과 차례를 나누지 못했습니다: {cause}."
             ),
             Self::SignalsNotHeard(cause) => write!(
                 formatter,

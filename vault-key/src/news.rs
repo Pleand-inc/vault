@@ -43,7 +43,7 @@ impl fmt::Display for News {
                 write!(formatter, "실행의 끝을 기록하지 못했습니다. {message}.")
             }
             Self::WaitsForAnotherRun => formatter.write_str(
-                "이 Mac의 다른 실행이 승인을 기다리고 있습니다. 그 실행이 끝나면 이어서 진행합니다.",
+                "이 Mac의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝나면 이어서 진행합니다.",
             ),
             Self::WaitsForAnApproval { keys } => write!(
                 formatter,

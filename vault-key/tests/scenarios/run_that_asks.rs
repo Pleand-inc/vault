@@ -26,7 +26,7 @@ pub const AN_ADDRESS: &str = "https://localhost:1/";
 pub const LINE_OF_THE_SERVER: &str =
     "승인을 청할 서버에 연결하지 못했습니다. 이 Mac의 인증으로 키를 엽니다.";
 pub const LINE_OF_ANOTHER_RUN: &str =
-    "이 Mac의 다른 실행이 승인을 기다리고 있습니다. 그 실행이 끝나면 이어서 진행합니다.";
+    "이 Mac의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝나면 이어서 진행합니다.";
 pub const LINE_OF_AN_ENDED_CONNECTION: &str = "이 Mac의 명령 연결이 끊겨 이 Mac의 인증으로 키를 엽니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.";
 const TIME_IN_WHICH_A_RUN_ENDS: Duration = Duration::from_secs(40);
 const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(5);

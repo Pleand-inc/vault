@@ -15,6 +15,16 @@ export interface AnswerOfAnIssuer {
   text: string;
 }
 
+type MaySend = () => Promise<boolean>;
+
+export const wayThatSendsWhile = (way: WayToAnIssuer, maySend: MaySend) =>
+  ({
+    fetch: async (...sent) => {
+      if (!(await maySend())) throw new Error("the request is not sent");
+      return way.fetch(...sent);
+    },
+  }) satisfies WayToAnIssuer;
+
 export async function answerOf(
   way: WayToAnIssuer,
   { method, address, value, body }: AskedOfAnIssuer,

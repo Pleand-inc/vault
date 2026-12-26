@@ -7,6 +7,7 @@ import {
 import type { DeviceThatChanges } from "chrome-vault/src/file-of-a-change";
 import type { WayToAnIssuer } from "chrome-vault/src/issuers";
 import { entriesInUse } from "chrome-vault/src/moves";
+import { wayThatSendsWhile } from "chrome-vault/src/requests-to-an-issuer";
 import {
   makersOfTheUsesOf,
   nameOfTheServiceOfUsesFor,
@@ -16,7 +17,6 @@ import type {
   NameOfAServiceOfUses,
   ReadingAtAService,
 } from "chrome-vault/src/services-of-uses";
-import { Stopped } from "chrome-vault/src/stopped";
 import {
   afterAReading,
   digestOfAValue,
@@ -128,13 +128,12 @@ class ReadingOfUses {
   private readingAt(name: NameOfAServiceOfUses) {
     const begun = this.services.get(name);
     if (begun !== undefined) return begun;
-    const reading = servicesOfUses[name].begin({
-      fetch: async (...sent) => {
-        if ((await this.device.keyOfTheFile()) === null)
-          throw new Stopped("locked");
-        return this.device.way.fetch(...sent);
-      },
-    });
+    const reading = servicesOfUses[name].begin(
+      wayThatSendsWhile(
+        this.device.way,
+        async () => (await this.device.keyOfTheFile()) !== null,
+      ),
+    );
     this.services.set(name, reading);
     return reading;
   }

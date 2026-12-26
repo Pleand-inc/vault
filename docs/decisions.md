@@ -631,6 +631,11 @@ A list names a key by its number and never by its value. The entry learns its nu
 - A connected device matches before it asks, so that a second device takes over what the first one learned and does not ask again.
 - Cost: a use within ten minutes of the question is taken for the question, because the clock of the device and that of the service can differ.
 
+### `src/requests-to-an-issuer.ts` `wayThatSendsWhile` A reading asks before each request whether the vault is still open
+
+- Reason: a reading of many keys goes on while the vault can lock, and a request that comes after the lock would send a value from a locked vault.
+- The reading takes the way from the module that asks an issuer and wraps none by itself, so the call of `fetch` to a service stands in one module, which `test/account-alone.test.ts` names.
+
 ### `src/services-of-uses.ts` `makersOfTheUsesOf` A maker reads the lists
 
 - Reason: a key that is held to a project does not see its list, and a reading with the key itself would be its last use. A maker is given to no command and is sent to no paired device.

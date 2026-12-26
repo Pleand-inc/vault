@@ -174,8 +174,9 @@ What gets no dearer: a person who approves what an agent of their own Mac asks f
 - [The app cannot be handed to people until there is a membership of Apple] → it is built and tried in the simulator, so that only the registration is left then. A free account of Apple puts it on the person's own iPhone for 7 days at a time.
 - [What iOS does with the keychain on an iPhone was read and not run] → the scenarios that need an iPhone are listed as not verified in the pull request, and run on the first one.
 - [The last computer of an account can be ended while a phone is connected, and the extension warns only at the last device] → the kept connection key connects a new computer. The app gets `다른 기기 연결하기` with a later unit.
-- [The newest iOS moves, and the job of CI names a version of Xcode] → the job is given the next Xcode by hand, and until then the app is tried on the version before it.
-- [A run in a simulator adds minutes to CI] → it is a job of its own beside the others, and boots the simulator before it builds.
+- [The newest iOS moves] → the job of CI names no version of Xcode or of iOS. It takes those of the image of GitHub, and prints the version of iOS on which the app passed. Until GitHub changes the image, the app is tried on the version before the newest.
+- [A run in a simulator adds minutes to CI] → it is a job of its own beside the others, and boots the simulator while it builds.
+- [The runner of GitHub is slow while a new simulator starts, and iOS ends a question of Face ID whose screen does not come up within 5 seconds] → the test presses `열기` again, as a person does.
 
 ## Verification
 

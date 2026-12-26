@@ -90,9 +90,10 @@ Facts about Chrome, its extension APIs, the web platform, macOS, Node.js and Pup
 
 ## iOS, its simulator and Xcode
 
-The facts of this section were seen on 2026-12-26 in simulators of an iPhone, with Xcode 26.5 on a Mac with an Intel processor, or with Xcode 27.2 on a runner of GitHub with Apple silicon. No iPhone was used.
+The facts of this section were seen on 2026-12-26 in simulators of an iPhone, with Xcode 26.5 on a Mac with an Intel processor, or with Xcode 27.1 and 27.2 on a runner of GitHub with Apple silicon. No iPhone was used.
 
 - A simulator takes a face from the command line: `simctl spawn <device> notifyutil -s com.apple.BiometricKit.enrollmentChanged 1` and `-p` of the same name make a face known, and `-p com.apple.BiometricKit_Sim.pearl.match` shows it. `extension/test/e2e/phone.ts` answers the question of the app this way. (iOS 26.5 and 27.2)
+- iOS ends a question of Face ID by itself when its screen does not come up within 5 seconds: the log of `coreauthd` says `UI activation timed out after 5 seconds`, and `evaluatePolicy` fails with the code -1000. It happened at the first question of a new simulator on a runner of GitHub, whose load average stood between 100 and 600. The app then shows `열기`, and `showAFace` of `ios/VaultUITests/PersonAtThePhone.swift` presses it. (iOS 27.2)
 - While iOS asks for Face ID, the phase of the scene is `inactive` and not `background`. `follow` of `ios/Vault/Screens/ScreenOfTheApp.swift` therefore locks the app at `background` alone. (iOS 18.5 and 26.5)
 - In the simulator, an item of the keychain with `userPresence` was given without a question. `QuestionOfThePhone` asks before the item is read, and that iOS asks for the item itself is seen on an iPhone alone. (iOS 18.5 and 26.5)
 - `JSONEncoder` gave the fields of one value in another order at its second encoding. `ios/VaultCore/Sources/VaultCore/Request.swift` sets `.sortedKeys`, so that a request that is sent again is the one that was sent. (macOS 26.7)

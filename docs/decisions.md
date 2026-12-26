@@ -502,7 +502,7 @@ A process of an earlier `vault-key` cannot hold a login. The asking waits up to 
 ### `../ios/Vault.xcodeproj` The app runs on the newest iOS alone
 
 - Reason: not recorded.
-- Cost: an iPhone with an earlier iOS cannot install the app before it is updated, and the job `iphone` of `../.github/workflows/ci.yml` is given each new Xcode by hand.
+- Cost: an iPhone with an earlier iOS cannot install the app before it is updated.
 
 ### `../ios/Vault.xcodeproj` `PRODUCT_BUNDLE_IDENTIFIER` The identifier of the app is a placeholder
 

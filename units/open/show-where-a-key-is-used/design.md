@@ -51,12 +51,16 @@ The unit touches the architecture, in what the extension asks a service and what
 - Decision: a reading an hour on each device whose vault is open.
 - Reason: Neon tells one use, so a shorter time between two readings loses fewer addresses, and a longer one writes the entry less often. An hour tells the hour in which a key was used.
 - Rejected: once a day. A second address on one day would then be lost in most cases.
+- A reading that fell into a time with a locked vault is made at the opening. A vault that is opened for some minutes a day would else miss each hour.
 
 ### The lists are read before the value is asked about
 
 - Decision: a key is matched with its number by one question with its value, after the lists were read. The digest of the value says afterwards which key it is.
 - Reason: a list does not show a value, and the question is a use. Asked first, it would hide the use before it, and a key that nobody used for a year would look used today.
 - Rejected: to let a person choose the key by its name. A wrong choice would show the uses of another key.
+- The digest and the time are written into the entry before the question is sent. A question whose answer is lost, or that a lock cuts off, is then still known as one of the vault, and does not become a line. A use within ten minutes of the question is not told apart from it, because the clock of the device and that of Neon can differ.
+- A value that no list holds is asked about once a day. Asked each hour, its last use would always be that of the vault.
+- A connected device matches before it asks, so that a second device takes over what the first one learned and does not ask again.
 
 ### A maker reads the lists
 
@@ -70,6 +74,13 @@ The unit touches the architecture, in what the extension asks a service and what
 - Decision: the 35 days are counted to the last reading that told a last use of that key, and not to the present time.
 - Reason: a vault that was closed for 35 days, a maker that was deleted and a service that is away all look like a key that nobody uses. A person who follows the sentence would stop a server.
 - 35 days cover a job that runs once a month.
+- A reading that is two days old asks for nothing any more, because the key can be in use again since. `readAt` is written once a day, so two days pass only when no reading of a day succeeded.
+
+### A record that stopped says so
+
+- Decision: when the last reading of a key is two days old, the screens say from when their content is.
+- Reason: a maker that was ended at Neon leaves a record that looks like a key that nobody uses.
+- Rejected: a mark on the row and a number on the icon. A vault that was closed for a week would carry it at each opening, until the first reading.
 
 ### 90 days for the age of a key
 
@@ -95,7 +106,10 @@ The unit touches the architecture, in what the extension asks a service and what
 - A use between two readings that was not the last one is not in the record, and neither is one while the vault of every device was closed, but for the last. The screen says so.
 - The uses of a maker are not shown. The extension uses it each hour, and Neon tells the last use alone. This is the key that reaches most.
 - A key that got a new value before the extension read it once is not watched, because its number was never learned.
-- A use within ten minutes of the one question of the vault is taken for that question.
+- A use within ten minutes of a question of the vault is taken for that question.
+- Two devices that ask about one value within the same minute can write the question of the one as a line of the other. Its address is that of the person.
+- A key that was deleted at Neon while the vault still holds its value is not told as such. The screens go on showing its last use, and say after two days from when that is.
+- A key before of a person leaves the watch without a word when the maker of that person was taken out of a place that holds one of another person. Nobody is then asked to delete it.
 - An address says little where a server has no fixed one, as with workflows and functions.
 - The record can be changed by each program that can write an open vault, and by a device of the person. It is no proof against one of them.
 - A member of an organization who is no admin was not tried. A list that such a member sees in part would end the watching of a key without a word, and would ask nobody to delete one.
@@ -120,3 +134,56 @@ The unit touches the architecture, in what the extension asks a service and what
 An entry without the two fields is one of which nothing was read. The first reading adds them. An earlier extension, `vault`, `vault-key` and the app for iPhone keep fields that they do not know.
 
 ## Scenario review
+
+18 requirements were searched: the 16 that `uses-of-keys` held then, with 61 scenarios, and what the unit adds to one requirement of `entries-of-an-account`, with four, and to one of `approvals-in-the-extension`, with one. The run returned 81 clauses, 34 that no scenario showed or that the scenarios showed in part, and 11 behaviors.
+
+Ended: 2026-12-26T12:35:44Z
+
+Cut:
+
+- "The extension reads and records the uses of a key" was split into the requirements on the hour, on the lists that a maker sees, on the one question about a value, on the line of a use and on a reading without an answer.
+- "The popup tells of the key before" was split into the one on a key that is still used and the one on a key that nobody used for 35 days.
+- A scenario of a mark at 90 days together with a mark of the key before was taken out. The two do not change each other.
+
+Added:
+
+| The clause that no scenario showed, or the behavior that every scenario passed | The sentence that forbids the behavior | What shows or rejects it now |
+| --- | --- | --- |
+| A reading each hour and not more often; a vault that is locked at each full hour is never read | "at the opening of the vault when that hour passed while it was locked" | The openings of a vault |
+| A company as a place, and two places in one reading | "with each maker of that place, and with no other one" | A key of the person and one of a company |
+| The order of the makers, and the first one whose lists hold the key | taken out, because each list that holds the key tells the same | Two makers of one person |
+| The statuses 401, 403 and 404, of a maker and of an organization | none needed | A maker that does not see the key; An organization that is refused |
+| A second device takes the question of the first for a use | "A connected device SHALL ask only after a match in the same reading reached the place of the key" | Further alarms and a second device; A server of the account that is away |
+| A value that no list holds is asked about each hour | "SHALL ask about it again a day after `askedAt` at the earliest" | A value without a number |
+| A question whose answer is lost, or that a lock cuts off, becomes a line | "then write the digest of the value with the present time as `askedAt` into the entry, and only then ask" | A value without a number; A lock after the question |
+| Two keys of one entry from one address; a use before `last`; a use minutes before the question | none needed | Two keys from one address; A use that is older than the line; The last use before the question |
+| The 30 seconds; an item without an address | none needed | A slow answer; A use without an address |
+| A redirect of the question and of the organizations; where the value of a maker goes | the paths are named | A redirect; The requests of a reading |
+| A request carries the cookies of a person who is signed in at Neon | "carry no cookie of the browser" | A person who is signed in at Neon |
+| 100 lines of more than one key, and the one line of a key among them | none needed | Many lines; The one line of a key among many |
+| `replacedAt` without `passwordChangedAt`; the key of a person that no list holds | the condition for a key of a person is written out | A new value without its time; A key of a person that no list holds |
+| A value that came and went between two readings is not watched | "A value that the entry got and lost between two readings SHALL not be watched", and the proposal names the limit | Two new values between two readings |
+| The present key is deleted at Neon | "The present key SHALL not leave" | The present key is deleted at Neon |
+| `madeAt` before `passwordChangedAt`, and the one of the present key | none needed | A key that was made before it came into the vault; A new key in the place of an old one |
+| The same text of the spec `keys-that-the-vault-changes` | taken out, because no issuer of that spec serves a key of Neon | none |
+| The sentence at 35 days with the time of the last use | none needed | Around 35 days |
+| A row goes on asking to delete a key on an old reading | "is less than two days ago" | A reading that is old |
+| `createdAt` alone; a login with the address of Neon | none needed | A key with the time of its entry alone; A login |
+| A key that was never read looks like one that nobody used | "`아직 Neon에서 읽지 못했어요` when it has none" | A key that was not read |
+| Readings that stopped are not told | "it SHALL show the time of that reading" | Readings that stopped; The lines after the readings stopped |
+| The name, the address and the sentence above the lines | none needed | The lines of two keys |
+| Two marks at one key, and a list opened on another device | none needed | Two marks at one key; A list that was opened on another device |
+| A part of a value shorter than eight characters, the text of the icon, and markup in an address | none needed | The screens after a reading; What is kept; A name with markup |
+| Two times of one key, lines that differ in the key or in the day, and the earlier `first` at a match | none needed | Two times of one key; Two devices with a new line of one day |
+| The end of the connection beside keys with a mark | none needed | The last approval beside keys with a mark |
+
+Asked:
+
+- none. The behaviors that no sentence spoke of are details of what was decided, and the Decisions and "What is accepted" of this design settle them.
+
+Dropped:
+
+- "less than 35 days before its `readAt`", for a key before that is still used: shown by the scenario Around 35 days of the next requirement.
+- Received entries beside keys with a mark: shown by the scenario Approvals and received entries.
+
+Not searched: the scenarios and the sentences that this review added.

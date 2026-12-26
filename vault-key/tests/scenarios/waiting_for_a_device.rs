@@ -31,12 +31,12 @@ fn a_run_says_once_which_keys_it_waits_for_with_their_environment() {
         (
             names_of(&["first", "second"]),
             ["first", "second"].as_slice(),
-            "first, second의 승인을 기다립니다. 금고가 열린 기기의 Chrome 확장에서 10분 안에 승인하세요.",
+            "first, second의 승인을 기다립니다. 금고가 열린 기기에서 10분 안에 승인하세요.",
         ),
         (
             names_in("production", &["records"]),
             &["records"],
-            "records (production)의 승인을 기다립니다. 금고가 열린 기기의 Chrome 확장에서 10분 안에 승인하세요.",
+            "records (production)의 승인을 기다립니다. 금고가 열린 기기에서 10분 안에 승인하세요.",
         ),
     ] {
         let run = mac.starts_a_run_of(names);

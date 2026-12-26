@@ -63,7 +63,7 @@ From the press until the asking ends, but for the time in which a page loads in 
 | --- | --- |
 | no event came yet | `계정을 가져오고 있어요` |
 | the last event was `login-waits-for-its-turn` | `이 Mac의 다른 요청이 승인을 기다리고 있어요. 그 요청이 끝나면 이어서 청할게요` |
-| the last event was `login-waits-for-an-approval` | `승인을 기다리고 있어요. 금고가 열린 기기의 Chrome 확장에서 10분 안에 승인해 주세요` |
+| the last event was `login-waits-for-an-approval` | `승인을 기다리고 있어요. 금고가 열린 기기에서 10분 안에 승인해 주세요` |
 
 #### Scenario: The texts of one asking
 

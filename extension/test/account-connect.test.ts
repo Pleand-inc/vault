@@ -13,6 +13,7 @@ import { b64ToBytes, bytesToB64 } from "chrome-vault/src/crypto";
 import { publicKeysOf } from "chrome-vault/src/device-keys";
 import { ensureDeviceState } from "chrome-vault/src/devices";
 import { nameOfTheDeviceFrom } from "chrome-vault/src/name-of-a-device";
+import { serverOfAConnection } from "chrome-vault/src/server-settings";
 import { nameOfTheWordsOfTheShopsOf } from "chrome-vault/src/words-of-the-shops";
 import {
   DeviceOfTheTests,
@@ -74,6 +75,7 @@ const emptyStepOfTheAddress = {
 
 const stepOfTheFixedAddress = {
   ...emptyStepOfTheAddress,
+  server: serverOfAConnection.parse(settingsOfTheTests),
   fixed: addressOfTheTests,
 } satisfies AddressScreen;
 
@@ -143,6 +145,51 @@ test("a server of another domain takes the addresses of that domain alone", asyn
   assert.equal(fake.asked.length, 0);
   codeStep(await page.askForACode(start, "name@example.test"));
   assert.deepEqual(linesOf(fake.asked), ["POST /api/codes"]);
+});
+
+test("a server that names no domain of the mail is asked for a code for an address of each domain", async () => {
+  const longest = "@company.example".padStart(254, "a");
+  for (const [typed, sent] of [
+    [" Lee@Other.example ", "lee@other.example"],
+    [longest, longest],
+  ] as const) {
+    const fake = serverOfTheTests({ mailDomain: undefined });
+    const page = new DeviceOfTheTests(fake).page();
+    const step = codeStep(
+      await page.askForACode(await page.atTheAddress(), typed),
+    );
+
+    assert.equal(step.address, sent);
+    assert.deepEqual(
+      fake.askedOf("POST /api/codes").map((asked) => asked.text),
+      [JSON.stringify({ email: sent })],
+    );
+  }
+});
+
+test("a text that is no mail address is told at the field of a server that names no domain of the mail and sent nowhere", async () => {
+  const fake = serverOfTheTests({ mailDomain: undefined });
+  const page = new DeviceOfTheTests(fake).page();
+  const start = await page.atTheAddress();
+
+  for (const typed of [
+    "other.example",
+    "lee other@other.example",
+    "lee@",
+    "@other.example",
+    "lee@@other.example",
+    "lee..kim@other.example",
+    "lee@other",
+    "이영희@other.example",
+    "",
+    "@other.example".padStart(255, "a"),
+  ])
+    assert.deepEqual(await page.askForACode(start, typed), {
+      ...start,
+      typed,
+      message: { at: "field", text: "메일 주소를 확인해 주세요" },
+    });
+  assert.equal(fake.asked.length, 0);
 });
 
 test("a device whose connection waits asks for a code for the address of the connection, whatever is typed", async () => {
@@ -383,7 +430,8 @@ test("a ticket that ran out before the device was added keeps the connection tha
   const { screen } = await codeGivenOn(device);
 
   assert.deepEqual(screen, {
-    ...stepOfTheFixedAddress,
+    ...emptyStepOfTheAddress,
+    fixed: addressOfTheTests,
     message: { at: "step", text: messages.ticketRanOut },
   });
   assert.equal((await device.held()).state.kind, "waits");

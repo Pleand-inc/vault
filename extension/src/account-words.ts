@@ -14,7 +14,6 @@ export const changeTheServer = "서버 주소 바꾸기";
 export const theServerIsAskedOnceMore =
   "회사 서버 주소를 한 번 다시 넣어 주세요. 연결과 항목은 그대로 있어요";
 export const connectToThisServer = "이 서버에 연결";
-export const labelOfTheAddress = "회사 메일";
 export const askForACode = "코드 받기";
 export const labelOfTheCode = "메일로 온 코드";
 export const connect = "연결";
@@ -121,11 +120,18 @@ export const messages = {
   fault: "문제가 생겼어요. 잠시 뒤에 다시 시도해 주세요",
 } as const;
 
-export const descriptionOfTheAddress = (domain: string) =>
-  `@${domain} 메일로 코드를 보내요` as const;
+export const labelOfTheAddress = (domain?: string) =>
+  domain === undefined ? "메일 주소" : "회사 메일";
 
-export const addressOfAnotherDomain = (domain: string) =>
-  `@${domain} 메일을 입력해 주세요` as const;
+export const descriptionOfTheAddress = (domain?: string) =>
+  domain === undefined
+    ? "이 주소로 코드를 보내요"
+    : (`@${domain} 메일로 코드를 보내요` as const);
+
+export const addressThatIsNotTaken = (domain?: string) =>
+  domain === undefined
+    ? "메일 주소를 확인해 주세요"
+    : (`@${domain} 메일을 입력해 주세요` as const);
 
 export const sentenceOfTheSentCode = (address: string) =>
   `${address}로 코드를 보냈어요` as const;

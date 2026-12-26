@@ -203,6 +203,13 @@ The step after `서버 찾기` shows the server and asks for the mail on one scr
 - Rejected: a screen of its own with a question about the server. It adds a press and shows nothing more, and nothing of the person leaves the device before `코드 받기` in either case.
 - Cost: a stranger whose address a person typed can show the name of the company and pass each request on to the real server. With the ticket of the person, and with the proof that the device sends after the person typed the connection key, the stranger can add a device to the account. That device has no key and opens no ciphertext, and it can write and delete entries of the account.
 
+### `src/server-settings.ts` `mailDomain`, `src/mail-addresses.ts` A server that takes any mail address leaves the domain of the mail out, and the page then checks the form of the address
+
+- Reason: a value that is there is a domain, and `*`, `null` or an empty text is a mistake of the server. The server answers a request for a code in the same way for each address, so only the page can tell a person of a typing mistake.
+- Rejected: `*` as the value. A page that shows the value would show `@* 메일로 코드를 보내요`.
+- Rejected: the check of the browser for a field of the type `email`. It takes `name@localhost`, and its message is in the language of the browser.
+- Cost: a vault up to the version 1.1.8 finds no server at such an address.
+
 ### `src/server.ts` `settingsAt`, `src/server-settings.ts` The settings of a server are taken as a whole or not at all, and name the address that was asked
 
 - Reason: a server that did not know of the address at which it was reached would take the code and refuse the first signed request, which ends the connection right after it was made.

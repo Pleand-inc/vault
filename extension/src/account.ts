@@ -14,7 +14,7 @@ import {
   wrappingOf,
 } from "chrome-vault/src/account-keys";
 import {
-  addressOfAnotherDomain,
+  addressThatIsNotTaken,
   deviceOfAMember,
   deviceThatIsNotSealed,
   mayNotManageTheCompany,
@@ -96,6 +96,7 @@ import {
 } from "chrome-vault/src/kept-companies";
 import { moment } from "chrome-vault/src/kinds-of-numbers";
 import type { Moment } from "chrome-vault/src/kinds-of-numbers";
+import { addressTakenIn } from "chrome-vault/src/mail-addresses";
 import { leaveAfterTheEnd } from "chrome-vault/src/match";
 import {
   addADevice,
@@ -337,22 +338,6 @@ const signingAs = ({ held, person, device }: Connected) =>
     device,
     keyPairs: held.keyPairs,
   }) satisfies DeviceWithAClock;
-
-function addressOfTheCompany(typed: string, domain: string) {
-  const address = typed.trim().toLowerCase();
-  const ending = `@${domain.toLowerCase()}` as const;
-  return address.endsWith(ending) && address.length > ending.length
-    ? address
-    : null;
-}
-
-function settingsOfTheServerOf(held: Connection | null) {
-  if (held === null || held.server === null) return null;
-  return {
-    ...held.server,
-    mailDomain: held.address.slice(held.address.lastIndexOf("@") + 1),
-  } satisfies SettingsOfTheServer;
-}
 
 const stepOfTheServer = (held: Connection | null, typed: string) =>
   ({
@@ -959,10 +944,10 @@ export class Account {
   }
 
   private firstStepOf(held: Connection | null) {
-    const settings = settingsOfTheServerOf(held);
-    return settings === null
+    const server = held?.server ?? null;
+    return server === null
       ? stepOfTheServer(held, this.linked)
-      : stepOfTheAddress(settings, held, null);
+      : stepOfTheAddress(server, held, null);
   }
 
   private async afterTheEnd() {
@@ -991,12 +976,12 @@ export class Account {
 
   private async codeAskedFor(screen: AddressScreen, typed: string) {
     const { mailDomain } = screen.server;
-    const address = screen.fixed ?? addressOfTheCompany(typed, mailDomain);
+    const address = screen.fixed ?? addressTakenIn(typed, mailDomain);
     if (address === null)
       return {
         ...screen,
         typed,
-        message: atTheField(addressOfAnotherDomain(mailDomain)),
+        message: atTheField(addressThatIsNotTaken(mailDomain)),
       } satisfies AddressScreen;
     this.pass = null;
     this.named = screen.server;

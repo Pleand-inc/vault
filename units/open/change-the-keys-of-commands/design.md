@@ -143,6 +143,8 @@ The write into the file with its tries, the match, the comparison with the agree
 
 `vault add` and the popup set `passwordChangedAt` and take `changeFailure` out for a key too. The exception for keys goes out of both programs.
 
+- A login that `vault add` makes a key loses the fields that a change of its password left, and gets no `passwordChangedAt`. Its replaced passwords belong to a site, and no issuer would take one of them.
+
 ### The words
 
 - The choice is `키 자동 변경`, beside `비밀번호 자동 변경` for a login. The values of the two are the same.

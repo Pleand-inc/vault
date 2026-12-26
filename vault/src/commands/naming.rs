@@ -1,7 +1,7 @@
 use super::refusal::{KeysToPick, Refusal};
 use crate::site;
 use vault_file::entry::{moves_in, Entry, Field};
-use vault_file::keys::{is_an_environment, LEVEL_OF_AN_ASKED_KEY};
+use vault_file::keys::{is_an_environment, LEVEL_OF_AN_ASKED_KEY, LEVEL_OF_A_MAKER};
 
 const BETWEEN_THE_PARTS_OF_A_LINE: &str = "  ·  ";
 
@@ -70,11 +70,12 @@ fn line_of_a_key(key: &Entry) -> String {
     }
     parts.push(key.text(Field::Url));
     let line = parts.join(BETWEEN_THE_PARTS_OF_A_LINE);
-    if key.text(Field::Level) == LEVEL_OF_AN_ASKED_KEY {
-        format!("{line}  [키] [쓸 때마다 물음]")
-    } else {
-        format!("{line}  [키]")
-    }
+    let mark = match key.text(Field::Level) {
+        LEVEL_OF_AN_ASKED_KEY => " [쓸 때마다 물음]",
+        LEVEL_OF_A_MAKER => " [발급용]",
+        _ => "",
+    };
+    format!("{line}  [키]{mark}")
 }
 
 pub fn line_of(entry: &Entry) -> String {

@@ -6,15 +6,19 @@ use super::naming::{
 };
 use super::refusal::Refusal;
 use super::session::Session;
-use crate::command_line::EntryToAdd;
+use crate::command_line::{EntryToAdd, LevelToGive};
 use vault_file::entry::{Entry, Field};
-use vault_file::keys::{is_an_address_for_a_new_key, Scheme, KIND_OF_A_KEY, LEVEL_OF_AN_ASKED_KEY};
+use vault_file::keys::{
+    is_an_address_for_a_new_key, Scheme, KIND_OF_A_KEY, LEVEL_OF_AN_ASKED_KEY, LEVEL_OF_A_MAKER,
+};
 use vault_file::moment;
 use zeroize::Zeroizing;
 
 const ENVIRONMENT_THAT_IS_ASKED_FOR: &str = "production";
 const LEVEL_OF_AN_OPEN_KEY: &str = "";
 const ASKED_AT_EACH_USE: &str = " 이 키는 쓸 때마다 인증을 묻습니다.";
+const MAKES_OTHER_KEYS: &str =
+    " 이 키는 명령에 주지 않고, 금고가 같은 서비스의 새 키를 만들 때만 씁니다.";
 const LEVEL_COUNTS_LATER: &str =
     " 바뀐 단계는 키를 다음에 열 때부터 적용됩니다. 바로 적용하려면 vault-key lock 을 실행하세요.";
 
@@ -41,18 +45,26 @@ fn refuse_an_entry_with_a_passkey(entry: &Entry) -> Result<(), Refusal> {
     })
 }
 
+fn word_of(level: LevelToGive) -> &'static str {
+    match level {
+        LevelToGive::Asked => LEVEL_OF_AN_ASKED_KEY,
+        LevelToGive::Open => LEVEL_OF_AN_OPEN_KEY,
+        LevelToGive::Maker => LEVEL_OF_A_MAKER,
+    }
+}
+
 fn words_of_the_level(before: Option<&str>, now: &str) -> String {
-    let asked = if now == LEVEL_OF_AN_ASKED_KEY {
-        ASKED_AT_EACH_USE
-    } else {
-        ""
+    let what_it_does = match now {
+        LEVEL_OF_AN_ASKED_KEY => ASKED_AT_EACH_USE,
+        LEVEL_OF_A_MAKER => MAKES_OTHER_KEYS,
+        _ => "",
     };
     let changed = if before.is_some_and(|before| before != now) {
         LEVEL_COUNTS_LATER
     } else {
         ""
     };
-    format!("{asked}{changed}")
+    format!("{what_it_does}{changed}")
 }
 
 impl Key {
@@ -65,11 +77,10 @@ impl Key {
             return Err(Refusal::NotAnAddressOfAKey(address));
         }
         let environment = environment_of(wanted.environment.as_ref())?;
-        let level = match (wanted.is_asked, wanted.is_open) {
-            (true, true) => return Err(Refusal::BothLevels),
-            (true, false) => Some(LEVEL_OF_AN_ASKED_KEY),
-            (false, true) => Some(LEVEL_OF_AN_OPEN_KEY),
-            (false, false) => None,
+        let level = match wanted.levels.as_slice() {
+            [] => None,
+            [level] => Some(word_of(*level)),
+            [_, ..] => return Err(Refusal::MoreThanOneLevel),
         };
         Ok(Self {
             name: name.to_owned(),
@@ -122,13 +133,13 @@ impl Key {
             .is_a_key()
             .then(|| entry.text(Field::Level).to_owned());
         let level = self.level_after(level_before.as_deref());
+        entry.replace_the_password(&value.secret, &value.moment);
         if level_before.is_none() {
             entry.drop_the_fields_of_a_change();
         }
         entry.set(Field::Kind, KIND_OF_A_KEY);
         entry.set(Field::Scheme, self.scheme.name());
         entry.set(Field::Url, &self.address);
-        entry.replace_the_password(&value.secret, &value.moment);
         entry.set(Field::Username, &value.access_key_id);
         entry.set(Field::Environment, &self.environment);
         entry.set(Field::Level, &level);

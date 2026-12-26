@@ -141,6 +141,10 @@ pub fn asked(entry: &str) -> String {
     with_fields(entry, r#""level":"asked""#)
 }
 
+pub fn maker(entry: &str) -> String {
+    with_fields(entry, r#""level":"maker""#)
+}
+
 pub fn value_in(environment: &str, name: &str) -> String {
     value_of(&format!("{name} of {environment}"))
 }

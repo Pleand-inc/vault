@@ -4,10 +4,16 @@ use std::fmt;
 use vault_update::applying::FilesToApply;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Flag {
-    Help,
+pub enum LevelToGive {
     Asked,
     Open,
+    Maker,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Flag {
+    Help,
+    Level(LevelToGive),
     Check,
     Yes,
     Apply,
@@ -18,13 +24,21 @@ impl Flag {
     fn of(argument: &str) -> Option<Self> {
         match argument {
             "-h" | "--help" => Some(Self::Help),
-            "--asked" => Some(Self::Asked),
-            "--open" => Some(Self::Open),
+            "--asked" => Some(Self::Level(LevelToGive::Asked)),
+            "--open" => Some(Self::Level(LevelToGive::Open)),
+            "--maker" => Some(Self::Level(LevelToGive::Maker)),
             "--check" => Some(Self::Check),
             "--yes" => Some(Self::Yes),
             "--apply" => Some(Self::Apply),
             "--token" => Some(Self::Token),
             _ => None,
+        }
+    }
+
+    fn level(self) -> Option<LevelToGive> {
+        match self {
+            Self::Level(level) => Some(level),
+            Self::Help | Self::Check | Self::Yes | Self::Apply | Self::Token => None,
         }
     }
 }
@@ -133,8 +147,7 @@ pub struct EntryToAdd {
     pub url: Option<String>,
     pub scheme: Option<String>,
     pub environment: Option<String>,
-    pub is_asked: bool,
-    pub is_open: bool,
+    pub levels: Vec<LevelToGive>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -241,8 +254,7 @@ impl Written {
             url: self.value_of(OptionWithAValue::Url),
             scheme: self.value_of(OptionWithAValue::Key),
             environment: self.value_of(OptionWithAValue::Environment),
-            is_asked: self.has(Flag::Asked),
-            is_open: self.has(Flag::Open),
+            levels: self.flags.iter().copied().filter_map(Flag::level).collect(),
         }
     }
 
@@ -343,8 +355,7 @@ mod tests {
             url: None,
             scheme: None,
             environment: None,
-            is_asked: false,
-            is_open: false,
+            levels: Vec::new(),
         }
     }
 

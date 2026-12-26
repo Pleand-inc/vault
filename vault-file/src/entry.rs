@@ -173,9 +173,6 @@ impl Entry {
         }
         self.set(Field::Password, password);
         self.0.remove(PASSWORD_TO_CHANGE_SINCE);
-        if self.is_a_key() {
-            return;
-        }
         self.0.remove(PASSWORD_BEING_SET);
         self.0.remove(CHANGE_FAILURE);
         self.0
@@ -366,16 +363,16 @@ mod tests {
     }
 
     #[test]
-    fn a_new_value_of_a_key_takes_away_the_wish_for_a_change_alone() {
+    fn a_new_value_of_a_key_leaves_the_key_that_is_being_made_and_those_at_the_issuer() {
         let mut entry = entry_of(
-            r#"{"changeFailure":"f","kind":"key","password":"old","passwordToChangeSince":"t"}"#,
+            r#"{"change":"c","changeFailure":"f","keyBeingMade":"m","keysAtTheIssuer":"i","kind":"key","password":"old","passwordToChangeSince":"t"}"#,
         );
 
         entry.replace_the_password("new", "now");
 
         assert_eq!(
             text_of(&entry),
-            r#"{"changeFailure":"f","kind":"key","password":"new"}"#
+            r#"{"change":"c","keyBeingMade":"m","keysAtTheIssuer":"i","kind":"key","password":"new","passwordChangedAt":"now"}"#
         );
     }
 

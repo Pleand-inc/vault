@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use crate::support::{
-    entries_of, free_port, key_entry, names_of, order_of, request, send, service,
+    entries_of, free_port, key_entry, maker, names_of, order_of, request, send, service,
     service_whose_first_connection_gets_no_answer, start_agent_in, value_of, when, Got, Recorded,
     Reply, Service, World,
 };
@@ -508,6 +508,22 @@ fn a_name_that_no_key_has_ends_the_standing_address_with_the_name_in_its_message
         Failure::Refused(Why::NoKey { name }) if name == "absent"
     ));
     assert!(failure.to_string().contains("absent"));
+    assert!(port_has_no_listener);
+}
+
+#[test]
+fn a_maker_gets_no_standing_address() {
+    let service = service(ok);
+    let address = service.address("/");
+    let world = World::with_keys(&[
+        key_entry("records", &address, "bearer"),
+        maker(&key_entry("records-maker", &address, "bearer")),
+    ]);
+
+    let (failure, port_has_no_listener) =
+        failure_of_a_stand_in(&world, &["records-maker"], &service);
+
+    assert!(failure.to_string().contains("records-maker"));
     assert!(port_has_no_listener);
 }
 

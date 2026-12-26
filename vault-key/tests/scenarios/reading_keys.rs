@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use crate::support::{
-    asked, entries_of, key_entry, value_of, with_fields, World, PASSWORD, RECOVERY_KEY,
+    asked, entries_of, key_entry, maker, value_of, with_fields, World, PASSWORD, RECOVERY_KEY,
 };
 use crate::vault_on_disk::{
     RECOVERY_KEY_OF_THE_VAULT_THAT_GO_WROTE, VAULT_THAT_GO_WROTE_WITHOUT_A_MASTER_PASSWORD,
@@ -177,6 +177,16 @@ fn a_key_with_an_environment_or_a_level_of_another_form_is_no_key() {
     for fields in of_another_form {
         assert_eq!(names_in(&[key_with(&fields)]), NO_NAMES, "{fields}");
     }
+}
+
+#[test]
+fn a_maker_is_no_key_and_the_key_beside_it_is_one() {
+    let entries = [
+        key_entry("records", "https://a.example/", "bearer"),
+        maker(&key_entry("records-maker", "https://a.example/", "bearer")),
+    ];
+
+    assert_eq!(names_in(&entries), ["records"]);
 }
 
 #[test]

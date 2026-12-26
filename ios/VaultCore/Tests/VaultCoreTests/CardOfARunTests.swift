@@ -69,6 +69,7 @@ struct CardOfARunTests {
     #"{"title":"second","password":"x","kind":"key","url":"http://a.example","scheme":"bearer"}"#,
     #"{"title":"second","password":"x","kind":"key","url":"https://a.example","scheme":"basic"}"#,
     #"{"title":"second","password":"x","kind":"key","url":"https://a.example","scheme":"bearer","level":"open"}"#,
+    #"{"title":"second","password":"x","kind":"key","url":"https://a.example","scheme":"bearer","level":"maker"}"#,
     #"{"title":"second","password":"x","kind":"key","url":"https://a.example","scheme":"bearer","environment":"Test"}"#,
     #"{"title":"second","password":"x","kind":"note"}"#, "no object",
   ])

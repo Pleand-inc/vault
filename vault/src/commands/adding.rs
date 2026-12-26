@@ -22,7 +22,7 @@ impl Login {
         if wanted.environment.is_some() {
             return Err(Refusal::EnvironmentOfALogin);
         }
-        if wanted.is_asked || wanted.is_open {
+        if !wanted.levels.is_empty() {
             return Err(Refusal::LevelOfALogin);
         }
         Ok(Self {

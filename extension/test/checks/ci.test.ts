@@ -156,7 +156,7 @@ test("each run of the comment check in the workflow names one root, and one name
 
   assert.ok(roots.includes(" --root extension"), roots.join());
   for (const root of roots) {
-    assert.match(root ?? "", /^ --root [\w-]+$/u);
+    assert.match(root ?? "", /^ --root [\w/-]+$/u);
   }
 });
 

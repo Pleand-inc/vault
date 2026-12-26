@@ -79,7 +79,6 @@ async function accountAt(fake: ServerOfTheTests) {
 
 interface PhoneOfTheTest {
   showAFace: () => Promise<void>;
-  takeAPicture: (name: string) => Promise<void>;
   keepsNone: (secrets: string[], person: string) => Promise<void>;
 }
 
@@ -170,8 +169,6 @@ export class ServerOfAPhone {
         this.fake.asked.filter(({ headers }) => headers.has("cookie")).length,
       );
     if (act === "show-a-face") await this.phone.showAFace();
-    if (act === "picture")
-      await this.phone.takeAPicture(given.get("name") ?? "");
     if (act === "keeps-no-secret")
       await this.phone.keepsNone(
         [

@@ -9,7 +9,6 @@ import { ServerOfAPhone } from "chrome-vault/test/e2e/server-of-a-phone";
 
 const folderOfTheApp = path.join(import.meta.dirname, "../../../ios");
 const folderOfTheBuild = path.join(folderOfTheApp, "build");
-const folderOfTheScreens = process.env.SHOTS_DIR;
 const nameOfTheApp = "example.vault";
 const faceIsKnown = "com.apple.BiometricKit.enrollmentChanged";
 const faceMatches = "com.apple.BiometricKit_Sim.pearl.match";
@@ -31,11 +30,6 @@ const inThePhone = (...given: string[]) => simctl("spawn", phone, ...given);
 const server = new ServerOfAPhone({
   async showAFace() {
     await inThePhone("notifyutil", "-p", faceMatches);
-  },
-  async takeAPicture(name) {
-    if (folderOfTheScreens === undefined) return;
-    const picture = path.join(folderOfTheScreens, `${name}.png`);
-    await simctl("io", phone, "screenshot", picture);
   },
   keepsNone,
 });
@@ -110,7 +104,8 @@ try {
     ),
   ]);
   await xcodebuild("test-without-building", "-destination", `id=${phone}`);
-  console.log("아이폰 앱: 통과");
+  const version = await simctl("getenv", phone, "SIMULATOR_RUNTIME_VERSION");
+  console.log(`아이폰 앱: iOS ${version}에서 통과` as const);
 } finally {
   server.close();
   await simctl("shutdown", phone);

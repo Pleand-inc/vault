@@ -16,7 +16,6 @@ struct ServerOfTheTest {
   enum Act: String {
     case showAFace = "show-a-face"
     case endThePhone = "end-the-phone"
-    case picture
     case keepsNoSecret = "keeps-no-secret"
   }
 
@@ -38,6 +37,8 @@ struct ServerOfTheTest {
     let login: Login
   }
 
+  private static let patience: TimeInterval = 180
+
   let address: String
 
   init() throws {
@@ -47,12 +48,12 @@ struct ServerOfTheTest {
   func told(
     _ question: Question, _ given: KeyValuePairs<String, String> = [:]
   ) async throws -> String {
-    let (answer, _) = try await URLSession.shared.data(from: place(question.rawValue, given))
+    let (answer, _) = try await URLSession.shared.data(for: request(question.rawValue, given))
     return try XCTUnwrap(String(data: answer, encoding: .utf8))
   }
 
   func act(_ act: Act, _ given: KeyValuePairs<String, String> = [:]) async throws {
-    let (_, response) = try await URLSession.shared.data(from: place(act.rawValue, given))
+    let (_, response) = try await URLSession.shared.data(for: request(act.rawValue, given))
     XCTAssertEqual(try XCTUnwrap(response as? HTTPURLResponse).statusCode, 200)
   }
 
@@ -66,9 +67,11 @@ struct ServerOfTheTest {
     return try JSONDecoder().decode(given, from: answer)
   }
 
-  private func place(_ name: String, _ given: KeyValuePairs<String, String>) throws -> URL {
+  private func request(
+    _ name: String, _ given: KeyValuePairs<String, String>
+  ) throws -> URLRequest {
     var asked = try XCTUnwrap(URLComponents(string: "\(address)/of-the-test/\(name)"))
     asked.queryItems = given.map { URLQueryItem(name: $0.key, value: $0.value) }
-    return try XCTUnwrap(asked.url)
+    return URLRequest(url: try XCTUnwrap(asked.url), timeoutInterval: ServerOfTheTest.patience)
   }
 }

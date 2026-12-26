@@ -156,15 +156,16 @@ export function dateOf(moment: Date, now: Date) {
   return `${moment.getFullYear()}년 ${date}` as const;
 }
 
-export function dateAndTimeOf(moment: Date, now: Date) {
+export function timeOfDayOf(moment: Date) {
   const hours = moment.getHours();
   const half = hours < 12 ? "오전" : "오후";
   const minutes = moment.getMinutes();
   const time = `${half} ${hours % 12 || 12}시` as const;
-  return minutes === 0
-    ? (`${dateOf(moment, now)} ${time}` as const)
-    : (`${dateOf(moment, now)} ${time} ${minutes}분` as const);
+  return minutes === 0 ? time : (`${time} ${minutes}분` as const);
 }
+
+export const dateAndTimeOf = (moment: Date, now: Date) =>
+  `${dateOf(moment, now)} ${timeOfDayOf(moment)}` as const;
 
 export function whenAdded(added: Date, now: Date) {
   const seconds = Math.floor((now.getTime() - added.getTime()) / 1000);

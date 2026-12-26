@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 
 import { keepTheAgreements } from "chrome-vault/src/agreements";
@@ -11,6 +12,8 @@ import { withTheNewKey } from "chrome-vault/src/fields-of-a-key-change";
 import { joinedEntry } from "chrome-vault/src/joined-entry";
 import type { SideOfAMatch } from "chrome-vault/src/joined-entry";
 import { keysAtTheIssuerIn } from "chrome-vault/src/keys-at-the-issuer";
+import { keysSeenIn, usesIn } from "chrome-vault/src/uses-of-a-key";
+import type { KeySeen, Use } from "chrome-vault/src/uses-of-a-key";
 import type { Entry } from "chrome-vault/src/vault";
 import {
   aThirdMemberIn,
@@ -421,6 +424,209 @@ test("agreements without the digests of the parts count, get them for an entry t
     [
       ["of D2", undefined],
       ["b", "note of D1"],
+    ],
+  );
+});
+
+const at = (time: string) => `2026-12-21T${time}:00.000Z` as const;
+
+const digestOfTheValue = (value: string) =>
+  createHash("sha256").update(value).digest("base64url");
+
+const lineOf = (first: string, last: string, fields: Partial<Use> = {}) =>
+  ({
+    key: "org-one/101",
+    name: "chat-1",
+    from: "203.0.113.7",
+    day: "2026-12-21",
+    first: at(first),
+    last: at(last),
+    ...fields,
+  }) satisfies Use;
+
+const fromAnotherAddress = { from: "198.51.100.24" };
+
+const keySeenOf = (value: string, fields: Partial<KeySeen> = {}) =>
+  ({
+    service: "neon",
+    digest: digestOfTheValue(value),
+    id: "org-one/101",
+    name: "chat-1",
+    ...fields,
+  }) satisfies KeySeen;
+
+const timesOf = (key: Entry) =>
+  usesIn(key).map(({ key: id, from, day, first, last }) => [
+    id,
+    from,
+    day,
+    first,
+    last,
+  ]);
+
+test("two devices that moved one line and added another hold one line from the first to the latest time, and the other", async () => {
+  const { d1, d2, id } = await twoWith({ uses: [lineOf("10:00", "11:00")] });
+  await d1.change(id, { uses: [lineOf("10:00", "12:00")] });
+  await d2.change(id, {
+    uses: [
+      lineOf("10:00", "13:00"),
+      lineOf("12:30", "12:30", fromAnotherAddress),
+    ],
+  });
+  await d2.match();
+
+  await d1.match();
+
+  assert.deepEqual(
+    new Set(timesOf(await theOnlyEntryOf(d1)).map(String)),
+    new Set(
+      [
+        ["org-one/101", "203.0.113.7", "2026-12-21", at("10:00"), at("13:00")],
+        [
+          "org-one/101",
+          "198.51.100.24",
+          "2026-12-21",
+          at("12:30"),
+          at("12:30"),
+        ],
+      ].map(String),
+    ),
+  );
+});
+
+test("two devices that each added a line of one key, address and day hold one line of it, and the lines of another day and of another key beside it", async () => {
+  const { d1, d2, id } = await twoWith();
+  await d1.change(id, { uses: [lineOf("10:00", "12:00")] });
+  await d2.change(id, {
+    uses: [
+      lineOf("09:00", "11:00"),
+      lineOf("09:00", "09:00", { day: "2026-12-20" }),
+      lineOf("09:30", "09:30", { key: "org-one/103", name: "chat-2" }),
+    ],
+  });
+  await d2.match();
+
+  await d1.match();
+
+  assert.deepEqual(
+    new Set(timesOf(await theOnlyEntryOf(d1)).map(String)),
+    new Set(
+      [
+        ["org-one/101", "203.0.113.7", "2026-12-21", at("09:00"), at("12:00")],
+        ["org-one/101", "203.0.113.7", "2026-12-20", at("09:00"), at("09:00")],
+        ["org-one/103", "203.0.113.7", "2026-12-21", at("09:30"), at("09:30")],
+      ].map(String),
+    ),
+  );
+});
+
+test("a key that two devices read holds the later one of each of its times", async () => {
+  const { d1, d2, id } = await twoWith({
+    keysSeen: [keySeenOf("old-secret-1")],
+  });
+  await d1.change(id, {
+    keysSeen: [
+      keySeenOf("old-secret-1", { readAt: at("10:00"), askedAt: at("09:30") }),
+    ],
+  });
+  await d2.change(id, {
+    keysSeen: [
+      keySeenOf("old-secret-1", { readAt: at("11:00"), askedAt: at("09:00") }),
+    ],
+  });
+  await d2.match();
+
+  await d1.match();
+
+  assert.deepEqual(keysSeenIn(await theOnlyEntryOf(d1)), [
+    keySeenOf("old-secret-1", { readAt: at("11:00"), askedAt: at("09:30") }),
+  ]);
+});
+
+test("the note of one device and the line that another added come together in one key", async () => {
+  const { d1, d2, id } = await twoWith({ uses: [lineOf("10:00", "11:00")] });
+  await d2.change(id, { notes: "note of D2" });
+  await d2.match();
+  await d1.change(id, {
+    uses: [
+      lineOf("10:00", "11:00"),
+      lineOf("12:30", "12:30", fromAnotherAddress),
+    ],
+  });
+
+  await d1.match();
+
+  const key = await theOnlyEntryOf(d1);
+  assert.equal(key.notes, "note of D2");
+  assert.deepEqual(
+    usesIn(key).map(({ from }) => from),
+    ["203.0.113.7", "198.51.100.24"],
+  );
+});
+
+test("the new value that one device read and the line that another added of the key before come together in one key", async () => {
+  const { d1, d2, id } = await twoWith({
+    keysSeen: [keySeenOf("old-secret-1")],
+  });
+  await d2.change(id, {
+    password: "new-secret-2",
+    passwordChangedAt: at("10:00"),
+    keysSeen: [
+      keySeenOf("old-secret-1", { replacedAt: at("10:00") }),
+      keySeenOf("new-secret-2", { id: "org-one/103", name: "chat-2" }),
+    ],
+  });
+  await d2.match();
+  await d1.change(id, { uses: [lineOf("10:30", "10:30")] });
+
+  await d1.match();
+
+  const key = await theOnlyEntryOf(d1);
+  assert.equal(key.password, "new-secret-2");
+  assert.deepEqual(
+    keysSeenIn(key).map(({ name, replacedAt }) => [name, replacedAt]),
+    [
+      ["chat-1", at("10:00")],
+      ["chat-2", undefined],
+    ],
+  );
+  assert.deepEqual(usesIn(key), [lineOf("10:30", "10:30")]);
+});
+
+test("a key whose value one device gave the entry again holds the later reading of another device and no time at which it was replaced", async () => {
+  const seen = [
+    keySeenOf("replaced-key", { replacedAt: at("08:00"), readAt: at("09:00") }),
+    keySeenOf("old-secret-1", { id: "org-one/103", name: "chat-2" }),
+  ];
+  const { d1, d2, id } = await twoWith({ keysSeen: seen });
+  await d1.change(id, {
+    password: "replaced-key",
+    passwordChangedAt: at("10:00"),
+  });
+  await d2.change(id, {
+    keysSeen: [
+      keySeenOf("replaced-key", {
+        replacedAt: at("08:00"),
+        readAt: at("11:00"),
+      }),
+      keySeenOf("old-secret-1", { id: "org-one/103", name: "chat-2" }),
+    ],
+  });
+  await d2.match();
+
+  await d1.match();
+
+  const key = await theOnlyEntryOf(d1);
+  assert.equal(key.password, "replaced-key");
+  assert.deepEqual(
+    keysSeenIn(key).map(({ name, readAt, replacedAt }) => [
+      name,
+      readAt,
+      replacedAt,
+    ]),
+    [
+      ["chat-1", at("11:00"), undefined],
+      ["chat-2", undefined, undefined],
     ],
   );
 });

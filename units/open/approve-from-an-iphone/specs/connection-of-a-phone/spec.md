@@ -40,7 +40,7 @@ Without a connection the app SHALL show the step of the server and then the step
 
 ### Requirement: The app takes a code of the mail as the extension does
 
-`코드 받기`, the step of the code and its buttons SHALL do what these requirements of the spec `account-of-a-device` say of the page for a device that holds no connection: "The page asks the server for a code for an address of the company", "The page asks a server that names no domain of the mail for a code for any mail address", "The step of the code gives a new code and goes back to the address", "A right code gives a ticket that stays in the memory of the page" and "A ticket that the server no longer takes sends the person back for a new code".
+`코드 받기`, the step of the code and its buttons SHALL do what these requirements of the spec `account-of-a-device` say of the page for a device that holds no connection: "The page asks the server for a code for an address of the company", "The page asks a server that names no domain of the mail for a code for any mail address", "The step of the code gives a new code and goes back to the address", "A right code gives a ticket that stays in the memory of the page" and "A ticket that the server no longer takes sends the person back for a new code". `코드 받기` SHALL let go of a ticket that the app holds, so that a ticket goes to no server but the one that gave it. The app SHALL leave out the spaces around a typed code.
 
 #### Scenario: A code that is right
 
@@ -52,10 +52,20 @@ Without a connection the app SHALL show the step of the server and then the step
 - **WHEN** the settings of the server hold no `mailDomain`, and the person types `lee@other.example` and presses `코드 받기`
 - **THEN** the app showed the field `메일 주소` with the description `이 주소로 코드를 보내요`, sent one `POST /api/codes` with that address, and shows the step of the code
 
+#### Scenario: A ticket and another server
+
+- **WHEN** the `GET /api/keys` after a ticket gets 503, and the person goes back to the step of the server, finds a second server, asks for a code for the same mail address there, types it and presses `연결`
+- **THEN** the second server gets one `POST /api/tickets`, and no request that holds the ticket of the first
+
+#### Scenario: A code with spaces around it
+
+- **WHEN** the person types a right code with a space before and after it and presses `연결`
+- **THEN** the `POST /api/tickets` holds the code without the spaces, and the app goes on
+
 #### Scenario: A ticket that ended
 
-- **WHEN** the server answers the `GET /api/keys` of `연결` at the step of the connection key with 401
-- **THEN** the app shows the step of the address with `코드를 확인한 지 오래됐어요. 코드를 다시 받아 주세요`
+- **WHEN** the server answers the `GET /api/keys` of `연결` at the step of the connection key with 401, in a second run the one right after the ticket, in a third that of `다시 확인`, and in a fourth the `POST /api/devices`
+- **THEN** each time the app shows the step of the address with `코드를 확인한 지 오래됐어요. 코드를 다시 받아 주세요`
 
 #### Scenario: The scenarios of the extension
 

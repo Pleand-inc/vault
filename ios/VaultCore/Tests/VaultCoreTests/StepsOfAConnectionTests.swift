@@ -243,6 +243,45 @@ struct StepsOfAConnectionTests {
     }
   }
 
+  @Test func aTicketGoesToNoOtherServer() async throws {
+    var visit = try Visit()
+    await visit.goToTheStepOfTheCode()
+    visit.server.plan(.status(503), for: "GET /api/keys")
+    await visit.goOnWithoutAConnection(with: StateOfTheServer.code)
+    visit.steps.goBack()
+    visit.steps.goBack()
+    visit.server.change { state in
+      state.settings["address"] = "https://other.example"
+      state.asked = []
+    }
+
+    for typed in ["other.example", Visit.email, StateOfTheServer.code] {
+      await visit.goOnWithoutAConnection(with: typed)
+    }
+
+    #expect(
+      visit.server.asked
+        == ["GET /api/settings", "POST /api/codes", "POST /api/tickets", "GET /api/keys"])
+    let tickets = visit.server.read().tickets
+    let lastAsked = try #require(visit.server.read().asked.last)
+    #expect(tickets.count == 2)
+    #expect(lastAsked.headers.values.contains { $0.contains(tickets[1]) })
+  }
+
+  @Test func aTicketThatIsNotTakenRightAfterTheCodeSendsThePersonBack() async throws {
+    var visit = try Visit()
+    await visit.goToTheStepOfTheCode()
+    visit.server.plan(.status(401), for: "GET /api/keys")
+
+    await visit.goOnWithoutAConnection(with: StateOfTheServer.code)
+
+    #expect(visit.trouble == .ticketRanOut)
+    guard case .address = visit.steps.step else {
+      Issue.record("the step is not that of the address")
+      return
+    }
+  }
+
   @Test func aTicketThatRanOutSendsThePersonBackForANewCode() async throws {
     var visit = try Visit()
     await visit.goToTheStepOfTheKey()

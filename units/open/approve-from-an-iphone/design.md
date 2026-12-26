@@ -197,11 +197,15 @@ What gets no dearer: a person who approves what an agent of their own Mac asks f
 
 "The app knows the entries of the person alone" was searched again after the sentence on the field `movedTo` was taken out of it: 3 clauses, 2 of them shown in part, and no behavior.
 
+"The app takes a code of the mail as the extension does" was searched again after the server without a mail domain was added to it: 16 clauses, 1 of them shown in part, and 2 behaviors.
+
 Ended: 2026-12-25T22:00:13Z
 
 Ended: 2026-12-25T22:54:06Z
 
 Ended: 2026-12-26T01:22:44Z
+
+Ended: 2026-12-26T03:34:48Z
 
 Cut:
 
@@ -243,6 +247,9 @@ Added:
 | A card that moves under a finger | "at the lower edge of the screen, where it moves no card", "after a card moved without a touch of the person" | "A tunnel", "A card that moved" |
 | A login that a company alone has, and one that a company has too | | "A login of a company", "A site for which a company has a login too" |
 | An approval below the edge of the screen | "The app tells of an approval below the edge of the screen" | "A screen full of cards that ended" |
+| The 401 to a ticket at each request that carries one | | "A ticket that ended" |
+| The app sends the ticket of one server to another one | "`코드 받기` SHALL let go of a ticket that the app holds, so that a ticket goes to no server but the one that gave it" | "A ticket and another server" |
+| A code with a space beside it is refused as a wrong one | "The app SHALL leave out the spaces around a typed code" | "A code with spaces around it" |
 
 Asked:
 

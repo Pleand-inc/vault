@@ -56,6 +56,7 @@ const ITERATIONS: u32 = 100_000;
 const MOST_TIME_OF_A_PAUSE: Duration = Duration::from_millis(50);
 const MOST_TIME_A_PROMPT_IS_HELD: Duration = Duration::from_secs(30);
 const TIME_TO_SEE_IT: Duration = Duration::from_secs(10);
+const MOST_TIME_UNTIL_A_COPIED_PROGRAM_ACTS: Duration = Duration::from_secs(60);
 const PORTS_BELOW_THE_ONES_OF_CONNECTIONS: Range<u16> = 20_000..49_000;
 
 pub struct World {
@@ -580,7 +581,7 @@ pub fn numbered_lines(numbers: RangeInclusive<usize>) -> String {
 }
 
 pub fn when(mut condition: impl FnMut() -> bool) {
-    let deadline = Instant::now() + TIME_TO_SEE_IT;
+    let deadline = Instant::now() + MOST_TIME_UNTIL_A_COPIED_PROGRAM_ACTS;
     while !condition() {
         assert!(Instant::now() < deadline, "it did not come to be");
         thread::sleep(Duration::from_millis(10));

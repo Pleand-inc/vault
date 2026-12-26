@@ -181,7 +181,7 @@ What gets no dearer: a person who approves what an agent of their own Mac asks f
 
 - The tests of `VaultCore` on a Mac: the bytes, the examples, the requests against a stand-in, and each state of a card.
 - One run through the screens in the simulator, against the stand-in of the server that the tests of the extension have, with the code that stands in for the asking Mac as the one that opens the answers.
-- One run by hand, with the app in a simulator, the development server and a connected Mac: a run and a login, from the question to the command that goes on.
+- After the merge, and once a person agrees to it by name, one run by hand with the app in a simulator, a deployed server and a connected Mac: a run and a login, from the question to the command that goes on. It connects a device to a real account, reads a code of its mail and makes keys in the Secure Enclave of that Mac, which no test of this unit does. Until then the pull request lists it as not verified.
 - On an iPhone, once the app can be put on one: "The key of the account is given only after the question of the iPhone", "The app asks for a passcode of the iPhone first", "The app opens with the question of the iPhone", "A press is finished after the app left the screen", "An app that was installed again starts without a connection".
 
 ## Scenario review

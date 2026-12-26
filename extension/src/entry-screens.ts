@@ -1,3 +1,5 @@
+import { withTheChoiceForAKey } from "chrome-vault/src/choice-of-a-key-change";
+import type { ChoiceForAKey } from "chrome-vault/src/choice-of-a-key-change";
 import {
   changeIn,
   passwordBeingSetIn,
@@ -12,7 +14,6 @@ import {
   nameOfTheRecipeFor,
   servedChangeOf,
 } from "chrome-vault/src/logins-to-change";
-import { withoutTheMarkOfThePassword } from "chrome-vault/src/marks-of-an-entry";
 import { entriesInUse } from "chrome-vault/src/moves";
 import type { RecipesOfADevice } from "chrome-vault/src/recipes";
 import { normalizeSiteUrl, siteLabel } from "chrome-vault/src/site";
@@ -33,8 +34,7 @@ export type EntryForm = Required<
 
 export type ChosenPeriod = "as-it-stood" | "off" | Change["days"];
 
-export interface ChoiceOfAChange {
-  chosen: ChosenPeriod;
+export interface ChoiceOfAChange extends ChoiceForAKey {
   recipes: RecipesOfADevice | null;
 }
 
@@ -113,13 +113,9 @@ function changedTexts(entry: Entry, form: EntryForm) {
   };
 }
 
-function withoutWhatThePasswordLeft(entry: Entry, now: string) {
-  return isKey(entry)
-    ? withoutTheMarkOfThePassword(entry)
-    : withoutWhatAChangeLeft(entry, now);
-}
-
-function withTheChoice(entry: Entry, { chosen, recipes }: ChoiceOfAChange) {
+function withTheChoice(entry: Entry, change: ChoiceOfAChange) {
+  if (isKey(entry)) return withTheChoiceForAKey(entry, change);
+  const { chosen, recipes } = change;
   if (recipes === null) return entry;
   const recipe = nameOfTheRecipeFor(entry, recipes);
   if (chosen === "as-it-stood")
@@ -142,7 +138,7 @@ function editedEntry(
   const isAnotherPassword =
     form.password !== "" && form.password !== entry.password;
   const edited = {
-    ...(isAnotherPassword ? withoutWhatThePasswordLeft(entry, now) : entry),
+    ...(isAnotherPassword ? withoutWhatAChangeLeft(entry, now) : entry),
     ...changedTexts(entry, form),
     password: form.password || entry.password,
     updatedAt: now,

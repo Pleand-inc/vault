@@ -6,6 +6,7 @@ import {
   takeOutWhatPassed,
 } from "chrome-vault/src/change-of-a-password";
 import type { DeviceOfTheChanges } from "chrome-vault/src/change-of-a-password";
+import type { DeviceThatChanges } from "chrome-vault/src/file-of-a-change";
 import { moment } from "chrome-vault/src/kinds-of-numbers";
 import { oneAtATime } from "chrome-vault/src/match-turns";
 import type { ThingOfAPage } from "chrome-vault/src/recipes";
@@ -204,6 +205,21 @@ class FakeTab implements TabOfAChange {
   }
 }
 
+export const deviceThatChanges = (
+  device: MatchingDevice,
+  match: DeviceThatChanges["match"],
+) =>
+  ({
+    ...device.pages.disk,
+    keyOfTheFile: async () => (device.isLocked ? null : device.dek),
+    local: device.pages.storage,
+    match,
+    now: device.fake.now,
+    wait: async (waited) => {
+      device.fake.advance(waited);
+    },
+  }) satisfies DeviceThatChanges;
+
 export class ChangesOfADevice {
   readonly device: MatchingDevice;
   readonly site: TestSite;
@@ -233,21 +249,15 @@ export class ChangesOfADevice {
     const { device } = this;
     const now = () => moment.of(plain(device.fake.now()) + this.clockIsAheadBy);
     return {
-      ...device.pages.disk,
-      keyOfTheFile: async () => (device.isLocked ? null : device.dek),
-      local: device.pages.storage,
+      ...deviceThatChanges(device, this.match),
       recipes: async () => this.recipes,
-      match: this.match,
       tab: () => new FakeTab(this.site, { now }),
       now,
-      wait: async (waited) => {
-        device.fake.advance(waited);
-      },
     } satisfies DeviceOfTheChanges;
   }
 }
 
-function serverWithTheWords() {
+export function serverWithTheWords() {
   const fake = serverOfTheTests();
   fake.giveTheWords(shopsOfTheTests);
   return fake;

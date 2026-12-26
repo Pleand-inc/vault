@@ -62,7 +62,7 @@ const form = (fields: Partial<FormWithAPlace>) =>
     notes: "",
     password: "",
     company: null,
-    change: { chosen: "as-it-stood", recipes: null },
+    change: { chosen: "as-it-stood", recipes: null, issuers: null },
     ...fields,
   }) satisfies FormWithAPlace;
 

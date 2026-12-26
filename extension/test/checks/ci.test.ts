@@ -104,6 +104,7 @@ test("the files of a release are built and installed on a runner of their platfo
 test("each job that builds the extension checks out the submodule", () => {
   const commandsThatBuild = [
     ["test", "npm test"],
+    ["key-change", "npm run test:change-of-a-key"],
     ["installer", "scripts\\build-installer.ps1"],
     ["bundle-macos", "scripts/bundle-macos.sh"],
   ] as const;

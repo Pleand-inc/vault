@@ -7,8 +7,10 @@ import {
   withTheNewPassword,
   withoutTheChange,
 } from "chrome-vault/src/fields-of-a-change";
+import { withTheNewKey } from "chrome-vault/src/fields-of-a-key-change";
 import { joinedEntry } from "chrome-vault/src/joined-entry";
 import type { SideOfAMatch } from "chrome-vault/src/joined-entry";
+import { keysAtTheIssuerIn } from "chrome-vault/src/keys-at-the-issuer";
 import type { Entry } from "chrome-vault/src/vault";
 import {
   aThirdMemberIn,
@@ -136,6 +138,105 @@ test("a password that a device was to set stays beside a note of the account and
     );
   }
 });
+
+const presentKey = { issuer: "test-issuer", password: "old-secret-1", id: "1" };
+const replacedKey = {
+  issuer: "test-issuer",
+  password: "replaced-key",
+  until: "2026-12-22T01:00:00.000Z",
+};
+const madeKey = {
+  issuer: "test-issuer",
+  name: "vault-20261222-0123456789abcdef",
+  since,
+  id: "2",
+  password: "made-key",
+};
+
+const theChangeOfTheKey = (entry: Entry) =>
+  withTheNewKey({ ...entry, keyBeingMade: madeKey }, new Date(since));
+
+test("the note of one device and the change of a key on another come together in one key on both", async () => {
+  const { d1, d2, id } = await twoWith({ keysAtTheIssuer: [presentKey] });
+  await d2.change(id, { notes: "note of D2" });
+  await d2.match();
+  await changeBy(d1, id, theChangeOfTheKey);
+  const changed = await theOnlyEntryOf(d1);
+
+  await d1.match();
+  await d2.match();
+
+  for (const device of [d1, d2]) {
+    const key = await theOnlyEntryOf(device);
+    assert.equal(key.notes, "note of D2");
+    assert.equal(key.password, "made-key");
+    assert.equal(key.passwordChangedAt, since);
+    assert.deepEqual(
+      new Set(keysAtTheIssuerIn(key)),
+      new Set(keysAtTheIssuerIn(changed)),
+    );
+  }
+});
+
+test("a key that a device was to make gives way to another value of the account", async () => {
+  const { d1, d2, id } = await twoWith();
+  const { id: _id, password: _password, ...name } = madeKey;
+  await d1.change(id, { keyBeingMade: name });
+  await d2.change(id, { password: "of D2" });
+  await d2.match();
+
+  await d1.match();
+
+  const key = await theOnlyEntryOf(d1);
+  assert.equal(key.password, "of D2");
+  assert.equal(key.keyBeingMade, undefined);
+});
+
+for (const [what, listed] of Object.entries({
+  "takes a replaced key out": [presentKey],
+  "tried to end a replaced key": [
+    presentKey,
+    { ...replacedKey, triedAt: since },
+  ],
+}))
+  test(`a change of a key stays whole beside a device that ${what}`, async () => {
+    const { d1, d2, id } = await twoWith({
+      keysAtTheIssuer: [presentKey, replacedKey],
+    });
+    await d2.change(id, { keysAtTheIssuer: listed });
+    await changeBy(d1, id, theChangeOfTheKey);
+    await d1.match();
+
+    await d2.match();
+    await d1.match();
+
+    const [, ofTheReplacedOne = replacedKey] = listed;
+    for (const device of [d1, d2]) {
+      const key = await theOnlyEntryOf(device);
+      assert.equal(key.password, "made-key");
+      assert.deepEqual(
+        new Map(
+          keysAtTheIssuerIn(key).map(({ password, ...times }) => [
+            password,
+            [times.until, times.triedAt],
+          ]),
+        ),
+        new Map([
+          ["made-key", [undefined, undefined]],
+          ["old-secret-1", ["2026-12-29T02:00:00.000Z", undefined]],
+          [
+            "replaced-key",
+            [
+              replacedKey.until,
+              "triedAt" in ofTheReplacedOne
+                ? ofTheReplacedOne.triedAt
+                : undefined,
+            ],
+          ],
+        ]),
+      );
+    }
+  });
 
 test("the period that a device chose stays beside a password of the account, and gives way to a choice of the account", async () => {
   const change = { recipe: "test-site", days: 30 };

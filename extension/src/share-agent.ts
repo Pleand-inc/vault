@@ -46,7 +46,7 @@ import {
   loadVault,
   updateVault,
 } from "chrome-vault/src/store";
-import { readEntries, writeEntries } from "chrome-vault/src/vault";
+import { isMaker, readEntries, writeEntries } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
 
 export const SHARE_ALARM = "share-listen";
@@ -427,6 +427,8 @@ export async function sendTo(peerId: string, entryIds: string[]) {
     .map((id) => all.find((e) => e.id === id))
     .filter((e): e is Entry => Boolean(e));
   if (!entries.length) throw new Error("보낼 항목이 없어요");
+  if (entries.some(isMaker))
+    throw new Error("발급용 키는 다른 기기로 보내지 않아요");
 
   const port = new SharePort();
   try {

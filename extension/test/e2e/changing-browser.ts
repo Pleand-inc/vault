@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import http from "node:http";
+import type http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
@@ -34,6 +34,10 @@ import {
   programIn,
 } from "chrome-vault/test/e2e/program-of-the-vault";
 import {
+  serverThatGives,
+  whatWasSentWith,
+} from "chrome-vault/test/e2e/server-that-gives";
+import {
   millisecondsMoved,
   serverOfTheTests,
 } from "chrome-vault/test/fake-server";
@@ -51,6 +55,8 @@ import type {
   Page,
   TargetFilterCallback,
 } from "puppeteer-core";
+
+type AlarmOfTheChanges = "change-passwords" | "change-keys";
 
 export const pixelsOfAPage = kindOf(["pixelsOfAPage"], finite);
 
@@ -111,15 +117,9 @@ export class ServerOfTheChanges {
   isAway = true;
   private fake: ServerOfTheTests | undefined;
   private device: DeviceOfTheTests | undefined;
-  private readonly server = http.createServer((request, response) => {
-    this.answerTo(request).then(
-      async (answer) =>
-        response
-          .writeHead(answer.status, { "content-type": "application/json" })
-          .end(await answer.text()),
-      () => request.socket.destroy(),
-    );
-  });
+  private readonly server = serverThatGives((request) =>
+    this.answerTo(request),
+  );
 
   async listen() {
     await new Promise<void>((resolve) => {
@@ -167,19 +167,10 @@ export class ServerOfTheChanges {
   }
 
   private async answerTo(request: http.IncomingMessage) {
-    const chunks = new Array<Buffer>();
-    for await (const chunk of request)
-      if (Buffer.isBuffer(chunk)) chunks.push(chunk);
+    const sent = await whatWasSentWith(request);
     if (this.isAway) return new Response("{}", { status: 503 });
-    const headers = new Headers();
-    for (const [name, value] of Object.entries(request.headers))
-      if (typeof value === "string") headers.set(name, value);
     const fake = this.fakeOfNow();
-    return fake.fetch(`${fake.settings.address}${request.url}`, {
-      method: request.method,
-      headers,
-      body: chunks.length === 0 ? undefined : Buffer.concat(chunks),
-    });
+    return fake.fetch(`${fake.settings.address}${request.url}`, sent);
   }
 }
 
@@ -389,11 +380,13 @@ export class ChangingBrowser {
     }, length);
   }
 
-  async alarm() {
+  async alarm(name: AlarmOfTheChanges = "change-passwords") {
     this.server.isAway = false;
     const script = await this.script();
-    await script.evaluate(() =>
-      chrome.alarms.create("change-passwords", { delayInMinutes: 0.001 }),
+    await script.evaluate(
+      (given: AlarmOfTheChanges) =>
+        chrome.alarms.create(given, { delayInMinutes: 0.001 }),
+      name,
     );
   }
 
@@ -535,6 +528,30 @@ export class ChangingBrowser {
     return page;
   }
 }
+
+export const partsThatAreCutOff = (page: Page, parts: string) =>
+  page.evaluate((selector) => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    const isOutside = [...document.querySelectorAll(selector)]
+      .filter((each) => each.getClientRects().length > 0)
+      .filter((each) => {
+        const { left, right } = each.getBoundingClientRect();
+        return (
+          left < 0 ||
+          right > clientWidth ||
+          (each.tagName !== "SELECT" &&
+            each.tagName !== "OPTION" &&
+            getComputedStyle(each).display !== "inline" &&
+            each.scrollWidth > each.clientWidth + 1)
+        );
+      })
+      .map((each) => each.textContent);
+    return {
+      width: clientWidth,
+      isScrolled: scrollWidth > clientWidth,
+      isOutside,
+    };
+  }, parts);
 
 export const shows = <Params extends unknown[]>(
   page: Page,

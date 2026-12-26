@@ -17,6 +17,8 @@ export const wordsOfTheShops = z
 
 export type WordsOfTheShops = z.infer<typeof wordsOfTheShops>;
 
+export const noWordOfAShop = new Array<string>() satisfies WordsOfTheShops;
+
 export const nameOfTheWordsOfTheShopsOf = (vault: string) =>
   `words-of-the-shops/${vault}` as const;
 

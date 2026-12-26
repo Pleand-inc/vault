@@ -11,28 +11,35 @@ import { plain } from "code-checks/values/kind";
 const minute = 60_000;
 const day = 24 * 60 * minute;
 
-export const longestTimeOfAChange = 15 * minute;
+const longestTimeOfAChange = 15 * minute;
 export const timeUntilTheNextTry = day;
 export const failuresThatStopTheChanges = 3;
 const daysAPasswordIsKept = 30;
 const mostKeptPasswords = 10;
 
-const moment = z.string().refine((text) => !Number.isNaN(Date.parse(text)));
+export const timeOfAField = z
+  .string()
+  .refine((text) => !Number.isNaN(Date.parse(text)));
+
+export const daysOfAPeriod = z.union([z.literal(30), z.literal(90)]);
 
 const change = z.looseObject({
   recipe: z.string(),
-  days: z.union([z.literal(30), z.literal(90)]),
+  days: daysOfAPeriod,
 });
 
 const passwordBeingSet = z.looseObject({
   password: z.string(),
-  since: moment,
+  since: timeOfAField,
 });
 
-const keptPassword = z.looseObject({ password: z.string(), until: moment });
+const keptPassword = z.looseObject({
+  password: z.string(),
+  until: timeOfAField,
+});
 
 const failure = z.looseObject({
-  at: moment,
+  at: timeOfAField,
   count: z.unknown().refine(countOfTries.is),
   step: z.unknown().refine(stepKind.is).optional(),
 });
@@ -63,17 +70,20 @@ export const failureIn = (entry: Entry) =>
   failure.safeParse(entry.changeFailure).data ?? null;
 
 export function lastChangeIn({ passwordChangedAt }: Entry) {
-  const last = moment.safeParse(passwordChangedAt).data;
+  const last = timeOfAField.safeParse(passwordChangedAt).data;
   return last === undefined ? null : new Date(last);
 }
 
 export const daysBetween = (earlier: Date, later: Date) =>
   (later.getTime() - earlier.getTime()) / day;
 
+export const isWithinTheTimeOfAChange = (since: string, now: Date) =>
+  Math.abs(now.getTime() - Date.parse(since)) < longestTimeOfAChange;
+
 export function standOfThePassword(entry: Entry, now: Date) {
   const set = passwordBeingSetIn(entry);
   if (set === null) return "settled" satisfies StandOfThePassword;
-  return Math.abs(now.getTime() - Date.parse(set.since)) < longestTimeOfAChange
+  return isWithinTheTimeOfAChange(set.since, now)
     ? ("being-set" satisfies StandOfThePassword)
     : ("unsure" satisfies StandOfThePassword);
 }

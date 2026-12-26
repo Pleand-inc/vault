@@ -177,7 +177,7 @@
             />
           </label>
           <div class="field" id="edit-change-field" hidden>
-            <label for="edit-change">비밀번호 자동 변경</label>
+            <label for="edit-change" id="edit-change-label"></label>
             <select
               id="edit-change"
               aria-describedby="edit-change-hint edit-change-state"
@@ -186,10 +186,11 @@
               <option value="30">30일마다</option>
               <option value="90">90일마다</option>
             </select>
-            <p class="hint" id="edit-change-hint">
-              금고가 열려 있을 때 사이트에서 새 비밀번호로 바꿔요
-            </p>
+            <p class="hint" id="edit-change-hint"></p>
             <p class="hint" id="edit-change-state" hidden></p>
+          </div>
+          <div class="field" id="edit-key-left" hidden>
+            <p class="hint" id="edit-key-left-text"></p>
           </div>
           <div class="field" id="edit-passkey" hidden></div>
           <label class="field">

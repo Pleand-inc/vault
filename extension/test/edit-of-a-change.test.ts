@@ -35,6 +35,7 @@ import {
 } from "chrome-vault/test/match-devices";
 import type { MatchingDevice } from "chrome-vault/test/match-devices";
 import {
+  issuersOfTheTests,
   recipeOfTheTestSite,
   recipesOfTheTestsWith,
   shopsOfTheTests,
@@ -73,7 +74,7 @@ function savedWith(
     notes: entry.notes ?? "",
     password: "",
     company: entry.company ?? null,
-    change: { chosen, recipes },
+    change: { chosen, recipes, issuers: issuersOfTheTests },
     ...fields,
   });
   assert.ok(saved);
@@ -222,7 +223,11 @@ test("a device whose server gave it no words shows no choice, and its saves of a
     await d1.hold([
       savedWith(x, {
         ...fields,
-        change: { chosen: "as-it-stood", recipes: recipesOfD1 },
+        change: {
+          chosen: "as-it-stood",
+          recipes: recipesOfD1,
+          issuers: null,
+        },
       }),
     ]);
     await d1.match();
@@ -457,7 +462,11 @@ test("each write of the extension leaves the fields of a change with a field ins
       notes: "",
       password: "a",
       company: null,
-      change: { chosen: "as-it-stood", recipes },
+      change: {
+        chosen: "as-it-stood",
+        recipes,
+        issuers: issuersOfTheTests,
+      },
     }),
   );
   await holdsX();

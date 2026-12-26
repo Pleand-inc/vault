@@ -42,7 +42,10 @@ const fieldsOfThePassword = [
   "passwordKept",
   "passwordChangedAt",
   "changeFailure",
+  "keyBeingMade",
 ];
+
+const fieldOutsideTheParts = "keysAtTheIssuer";
 
 export type DigestsOfTheParts = z.infer<typeof digestsOfTheParts>;
 
@@ -69,7 +72,7 @@ const isOfTheContent = (name: string) =>
   !fieldsOutsideTheContent.includes(name);
 
 export function partWith(name: string) {
-  if (!isOfTheContent(name)) return null;
+  if (!isOfTheContent(name) || name === fieldOutsideTheParts) return null;
   if (fieldsOfThePassword.includes(name))
     return "password" satisfies PartOfAnEntry;
   return name === "change"

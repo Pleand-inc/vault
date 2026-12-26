@@ -62,6 +62,9 @@ export const KEY_SCHEMES = [
 ] as const;
 export type KeyScheme = (typeof KEY_SCHEMES)[number];
 
+export const KEY_LEVELS = ["asked", "maker"] as const;
+export type KeyLevel = (typeof KEY_LEVELS)[number];
+
 export interface Entry {
   id: string;
   title?: string;
@@ -72,7 +75,7 @@ export interface Entry {
   kind?: "key";
   scheme?: KeyScheme;
   environment?: string;
-  level?: "asked";
+  level?: KeyLevel;
   createdAt?: string;
   updatedAt?: string;
   company?: string;
@@ -83,6 +86,9 @@ export interface Entry {
 }
 
 export const isKey = (entry: Entry) => entry.kind === "key";
+
+export const isMaker = (entry: Entry) =>
+  isKey(entry) && entry.level === "maker";
 
 export class WrongSecretError extends Error {
   constructor(message: string) {

@@ -412,7 +412,10 @@ const namesOfThePassword = [
   "passwordKept",
   "passwordChangedAt",
   "changeFailure",
+  "keyBeingMade",
 ];
+
+const nameOutsideTheParts = "keysAtTheIssuer";
 
 function digestOfTheFieldsByNode(
   entry: Entry,
@@ -441,7 +444,10 @@ export const digestsByNode = (entry: Entry) => ({
     change: digestOfTheFieldsByNode(entry, (name) => name === "change"),
     others: digestOfTheFieldsByNode(
       entry,
-      (name) => name !== "change" && !namesOfThePassword.includes(name),
+      (name) =>
+        name !== "change" &&
+        name !== nameOutsideTheParts &&
+        !namesOfThePassword.includes(name),
     ),
   },
 });

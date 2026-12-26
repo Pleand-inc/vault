@@ -54,8 +54,8 @@ struct CardOfARunTests {
       return
     }
     #expect(
-      keys.map(\.whyItIsNotGiven) == [
-        nil, "이 기기의 금고에 second 키가 여러 개예요", "이 기기의 금고에 absent 키가 없어요",
+      keys.map(\.whatItGives) == [
+        "8시간 동안 열려요", "이 기기의 금고에 second 키가 여러 개예요", "이 기기의 금고에 absent 키가 없어요",
         "이 기기의 금고에 first (production) 키가 없어요",
       ])
     #expect(try world.card(approval).presses == [.tellWhy, .refuse])

@@ -42,7 +42,7 @@ public struct Card: Identifiable {
     if let sent = answerThatMayHaveArrived {
       return [sent.press]
     }
-    return [card.asked.canBeGiven ? .approve : .tellWhy, .refuse]
+    return card.asked.presses
   }
 
   public var isSending: Bool {

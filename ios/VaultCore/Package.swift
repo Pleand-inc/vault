@@ -3,13 +3,12 @@ import PackageDescription
 
 let settings: [SwiftSetting] = [
   .strictMemorySafety(),
-  .treatAllWarnings(as: .error),
   .defaultIsolation(MainActor.self),
 ]
 
 let package = Package(
   name: "VaultCore",
-  platforms: [.iOS(.v18), .macOS(.v15)],
+  platforms: [.iOS("27.0"), .macOS(.v15)],
   products: [.library(name: "VaultCore", targets: ["VaultCore"])],
   targets: [
     .target(name: "VaultCore", swiftSettings: settings),

@@ -22,6 +22,20 @@ public struct VaultApp {
     self.phone = phone
   }
 
+  public var errand: Errand? {
+    if case .connecting(let steps) = stage {
+      return steps.errand
+    }
+    return nil
+  }
+
+  public var account: OpenAccount? {
+    if case .open(let account) = stage {
+      return account
+    }
+    return nil
+  }
+
   public mutating func comeToTheFront() {
     guard isAway else {
       return
@@ -115,7 +129,7 @@ public struct VaultApp {
   }
 
   public mutating func take(_ looked: Looked) {
-    guard case .open(let account) = stage, looked.account == account.id else {
+    guard looked.account == account?.id else {
       return
     }
     if looked.isRecognized {

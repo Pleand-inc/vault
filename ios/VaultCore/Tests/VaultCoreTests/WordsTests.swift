@@ -28,6 +28,6 @@ struct WordsTests {
     let key = KeyOnACard(
       name: "records", environment: "production", held: .never, isAskedEachTime: false)
     #expect(key.label == "records (production)")
-    #expect(key.whyItIsNotGiven == "이 기기의 금고에 records (production) 키가 없어요")
+    #expect(key.whatItGives == "이 기기의 금고에 records (production) 키가 없어요")
   }
 }

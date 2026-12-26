@@ -5,13 +5,13 @@ public enum WordsOfACard {
   public static let pickALogin = "채울 계정을 골라 주세요"
   public static let noUsername = "아이디 없음"
   public static let noLogin = "이 기기의 금고에 이 사이트의 계정이 없어요"
-  public static let notConfirmed =
+  static let notConfirmed =
     "확인할 수 없는 승인 요청이 있어요. 회사 계정 페이지에서 명령을 연결한 Mac을 확인해 주세요"
   static let over = "이미 끝난 요청이에요"
 
   private static let minutesInAnHour = 60
 
-  public static func opensFor(minutes: Int) -> String {
+  static func opensFor(minutes: Int) -> String {
     "\(length(ofMinutes: minutes)) 동안 열려요"
   }
 
@@ -75,9 +75,9 @@ extension KeyOnACard {
     environment.map { "\(name) (\($0))" } ?? name
   }
 
-  public var whyItIsNotGiven: String? {
+  public var whatItGives: String {
     switch held {
-    case .once: nil
+    case .once(let minutes): WordsOfACard.opensFor(minutes: minutes)
     case .never: "이 기기의 금고에 \(label) 키가 없어요"
     case .moreThanOnce: "이 기기의 금고에 \(label) 키가 여러 개예요"
     }
@@ -86,6 +86,13 @@ extension KeyOnACard {
 
 extension Card {
   public var sentence: String? {
+    if !isOver, contents == .unconfirmed {
+      return WordsOfACard.notConfirmed
+    }
+    return sentenceOfWhatWasSaid
+  }
+
+  private var sentenceOfWhatWasSaid: String? {
     switch said {
     case .taken(let press): press.sentenceOnceTaken
     case .over: WordsOfACard.over

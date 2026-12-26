@@ -144,9 +144,9 @@ The unit touches the screens of a new app, its words, and the architecture, in w
 - The module of the app is isolated to the main actor by default. Each screen starts its work in the modifier `task`, which ends with the screen, and a press sets a mark before its first `await`.
 - Reason: the network has no form in iOS that waits in its caller. One actor and work that ends with its screen leave no second place where a card can change.
 
-### The oldest iOS is 18
+### The app runs on the newest iOS alone
 
-(chosen here) Reason: a simulator of iOS 18 and one of iOS 26 are at hand on a Mac with Xcode 26, so that the oldest and the newest are both tried. The lowest version can be moved later without a change for a person who has a newer one.
+The lowest version is iOS 27, and each run of the app is made on the newest version that is released, which was 27.2 on 2026-12-26. Nothing is written or tried for an earlier iOS. The reason was not recorded. What follows: an iPhone that has an earlier iOS cannot install the app before it is updated.
 
 ### The identifier of the app is a placeholder
 
@@ -171,7 +171,7 @@ What gets no dearer: a person who approves what an agent of their own Mac asks f
 - [The app cannot be handed to people until there is a membership of Apple] → it is built and tried in the simulator, so that only the registration is left then. A free account of Apple puts it on the person's own iPhone for 7 days at a time.
 - [What iOS does with the keychain on an iPhone was read and not run] → the scenarios that need an iPhone are listed as not verified in the pull request, and run on the first one.
 - [The last computer of an account can be ended while a phone is connected, and the extension warns only at the last device] → the kept connection key connects a new computer. The app gets `다른 기기 연결하기` with a later unit.
-- [The runners of GitHub have no simulator of iOS 18] → CI runs the newest, and the oldest is run by hand on a Mac with Xcode before the merge.
+- [The newest iOS moves, and the job of CI names a version of Xcode] → the job is given the next Xcode by hand, and until then the app is tried on the version before it.
 - [A run in a simulator adds minutes to CI] → it is a job of its own beside the others, and boots the simulator before it builds.
 
 ## Verification

@@ -24,6 +24,10 @@ public enum AskedOnACard: Equatable {
   case keys(program: String, [KeyOnACard])
   case login(site: String, minutes: Int, [LoginOnACard])
 
+  public var presses: [Press] {
+    [canBeGiven ? .approve : .tellWhy, .refuse]
+  }
+
   var logins: [LoginOnACard] {
     switch self {
     case .keys: []

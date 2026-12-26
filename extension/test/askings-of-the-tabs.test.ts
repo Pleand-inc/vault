@@ -26,7 +26,7 @@ const refusal = {
 
 const textBeforeAnEvent = "계정을 가져오고 있어요";
 const textOfAnApproval =
-  "승인을 기다리고 있어요. 금고가 열린 기기의 Chrome 확장에서 10분 안에 승인해 주세요";
+  "승인을 기다리고 있어요. 금고가 열린 기기에서 10분 안에 승인해 주세요";
 const textOfAnEarlierVersion =
   "이 Mac에 설치된 vault-key가 이전 버전이에요. 새 버전을 설치하거나 금고를 잠금 해제해 주세요";
 const textWithoutALogin = "계정을 받지 못했어요. 다시 눌러 주세요";

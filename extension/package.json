@@ -29,6 +29,7 @@
     "test:approvals": "node test/e2e/approvals.ts",
     "test:login": "node test/e2e/login.ts",
     "test:passkey": "node test/e2e/passkey.ts",
+    "test:phone": "node test/e2e/phone.ts",
     "test:change": "node test/e2e/change.ts",
     "test:service-passkeys": "node test/e2e/service-passkeys.ts",
     "test:without-a-server": "node test/e2e/without-a-server.ts",

@@ -49,7 +49,7 @@ impl fmt::Display for News {
             ),
             Self::WaitsForAnApproval { keys } => write!(
                 formatter,
-                "{keys}의 승인을 기다립니다. 금고가 열린 기기의 Chrome 확장에서 10분 안에 승인하세요."
+                "{keys}의 승인을 기다립니다. 금고가 열린 기기에서 10분 안에 승인하세요."
             ),
             Self::LoginWaitsForItsTurn => {
                 formatter.write_str(r#"{"event":"login-waits-for-its-turn"}"#)

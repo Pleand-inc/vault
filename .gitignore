@@ -1,6 +1,9 @@
 node_modules/
 /dist/
 extension/dist/
+ios/build/
+ios/VaultCore/.build/
+xcuserdata/
 /target/
 *.pkg
 # 금고 데이터 파일은 저장소 밖(설정한 위치)에 둔다. 실수로 복사해 와도 올라가지 않게.

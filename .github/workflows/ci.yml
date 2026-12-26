@@ -161,6 +161,11 @@ jobs:
       - run: cargo fmt --check
       - run: node code-checks/scripts/lint-rust.ts --manifest-path Cargo.toml
       - run: node code-checks/scripts/lint-swift.ts --sources vault-key-presence
+      - run: node code-checks/scripts/lint-swift.ts --app --sources ios
+      - run: node code-checks/scripts/find-comments.ts --root ios/Vault
+      - run: node code-checks/scripts/find-comments.ts --root ios/VaultCore/Sources
+      - run: node code-checks/scripts/find-comments.ts --root ios/VaultCore/Tests
+      - run: node code-checks/scripts/find-comments.ts --root ios/VaultUITests
       - run: node code-checks/scripts/find-comments.ts --root vault
       - run: node code-checks/scripts/find-comments.ts --root vault-file
       - run: node code-checks/scripts/find-comments.ts --root vault-key
@@ -173,6 +178,26 @@ jobs:
         run: node code-checks/scripts/find-comments.ts --root units
       - run: cargo build --release --locked --manifest-path spec-units/Cargo.toml
       - run: spec-units/target/release/spec-units check
+
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: extension/.node-version
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+        working-directory: extension
+      - run: swift test -Xswiftc -warnings-as-errors
+        working-directory: ios/VaultCore
+      - name: Fail when a person cannot connect the app and answer an approval
+        run: npm run test:phone
+        working-directory: extension
 
   installer:
     runs-on: windows-latest

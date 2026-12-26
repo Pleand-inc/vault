@@ -6,7 +6,6 @@ public enum WordsOfTheConnection {
   public static let descriptionOfTheServer = "회사에서 받은 주소를 넣어 주세요"
   public static let findTheServer = "서버 찾기"
   public static let changeTheServer = "서버 주소 바꾸기"
-  public static let email = "회사 메일"
   public static let askForACode = "코드 받기"
   public static let code = "메일로 온 코드"
   public static let connect = "연결"
@@ -23,8 +22,15 @@ public enum WordsOfTheConnection {
     "아직 연결된 컴퓨터가 없는 계정이에요. 컴퓨터의 확장에서 먼저 연결해 주세요"
   public static let lookAgain = "다시 확인"
 
+  public static func email(at settings: ServerSettings) -> String {
+    settings.mailDomain == nil ? "메일 주소" : "회사 메일"
+  }
+
   public static func descriptionOfTheEmail(at settings: ServerSettings) -> String {
-    "@\(settings.mailDomain) 메일로 코드를 보내요"
+    guard let domain = settings.mailDomain else {
+      return "이 주소로 코드를 보내요"
+    }
+    return "@\(domain) 메일로 코드를 보내요"
   }
 
   public static func codeWasSent(to email: String) -> String {
@@ -38,6 +44,7 @@ extension Trouble {
     case .noAddress: "주소를 확인해 주세요. 예: vault.example.com"
     case .noServer: "이 주소에서 회사 서버를 찾지 못했어요. 주소를 확인하거나 잠시 뒤에 다시 시도해 주세요"
     case .addressOfAnotherDomain(let domain): "@\(domain) 메일을 입력해 주세요"
+    case .noMailAddress: "메일 주소를 확인해 주세요"
     case .noCode: "메일로 온 코드를 입력해 주세요"
     case .wrongCode: "코드가 맞지 않거나 시간이 지났어요. 코드를 다시 받아 주세요"
     case .ticketRanOut: "코드를 확인한 지 오래됐어요. 코드를 다시 받아 주세요"

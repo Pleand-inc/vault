@@ -88,6 +88,15 @@ struct StepsOfAConnectionTests {
       .body(
         #"{"address":"https://other.example","name":"보기 회사","mailDomain":"company.example","passkeyDomain":"company.example"}"#
       ),
+      .body(
+        #"{"address":"https://vault.company.example","name":"보기 회사","mailDomain":null,"passkeyDomain":"company.example"}"#
+      ),
+      .body(
+        #"{"address":"https://vault.company.example","name":"보기 회사","mailDomain":"","passkeyDomain":"company.example"}"#
+      ),
+      .body(
+        #"{"address":"https://vault.company.example","name":"보기 회사","mailDomain":"*","passkeyDomain":"company.example"}"#
+      ),
     ]
     for answer in answers {
       var visit = try Visit()
@@ -136,6 +145,44 @@ struct StepsOfAConnectionTests {
     await visit.goOnWithoutAConnection(with: typed)
 
     #expect(visit.trouble == .addressOfAnotherDomain(than: "company.example"))
+    #expect(visit.server.asked(startingWith: "POST").isEmpty)
+  }
+
+  @Test func aServerWithoutAMailDomainTakesAnyMailAddress() async throws {
+    let longest = String(repeating: "a", count: 238) + "@company.example"
+    for (typed, sent) in [(" Lee@Other.example ", "lee@other.example"), (longest, longest)] {
+      var visit = try Visit()
+      visit.server.change { $0.settings["mailDomain"] = nil }
+      await visit.goOnWithoutAConnection(with: StandInServer.address)
+      guard case .address(let settings) = visit.steps.step else {
+        Issue.record("the step is not that of the address")
+        return
+      }
+      #expect(WordsOfTheConnection.email(at: settings) == "메일 주소")
+      #expect(WordsOfTheConnection.descriptionOfTheEmail(at: settings) == "이 주소로 코드를 보내요")
+
+      await visit.goOnWithoutAConnection(with: typed)
+
+      #expect(visit.steps.step == .code(settings, email: sent))
+      #expect(visit.server.asked(startingWith: "POST").map(\.line) == ["POST /api/codes"])
+    }
+  }
+
+  @Test(arguments: [
+    "other.example", "lee other@other.example", "lee@", "@other.example", "lee@@other.example",
+    "lee..kim@other.example", "lee@other", "이영희@other.example", "",
+    String(repeating: "a", count: 241) + "@other.example",
+  ])
+  func aTextThatIsNoMailAddressSendsNoRequest(typed: String) async throws {
+    var visit = try Visit()
+    visit.server.change { $0.settings["mailDomain"] = nil }
+    await visit.goOnWithoutAConnection(with: StandInServer.address)
+
+    await visit.goOnWithoutAConnection(with: typed)
+
+    #expect(visit.trouble == .noMailAddress)
+    #expect(visit.trouble?.sentence == "메일 주소를 확인해 주세요")
+    #expect(visit.steps.typed == typed)
     #expect(visit.server.asked(startingWith: "POST").isEmpty)
   }
 

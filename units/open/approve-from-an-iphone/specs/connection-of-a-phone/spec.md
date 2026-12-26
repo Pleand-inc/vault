@@ -10,7 +10,7 @@ The app is open from the moment at which the question of the iPhone was answered
 
 Where a requirement below says that the app does what a requirement of another spec says of the page or of the device, the app stands in the place of it. A scenario that runs the scenarios of that requirement leaves out those that name a thing that the app does not have, such as a passkey, a window or the vault of a password.
 
-In the scenarios the server is a stand-in at `https://vault.company.example` with the name `보기 회사` and the mail domain `company.example`, D is a connected extension of the person `name@company.example`, and P is the app on an iPhone that has a passcode. What a scenario says of iOS itself, such as whether an item of the keychain is given without a question, is seen on an iPhone and not in a simulator.
+In the scenarios the server is a stand-in at `https://vault.company.example` with the name `보기 회사` and, where a scenario says nothing else, the mail domain `company.example`, D is a connected extension of the person `name@company.example`, and P is the app on an iPhone that has a passcode. What a scenario says of iOS itself, such as whether an item of the keychain is given without a question, is seen on an iPhone and not in a simulator.
 
 ## ADDED Requirements
 
@@ -40,12 +40,17 @@ Without a connection the app SHALL show the step of the server and then the step
 
 ### Requirement: The app takes a code of the mail as the extension does
 
-`코드 받기`, the step of the code and its buttons SHALL do what these requirements of the spec `account-of-a-device` say of the page for a device that holds no connection: "The page asks the server for a code for an address of the company", "The step of the code gives a new code and goes back to the address", "A right code gives a ticket that stays in the memory of the page" and "A ticket that the server no longer takes sends the person back for a new code".
+`코드 받기`, the step of the code and its buttons SHALL do what these requirements of the spec `account-of-a-device` say of the page for a device that holds no connection: "The page asks the server for a code for an address of the company", "The page asks a server that names no domain of the mail for a code for any mail address", "The step of the code gives a new code and goes back to the address", "A right code gives a ticket that stays in the memory of the page" and "A ticket that the server no longer takes sends the person back for a new code".
 
 #### Scenario: A code that is right
 
 - **WHEN** the person gives `name@company.example`, presses `코드 받기`, types the code of the mail and presses `연결`
 - **THEN** the app sent one `POST /api/codes`, one `POST /api/tickets` and one `GET /api/keys`, and shows the step of the connection key
+
+#### Scenario: A server that takes any mail address
+
+- **WHEN** the settings of the server hold no `mailDomain`, and the person types `lee@other.example` and presses `코드 받기`
+- **THEN** the app showed the field `메일 주소` with the description `이 주소로 코드를 보내요`, sent one `POST /api/codes` with that address, and shows the step of the code
 
 #### Scenario: A ticket that ended
 
@@ -54,7 +59,7 @@ Without a connection the app SHALL show the step of the server and then the step
 
 #### Scenario: The scenarios of the extension
 
-- **WHEN** the scenarios of those four requirements are run with the app, an address of another domain, a wrong code and no code among them
+- **WHEN** the scenarios of those five requirements are run with the app, an address of another domain, a text that is no address at a server that names no domain of the mail, a wrong code and no code among them
 - **THEN** each holds
 
 ### Requirement: The app keeps the step of a connection while the person reads the mail

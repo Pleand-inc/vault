@@ -4,6 +4,7 @@ public enum Trouble: Error, Equatable {
   case noAddress
   case noServer
   case addressOfAnotherDomain(than: String)
+  case noMailAddress
   case noCode
   case wrongCode
   case ticketRanOut
@@ -120,10 +121,7 @@ public struct StepsOfAConnection {
       }
       return .findTheServer(address)
     case .address(let settings):
-      guard let email = settings.address(ofItsMailIn: typed) else {
-        throw .addressOfAnotherDomain(than: settings.mailDomain)
-      }
-      return .askForACode(settings, email: email)
+      return .askForACode(settings, email: try settings.mailAddress(in: typed))
     case .code(let settings, let email):
       return try workOfACode(at: settings, for: email)
     case .connectionKey(let settings, _):
@@ -169,9 +167,26 @@ public struct StepsOfAConnection {
 }
 
 extension ServerSettings {
-  func address(ofItsMailIn typed: String) -> String? {
+  private static let mostCharactersOfAMailAddress = 254
+
+  func mailAddress(in typed: String) throws(Trouble) -> String {
     let email = typed.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    guard let mailDomain else {
+      if ServerSettings.isAMailAddress(email) {
+        return email
+      }
+      throw .noMailAddress
+    }
     let ending = "@\(mailDomain)"
-    return email.hasSuffix(ending) && email != ending ? email : nil
+    if email.hasSuffix(ending), email != ending {
+      return email
+    }
+    throw .addressOfAnotherDomain(than: mailDomain)
+  }
+
+  private static func isAMailAddress(_ email: String) -> Bool {
+    let form =
+      /(?:[a-z0-9_'+\-]+\.)*[a-z0-9_'+\-]*[a-z0-9_+\-]@(?:[a-z0-9][a-z0-9\-]*\.)+[a-z]{2,}/
+    return email.count <= mostCharactersOfAMailAddress && email.wholeMatch(of: form) != nil
   }
 }

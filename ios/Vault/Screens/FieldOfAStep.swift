@@ -58,7 +58,7 @@ extension FieldOfAStep.Field {
   var label: String {
     switch self {
     case .server: WordsOfTheConnection.server
-    case .email: WordsOfTheConnection.email
+    case .email(let settings): WordsOfTheConnection.email(at: settings)
     case .code: WordsOfTheConnection.code
     case .connectionKey: WordsOfTheConnection.connectionKey
     }

@@ -147,6 +147,10 @@ The unit touches the screens of a new app, its words, and the architecture, in w
 - The module of the app is isolated to the main actor by default. Each screen starts its work in the modifier `task`, which ends with the screen, and a press sets a mark before its first `await`.
 - Reason: the network has no form in iOS that waits in its caller. One actor and work that ends with its screen leave no second place where a card can change.
 
+### A server that names no domain of the mail is taken as the extension takes it
+
+The page of the extension takes such a server, and the app does what the page does, with the same words and the same form of a mail address. The form stands a second time in `ios/VaultCore/Sources/VaultCore/StepsOfAConnection.swift`, because the app does not run the code of the extension. Rejected: a later unit. Until then the app would answer that it finds no server at an address that the extension takes, while its spec names the requirement of the extension.
+
 ### The app runs on the newest iOS alone
 
 The lowest version is iOS 27, and each run of the app is made on the newest version that is released, which was 27.2 on 2026-12-26. Nothing is written or tried for an earlier iOS. The reason was not recorded. What follows: an iPhone that has an earlier iOS cannot install the app before it is updated.

@@ -106,7 +106,7 @@ public struct ServerSettings: Decodable, Equatable {
 
   public let address: ServerAddress
   public let name: String
-  public let mailDomain: String
+  let mailDomain: String?
   let passkeyDomain: String
 
   public init(from decoder: any Decoder) throws(DecodingError) {
@@ -114,7 +114,9 @@ public struct ServerSettings: Decodable, Equatable {
       let fields = try decoder.container(keyedBy: Field.self)
       address = try fields.decode(ServerAddress.self, forKey: .address)
       name = try fields.decode(Name.self, forKey: .name).text
-      mailDomain = try fields.decode(Domain.self, forKey: .mailDomain).text
+      mailDomain =
+        fields.contains(.mailDomain)
+        ? try fields.decode(Domain.self, forKey: .mailDomain).text : nil
       passkeyDomain = try fields.decode(Domain.self, forKey: .passkeyDomain).text
     } catch {
       throw .dataCorrupted(

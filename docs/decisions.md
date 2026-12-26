@@ -596,6 +596,85 @@ A change is called off when the person turned it off, gave the key another value
 - Reason: services differ in code and not in data: in how a key is asked for, how its account is told, and how a list is gone through. No entry and no server can add an address to which a maker is sent.
 - Rejected: a file of data for each service, as a recipe of a site is. The steps of a recipe are of a fixed set, and those of a service are not.
 
+## Uses of keys
+
+### `src/uses-of-a-key.ts` `uses`, `keysSeen` The record of the uses stands in the entry of the key
+
+- Reason: the lines are encrypted with the entry and matched with the account, so each device shows the same record, the members of a company see that of a key of the company, and the server learns nothing of it and needs no change.
+- Rejected: a store of its own on each device. A second computer would show another record.
+- Rejected: a table of its own at the server. It would need a new kind of ciphertext and a migration for a few lines a day.
+- Cost: a key that is used all day is written once an hour, and each write is a new version of the entry at the account. An extension of an earlier version counts the two fields to the other fields of the entry, so an entry whose note it changed while a newer device added to the record stays twice until each device has the new version.
+
+### `src/uses-of-a-key.ts` `afterAReading` One line stands for the uses of one key from one address on one day
+
+- Reason: a server that uses a key all day would fill the record with a line an hour, and what a person asks is on which days and from where.
+- Rejected: a line for each reading.
+- Rejected: a count of uses. The service tells the last use alone, so a count would be one of readings.
+- A line leaves 90 days after its last use, and the oldest leave above 100, while the newest line of each key stays. 90 days hold the time in which a key before is watched twice over, and 100 lines keep an entry far below the greatest size of its ciphertext.
+
+### `src/uses-each-hour.ts` `UsesEachHour` A device whose vault is open reads once an hour, and at an opening after that hour
+
+- Reason: the service tells one use, so a shorter time between two readings loses fewer addresses and a longer one writes the entry less often. An hour tells the hour in which a key was used.
+- Rejected: once a day. A second address on one day would be lost in most cases.
+- A vault that is opened for some minutes a day would miss each hour, so a reading that fell into a time with a locked vault is made at the opening.
+- The service worker begins no reading when it starts. Where an alarm is lost, at an update of the extension or a restart of the browser, the key of the file is gone too, and the opening that follows makes the alarm again.
+- Cost: a use between two readings that was not the last one is not in the record, and neither is one while the vault of every device was closed, but for the last.
+
+### `src/reading-of-uses.ts` `readTheUsesOn` The lists are read before the value is asked about
+
+A list names a key by its number and never by its value. The entry learns its number by one question with the value, and the digest of the value says afterwards which key it is.
+
+- Reason: the question is a use of the key. Asked first, it would hide the use before it, and a key that nobody used for a year would look used today.
+- Rejected: to let a person choose the key by its name. A wrong choice would show the uses of another key.
+- The digest and the time are written into the entry before the question is sent, so a question whose answer is lost, or that a lock cuts off, is still known as one of the vault and becomes no line.
+- A value that no list holds is asked about once a day. Asked each hour, its last use would always be that of the vault.
+- A connected device matches before it asks, so that a second device takes over what the first one learned and does not ask again.
+- Cost: a use within ten minutes of the question is taken for the question, because the clock of the device and that of the service can differ.
+
+### `src/services-of-uses.ts` `makersOfTheUsesOf` A maker reads the lists
+
+- Reason: a key that is held to a project does not see its list, and a reading with the key itself would be its last use. A maker is given to no command and is sent to no paired device.
+- Rejected: a third level of a key that reads alone. Neon has no such key, so the level would promise what the key does not keep.
+- Cost: the maker is a personal key and reaches everything that its person can at the service, and whoever opens the vault has it. The uses of the maker itself are not shown, because the extension uses it each hour.
+
+### `src/uses-at-neon.ts` The extension asks with `GET` alone and changes nothing at the service
+
+- Reason: a key that the extension ended while a server still used it would stop that server. A person deletes a key at the service after the record showed it unused.
+- What the service tells is shown as text, and an address is made of names of lowercase letters, digits and hyphens alone, so a name with markup and an organization that leads to another address reach nothing.
+
+### `src/marks-of-uses.ts` `marksOfUses` Nobody is asked to delete a key without a reading that shows it unused
+
+The 35 days are counted to the last reading that told a last use of that key, and not to the present time. A reading that is two days old asks for nothing any more.
+
+- Reason: a vault that was closed for 35 days, a maker that was deleted and a service that is away all look like a key that nobody uses. A person who follows the sentence would stop a server.
+- 35 days cover a job that runs once a month.
+- The time of a reading is written once a day, so two days pass only when no reading of a day succeeded, and the key can be in use again since.
+
+### `src/marks-of-uses.ts` `timeAReadingTells`, `popup/uses.ts` A record that stopped says from when its content is
+
+- Reason: a maker that was ended at the service leaves a record that looks like a key that nobody uses.
+- Rejected: a mark on the row and a number on the icon. A vault that was closed for a week would carry it at each opening, until the first reading.
+
+### `src/marks-of-uses.ts` `timeTheKeyWasMade` A key of every service is marked 90 days after it was made
+
+- Reason: one length for each service needs no setting, and Google asks for a change at least each 90 days for the keys of its service accounts. A key of Neon that is older than its entry is told by its true age, from the time at which the service made it.
+- Rejected: a period that a person sets for each key. Nobody asked for one, and the mark can be left.
+
+### `src/marks-seen.ts`, `src/number-on-the-icon.ts` `showHowManyKeysGotAMark` The icon counts the marks that came since the list was last shown
+
+- Reason: a key that a person cannot change today would hold the number for good, and it would tell nothing any more. Received entries are counted in the same way. The marks stay on the rows.
+- The number of the approvals stands before that of the received entries, and that before the one of the keys: an approval ends after minutes, and a mark waits for days.
+- What was seen is kept as digests of the identifier of an entry and its mark, outside the file, because the number stays while the vault is locked.
+
+### `popup/uses.ts` `UsesInThePopup` A key is named by its entry and by its name at the service, and no part of its value is shown
+
+- Reason: the extension shows no value of a key anywhere, and a part of a value helps whoever sees the screen and not the person, who tells a key by its name.
+- The entry keeps the digest of a value and not the value before. The values are random and long, so a digest does not lead back to one, and it stands in the same ciphertext as the value.
+
+### `popup/popup.ts` `focusTheEditScreen`, `openTheRecordOf` The edit screen of a key with uses and the record open at their top
+
+- Reason: the uses stand above the fields of the form. The field that takes the focus is below the height of the popup then, and the browser would scroll to it and hide what the person opened the screen for.
+
 ## Autofill
 
 ### `src/site.ts` `fillability` An entry is filled only when the address of the entry and the address of the page give `ok`

@@ -361,3 +361,18 @@ for (const [name, days, change] of [
     assert.deepEqual(rowBefore, [deleteTheKey]);
     assert.equal((await rowOf(run, n)).includes(deleteTheKey), false);
   });
+
+test("the mark to delete a key before stands once on a row that carries it from a change of the key too, after the other marks of the row", async () => {
+  const n = keyOfNeon();
+  const run = await withTheKeyBeforeToDelete(n);
+  await alarmAt(run, "2027-02-06T09:00");
+  const popup = await popupOf(run);
+
+  const marks = popup.marksToChangeOnTheRowOf(n, [
+    "비밀번호를 바꿔 주세요",
+    deleteTheKey,
+    null,
+  ]);
+
+  assert.deepEqual(marks, ["비밀번호를 바꿔 주세요", deleteTheKey]);
+});

@@ -166,6 +166,8 @@ export const { CHANGE_ALARM } =
   await import("chrome-vault/src/password-changes");
 export const { KEY_CHANGE_ALARM } =
   await import("chrome-vault/src/key-changes");
+export const { USES_ALARM } =
+  await import("chrome-vault/src/uses-of-this-device");
 await import("chrome-vault/src/background");
 
 export const moment = () =>

@@ -14,6 +14,12 @@
         Vault
       </div>
       <div class="bar-actions">
+        <button
+          class="btn btn-sm"
+          id="btn-record"
+          type="button"
+          hidden
+        ></button>
         <button class="btn btn-sm" id="btn-lock" hidden>잠금</button>
         <button class="btn btn-sm" id="btn-settings" title="설정 · 백업 · 복구">
           설정
@@ -122,11 +128,30 @@
         </div>
       </section>
 
+      <section id="screen-record" class="screen" hidden>
+        <div class="head-of-the-record">
+          <h2 id="record-title"></h2>
+          <button
+            class="btn btn-sm"
+            id="btn-record-back"
+            type="button"
+          ></button>
+        </div>
+        <div id="record"></div>
+      </section>
+
       <!-- 추가 · 편집 -->
       <section id="screen-edit" class="screen" hidden>
         <form id="form-edit" autocomplete="off">
           <h2 id="edit-title">새 항목</h2>
           <div id="edit-unsure" class="unsure" hidden></div>
+          <div id="edit-uses"></div>
+          <button
+            class="btn btn-sm to-the-record"
+            id="btn-record-of-the-key"
+            type="button"
+            hidden
+          ></button>
           <div class="field" id="edit-place-field" hidden>
             <label for="edit-place" id="edit-place-label"></label>
             <select id="edit-place" aria-describedby="edit-place-hint"></select>

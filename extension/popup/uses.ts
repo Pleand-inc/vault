@@ -109,8 +109,8 @@ function asksOf({ made, isOld, stillUsed, toDelete }: MarksOfUses, now: Date) {
       made !== null &&
       h("div", { class: "unsure" }, h("p", {}, howToChangeTheKey(made.kind))),
     stillUsed.length > 0 && askAboutTheKeysStillUsed(stillUsed, now),
-    toDelete.map((each) => askToDelete(each, now)),
-  ];
+    ...toDelete.map((each) => askToDelete(each, now)),
+  ].filter((ask) => ask !== false);
 }
 
 function sentencesOf({ entry, uses, hasAMaker }: KeyOnAScreen, now: Date) {
@@ -237,16 +237,25 @@ export class UsesInThePopup {
     ].filter((mark) => mark !== false);
   }
 
+  marksToChangeOnTheRowOf(entry: Entry, further: (string | null)[]) {
+    return [
+      ...new Set([
+        ...further.filter((mark) => mark !== null),
+        ...this.marksOnTheRowOf(entry),
+      ]),
+    ];
+  }
+
   onTheEditScreenOf({ id }: Entry) {
     const key = this.keys.find(({ entry }) => entry.id === id);
     if (key === undefined) return [];
     const now = this.device.now();
     const marks = this.marksOf(key);
     return [
-      asksOf(marks, now),
-      factsOf(key, marks, now),
-      sentencesOf(key, now),
-    ].flat();
+      ...asksOf(marks, now),
+      ...factsOf(key, marks, now),
+      ...sentencesOf(key, now),
+    ];
   }
 
   onTheRecordOf(shown: Entry | null) {
@@ -268,11 +277,11 @@ export class UsesInThePopup {
           whenItWasReadAt(shownNamesOfTheServices, whenAdded(read, now)),
         ),
       lines.length === 0 && h("p", { class: "empty" }, noLineYet),
-      byTheirDays(lines, now).map(([day, ofTheDay]) => [
+      ...byTheirDays(lines, now).flatMap(([day, ofTheDay]) => [
         h("div", { class: "group-label" }, day),
-        ofTheDay.map(shownLine),
+        ...ofTheDay.map(shownLine),
       ]),
-    ];
+    ].filter((part) => part !== false);
   }
 
   private marksOf(key: KeyOnAScreen) {

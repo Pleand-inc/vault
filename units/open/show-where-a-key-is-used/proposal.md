@@ -41,7 +41,7 @@ Neon tells the time and the address of the last use of each key, and the time at
 
 ## Impact
 
-- In `extension/`: new modules for the lists of Neon, for the record in an entry, for the reading at the alarm and for the texts, a screen in the popup, and changes of `agreements.ts`, `joined-entry.ts`, `number-on-the-icon.ts`, `places-of-an-entry.ts` and `background.ts`. No new permission: the extension may already send requests to `https` addresses.
+- In `extension/`: new modules for the lists of Neon, for the record in an entry, for the reading at the alarm and for the texts, a screen in the popup, and changes of `agreements.ts`, `joined-entry.ts`, `number-on-the-icon.ts`, `account-words.ts`, `kinds-of-numbers.ts` and `background.ts`. No new permission: the extension may already send requests to `https` addresses.
 - An entry of a key gets two more fields. An extension of an earlier version leaves them as they are, and counts them to the other fields of the entry: when it changed the note of a key while a newer device added to the record, the entry stays twice. It ends when each device has the new version.
 - `extension/README.md` gets how a maker of Neon is made and put into the vault, what it reaches, and what the record leaves out. `docs/decisions.md` gets the decisions.
-- `vault`, `vault-key`, the app for iPhone and the server stay as they are.
+- `vault`, `vault-key`, the app for iPhone and the server stay as they are. `vault-file` gets a test that a new value of a key leaves the two fields, and the job `key-change` of the CI runs the browser test of the screens.

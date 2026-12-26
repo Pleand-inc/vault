@@ -32,6 +32,7 @@
     "test:phone": "node test/e2e/phone.ts",
     "test:change": "node test/e2e/change.ts",
     "test:change-of-a-key": "node test/e2e/change-of-a-key.ts",
+    "test:uses-of-keys": "node test/e2e/uses-of-keys.ts",
     "test:service-passkeys": "node test/e2e/service-passkeys.ts",
     "test:without-a-server": "node test/e2e/without-a-server.ts",
     "icons": "node scripts/make-icons.ts",

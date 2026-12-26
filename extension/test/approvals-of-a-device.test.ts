@@ -2,8 +2,14 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 
-import { countOfEntries } from "chrome-vault/src/kinds-of-numbers";
-import { countFurtherEntriesNotSeen } from "chrome-vault/src/number-on-the-icon";
+import {
+  countOfEntries,
+  countOfKeysWithAMark,
+} from "chrome-vault/src/kinds-of-numbers";
+import {
+  countFurtherEntriesNotSeen,
+  showHowManyKeysGotAMark,
+} from "chrome-vault/src/number-on-the-icon";
 import type { Entry } from "chrome-vault/src/vault";
 import { answeredWith, lost } from "chrome-vault/test/account-pages";
 import { keyAsked } from "chrome-vault/test/asking-mac";
@@ -163,6 +169,40 @@ test("a lock takes the number of the approvals off the icon and leaves that of t
     assert.equal(icon.text, text);
   }
 });
+
+for (const [name, end] of [
+  [
+    "the last approval was answered",
+    async (opened: Opened) => {
+      for (const approval of opened.mac.person().approvals)
+        approval.state = "given";
+      await lookAt(opened);
+    },
+  ],
+  ["the vault locked", async ({ popup }: Opened) => popup.lock()],
+  [
+    "a match learned that the device was ended",
+    async ({ device, fake, mac, popup }: Opened) => {
+      for (const each of fake.personOf(device.pages.address).devices)
+        each.endedAt = mac.now();
+      await device.match();
+      await popup.worker.lookAtTheConnection();
+    },
+  ],
+] as const)
+  test(`the icon shows the two keys with a new mark again after ${name}`, async () => {
+    const opened = await deviceWithAPopup();
+    const { icon, mac } = opened;
+    await showHowManyKeysGotAMark(countOfKeysWithAMark.of(2));
+    const forTheKeys = icon.text;
+    mac.asksFor("first");
+    await lookAt(opened);
+    const forTheApproval = icon.text;
+
+    await end(opened);
+
+    assert.deepEqual([forTheKeys, forTheApproval, icon.text], ["2", "1", "2"]);
+  });
 
 test("the icon shows no number after a match learned that the device was ended", async () => {
   const opened = await deviceWithAPopup();

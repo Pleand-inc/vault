@@ -130,6 +130,16 @@ A key of the question or a login for the page that is not among the held entries
 - **WHEN** a company of the person has a key `first` too, and A asks for `first`
 - **THEN** the card has `승인`, and the answer holds the value of the person
 
+#### Scenario: A login of a company
+
+- **WHEN** A asks for a login for `https://mail.example`, for which only a company of the person has a login
+- **THEN** the card shows `이 기기의 금고에 이 사이트의 계정이 없어요`, `이유 보내기` and `거절`, and no `승인`
+
+#### Scenario: A site for which a company has a login too
+
+- **WHEN** the person has one login for `https://mail.example` and a company of the person has another, and A asks for a login for that page
+- **THEN** the card shows the login of the person alone, `승인` can be pressed without a pick, and the answer holds that login
+
 ### Requirement: The app says what it cannot give as the extension does
 
 A card of the app SHALL do what these requirements of the spec `approvals-in-the-extension` say: "The card says which key the vault of its device cannot give, and why", "A device answers which keys it cannot give", "The card says before `이유 보내기` that it ends the request" and "A device answers that it holds no login for the page".

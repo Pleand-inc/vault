@@ -1,8 +1,8 @@
 # Decisions
 
-The entries below are about the code of the Chrome extension in `extension/`, in the section [Commands of a Mac](#commands-of-a-mac) also about the programs that keep the connection of the commands, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
+The entries below are about the code of the Chrome extension in `extension/`, in the section [Commands of a Mac](#commands-of-a-mac) also about the programs that keep the connection of the commands, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
 
-Code of the extension and of the releases that has no entry here has no recorded reason beyond what its names, its tests and the specs in `specs/` say.
+Code of the extension, of the app and of the releases that has no entry here has no recorded reason beyond what its names, its tests and the specs in `specs/` say.
 
 ## Content scripts
 
@@ -434,6 +434,79 @@ A process of an earlier `vault-key` cannot hold a login. The asking waits up to 
 
 - Reason: a card appears where an entry of the list stood a moment before, and a person who types in the search field presses Enter. The list may also come back after the edit screen with the pointer where a card now stands.
 - The same holds after the logins of a card changed, because a login that a match brings can move another one under the pointer. When their count changed it holds for every card, because a card that grows or shrinks moves those below it.
+
+## The app for iPhone
+
+### `../ios/` The app is a device of the account, and the server is asked nothing new
+
+- Reason: a phone has to open the question, find the key and seal the answer. That is what a device does, and each request for it exists. The list of the devices on a computer shows the phone, and ending it there shuts it out.
+- Rejected: a phone that only says yes, with the key given by another computer. Nothing would answer while every computer is locked, which is the case that the app is for.
+
+### `../ios/VaultCore/Sources/VaultCore/StepsOfAConnection.swift` The person types the key that the extension takes, and scans no code
+
+- Reason: the extension shows a one-time key of 16 characters already. A QR code needs a change of the extension, a camera and a permission.
+- Rejected: a passkey. It is tied to the domain of the server, which an app may use only after its identifier is registered at Apple.
+- Cost: an account without a device is not begun on the phone. The extension has the screens on which the person keeps the connection key.
+
+### `../ios/Vault/Phone/KeychainOfTheApp.swift`, `../ios/Vault/Phone/KeysOfTheEnclave.swift` The key of the account asks for the person, and the key for signatures does not
+
+- Reason: a signature alone gives ciphertexts, and what opens them is the key of the account. A key for signatures with a presence would tie each request to the answer of a person, also those every 5 seconds.
+- Rejected: `biometryCurrentSet`, which ends the item when a face is added. A person who is away from every computer would be shut out, and whoever knows the passcode can add a face in any case.
+- The key for signatures works after the first unlock of the iPhone, so that a press can be finished after the person locked the phone.
+
+### `../ios/Vault/Phone/QuestionOfThePhone.swift` The app asks for the person before it asks the keychain
+
+- Reason: the simulator gives an item that asks for a presence without a question. The question of `evaluatePolicy` is shown there, and its answer goes to the keychain, which checks it again on an iPhone.
+
+### `../ios/Vault/Screens/ScreenOfTheApp.swift` The person is asked once at an opening, and the app locks when it leaves the screen
+
+- Reason: each `승인` follows an answer to the question in the same stay. A question at each card would be answered by habit.
+- The app locks at `background` and not at `inactive`, because the question of the iPhone itself makes the scene `inactive`. A cover hides the screen while the scene is not `active`.
+- It locks after 5 minutes without a touch too, for a phone whose screen never turns off.
+
+### `../ios/VaultCore/Sources/VaultCore/Connection.swift`, `../ios/VaultCore/Sources/VaultCore/HeldEntries.swift` The app keeps its connection, and reads the entries at each opening
+
+- Reason: an approval needs the server in any case, so that a copy of the entries on the phone would help nothing. What is not kept is not taken from a lost phone or from a backup.
+- Cost: one request for each 40 entries at each opening.
+
+### `../ios/VaultCore/Sources/VaultCore/VaultApp.swift` A connection that ended is forgotten whole, and so is a keychain without a connection
+
+- Reason: a phone is ended from a computer because it was lost, and what it holds then belongs to whoever has it. The extension keeps the key of the account in that case.
+- iOS leaves the items of the keychain when an app is deleted. Without the file of the connection such an item serves nobody.
+
+### `../ios/VaultCore/Sources/VaultCore/Addition.swift` An answer whose reply was lost during the connection is not remembered
+
+- Reason: the person would need a new code of the mail to go on in any case, and the app would hold a key of the account for a device that it does not know.
+- Cost: an app that is closed in those seconds leaves a device in the list that nobody holds, which the person ends there.
+
+### `../ios/VaultCore/Sources/VaultCore/PressUnderWay.swift` A press is finished after the app left the screen, for 10 seconds at most
+
+- Reason: a person presses `승인` and puts the phone away. The press reads the entries before it sends the answer, so that an app that stops at the lock would send nothing.
+- After 10 seconds it sends nothing more, because an answer could leave after the person had pressed `거절`.
+
+### `../ios/VaultCore/Sources/VaultCore/WordsOfACard.swift` The card and its words are those of the extension
+
+- Reason: one approval stands on several devices at once.
+- What the app alone says stands at the lower edge of the screen, where it moves no card. A card that moves under a finger could take a press that was meant for another one.
+- Cost: of a name that the person and a company both use, the app gives the key of the person, and the extension gives none. The app holds no key of a company and cannot learn of the second one.
+
+### `../test-vectors/account.json` The extension and the app open one file of examples
+
+- Reason: two implementations of one format agree until one of them changes, and a test that seals and opens with the same code passes with any format. The file holds an example of each form that the extension made and one that the app made.
+
+### `../ios/VaultCore/` What needs no screen is a package of its own
+
+- Reason: a Swift package runs its tests on a Mac without a simulator, in seconds.
+- Both modules are isolated to the main actor, and each work starts in the modifier `task` of the screen that it ends with. No second place is left where a card can change.
+
+### `../ios/Vault.xcodeproj` The app runs on the newest iOS alone
+
+- Reason: not recorded.
+- Cost: an iPhone with an earlier iOS cannot install the app before it is updated, and the job `iphone` of `../.github/workflows/ci.yml` is given each new Xcode by hand.
+
+### `../ios/Vault.xcodeproj` `PRODUCT_BUNDLE_IDENTIFIER` The identifier of the app is a placeholder
+
+- Reason: an identifier cannot be changed once an app is registered at Apple. It is decided with the registration.
 
 ## Changes of passwords
 

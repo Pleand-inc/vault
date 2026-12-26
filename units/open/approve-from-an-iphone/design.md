@@ -57,6 +57,7 @@ The unit touches the screens of a new app, its words, and the architecture, in w
 
 - Reason: the app locks when it leaves the screen, so that each `승인` follows an answer to the question in the same stay. A question at each card would be answered by habit.
 - It locks at `background` and not at `inactive`. The trial showed that the question of the iPhone itself makes the scene `inactive`, so an app that locks there would lock at its own question. The cover hides the screen while the scene is `inactive`.
+- iOS asks the person once whether the app may use Face ID, before its first question.
 - It locks after 5 minutes without a touch, for a phone whose screen never turns off. Rejected: no limit, because the 5 seconds between two requests go on for as long as the app is open.
 
 ### The app keeps the connection, and reads the entries at each opening
@@ -94,6 +95,7 @@ The unit touches the screens of a new app, its words, and the architecture, in w
 
 - Reason: a person presses `승인` and puts the phone away. The press reads the entries before it sends the answer, so that an app that stops at the lock would send nothing, and the command would wait on.
 - iOS gives an app that asks for it some seconds in the background. The press takes 10 at most, and holds what it needs alone.
+- The person may lock the iPhone right after the press. The key for signatures is therefore made to work after the first unlock of the iPhone, and not only while it is unlocked. What that key signs is worth nothing without the key of the account.
 - A press that got no answer in 10 seconds sends nothing more. Without that rule an answer could leave after the person had pressed `거절`.
 
 ### An iPhone without a passcode is not connected
@@ -135,6 +137,7 @@ The unit touches the screens of a new app, its words, and the architecture, in w
 | `ios/VaultUITests/` | A run that connects the app and answers approvals, as a person does |
 
 - Reason: a Swift package runs its tests on a Mac without a simulator, in seconds. What needs a simulator is the run through the screens.
+- The name under the icon is `Vault`.
 - The project of Xcode uses folders that Xcode reads by itself, so that a new file does not change the project file. Rejected: a generator of the project, because one app with two targets has no conflicts to spare.
 
 ### Asynchronous code stays on the main actor
@@ -187,9 +190,13 @@ What gets no dearer: a person who approves what an agent of their own Mac asks f
 
 "The app writes no secret into a file" was searched again after the mail domain of the server was taken out of what the app keeps: 5 clauses, 4 of them shown in part, and 2 behaviors.
 
+"The app knows the entries of the person alone" was searched again after the sentence on the field `movedTo` was taken out of it: 3 clauses, 2 of them shown in part, and no behavior.
+
 Ended: 2026-12-25T22:00:13Z
 
 Ended: 2026-12-25T22:54:06Z
+
+Ended: 2026-12-26T01:22:44Z
 
 Cut:
 
@@ -229,6 +236,7 @@ Added:
 | A user name that changed is sent unseen; the card is silent when the entries cannot be read | "A press rests on the account as it stands at the press" | "A user name that changed while the card stood", "Entries that cannot be read" |
 | An answer that leaves after 10 seconds | "A press that has no answer after 10 seconds SHALL send nothing more" | "Entries that come after the press was given up" |
 | A card that moves under a finger | "at the lower edge of the screen, where it moves no card", "after a card moved without a touch of the person" | "A tunnel", "A card that moved" |
+| A login that a company alone has, and one that a company has too | | "A login of a company", "A site for which a company has a login too" |
 | An approval below the edge of the screen | "The app tells of an approval below the edge of the screen" | "A screen full of cards that ended" |
 
 Asked:

@@ -3,6 +3,8 @@ import XCTest
 struct PersonAtThePhone {
   private static let patience: TimeInterval = 60
   private static let timeOfOneFace: TimeInterval = 2
+  private static let timeOfOneTap: TimeInterval = 15
+  private static let mostTaps = 8
   private static let facesOfOneQuestion = 8
   private static let mostQuestions = 4
   private static let namesOfThePermission = ["허용", "Allow", "OK"]
@@ -33,7 +35,7 @@ struct PersonAtThePhone {
   func type(_ typed: String, into label: String) {
     let field = app.textFields[label]
     XCTAssert(field.waitForExistence(timeout: PersonAtThePhone.patience), "no field: \(label)")
-    field.tap()
+    XCTAssert(takesTheKeyboard(field), "the field does not take the keyboard: \(label)")
     field.typeText(typed)
   }
 
@@ -57,6 +59,18 @@ struct PersonAtThePhone {
 
   func leave() {
     XCUIDevice.shared.press(.home)
+  }
+
+  private func takesTheKeyboard(_ field: XCUIElement) -> Bool {
+    let hasTheKeyboard = NSPredicate(format: "hasKeyboardFocus == true")
+    for _ in 1...PersonAtThePhone.mostTaps {
+      field.tap()
+      let taken = XCTNSPredicateExpectation(predicate: hasTheKeyboard, object: field)
+      if XCTWaiter().wait(for: [taken], timeout: PersonAtThePhone.timeOfOneTap) == .completed {
+        return true
+      }
+    }
+    return false
   }
 
   private func answersTheQuestion(until sentence: String) async throws -> Bool {

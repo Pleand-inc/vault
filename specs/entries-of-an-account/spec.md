@@ -587,7 +587,7 @@ When a match of the device starts or ends while the page of the account shows th
 
 ### Requirement: The password and the other fields of an entry come from the side that changed them
 
-The content of an entry has three parts: the password, which is the field `password` with the fields `passwordBeingSet`, `passwordKept`, `passwordChangedAt` and `changeFailure` of the spec `passwords-that-the-vault-changes` and `keyBeingMade` of the spec `keys-that-the-vault-changes`; the field `change` of the two specs; and the other fields. The field `keysAtTheIssuer` of the second spec is in none of the three. For an entry that is changed on the device and on the account and whose agreement holds the digests of the three parts, a match SHALL put into the file one entry that has each part from the side that changed it. A part that both sides changed SHALL come from the account when it is the field `change`, and when it is the password and both have the same `password` or the device changed `passwordBeingSet` or `keyBeingMade` alone. When both changed the password in another way, or both changed the other fields, the match SHALL make no one entry of the two. The field `passwordToChangeSince` SHALL come with the password, unless that of the account has a later time than `passwordChangedAt` of the entry, and `passkeyToChangeSince` with the other fields; with a part that no side changed they SHALL come from the account. The match SHALL keep an agreement for the version of the account, and send the entry as a change of the device when it is not equal to that of the account. The one entry SHALL hold in `keysAtTheIssuer` each key that a side holds there, once for each value, with the `id` that a side knows, the earlier `until` and the later `triedAt`, and the key whose value is its password without the two times.
+The content of an entry has three parts: the password, which is the field `password` with the fields `passwordBeingSet`, `passwordKept`, `passwordChangedAt` and `changeFailure` of the spec `passwords-that-the-vault-changes` and `keyBeingMade` of the spec `keys-that-the-vault-changes`; the field `change` of the two specs; and the other fields. The field `keysAtTheIssuer` of the second spec and the fields `keysSeen` and `uses` of the spec `uses-of-keys` are in none of the three. For an entry that is changed on the device and on the account and whose agreement holds the digests of the three parts, a match SHALL put into the file one entry that has each part from the side that changed it. A part that both sides changed SHALL come from the account when it is the field `change`, and when it is the password and both have the same `password` or the device changed `passwordBeingSet` or `keyBeingMade` alone. When both changed the password in another way, or both changed the other fields, the match SHALL make no one entry of the two. The field `passwordToChangeSince` SHALL come with the password, unless that of the account has a later time than `passwordChangedAt` of the entry, and `passkeyToChangeSince` with the other fields; with a part that no side changed they SHALL come from the account. The match SHALL keep an agreement for the version of the account, and send the entry as a change of the device when it is not equal to that of the account. The one entry SHALL hold in `keysAtTheIssuer` each key that a side holds there, once for each value, with the `id` that a side knows, the earlier `until` and the later `triedAt`, and the key whose value is its password without the two times. It SHALL hold in `keysSeen` each key that a side holds there, once for each `digest`, with the later one of each of its times, and the key whose value is its password without `replacedAt`. It SHALL hold in `uses` each line that a side holds, one for each `key`, `from` and `day`, with the earlier `first` and the later `last`.
 
 #### Scenario: A note on one device and a password on another
 
@@ -638,3 +638,33 @@ The content of an entry has three parts: the password, which is the field `passw
 
 - **WHEN** D1 and D2 matched an entry with `passwordToChangeSince` and `passkeyToChangeSince`, D2 replaces its password, which takes the first mark out, and matches, D1 replaces its passkey, which takes the second mark out, and D1 matches
 - **THEN** the file of D1 holds the entry once and neither mark
+
+#### Scenario: Two devices that read the uses of one key
+
+- **WHEN** D1 and D2 matched a key with a line of `203.0.113.7` from 10:00 to 11:00, D1 moves its `last` to 12:00 and D2 to 13:00 and adds a line of `198.51.100.24`, D2 matches and then D1
+- **THEN** the file of D1 holds the key once, with one line of the first address from 10:00 to 13:00 and that of the other
+
+#### Scenario: Two devices with a new line of one day
+
+- **WHEN** D1 and D2 matched a key without a line, D1 adds one of `203.0.113.7` from 10:00 to 12:00, D2 one of that address and day from 09:00 to 11:00, one of that address and the day before, and one of that address and day for another key, D2 matches and then D1
+- **THEN** the file of D1 holds the key once with three lines, and the one of that key and day goes from 09:00 to 12:00
+
+#### Scenario: Two times of one key
+
+- **WHEN** D1 and D2 matched a key with one key in `keysSeen`, D1 writes 10:00 and D2 11:00 as its `readAt`, D1 writes 09:30 and D2 09:00 as its `askedAt`, D2 matches and then D1
+- **THEN** the file of D1 holds that key once in `keysSeen`, with 11:00 as `readAt` and 09:30 as `askedAt`
+
+#### Scenario: A note on one device and a use on another
+
+- **WHEN** D1 and D2 matched a key with a line, D2 changes its note and matches, D1 adds a line, and D1 matches
+- **THEN** the file of D1 holds the key once, with the note of D2 and both lines
+
+#### Scenario: A new value on one device and a use on another
+
+- **WHEN** D1 and D2 matched a key with one key in `keysSeen`, D2 gives it another value, reads the new key and matches, D1 adds a line of the key before, and D1 matches
+- **THEN** the file of D1 holds the key once, with the value of D2, with both keys in `keysSeen`, that of before with the `replacedAt` of D2, and with the line of D1
+
+#### Scenario: The value before on one device and a reading on another
+
+- **WHEN** D1 and D2 matched a key with a key in `keysSeen` that has `replacedAt`, D1 gives it the value of that key again, D2 writes a later `readAt` and matches, and D1 matches
+- **THEN** the file of D1 holds the key once, with the value of D1, and that key in `keysSeen` has the `readAt` of D2 and no `replacedAt`

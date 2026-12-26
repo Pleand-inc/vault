@@ -1,15 +1,18 @@
 import {
   countOfApprovals,
   countOfEntriesNotSeen,
+  countOfKeysWithAMark,
 } from "chrome-vault/src/kinds-of-numbers";
 import type {
   CountOfApprovals,
   CountOfEntries,
+  CountOfKeysWithAMark,
 } from "chrome-vault/src/kinds-of-numbers";
 import { plain } from "code-checks/values/kind";
 
 const nameOfTheEntriesNotSeen = "unseenReceived";
 const nameOfTheApprovalsThatWait = "approvals-that-wait";
+const nameOfTheKeysWithANewMark = "keys-with-a-new-mark";
 const colorBehindTheNumber = "#4f46e5";
 
 async function entriesNotSeen() {
@@ -25,8 +28,18 @@ async function approvalsThatWait() {
   return countOfApprovals.is(kept) ? plain(kept) : 0;
 }
 
+async function keysWithANewMark() {
+  const { [nameOfTheKeysWithANewMark]: kept } = await chrome.storage.local.get(
+    nameOfTheKeysWithANewMark,
+  );
+  return countOfKeysWithAMark.is(kept) ? plain(kept) : 0;
+}
+
 async function drawTheNumber() {
-  const shown = (await approvalsThatWait()) || (await entriesNotSeen());
+  const shown =
+    (await approvalsThatWait()) ||
+    (await entriesNotSeen()) ||
+    (await keysWithANewMark());
   if (shown > 0)
     await chrome.action.setBadgeBackgroundColor({
       color: colorBehindTheNumber,
@@ -60,5 +73,13 @@ export const showHowManyApprovalsWait = (count: CountOfApprovals) =>
     const next = plain(count);
     if (next === (await approvalsThatWait())) return;
     await chrome.storage.session.set({ [nameOfTheApprovalsThatWait]: next });
+    await drawTheNumber();
+  });
+
+export const showHowManyKeysGotAMark = (count: CountOfKeysWithAMark) =>
+  inTurn(async () => {
+    const next = plain(count);
+    if (next === (await keysWithANewMark())) return;
+    await chrome.storage.local.set({ [nameOfTheKeysWithANewMark]: next });
     await drawTheNumber();
   });

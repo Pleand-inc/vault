@@ -4,6 +4,11 @@ import type {
   PartOfAnEntry,
 } from "chrome-vault/src/agreements";
 import { joinedKeysOf } from "chrome-vault/src/keys-at-the-issuer";
+import {
+  digestOfAValue,
+  joinedKeysSeenOf,
+  joinedUsesOf,
+} from "chrome-vault/src/uses-of-a-key";
 import type { Entry } from "chrome-vault/src/vault";
 
 export interface SideOfAMatch {
@@ -78,10 +83,10 @@ export async function joinedEntry(sides: TwoSides) {
     fieldsOfThePassword.passwordChangedAt,
   );
   const { password: present } = sides[password].entry;
-  const keysAtTheIssuer = joinedKeysOf(
-    { account: sides.account.entry, device: sides.device.entry },
-    present,
-  );
+  const entries = { account: sides.account.entry, device: sides.device.entry };
+  const keysAtTheIssuer = joinedKeysOf(entries, present);
+  const keysSeen = joinedKeysSeenOf(entries, await digestOfAValue(present));
+  const uses = joinedUsesOf(entries);
   return {
     id,
     ...fieldsOfTheOthers,
@@ -89,6 +94,8 @@ export async function joinedEntry(sides: TwoSides) {
     ...fieldsOfThePassword,
     password: present,
     ...(keysAtTheIssuer.length > 0 && { keysAtTheIssuer }),
+    ...(keysSeen.length > 0 && { keysSeen }),
+    ...(uses.length > 0 && { uses }),
     ...(createdAt !== undefined && { createdAt }),
     ...(updatedAt !== undefined && { updatedAt }),
     ...(passwordToChangeSince !== undefined && { passwordToChangeSince }),

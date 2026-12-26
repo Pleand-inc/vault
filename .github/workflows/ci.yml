@@ -219,6 +219,9 @@ jobs:
       - name: Fail when the built extension cannot change a key and end the one before
         run: npm run test:change-of-a-key
         working-directory: extension
+      - name: Fail when the built extension does not show where a key was used
+        run: npm run test:uses-of-keys
+        working-directory: extension
 
   installer:
     runs-on: windows-latest

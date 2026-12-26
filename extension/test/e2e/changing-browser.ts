@@ -219,7 +219,7 @@ export class ChangingBrowser {
         "--no-first-run",
         "--no-default-browser-check",
         "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable",
-        "--host-resolver-rules=MAP www.example.com:80 127.0.0.1:47318, MAP www.example.com:443 127.0.0.1:9",
+        "--host-resolver-rules=MAP www.example.com:80 127.0.0.1:47318, MAP www.example.com:443 127.0.0.1:9, MAP console.neon.tech 127.0.0.1:9",
         ...further,
       ],
       env: this.env,

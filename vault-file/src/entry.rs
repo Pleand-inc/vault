@@ -377,6 +377,18 @@ mod tests {
     }
 
     #[test]
+    fn a_new_value_of_a_key_leaves_the_keys_that_were_seen_and_their_uses() {
+        let mut entry = entry_of(r#"{"keysSeen":"s","kind":"key","password":"old","uses":"u"}"#);
+
+        entry.replace_the_password("new", "now");
+
+        assert_eq!(
+            text_of(&entry),
+            r#"{"keysSeen":"s","kind":"key","password":"new","passwordChangedAt":"now","uses":"u"}"#
+        );
+    }
+
+    #[test]
     fn the_same_password_changes_nothing() {
         let mut entry = entry_of(FIELDS_AROUND_A_CHANGE);
 

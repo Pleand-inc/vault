@@ -152,6 +152,18 @@ export const countOfApprovals = kindOf(
 
 export type CountOfApprovals = Kind<typeof countOfApprovals>;
 
+export const countOfKeysWithAMark = kindOf(
+  ["countOfKeysWithAMark"],
+  heldExactlyFromZero,
+);
+
+export type CountOfKeysWithAMark = Kind<typeof countOfKeysWithAMark>;
+
+export const numberOfANeonKey = kindOf(
+  ["numberOfANeonKey"],
+  heldExactlyFromZero,
+);
+
 export const minutesOfAKey = kindOf(["minutesOfAKey"], {
   names: count.names,
   holds: (value) =>

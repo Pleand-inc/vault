@@ -31,6 +31,7 @@ import {
 } from "chrome-vault/src/key-changes";
 import { tab as tabKind } from "chrome-vault/src/kinds-of-numbers";
 import type { Tab } from "chrome-vault/src/kinds-of-numbers";
+import { tellsThatTheMarksWereSeen } from "chrome-vault/src/marks-seen";
 import {
   MATCH_ALARM,
   giveAServerAndStartAMatch,
@@ -68,6 +69,11 @@ import {
   touch,
 } from "chrome-vault/src/store";
 import { checkForUpdate, injectIntoOpenTabs } from "chrome-vault/src/update";
+import {
+  USES_ALARM,
+  readTheUsesWhenAnHourPassed,
+  seeTheMarksOfTheKeys,
+} from "chrome-vault/src/uses-of-this-device";
 import { InvalidVaultError, readEntries } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
 import { milliseconds } from "code-checks/values/time";
@@ -83,6 +89,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === CHANGE_ALARM) changeAPassword();
   if (alarm.name === KEY_CHANGE_ALARM) changeTheKeys();
   if (alarm.name === APPROVALS_ALARM) askForTheApprovals();
+  if (alarm.name === USES_ALARM) readTheUsesWhenAnHourPassed();
 });
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
@@ -112,6 +119,7 @@ onLockStateChange((isUnlocked) => {
     void ensureListening();
     giveAServerAndStartAMatch();
     beginToAskForTheApprovals();
+    readTheUsesWhenAnHourPassed();
   } else {
     endToAskForTheApprovals();
     stopListening();
@@ -175,6 +183,13 @@ chrome.runtime.onMessage.addListener(
     if (isAMessageOfTheApprovals(message) && fromExtensionPage(sender)) {
       answerToAMessageOfTheApprovals(message).then(reply, (err: unknown) =>
         reply(errorReply(err)),
+      );
+      return true;
+    }
+    if (tellsThatTheMarksWereSeen(message) && fromExtensionPage(sender)) {
+      seeTheMarksOfTheKeys().then(
+        () => reply({ ok: true }),
+        (err: unknown) => reply(errorReply(err)),
       );
       return true;
     }

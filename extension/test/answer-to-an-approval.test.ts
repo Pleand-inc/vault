@@ -47,6 +47,34 @@ test("an answer starts with the byte 1 and opens outside the extension to its JS
   });
 });
 
+test("a maker is no key for an approval, and a key that is being changed is given with its present value alone", () => {
+  const at = "2026-12-22T09:10:11.012Z";
+  const maker = keyOf("records-maker", "value of the maker", {
+    level: "maker",
+  });
+  const changing = keyOf("records", "present value", {
+    change: { issuer: "test-issuer", days: 30 },
+    keyBeingMade: {
+      issuer: "test-issuer",
+      name: "vault-20261222-0123456789abcdef",
+      since: at,
+      password: "value that is made",
+    },
+    keysAtTheIssuer: [
+      { issuer: "test-issuer", password: "replaced value", until: at },
+    ],
+  });
+  const named = keysNamedIn([maker, changing]);
+
+  assert.deepEqual(answerAboutKeys([keyAsked("records-maker")], named), {
+    notGiven: [{ ...keyAsked("records-maker"), reason: "no-key" }],
+  });
+  const answer = JSON.stringify(answerAboutKeys([keyAsked("records")], named));
+  assert.equal(answer.includes("present value"), true);
+  for (const absent of ["value that is made", "replaced value", "test-issuer"])
+    assert.equal(answer.includes(absent), false);
+});
+
 test("an answer with a changed byte, and one in another place, does not open", async () => {
   const { answer, place } = await answerOfTheTests();
   const { encryption: another } = await newKeyPairs();

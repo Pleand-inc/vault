@@ -1,6 +1,6 @@
 # Decisions
 
-The entries below are about the code of the Chrome extension in `extension/`, in the section [Commands of a Mac](#commands-of-a-mac) also about the programs that keep the connection of the commands, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
+The entries below are about the code of the Chrome extension in `extension/`, in the section [Changes of keys](#changes-of-keys) also about the command that adds a key, in the section [Commands of a Mac](#commands-of-a-mac) also about the programs that keep the connection of the commands, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
 
 Code of the extension, of the app and of the releases that has no entry here has no recorded reason beyond what its names, its tests and the specs in `specs/` say.
 
@@ -526,6 +526,75 @@ A login or a recipe that holds one of the words is left out on the device. The d
 - Rejected: to let the server decide for each login whether its password may be changed. The server would learn the names of the logins.
 - Rejected: to change passwords without words on a device that never was connected. The program cannot tell a person without customers from one who did not connect yet.
 - Cost: a device without a connection changes no password.
+
+## Changes of keys
+
+### `src/key-changes.ts` A device whose vault is open changes the keys, at an alarm of its own
+
+- Reason: the server holds no key that opens an entry, and a change on the server would take that from the account. The device that writes a password today writes a key in the same way.
+- Reason for the alarm: a change of a key needs no tab and no window and takes seconds, while a change of a password may take 15 minutes. On one alarm the keys would wait for the passwords.
+- Rejected: a change by `vault-key`. It runs on a Mac alone, reads the file and never writes it.
+- Cost: while no connected device has its vault open, no key is changed and no replaced key ended.
+
+### `src/choice-of-a-key-change.ts` A key is changed only when the person chose a period for it
+
+- Reason: the vault cannot see whether a program outside it holds a copy of the key. Such a program would be refused seven days after the change.
+- Rejected: to change each key that an issuer serves. The person would learn from a service that stopped which key was also in use elsewhere.
+
+### `src/keys-at-the-issuer.ts` The new key is made beside the old one, and the old one ends seven days later
+
+- Reason: a process holds a value for 24 hours at most, but a device reads the new value only after a match, and a match needs an open vault.
+- Rejected: 24 hours. It covers the process and not the device.
+- Rejected: to end the old key at once. Each open key would be refused.
+- Cost: a copied value works for up to seven days more.
+
+### `src/change-of-a-key.ts` What is about to be done is in the account before the issuer is asked
+
+The name of the new key is written and matched before the issuer is asked to make it, and its value before it is tried. The name is random and holds nothing of the entry, because everybody who sees the list of the issuer reads it.
+
+- Reason: the issuer gives the value once. When the answer is lost, the key stays valid at the issuer and nobody holds it, and its name leads back to it.
+- Rejected: to store the value only after the change ended. A cut change leaves a key at the issuer that nobody knows.
+- Cost: when the browser ends between the making of a key and the write of its value, nobody holds the value until a device ends the key 15 minutes later or at the next opening.
+
+### `src/keys-at-the-issuer.ts` `keysAtTheIssuer` One list holds the keys that the vault answers for, and a match joins the two lists
+
+The present key is the item whose value is that of the entry. The list is in none of the three parts of an entry.
+
+- Reason: a value that a person types makes the earlier item a replaced one by itself. A field with the identifier of the present key would then name a key that is no longer the present one.
+- Reason for the joining: one device ends a replaced key while another one changes the value. With the list in the part of the password both would have changed that part, and the entry would stand twice.
+- Rejected: `passwordKept`. A person can see the passwords in it, and they are forgotten after 30 days.
+
+### `src/end-of-a-key.ts` An end counts when the issuer refuses the value
+
+- Reason: the answer to an end says what the issuer means to do. A service may take some time for it, and an identifier of another account is answered as one that is not there.
+- Cost: a key that was made by hand, whose identifier the issuer does not tell, cannot be ended by the vault. The list says so.
+
+### `src/change-of-a-key.ts` A person has the last word on a running change
+
+A change is called off when the person turned it off, gave the key another value or made it a key of a shop after the change began. It then ends the key that it made and counts no failure.
+
+- Reason: a value that somebody just typed would otherwise be replaced within minutes and ended seven days later.
+
+### `src/fields-of-a-key-change.ts` `withAFailureOfAKey` A failure is tried again each day and stops nothing
+
+- Reason: three failures stop the change of a password so that a site does not lock the account. An issuer has nothing to lock, and an attempt that fails leaves the present key as it is.
+
+### `src/vault.ts` `isMaker`, `../vault/src/commands/adding_a_key.rs` The key that makes other keys is a key with the level `maker`
+
+- Reason: each program that was released takes a key with a level that it does not know as no key and hands it out to nobody, and the extension hides its value. An entry with a new `kind` would be a login for an earlier extension, which would show and fill it.
+- Reason for sending it to no paired device: an earlier version there leaves the level out and would make an open key of it.
+- Rejected: a field in the entry of each key that names its maker. The vault finds the maker by the place, the host and the account.
+- Cost: the vault does not change the maker. One that makes its own successor would be ended by an error in one step, and no key could be changed any more.
+
+### `src/questions-to-an-issuer.ts` The issuer says which maker fits
+
+- Reason: a person can hold makers for two accounts of one service. A key of the wrong account would replace one that works, and each request would reach other things.
+- Cost: what the new key may do beside its account is not compared. The module of a real service says how it gives the new key the reach of the present one.
+
+### `src/issuers.ts` An issuer is a module of the build
+
+- Reason: services differ in code and not in data: in how a key is asked for, how its account is told, and how a list is gone through. No entry and no server can add an address to which a maker is sent.
+- Rejected: a file of data for each service, as a recipe of a site is. The steps of a recipe are of a fixed set, and those of a service are not.
 
 ## Autofill
 

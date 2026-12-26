@@ -17,7 +17,7 @@ pub enum Refusal {
     NoAddressOfAKey,
     NotAnAddressOfAKey(String),
     NotAnEnvironment(String),
-    BothLevels,
+    MoreThanOneLevel,
     NoAccessKeyId,
     TwoKeys { label: String },
     HasAPasskey { name: String },
@@ -44,7 +44,7 @@ impl fmt::Display for Refusal {
                 "환경은 키에만 있습니다. --environment 는 --key 와 함께 주세요.",
             ),
             Self::LevelOfALogin => formatter.write_str(
-                "단계는 키에만 있습니다. --asked 와 --open 은 --key 와 함께 주세요.",
+                "단계는 키에만 있습니다. --asked, --open, --maker 는 --key 와 함께 주세요.",
             ),
             Self::Site(cause) => cause.fmt(formatter),
             Self::IsAKey { name, options } => write!(
@@ -68,8 +68,8 @@ impl fmt::Display for Refusal {
                 formatter,
                 "{written:?} 는 환경이 될 수 없습니다. --environment 에는 영어 소문자, 숫자, 하이픈(-)으로 1자에서 {MOST_CHARACTERS_OF_AN_ENVIRONMENT}자까지 적으세요."
             ),
-            Self::BothLevels => formatter
-                .write_str("--asked 와 --open 은 함께 쓸 수 없습니다. 하나만 주세요."),
+            Self::MoreThanOneLevel => formatter
+                .write_str("--asked, --open, --maker 는 함께 쓸 수 없습니다. 하나만 주세요."),
             Self::NoAccessKeyId => {
                 formatter.write_str("sigv4 키에는 액세스 키 ID 가 필요합니다.")
             }

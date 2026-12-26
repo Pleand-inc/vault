@@ -78,7 +78,14 @@ fn the_help_names_the_options_at_their_commands() {
     for (command, options) in [
         (
             "add",
-            &["--url", "--key", "--environment", "--asked", "--open"][..],
+            &[
+                "--url",
+                "--key",
+                "--environment",
+                "--asked",
+                "--open",
+                "--maker",
+            ][..],
         ),
         ("rm", &["--environment"]),
         ("recover", &["--key-file"]),

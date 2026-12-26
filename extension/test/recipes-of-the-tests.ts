@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { recipesUnder } from "chrome-vault/scripts/checked-recipes";
+import { issuersOfTheBuild } from "chrome-vault/src/issuers";
+import type { IssuersOfADevice } from "chrome-vault/src/keys-to-change";
 import type {
   Recipe,
   Recipes,
@@ -22,6 +24,11 @@ export const recipesOfTheTestsWith = (more: Recipes) =>
   }) satisfies RecipesOfADevice;
 
 export const recipesOfTheTests = recipesOfTheTestsWith({});
+
+export const issuersOfTheTests = {
+  wordsOfTheShops: shopsOfTheTests,
+  issuers: issuersOfTheBuild({ fetch }),
+} satisfies IssuersOfADevice;
 
 export function recipeOfTheTestSite() {
   const recipe = builtRecipesOfTheTests["test-site"];

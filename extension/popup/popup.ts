@@ -12,6 +12,7 @@ import {
 } from "chrome-vault/src/app-update";
 import { fillCredentials } from "chrome-vault/src/autofill";
 import type { FillReason } from "chrome-vault/src/autofill";
+import { periodOfTheKeyChange } from "chrome-vault/src/choice-of-a-key-change";
 import { connectedDeviceOf } from "chrome-vault/src/connection";
 import type { OpenVault } from "chrome-vault/src/connection";
 import type { Bytes } from "chrome-vault/src/crypto";
@@ -39,6 +40,8 @@ import {
   standOfThePassword,
 } from "chrome-vault/src/fields-of-a-change";
 import { HostUnavailableError } from "chrome-vault/src/host";
+import { issuersOfADevice } from "chrome-vault/src/keys-to-change";
+import type { IssuersOfADevice } from "chrome-vault/src/keys-to-change";
 import { approvalsReachedBy } from "chrome-vault/src/messages-of-the-approvals";
 import { entriesInUse, withoutTheEntry } from "chrome-vault/src/moves";
 import { passkeyIn } from "chrome-vault/src/passkey-of-a-service";
@@ -79,7 +82,7 @@ import {
   unlockSession,
   updateVault,
 } from "chrome-vault/src/store";
-import { storageOf } from "chrome-vault/src/this-device";
+import { issuersOfThisDevice, storageOf } from "chrome-vault/src/this-device";
 import {
   $,
   h,
@@ -93,6 +96,8 @@ import {
 } from "chrome-vault/src/ui";
 import {
   hasMasterPassword,
+  isKey,
+  isMaker,
   readEntries,
   unlockWithPassword,
   usablePasskeysOf,
@@ -101,9 +106,11 @@ import {
 import type { Entry, Vault } from "chrome-vault/src/vault";
 import {
   askWhichPasswordIsTaken,
+  descriptionOfThePasswordChange,
   howTheChangeStands,
   keptPassword,
   keptUntil,
+  labelOfThePasswordChange,
   newPassword,
   savedPassword,
   theNewPasswordIsUsed,
@@ -112,6 +119,12 @@ import {
   useTheSavedPassword,
   whenNeitherIsTaken,
 } from "chrome-vault/src/words-of-a-change";
+import {
+  descriptionOfTheKeyChange,
+  howTheChangeOfAKeyStands,
+  labelOfTheKeyChange,
+  whatIsLeftOfAKey,
+} from "chrome-vault/src/words-of-a-key-change";
 import {
   deleteTheEntry,
   labelOfThePasskey,
@@ -129,6 +142,7 @@ class PopupState {
   connectedDevices: DeviceSummary[] = [];
   idsPickedToSend: Set<string> | null = null;
   recipes: RecipesOfADevice | null = null;
+  issuers: IssuersOfADevice | null = null;
   isConnected = false;
   periodAtOpening = "off";
 }
@@ -253,7 +267,9 @@ async function enter(dek: Bytes) {
       storage: storageOf(chrome.storage.local),
     } satisfies OpenVault;
     state.companies = await companiesOnThisDevice(holder);
-    state.recipes = recipesOfADevice(await wordsOfTheShopsOn(holder), built);
+    const words = await wordsOfTheShopsOn(holder);
+    state.recipes = recipesOfADevice(words, built);
+    state.issuers = issuersOfADevice(words, issuersOfThisDevice);
     state.isConnected = (await connectedDeviceOf(holder)) !== null;
   } catch {
     await lock();
@@ -349,8 +365,10 @@ function renderList() {
       v?.toLowerCase().includes(query),
     );
 
+  const canBeShown = (e: Entry) => !state.idsPickedToSend || !isMaker(e);
+
   const rows = state.entries
-    .filter(matchesQuery)
+    .filter((e) => canBeShown(e) && matchesQuery(e))
     .map((e) => ({ e, fit: entryFillability(e, pageUrl()) }) satisfies Row);
   const here = rows.filter((r) => r.fit === "ok").toSorted(byTitle);
   const rest = rows.filter((r) => r.fit !== "ok").toSorted(byTitle);
@@ -448,7 +466,7 @@ function entryRow({ e, fit }: Row) {
           [marks.company, marks.passkey].map(
             (mark) => mark !== null && h("span", {}, mark),
           ),
-          [marks.password, marks.passkeyToChange].map(
+          [marks.password, marks.keyToEnd, marks.passkeyToChange].map(
             (mark) =>
               mark !== null && h("span", { class: "mark-to-change" }, mark),
           ),
@@ -708,14 +726,40 @@ const renderTheKeptPasswords = (entry: Entry | null, now: Date) =>
       ),
   );
 
+const changeOfALogin = (login: Entry, now: Date) => ({
+  period: periodOfTheChange(login, state.recipes),
+  label: labelOfThePasswordChange,
+  description: descriptionOfThePasswordChange,
+  stand: howTheChangeStands(login, state, now),
+  left: null,
+});
+
+const changeOfAKey = (key: Entry, now: Date) => ({
+  period: periodOfTheKeyChange(key, state),
+  label: labelOfTheKeyChange,
+  description: descriptionOfTheKeyChange,
+  stand: howTheChangeOfAKeyStands(key, state, now),
+  left: whatIsLeftOfAKey(key),
+});
+
+function changeOf(entry: Entry, now: Date) {
+  return isKey(entry) ? changeOfAKey(entry, now) : changeOfALogin(entry, now);
+}
+
 function renderTheChange(entry: Entry | null, now: Date) {
-  const period = entry && periodOfTheChange(entry, state.recipes);
+  const change = entry && changeOf(entry, now);
+  const period = change?.period ?? null;
   $("#edit-change-field").hidden = period === null;
+  $("#edit-change-label").textContent = change?.label ?? "";
+  $("#edit-change-hint").textContent = change?.description ?? "";
   state.periodAtOpening = String(period ?? "off");
   choice("#edit-change").value = state.periodAtOpening;
-  const stand = entry && howTheChangeStands(entry, state, now);
+  const stand = change?.stand ?? null;
   $("#edit-change-state").hidden = stand === null;
   $("#edit-change-state").textContent = stand;
+  const left = change?.left ?? null;
+  $("#edit-key-left").hidden = left === null;
+  $("#edit-key-left-text").textContent = left;
 }
 
 function periodChosen() {
@@ -783,7 +827,7 @@ function openEdit(entry: Entry | null) {
   }
   textArea("#edit-notes").value = entry?.notes ?? "";
   renderThePasskey(entry, now);
-  $("#btn-share").hidden = !entry;
+  $("#btn-share").hidden = !entry || isMaker(entry);
   $("#share-panel").hidden = true;
   showMessage($("#edit-msg"), "");
   focusTheEditScreen(entry);
@@ -843,7 +887,11 @@ $("#form-edit").addEventListener("submit", async (event) => {
     notes: textArea("#edit-notes").value,
     password,
     company: choice("#edit-place").value || null,
-    change: { chosen: periodChosen(), recipes: state.recipes },
+    change: {
+      chosen: periodChosen(),
+      recipes: state.recipes,
+      issuers: state.issuers,
+    },
   } satisfies FormWithAPlace;
   const saved = (entries: Entry[]) => saveEntry(entries, id, form);
   const isSaved = await busy(button("#btn-save"), "저장 중…", () =>

@@ -3,7 +3,6 @@ import {
   takeOutWhatPassed,
 } from "chrome-vault/src/change-of-a-password";
 import type { DeviceOfTheChanges } from "chrome-vault/src/change-of-a-password";
-import { moment } from "chrome-vault/src/kinds-of-numbers";
 import { matchOnThisDevice } from "chrome-vault/src/matches";
 import { recipesOfTheBuild } from "chrome-vault/src/recipes";
 import { Stopped } from "chrome-vault/src/stopped";
@@ -13,9 +12,8 @@ import {
   writeVaultFile,
 } from "chrome-vault/src/store";
 import { OwnTab, TabsOfTheChanges } from "chrome-vault/src/tabs-of-the-changes";
-import { storageOf } from "chrome-vault/src/this-device";
+import { clockOfThisDevice, storageOf } from "chrome-vault/src/this-device";
 import { withoutAReload } from "chrome-vault/src/update";
-import { plain } from "code-checks/values/kind";
 
 export const CHANGE_ALARM = "change-passwords";
 export const minutesBetweenChanges = 10;
@@ -23,6 +21,7 @@ export const minutesBetweenChanges = 10;
 const tabs = new TabsOfTheChanges();
 
 const thisDevice = {
+  ...clockOfThisDevice,
   keyOfTheFile: getSessionDek,
   file: readVaultFile,
   write: writeVaultFile,
@@ -30,11 +29,6 @@ const thisDevice = {
   recipes: recipesOfTheBuild,
   match: matchOnThisDevice,
   tab: () => new OwnTab(tabs),
-  now: () => moment.of(Date.now()),
-  wait: (time) =>
-    new Promise((resolve) => {
-      setTimeout(resolve, plain(time));
-    }),
 } satisfies DeviceOfTheChanges;
 
 let isChanging = false;

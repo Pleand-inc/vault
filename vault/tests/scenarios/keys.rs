@@ -8,6 +8,8 @@ use vault_file::entry::{Entry, Field};
 const ADDRESS: &str = "https://api.example.com/v1/";
 pub const VALUE: &str = "changed-value-0123456789";
 const ASKED: &str = " 이 키는 쓸 때마다 인증을 묻습니다.";
+const MAKES_OTHER_KEYS: &str =
+    " 이 키는 명령에 주지 않고, 금고가 같은 서비스의 새 키를 만들 때만 씁니다.";
 const COUNTS_LATER: &str =
     " 바뀐 단계는 키를 다음에 열 때부터 적용됩니다. 바로 적용하려면 vault-key lock 을 실행하세요.";
 const LOGIN_NAMED_RECORDS: &str = r#"{"id":"login","title":"records","url":"https://mail.example.com","username":"alice@example.com","password":"old-secret-1","notes":""}"#;
@@ -193,6 +195,9 @@ fn a_command_line_that_no_key_and_no_login_can_have_is_refused_before_the_passwo
     let form_of_an_address =
         "--url 에 https:// 로 시작하고 호스트를 적은 주소를 주세요 (예: https://api.example.com/v1/).";
     let form_of_an_environment = "영어 소문자, 숫자, 하이픈(-)으로 1자에서 32자까지 적으세요.";
+    let more_than_one_level = "--asked, --open, --maker 는 함께 쓸 수 없습니다. 하나만 주세요.";
+    let level_of_a_login =
+        "단계는 키에만 있습니다. --asked, --open, --maker 는 --key 와 함께 주세요.";
     let key = ["add", "records", "--key", "bearer"];
     let of_33_letters = "a".repeat(33);
     for (line, more, sentence) in [
@@ -230,21 +235,12 @@ fn a_command_line_that_no_key_and_no_login_can_have_is_refused_before_the_passwo
             &["--environment", "production"],
             "환경은 키에만 있습니다. --environment 는 --key 와 함께 주세요.",
         ),
-        (
-            &ADD_RECORDS,
-            &["--asked", "--open"],
-            "--asked 와 --open 은 함께 쓸 수 없습니다. 하나만 주세요.",
-        ),
-        (
-            &["add", "Mail"],
-            &["--asked"],
-            "단계는 키에만 있습니다. --asked 와 --open 은 --key 와 함께 주세요.",
-        ),
-        (
-            &["add", "Mail"],
-            &["--open"],
-            "단계는 키에만 있습니다. --asked 와 --open 은 --key 와 함께 주세요.",
-        ),
+        (&ADD_RECORDS, &["--asked", "--open"], more_than_one_level),
+        (&ADD_RECORDS, &["--asked", "--maker"], more_than_one_level),
+        (&ADD_RECORDS, &["--open", "--maker"], more_than_one_level),
+        (&["add", "Mail"], &["--asked"], level_of_a_login),
+        (&["add", "Mail"], &["--open"], level_of_a_login),
+        (&["add", "Mail"], &["--maker"], level_of_a_login),
     ] {
         is_refused(&world, &[line, more].concat(), sentence);
     }
@@ -304,11 +300,14 @@ fn a_new_key_gets_the_level_of_its_options_or_of_its_environment() {
             (&[], ""),
             (&["--environment", "staging", "--asked"], "asked"),
             (&["--asked"], "asked"),
+            (&["--maker"], "maker"),
+            (&["--environment", "production", "--maker"], "maker"),
         ] {
             let (world, made) = World::with_a_vault_of(&entries);
             let said = adds_a_key(&world, &[&ADD_RECORDS, options].concat(), is_a_change);
             assert_eq!(the_only_entry(&world, &made).text(Field::Level), level);
             assert_eq!(said.contains(ASKED), level == "asked", "{said}");
+            assert_eq!(said.contains(MAKES_OTHER_KEYS), level == "maker", "{said}");
             assert!(!said.contains(COUNTS_LATER), "{said}");
         }
     }
@@ -322,12 +321,16 @@ fn a_changed_key_keeps_its_level_unless_an_option_gives_another_one() {
         ("staging", "asked", &["--asked"], "asked", false),
         ("staging", "asked", &[], "asked", false),
         ("production", "", &[], "", false),
+        ("staging", "maker", &[], "maker", false),
+        ("staging", "", &["--maker"], "maker", true),
+        ("staging", "maker", &["--open"], "", true),
     ] {
         let (world, made) = World::with_a_vault_of(&list_of(&[&key_of(environment, before)]));
         let line = [&ADD_RECORDS, &["--environment", environment][..], option].concat();
         let said = adds_a_key(&world, &line, true);
         assert_eq!(the_only_entry(&world, &made).text(Field::Level), after);
         assert_eq!(said.contains(ASKED), after == "asked", "{said}");
+        assert_eq!(said.contains(MAKES_OTHER_KEYS), after == "maker", "{said}");
         assert_eq!(said.contains(COUNTS_LATER), says_when_it_counts, "{said}");
     }
 }
@@ -491,6 +494,7 @@ fn the_list_marks_a_key_with_its_environment_and_its_level() {
     let (world, _made) = World::with_a_vault_of(&list_of(&[
         &key_of("staging", ""),
         &key_of("production", "asked"),
+        &key_of("preview", "maker"),
         &key_of("", ""),
         MAIL,
     ]));
@@ -503,10 +507,11 @@ fn the_list_marks_a_key_with_its_environment_and_its_level() {
             "{PROMPT}\r
 Mail  ·  mail.example.com\r
 records  ·  https://old.example.com/  [키]\r
+records  ·  preview  ·  https://old.example.com/  [키] [발급용]\r
 records  ·  production  ·  https://old.example.com/  [키] [쓸 때마다 물음]\r
 records  ·  staging  ·  https://old.example.com/  [키]\r
 \r
-4개\r\n"
+5개\r\n"
         )
     );
 }

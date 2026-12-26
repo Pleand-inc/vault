@@ -164,6 +164,8 @@ export const { APPROVALS_ALARM } =
 export const { MATCH_ALARM } = await import("chrome-vault/src/matches");
 export const { CHANGE_ALARM } =
   await import("chrome-vault/src/password-changes");
+export const { KEY_CHANGE_ALARM } =
+  await import("chrome-vault/src/key-changes");
 await import("chrome-vault/src/background");
 
 export const moment = () =>

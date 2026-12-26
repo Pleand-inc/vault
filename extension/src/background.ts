@@ -24,6 +24,11 @@ import {
   standOfThePassword,
 } from "chrome-vault/src/fields-of-a-change";
 import { HostUnavailableError, callHost } from "chrome-vault/src/host";
+import {
+  KEY_CHANGE_ALARM,
+  changeTheKeys,
+  minutesBetweenKeyChanges,
+} from "chrome-vault/src/key-changes";
 import { tab as tabKind } from "chrome-vault/src/kinds-of-numbers";
 import type { Tab } from "chrome-vault/src/kinds-of-numbers";
 import {
@@ -76,6 +81,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === SHARE_ALARM) void ensureListening();
   if (alarm.name === MATCH_ALARM) giveAServerAndStartAMatch();
   if (alarm.name === CHANGE_ALARM) changeAPassword();
+  if (alarm.name === KEY_CHANGE_ALARM) changeTheKeys();
   if (alarm.name === APPROVALS_ALARM) askForTheApprovals();
 });
 
@@ -93,6 +99,9 @@ void chrome.alarms.create(MATCH_ALARM, {
 });
 void chrome.alarms.create(CHANGE_ALARM, {
   periodInMinutes: minutesBetweenChanges,
+});
+void chrome.alarms.create(KEY_CHANGE_ALARM, {
+  periodInMinutes: minutesBetweenKeyChanges,
 });
 closeTheTabsOfTheChanges();
 void ensureListening();

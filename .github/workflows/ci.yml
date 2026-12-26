@@ -199,6 +199,27 @@ jobs:
         run: npm run test:phone
         working-directory: extension
 
+  key-change:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: extension/.node-version
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+        working-directory: extension
+      - name: Install a Chrome that loads an extension from a folder
+        run: npx --no-install browsers install chrome@stable --path "$HOME/.cache/puppeteer"
+        working-directory: extension
+      - name: Fail when the built extension cannot change a key and end the one before
+        run: npm run test:change-of-a-key
+        working-directory: extension
+
   installer:
     runs-on: windows-latest
     timeout-minutes: 20

@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use crate::support::{self, key_entry, names_of, value_of, World};
+use crate::support::{self, key_entry, maker, names_of, value_of, World};
 use std::env;
 use std::fs;
 use std::io;
@@ -165,6 +165,34 @@ fn a_run_of_a_name_that_no_open_key_has_starts_no_command() {
         Failure::Refused(Why::NoKey { name }) if name == "absent"
     ));
     assert!(failure.to_string().contains("absent"));
+    assert!(!file.exists());
+}
+
+#[test]
+fn a_run_that_names_a_maker_starts_no_command() {
+    let world = World::with_keys(&[
+        key_entry("records", "https://localhost:1/v1/", "bearer"),
+        maker(&key_entry(
+            "records-maker",
+            "https://localhost:1/v1/",
+            "bearer",
+        )),
+    ]);
+    world.start_agent(no_service());
+    let file = world.folder.join("variables");
+
+    let failure = world
+        .run(&order_of(
+            "records-maker",
+            &script_that_writes_its_variables_to(&file),
+        ))
+        .unwrap_err();
+
+    assert!(matches!(
+        &failure,
+        Failure::Refused(Why::NoKey { name }) if name == "records-maker"
+    ));
+    assert!(failure.to_string().contains("records-maker"));
     assert!(!file.exists());
 }
 

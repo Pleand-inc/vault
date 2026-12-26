@@ -2,10 +2,11 @@ vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니�
 
   vault init                     새 금고 만들기 (마스터 비밀번호 + 복구 키)
   vault add <이름> [--url 주소]  항목 추가·수정 (이메일·비밀번호는 입력 프롬프트로 받음)
-  vault add <이름> --key 방식 --url 주소 [--environment 환경] [--asked | --open]
+  vault add <이름> --key 방식 --url 주소 [--environment 환경] [--asked | --open | --maker]
                                  키 추가·수정 (방식: x-api-key, apikey-and-bearer, sigv4, bearer. 값은 입력 프롬프트로 받음)
                                  --environment 는 이 값의 환경 (production, staging 등. 같은 이름에 환경마다 값 하나)
                                  --asked 는 쓸 때마다 인증을 묻는 키, --open 은 묻지 않는 키 (새 production 키는 묻는 키가 됨)
+                                 --maker 는 금고가 같은 서비스의 새 키를 만들 때만 쓰고 명령에는 주지 않는 발급용 키
   vault list                     항목 이름과 사이트, 키의 환경
   vault rm <이름> [--environment 환경]
                                  항목 삭제 (환경을 주면 그 환경의 키)

@@ -9,6 +9,7 @@ use vault_key::client;
 use vault_key::protocol::Why;
 
 const FIELDS_OF_A_COMPANY: &str = r#""company":"company-a","passwordToChangeSince":"2026-12-01T09:00:00.000Z","passkeyToChangeSince":"2026-12-01T09:00:00.000Z""#;
+const FIELDS_OF_A_CHANGED_KEY: &str = r#""change":{"issuer":"test-issuer","days":30},"keyBeingMade":{"name":"db-dev-2","since":"2026-12-22T09:00:00.000Z"},"keysAtTheIssuer":[{"password":"the-value-before","endsAt":"2027-01-01T09:00:00.000Z"}],"passwordChangedAt":"2026-11-21T09:00:00.000Z","changeFailure":{"at":"2026-12-21T09:00:00.000Z","reason":"no-maker"}"#;
 const LOGIN_THAT_CHANGES_ITS_PASSWORD: &str = r#"{"id":"login","title":"records","url":"https://a.example/","username":"alice@example.com","password":"secret-1","change":{"recipe":"test-site","days":30},"passwordBeingSet":{"password":"secret-2","since":"2026-12-22T09:00:00.000Z"},"passwordKept":[{"password":"secret-0","until":"2027-01-01T09:00:00.000Z"}],"passwordChangedAt":"2026-11-21T09:00:00.000Z","changeFailure":{"at":"2026-12-21T09:00:00.000Z","count":2,"step":3}}"#;
 const LOGIN_WITH_A_PASSKEY: &str = r#"{"id":"login","title":"records","url":"https://a.example/","username":"alice@example.com","password":"secret-1","passkey":{"credential":"Y3JlZGVudGlhbA==","rpId":"a.example","userHandle":"dXNlcg==","userName":"alice@example.com","privateKey":"cHJpdmF0ZSBrZXk=","addedAt":"2026-12-22T00:00:00.000Z"}}"#;
 
@@ -45,6 +46,15 @@ fn a_key_of_a_company_is_served_as_one_of_the_person() {
     let service = service(ok);
     let key = key_entry("records", &service.address("/"), "bearer");
     let world = World::with_keys(&[with_fields(&key, FIELDS_OF_A_COMPANY)]);
+
+    assert_that_a_presence_and_a_given_key_serve(&world, &service);
+}
+
+#[test]
+fn a_key_that_the_vault_changes_is_served_once_with_its_present_value() {
+    let service = service(ok);
+    let key = key_entry("records", &service.address("/"), "bearer");
+    let world = World::with_keys(&[with_fields(&key, FIELDS_OF_A_CHANGED_KEY)]);
 
     assert_that_a_presence_and_a_given_key_serve(&world, &service);
 }

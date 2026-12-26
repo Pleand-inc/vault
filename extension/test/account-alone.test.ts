@@ -14,6 +14,7 @@ const foldersOfCode = [
 ] as const;
 const moduleThatAsksTheServer = "src/server";
 const moduleWithTheFetchOfTheBuild = "src/this-device";
+const moduleThatAsksAnIssuer = "src/requests-to-an-issuer";
 const startOfAMatch = "src/matches";
 const approvalsOfThisDevice = "src/approvals-of-this-device";
 const passkeysOfTheAccount = "src/passkeys-of-the-account";
@@ -140,13 +141,17 @@ test("no module of the changes of the passwords but the one that keeps the use o
   );
 });
 
-test("a call of fetch outside the module that asks the server and the module with the fetch of the build reads a file of the extension, and no file opens another kind of connection", () => {
+test("a call of fetch outside the module that asks the server, the module that asks an issuer and the module with the fetch of the build reads a file of the extension, and no file opens another kind of connection", () => {
   const callsThatLeave = /\bfetch\((?!chrome\.runtime\.getURL\()/u;
   const otherConnections = /XMLHttpRequest|WebSocket|sendBeacon|EventSource/u;
 
   assert.deepEqual(
     modules.filter((module) => callsThatLeave.test(textOf(module))).toSorted(),
-    [moduleThatAsksTheServer, moduleWithTheFetchOfTheBuild],
+    [
+      moduleThatAsksAnIssuer,
+      moduleThatAsksTheServer,
+      moduleWithTheFetchOfTheBuild,
+    ],
   );
   assert.deepEqual(
     modules.filter((module) => otherConnections.test(textOf(module))),

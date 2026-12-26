@@ -10,6 +10,7 @@ use vault_file::entry::{Entry, Field};
 
 pub const OF_A_COMPANY: &str = r#""company":"company-a","passwordToChangeSince":"2026-12-01T09:00:00.000Z","passkeyToChangeSince":"2026-12-01T09:00:00.000Z""#;
 pub const OF_A_CHANGE: &str = r#""change":{"recipe":"test-site","days":30,"later":{"tags":["a",1]}},"passwordBeingSet":{"password":"new-secret-2","since":"2026-12-22T09:00:00.000Z"},"passwordKept":[{"password":"kept-secret-1","until":"2027-01-01T09:00:00.000Z"}],"passwordChangedAt":"2026-11-21T09:00:00.000Z","changeFailure":{"at":"2026-12-21T09:00:00.000Z","count":2,"step":3}"#;
+const OF_A_CHANGE_OF_A_KEY: &str = r#""change":{"issuer":"test-issuer","days":30,"later":{"tags":["a",1]}},"keyBeingMade":{"name":"db-dev-1","since":"2026-12-22T09:00:00.000Z","later":["b"]},"keysAtTheIssuer":[{"password":"kept-secret-1","endsAt":"2027-01-01T09:00:00.000Z","later":true}],"passwordChangedAt":"2026-11-21T09:00:00.000Z","changeFailure":{"at":"2026-12-21T09:00:00.000Z","reason":"no-maker","later":3}"#;
 const OF_A_PASSKEY: &str = r#""passkey":{"credential":"Y3JlZGVudGlhbA==","rpId":"example.com","userHandle":"dXNlcg==","userName":"alice@example.com","privateKey":"cHJpdmF0ZSBrZXk=","addedAt":"2026-12-22T00:00:00.000Z","later":{"a":[1,"<b>"]}}"#;
 const SECRET: &str = "old-secret-1";
 const TYPED: &str = "typed-secret-3";
@@ -94,6 +95,7 @@ fn each_command_keeps_the_fields_of_the_entries_that_it_does_not_change() {
         moved_to(&login("old", "portal"), "new"),
         login("new", "portal"),
         with(&key("key"), &[OF_A_COMPANY]),
+        with(&key("changing key"), &[OF_A_CHANGE_OF_A_KEY]),
         key_of("production", "asked"),
     ];
     let other = login("other", "Mail");
@@ -167,16 +169,39 @@ fn change_the_key(terminal: &mut Terminal, value: &str) {
 }
 
 #[test]
-fn another_value_of_a_key_takes_the_mark_away_and_the_same_value_keeps_it() {
-    let marked = with(&key("key"), &[OF_A_COMPANY]);
-    for (value, keeps_the_mark) in [(VALUE, false), ("value of ", true)] {
-        let (world, made) = World::with_a_vault_of(&list_of(&[&marked]));
-        change_the_key(&mut world.runs(&ADD_RECORDS), value);
-        let after = &fields_by_id(&world, &made)["key"];
-        assert_eq!(after.contains_key("passwordToChangeSince"), keeps_the_mark);
-        assert_eq!(after["company"], quoted("company-a"));
-        assert!(!after.contains_key("passwordChangedAt"));
+fn another_value_of_a_key_ends_its_failure_and_its_mark_and_is_the_time_of_a_change() {
+    let marked = with(&key("key"), &[OF_A_COMPANY, OF_A_CHANGE_OF_A_KEY]);
+    let (world, made) = World::with_a_vault_of(&list_of(&[&marked]));
+
+    change_the_key(&mut world.runs(&ADD_RECORDS), VALUE);
+
+    let after = &fields_by_id(&world, &made)["key"];
+    let mut expected = in_the_form_of_the_file(&marked);
+    for ended in ["passwordToChangeSince", "changeFailure"] {
+        expected.remove(ended).unwrap();
     }
+    let written_at = after["updatedAt"].clone();
+    expected.insert("password".to_owned(), quoted(VALUE));
+    expected.insert("url".to_owned(), after["url"].clone());
+    expected.insert("passwordChangedAt".to_owned(), written_at.clone());
+    expected.insert("updatedAt".to_owned(), written_at);
+    assert_eq!(*after, expected);
+}
+
+#[test]
+fn the_value_that_a_key_has_leaves_each_field_of_its_change() {
+    let marked = with(&key("key"), &[OF_A_COMPANY, OF_A_CHANGE_OF_A_KEY]);
+    let (world, made) = World::with_a_vault_of(&list_of(&[&marked]));
+
+    change_the_key(&mut world.runs(&ADD_RECORDS), "value of ");
+
+    let mut after = fields_by_id(&world, &made)["key"].clone();
+    let mut before = in_the_form_of_the_file(&marked);
+    for fields in [&mut after, &mut before] {
+        fields.remove("url");
+        fields.remove("updatedAt");
+    }
+    assert_eq!(after, before);
 }
 
 #[test]

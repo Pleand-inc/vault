@@ -179,6 +179,17 @@ impl Granted {
     }
 
     #[must_use]
+    pub fn that_goes_on_past_the_end_of_its_keys(mut self) -> Self {
+        self.ends_with_the_window = false;
+        self
+    }
+
+    #[must_use]
+    pub fn address_of_its_listener(&self) -> SocketAddr {
+        self.address_of_the_listener
+    }
+
+    #[must_use]
     pub fn answer(&self) -> Answer {
         Answer::Run {
             address: format!("http://{}", self.address_of_the_listener),

@@ -1,6 +1,6 @@
 # Decisions
 
-The entries below are about the code of the Chrome extension in `extension/`, in the section [Changes of keys](#changes-of-keys) also about the command that adds a key, in the section [Commands of a Mac](#commands-of-a-mac) also about the programs that keep the connection of the commands, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
+The entries below are about the code of the Chrome extension in `extension/`, in the section [Changes of keys](#changes-of-keys) also about the command that adds a key, in the section [Commands of a Mac](#commands-of-a-mac) also about the programs that keep the connection of the commands and the keys that a program adds, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
 
 Code of the extension, of the app and of the releases that has no entry here has no recorded reason beyond what its names, its tests and the specs in `specs/` say.
 
@@ -441,6 +441,76 @@ A process of an earlier `vault-key` cannot hold a login. The asking waits up to 
 
 - Reason: a card appears where an entry of the list stood a moment before, and a person who types in the search field presses Enter. The list may also come back after the edit screen with the pointer where a card now stands.
 - The same holds after the logins of a card changed, because a login that a match brings can move another one under the pointer. When their count changed it holds for every card, because a card that grows or shrinks moves those below it.
+
+### `../vault-key/src/added_keys.rs` A key that a program adds is kept in a file beside the vault, sealed to a key of the Mac that asks no person
+
+The file is `added-keys.json` in the folder of the settings file. Each value is sealed with a one-use P-256 key, HKDF-SHA256 and AES-256-GCM to an enclave key of the kind that `vault-key-presence make-asking-keys` makes, and the act `open` of that program opens it.
+
+- Reason: adding an entry to the vault needs the key that opens every entry, and using one needs the vault opened by a person. A program that works for a person has neither at hand.
+- Rejected: wrapping the key of the vault for an enclave key that asks no person. Every entry, the logins and the keys of the level `asked` among them, would open for a program of the same user.
+- Rejected: a public key in the file of the vault to which an addition is sealed and which the next opening takes in. The key would wait for a person before its first use.
+- Rejected: a key in a file of the user. A backup or a copied disk would hold the key beside what it opens.
+- Rejected: an item of the keychain that `vault-key` alone may read. The programs are not signed with a stable identity, so macOS would ask at each new build.
+- Cost: a program of the same user can add a key, replace one and use one, and one that takes the handle of the enclave key from the file can ask the enclave to open a value. An added key is on one Mac.
+
+### `../vault-key/src/added_keys.rs` `Fields` The fields of a key are bound to its value
+
+The name, the environment, the scheme, the address, the identifier of the access key and the day of the end are the associated data of the sealing.
+
+- Reason: any program of the user can write the file. A changed address would send the requests of a run, with their bodies, to another host, and a changed end would keep a key alive.
+
+### `../vault-key/src/added_keys.rs` `AddedKeys` What an add does not read stays in the file
+
+A key of the file that is not of the form is no added key, and an add and a removal write it back as it is. A file that as a whole is not of the form stops an add and a removal, with its path. The file is written beside itself and put in its place.
+
+- Reason: nothing is dropped without a word, a file that a later `vault-key` wrote keeps what this one does not know, and an add that is cut off leaves each earlier key.
+
+### `../vault-key/src/added_keys.rs` `MOST_KEYS`, `Fields::has_ended_at` The file holds 256 keys, and a key may carry the day of its end
+
+After that day in UTC no request is sent on with the key, also for a run that goes on and for a standing address. The key leaves the file 30 days later, at the next add or removal, without a line of the record.
+
+- Reason: a key that was made for one task carries the day of its end, and the address of a database has none. The bound keeps a program that adds under new names from filling the file without anyone seeing it.
+- Rejected: an end for every key, a year ahead at the most. The key of a service that nothing changes yet would stop the work of a day on a set day.
+
+### `../vault-key/src/adding.rs` `Adder` An add opens what it sealed before it writes, and leaves its line of the record before the file
+
+- Reason: sealing needs the public half alone, so an add could write a key that this Mac never opens, with a file that came from another Mac or an enclave key that is gone. The program learns it at the add and not at a later run. The line comes first because the other order would let a key change without a line. It stays when the write of the file fails after it.
+- Rejected: making a new enclave key when the old one does not open. A failure that passes would then take every added key of the file away.
+- Cost: an add needs a screen that is not locked.
+
+### `../vault-key/src/adding.rs` `Adder::add_from` The value of an add comes from a standard input that is no terminal
+
+- Reason: a value that a person typed at a prompt of the shell would be shown as it is typed. A person types a key into the vault with `vault add`.
+
+### `../vault-key/src/choosing.rs`, `../vault-key/src/added_run.rs` `Runner` A run looks among the added keys first, and an added key asks no person, whatever its environment
+
+- Reason: a program that added a key uses it by its name, whether the vault is open or not. An order that depended on the open vault would give one command two keys at two times of a day. The key takes the place of an item of the keychain, which a program reads with no person.
+- Rejected: the key of the vault first while the vault is open.
+- Rejected: refusing an add whose name the vault holds. The add would have to open the vault.
+- Rejected: a level that asks a person for an added key of `production`. Nothing says who added the key, and the same program could keep the value in the keychain instead.
+- Cost: an added key hides a key of the vault with the same name and environment from a run. `vault-key added` names the added keys, and `vault-key remove` takes one out.
+
+### `../vault-key/src/added_run.rs` `Runner` Added keys are judged before a person is asked
+
+A run that will be refused for an added key, because it ended, does not open or was named in the wrong form, asks no presence and no device for its other keys.
+
+- Reason: a person is not asked for a run that cannot start.
+
+### `../vault-key/src/added_run.rs` `Runner` A run keeps the added key that it started with
+
+A run opens its added keys once, at its start. A run whose names are each an added key serves its requests in its own process, and a replacement, a removal, `vault-key lock`, the end of the window of the vault and a lock of the screen do not reach it. A run that also names a key of the vault ends as that key has it.
+
+- Reason: none of them reaches a command that read its value from the keychain.
+- Rejected: a run that reads the file at each request. A removal would then stop a run, and so would a locked screen in the middle of a long command.
+
+### `../vault-key/src/added_run.rs` `Runner::run_of_a_value` The scheme `variable` gives the value to the command, in a form of its own
+
+The run with one variable puts the value into that variable of its command and listens at no port. A run that names a key in the form of the other scheme ends with 2.
+
+- Reason: the address of a database, a token of a tool and a value that is piped on are not carried by a request that `vault-key` could send. A command that expects an address would get a value in the other form, and one that expects a value would get an address of the Mac.
+- Rejected: a proxy for each protocol.
+- Rejected: writing the value to a file or to the standard input of the command. A variable is what the tools read, and a file would have to be removed again.
+- Cost: the value is in the environment of that command and of what it starts. The record names such a run with `added-as-a-value`, because it alone gives a value out of `vault-key`.
 
 ## The app for iPhone
 

@@ -1,3 +1,4 @@
+use crate::added_keys::OpenedAddedKey;
 use crate::keys::Key;
 use crate::keys_of_a_device::KeysOfDevices;
 use crate::opening::{is_of_the_address_and_the_scheme_of, Open};
@@ -8,13 +9,17 @@ use std::time::SystemTime;
 pub struct OpenKeys {
     pub of_the_vault: Option<Open>,
     pub of_devices: KeysOfDevices,
+    pub added_for_the_ask: Vec<OpenedAddedKey>,
 }
 
 pub enum Source {
     TheVault,
     TheVaultWithoutAnApproval,
     ADevice { until: SystemTime },
+    Added { until: Option<SystemTime> },
 }
+
+const TROUBLE_OF_AN_ADDED_KEY: &str = "넣은 키가 키의 형식이 아닙니다";
 
 pub struct Chosen {
     pub key: Key,
@@ -65,11 +70,58 @@ impl OpenKeys {
         Ok(Chosen { key, source })
     }
 
+    fn of_the_added(
+        &self,
+        (name, environment): (&str, Option<&str>),
+    ) -> Option<Result<Chosen, Why>> {
+        let opened = self
+            .added_for_the_ask
+            .iter()
+            .find(|opened| opened.is_named(name, environment))?;
+        Some(
+            opened
+                .as_a_key()
+                .map(|key| Chosen {
+                    key,
+                    source: Source::Added {
+                        until: opened.end(),
+                    },
+                })
+                .ok_or_else(|| Why::Trouble {
+                    message: String::from(TROUBLE_OF_AN_ADDED_KEY),
+                }),
+        )
+    }
+
+    #[must_use]
+    pub fn names_that_are_not_added(&self, names: &Names) -> Names {
+        let environment = names.environment.as_deref();
+        let mut of_the_vault = names_of_each(names)
+            .filter(|name| {
+                !self
+                    .added_for_the_ask
+                    .iter()
+                    .any(|opened| opened.is_named(name, environment))
+            })
+            .cloned();
+        match of_the_vault.next() {
+            Some(first) => Names {
+                name: first,
+                then: of_the_vault.collect(),
+                environment: names.environment.clone(),
+            },
+            None => names.clone(),
+        }
+    }
+
     fn chosen(
         &self,
         asked: (&str, Option<&str>),
         (act, now): (Act, SystemTime),
     ) -> Result<Chosen, Why> {
+        if let Some(added) = self.of_the_added(asked) {
+            return added;
+        }
         let of_the_vault = self.of_the_vault(asked, now);
         let goes_first = match &of_the_vault {
             Ok(chosen) => matches!(chosen.source, Source::TheVault),

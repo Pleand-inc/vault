@@ -13,6 +13,9 @@ use std::process::{Command, ExitCode, Stdio};
 use std::sync::mpsc::{self, Receiver, SendError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
+use vault_key::added_keys;
+use vault_key::added_run::{self, Runner};
+use vault_key::adding::{self, lines_of_the_added_keys, Adder};
 use vault_key::agent;
 use vault_key::asking::{self, AskerOfARun};
 use vault_key::asking_a_device::{Asker, Fault};
@@ -55,6 +58,8 @@ enum Failure {
     Client(client::Failure),
     EnrollmentAsked(client::Failure, PathBuf),
     Asking(asking::Failure),
+    AddedRun(added_run::Failure),
+    Adding(adding::Failure),
     Agent(agent::Failure),
     Sender(sender::Failure),
     Hold(hold::Failure),
@@ -83,6 +88,8 @@ impl fmt::Display for Failure {
             Self::Enroll(cause) => write!(formatter, "등록하지 못했습니다. {cause}."),
             Self::Client(cause) => write!(formatter, "{cause}"),
             Self::Asking(cause) => write!(formatter, "{cause}"),
+            Self::AddedRun(cause) => write!(formatter, "{cause}"),
+            Self::Adding(cause) => write!(formatter, "{cause}."),
             Self::EnrollmentAsked(cause, program) => write!(
                 formatter,
                 "{cause}\n이 vault-key 의 경로는 {} 입니다. 그 경로로 실행하세요.",
@@ -123,6 +130,12 @@ fn status_of(failure: &Failure) -> u8 {
         | Failure::NoOriginOfAPage
         | Failure::Enroll(enroll::Failure::NoTerminal(_)) => STATUS_OF_A_MISUSE,
         Failure::Connection(cause) if cause.is_of_the_request() => STATUS_OF_A_MISUSE,
+        Failure::Adding(cause) if cause.is_a_misuse() => STATUS_OF_A_MISUSE,
+        Failure::AddedRun(added_run::Failure::Refused(refused))
+            if refused.is_of_the_form_of_the_run() =>
+        {
+            STATUS_OF_A_MISUSE
+        }
         Failure::NoHome
         | Failure::ItsOwnPathNotRead(_)
         | Failure::Places(_)
@@ -134,6 +147,8 @@ fn status_of(failure: &Failure) -> u8 {
         | Failure::Client(_)
         | Failure::EnrollmentAsked(..)
         | Failure::Asking(_)
+        | Failure::AddedRun(_)
+        | Failure::Adding(_)
         | Failure::Agent(_)
         | Failure::Sender(_)
         | Failure::Hold(_)
@@ -275,31 +290,6 @@ fn first_signal_to_end() -> io::Result<FirstSignal> {
 
 fn signal_of(first_signal: Option<FirstSignal>) -> Option<i32> {
     first_signal.and_then(|signal| signal.join().ok().flatten())
-}
-
-fn stand(names: Names, program: &Path) -> Result<u8, Failure> {
-    open_files::raise_the_limit();
-    let places = places_of_this_user()?;
-    let standing = standing::standing_in(&places.settings_file).map_err(Failure::Standing)?;
-    let order = Stand { names, standing };
-    let first_signal = first_signal_to_end().map_err(Failure::SignalsNotHeard)?;
-    let (failure, first_signal) = with_its_news_written(
-        |surroundings| {
-            let failure = client::stand(&places.socket, &order, &surroundings);
-            (failure, surroundings.first_signal)
-        },
-        program,
-        Some(first_signal),
-    );
-    let signal = if matches!(failure, client::Failure::ToldToEnd) {
-        signal_of(first_signal)
-    } else {
-        None
-    };
-    Err(signal.map_or_else(
-        || failure_of_a_run(failure, program),
-        Failure::EndedByASignal,
-    ))
 }
 
 fn parts_of(places: Places, program: &Path) -> Result<Parts, Failure> {
@@ -451,6 +441,98 @@ fn asker_of_this_mac(program: &Path) -> Result<Asker, Failure> {
     })
 }
 
+fn runner_of_this_mac(program: &Path) -> Result<Runner, Failure> {
+    Ok(Runner {
+        asker: AskerOfARun {
+            asker: asker_of_this_mac(program)?,
+            hear_signals: Box::new(signals::hear),
+        },
+        parts: parts_of(places_of_this_user()?, program)?,
+    })
+}
+
+fn failure_of_an_added_run(failure: added_run::Failure, program: &Path) -> Failure {
+    match failure {
+        added_run::Failure::Asking(asking::Failure::Client(failure)) => {
+            failure_of_a_run(failure, program)
+        }
+        added_run::Failure::Asking(
+            failure @ (asking::Failure::Ended(_) | asking::Failure::Fault(_)),
+        ) => Failure::Asking(failure),
+        failure @ (added_run::Failure::Refused(_)
+        | added_run::Failure::NoKeyBesideAddedKeys { .. }) => Failure::AddedRun(failure),
+    }
+}
+
+fn stand(names: Names, program: &Path) -> Result<u8, Failure> {
+    open_files::raise_the_limit();
+    let runner = runner_of_this_mac(program)?;
+    if let Some(refused) = runner.refused_for_the_form_of_a_standing_address(&names) {
+        return Err(failure_of_an_added_run(refused, program));
+    }
+    let standing =
+        standing::standing_in(&runner.parts.places.settings_file).map_err(Failure::Standing)?;
+    let order = Stand {
+        names,
+        standing,
+        added_keys: Vec::new(),
+    };
+    let first_signal = first_signal_to_end().map_err(Failure::SignalsNotHeard)?;
+    let (failure, first_signal) = with_its_news_written(
+        |surroundings| {
+            let failure = runner.stand(order, &surroundings);
+            (failure, surroundings.first_signal)
+        },
+        program,
+        Some(first_signal),
+    );
+    let was_told_to_end = matches!(
+        failure,
+        added_run::Failure::Asking(asking::Failure::Client(client::Failure::ToldToEnd))
+    );
+    let signal = if was_told_to_end {
+        signal_of(first_signal)
+    } else {
+        None
+    };
+    Err(signal.map_or_else(
+        || failure_of_an_added_run(failure, program),
+        Failure::EndedByASignal,
+    ))
+}
+
+fn name_of_the_program_that_started_this_one() -> Option<String> {
+    let parent = rustix::process::getppid()?;
+    let named = Command::new("/bin/ps")
+        .args(["-o", "comm=", "-p"])
+        .arg(parent.as_raw_nonzero().to_string())
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    let name = String::from_utf8(named.stdout).ok()?;
+    Some(name.trim().to_owned()).filter(|name| !name.is_empty())
+}
+
+fn adder_of_this_mac(program: &Path) -> Result<Adder, Failure> {
+    let places = places_of_this_user()?;
+    Ok(Adder {
+        file: places.added_keys_file,
+        record_file: places.record_file,
+        helper: helper_beside(program),
+        now: SystemTime::now(),
+        program: name_of_the_program_that_started_this_one(),
+    })
+}
+
+fn print_the_added_keys() -> Result<u8, Failure> {
+    let keys = added_keys::of_the_form_in(&places_of_this_user()?.added_keys_file);
+    for line in lines_of_the_added_keys(&keys, SystemTime::now()) {
+        writeln!(io::stdout(), "{line}").map_err(Failure::LinesNotPrinted)?;
+    }
+    Ok(0)
+}
+
 fn end_of_an_asking(page: &str, heard: Heard, program: &Path) -> EndOfAnAsking {
     match asker_of_this_mac(program) {
         Ok(asker) => with_its_news_written(
@@ -503,22 +585,38 @@ fn status_of_the_act(arguments: &[String]) -> Result<u8, Failure> {
             Ok(0)
         }
         Act::Run(order) => {
-            let asker = AskerOfARun {
-                asker: asker_of_this_mac(&program)?,
-                hear_signals: Box::new(signals::hear),
-            };
+            let runner = runner_of_this_mac(&program)?;
             with_its_news_written(
-                |surroundings| asker.run(&order, &surroundings),
+                |surroundings| runner.run(order, &surroundings),
                 &program,
                 None,
             )
-            .map_err(|failure| match failure {
-                asking::Failure::Client(failure) => failure_of_a_run(failure, &program),
-                failure @ (asking::Failure::Ended(_) | asking::Failure::Fault(_)) => {
-                    Failure::Asking(failure)
-                }
-            })
+            .map_err(|failure| failure_of_an_added_run(failure, &program))
         }
+        Act::RunOfAValue(order) => {
+            let runner = runner_of_this_mac(&program)?;
+            with_its_news_written(
+                |surroundings| runner.run_of_a_value(&order, &surroundings),
+                &program,
+                None,
+            )
+            .map_err(|failure| failure_of_an_added_run(failure, &program))
+        }
+        Act::Add(fields) => {
+            let line = adder_of_this_mac(&program)?
+                .add_from(&fields, &io::stdin())
+                .map_err(Failure::Adding)?;
+            println!("{line}");
+            Ok(0)
+        }
+        Act::Remove(named) => {
+            let line = adder_of_this_mac(&program)?
+                .remove(&named)
+                .map_err(Failure::Adding)?;
+            println!("{line}");
+            Ok(0)
+        }
+        Act::Added => print_the_added_keys(),
         Act::Stand(names) => stand(names, &program),
         Act::Record { count } => print_the_record(count, &places_of_this_user()?.record_file),
         Act::Lock => {

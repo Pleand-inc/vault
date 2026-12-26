@@ -1,5 +1,7 @@
 #![cfg(test)]
 
+mod adding_a_key;
+mod adding_by_the_program;
 mod approval_by_the_extension;
 mod asking_a_device;
 mod asking_a_server_that_fails;
@@ -27,6 +29,7 @@ mod key_of_a_device;
 mod keys_of_an_approval;
 mod keys_of_devices_in_the_process;
 mod locking_the_screen;
+mod mac_with_added_keys;
 mod naming_an_environment;
 mod naming_more_keys;
 mod older_process;
@@ -39,12 +42,15 @@ mod recording_what_a_device_answered;
 mod refusing;
 mod run_that_asks;
 mod running;
+mod running_an_added_key;
+mod running_by_the_program_with_an_added_key;
 mod secrets;
 mod sending_again;
 mod server_of_the_tests;
 mod serving_an_older_vault_key;
 mod showing_the_record;
 mod standing;
+mod standing_on_an_added_key;
 mod starting_to_stand;
 mod support;
 mod taking_a_login;

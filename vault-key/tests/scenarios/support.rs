@@ -179,6 +179,7 @@ pub fn order_of(names: Names, script: &str) -> Order {
         variable_of_the_address: String::from("ADDRESS"),
         variable_of_the_token: String::from("TOKEN"),
         command: vec![String::from("sh"), String::from("-c"), script.to_owned()],
+        added_keys: Vec::new(),
     }
 }
 
@@ -851,6 +852,7 @@ fn places_in(folder: &Path) -> Places {
         connection_file: folder.join("vault-key-connection.json"),
         waiting_keys_file: folder.join("vault-key-waiting-keys.json"),
         turn_file: folder.join("vault-key-turn-to-ask.lock"),
+        added_keys_file: folder.join("added-keys.json"),
         socket: folder.join("agent.sock"),
     }
 }
@@ -886,7 +888,7 @@ pub fn asker_in(folder: &Path) -> Asker {
     }
 }
 
-fn parts_in(folder: PathBuf, sender: Sender) -> Parts {
+pub fn parts_in(folder: PathBuf, sender: Sender) -> Parts {
     Parts {
         places: places_in(&folder),
         enclave: Box::new(SoftwareEnclave {

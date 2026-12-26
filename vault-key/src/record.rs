@@ -59,6 +59,8 @@ pub enum By {
     Window,
     Device,
     Held,
+    Added,
+    AddedAsAValue,
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -97,6 +99,10 @@ pub enum Refusal {
     OlderProcess,
     NotRecorded,
     Failed,
+    AddedKeyEnded,
+    AddedKeyNotOpen,
+    FormNotOfTheScheme,
+    NoAddedKey,
 }
 
 impl From<&Why> for Refusal {
@@ -146,6 +152,24 @@ pub struct LineOfALogin {
     pub page: String,
     pub by: Option<By>,
     pub refused: Option<Refusal>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum ActOnAnAddedKey {
+    Add,
+    Remove,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct LineOfAnAddedKey {
+    pub id: String,
+    pub time: String,
+    pub act: ActOnAnAddedKey,
+    pub name: String,
+    pub environment: Option<String>,
+    pub scheme: String,
+    pub program: Option<String>,
 }
 
 fn keys_of_a_refusal(names: &Names) -> Vec<KeyOfALine> {
@@ -327,6 +351,10 @@ pub fn write_an_end(file: &Path, line: &EndLine) -> Result<(), Failure> {
 }
 
 pub fn write_a_login(file: &Path, line: &LineOfALogin) -> Result<(), Failure> {
+    write_unless(&|_last| false, file, line)
+}
+
+pub fn write_of_an_added_key(file: &Path, line: &LineOfAnAddedKey) -> Result<(), Failure> {
     write_unless(&|_last| false, file, line)
 }
 

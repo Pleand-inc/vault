@@ -1,3 +1,4 @@
+use crate::added_keys::NAME_OF_THE_FILE;
 use ::vault_file::configuration::{self, NameOfTheVaultFile};
 use ::vault_file::place::{default_file_in, named, path_from, Named};
 use serde::de::IgnoredAny;
@@ -81,6 +82,7 @@ pub struct Places {
     pub connection_file: PathBuf,
     pub waiting_keys_file: PathBuf,
     pub turn_file: PathBuf,
+    pub added_keys_file: PathBuf,
     pub socket: PathBuf,
 }
 
@@ -136,6 +138,7 @@ pub fn places(home: &Path, variable_of_the_vault_file: Option<&str>) -> Result<P
         connection_file: folder.join("vault-key-connection.json"),
         waiting_keys_file: folder.join("vault-key-waiting-keys.json"),
         turn_file: folder.join("vault-key-turn-to-ask.lock"),
+        added_keys_file: folder.join(NAME_OF_THE_FILE),
         socket: folder.join("key").join("agent.sock"),
     })
 }

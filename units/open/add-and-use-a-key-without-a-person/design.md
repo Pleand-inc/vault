@@ -160,6 +160,8 @@ A value that a person typed at a prompt of the shell would be shown as it is typ
 - A removal and a replacement do not stop a run or a standing address that goes on.
 - A command that got a value of the scheme `variable` keeps it after the end of the key.
 - A key that ended stays in the file until the next add or removal, and is used by no run.
+- A run and a standing address whose names are each an added key serve their requests in the process of the command, and what the serving of those requests returns as having gone wrong is dropped there (`vault-key/src/added_run.rs`).
+- `vault-key-presence make-asking-keys` makes two enclave keys, and an add keeps the one that opens. The one that signs stays in the enclave and nothing uses it.
 
 ## How an attack meets this
 
@@ -173,6 +175,7 @@ A value that a person typed at a prompt of the shell would be shown as it is typ
 - `vault-key` reaches a Mac by `scripts/install.sh` with the password of an administrator, and by no update. A person types that password once on each Mac before a program can add there.
 - A Mac whose enclave makes no key keeps no added key. No Mac without an enclave was tried.
 - The enclave key was tried on two Macs for the asking keys, and not for a value of 8192 bytes.
+- A standing address that names an added key and a key of the vault was not run past the day of the end of the added key. A reading of `vault-key/src/client.rs` says that it sends no request on and asks the process that holds the keys again after each pause, until it is started anew.
 - No key is added and no run of an added key starts while the screen is locked. A program that reads the keychain today may run then.
 - Two stores hold keys until the unit that brings the added keys into the vault: a person who looks at the list of the extension does not see what a program added.
 

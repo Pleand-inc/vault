@@ -296,6 +296,7 @@ fn started(world: &World, names: Names, surroundings: SurroundingsOfATest) -> St
             port,
             token: token.clone(),
         },
+        added_keys: Vec::new(),
     };
     let socket = world.places().socket;
     let ending = thread::spawn(move || client::stand(&socket, &order, &surroundings));

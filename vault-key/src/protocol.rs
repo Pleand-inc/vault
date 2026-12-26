@@ -1,11 +1,15 @@
+use crate::added_keys::OpenedAddedKey;
 use crate::keys::label_of;
 use crate::keys_of_a_device::HandedKey;
 use crate::login_of_a_device::{HandedLogin, LoginToFill};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-pub const STARTS_OF_THE_REQUESTS_TO_TAKE: [&[u8]; 2] =
-    [br#"{"ask":"take-keys","#, br#"{"ask":"take-login","#];
+pub const STARTS_OF_THE_REQUESTS_TO_TAKE: [&[u8]; 3] = [
+    br#"{"ask":"take-keys","#,
+    br#"{"ask":"take-login","#,
+    br#"{"ask":"with-added-keys","#,
+];
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct Names {
@@ -79,6 +83,10 @@ pub enum Ask {
         page: String,
     },
     Close,
+    WithAddedKeys {
+        keys: Vec<OpenedAddedKey>,
+        wrapped: Box<Ask>,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]

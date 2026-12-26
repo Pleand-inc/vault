@@ -1,13 +1,21 @@
+use crate::added_keys::{
+    day_of, is_a_name, Fields, SchemeOfAnAddedKey, MOST_CHARACTERS_OF_A_NAME,
+    NAME_OF_THE_SCHEME_OF_A_VALUE,
+};
+use crate::added_run::OrderOfAValue;
+use crate::adding::Named;
 use crate::client::Order;
-use crate::keys::{is_an_environment, MOST_CHARACTERS_OF_AN_ENVIRONMENT};
+use crate::keys::{is_an_environment, Scheme, MOST_CHARACTERS_OF_AN_ENVIRONMENT};
 use crate::protocol::Names;
 use crate::record;
+use ::vault_file::keys::is_an_address_for_a_new_key;
 use std::fmt;
 
 const THEN: &str = "--then";
 const IN: &str = "--in";
 const LAST: &str = "--last";
 const SEPARATOR: &str = "--";
+const NAME_OF_SIGV4: &str = "sigv4";
 const LINES_OF_A_RECORD_WITHOUT_A_COUNT: usize = 20;
 
 pub const USAGE: &str = "\
@@ -21,10 +29,22 @@ vault-key: 명령이 금고의 키를 값을 받지 않고 쓰게 합니다
       --in 이 없으면 환경이 없는 키를 쓰고, 있으면 적은 이름마다 그 환경의 키를 씁니다.
       서비스가 429 로 답하면 같은 요청을 --then 의 다음 키로 다시 보냅니다.
       쓸 때마다 묻는 키는 키가 열려 있어도 인증을 따로 묻습니다.
+      이 Mac 에 넣은 키는 인증을 묻지 않고 먼저 씁니다.
+  vault-key run <이름> [--in <환경>] <변수> -- <명령>
+      방식이 variable 인 넣은 키의 값을 그 환경 변수에 넣어 명령을 시작합니다.
   vault-key stand <이름> [--in <환경>] [--then <이름> …]
       vault-key.json 의 standing 에 적은 포트와 토큰으로 고정 주소를 엽니다.
       키가 닫히면 인증을 다시 묻습니다. Ctrl-C 로 끝냅니다.
       쓸 때마다 묻는 키는 받지 않습니다.
+  vault-key add <이름> --key <방식> [--url <주소>] [--in <환경>] [--until <날>] [--access-key-id <ID>]
+      표준 입력으로 받은 값을 이 Mac 에 넣은 키로 둡니다. 인증을 묻지 않습니다.
+      방식은 x-api-key, apikey-and-bearer, sigv4, bearer, variable 중 하나입니다.
+      variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.
+      --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.
+  vault-key added
+      이 Mac 에 넣은 키를 값 없이 보여 줍니다.
+  vault-key remove <이름> [--in <환경>]
+      이 Mac 에 넣은 키를 뺍니다.
   vault-key record [--last <줄 수>]
       실행의 기록에서 마지막 20줄, 또는 적은 수만큼의 줄을 보여 줍니다.
   vault-key lock
@@ -48,6 +68,21 @@ pub enum Failure {
     RecordWithAnotherWord,
     WordsAfterTheAct(String),
     AskingDeviceWithAnotherWord,
+    AddWithoutAName,
+    NotAName(String),
+    NotAnOptionOfAnAdd(String),
+    OptionTwice(&'static str),
+    OptionWithoutItsWord(&'static str),
+    AddWithoutAScheme,
+    NotAScheme(String),
+    AddWithoutAnAddress(&'static str),
+    NotAnAddress(String),
+    AddressWithAValue(String),
+    NotADay(String),
+    AccessKeyIdWithoutSigv4(String),
+    Sigv4WithoutAnAccessKeyId,
+    EmptyAccessKeyId,
+    RemoveWithoutItsParts,
 }
 
 impl fmt::Display for Failure {
@@ -58,8 +93,9 @@ impl fmt::Display for Failure {
             }
             Self::NoAct => formatter.write_str("할 일을 적지 않았습니다"),
             Self::UnknownAct(act) => write!(formatter, "{act} 는 vault-key 의 명령이 아닙니다"),
-            Self::RunWithoutItsParts => formatter
-                .write_str("run 에는 이름, 주소 변수, 토큰 변수와 -- 뒤의 명령이 있어야 합니다"),
+            Self::RunWithoutItsParts => formatter.write_str(
+                "run 에는 이름, 주소 변수, 토큰 변수와 -- 뒤의 명령이 있어야 합니다. 방식이 variable 인 넣은 키에는 변수 하나를 적습니다",
+            ),
             Self::StandWithoutItsParts => write!(
                 formatter,
                 "stand 에는 이름을 적고, 그 뒤에는 {THEN} 과 이름, {IN} 과 환경만 적습니다"
@@ -83,6 +119,60 @@ impl fmt::Display for Failure {
             Self::AskingDeviceWithAnotherWord => formatter.write_str(
                 "asking-device 뒤에는 status, keys, connect, forget 중 하나만 적습니다",
             ),
+            Self::AddWithoutAName => formatter.write_str("add 뒤에는 키의 이름이 있어야 합니다"),
+            Self::NotAName(word) => write!(
+                formatter,
+                "'{word}' 는 넣은 키의 이름이 될 수 없습니다. 영어 소문자, 숫자, 하이픈(-)으로 1자에서 {MOST_CHARACTERS_OF_A_NAME}자까지 적습니다"
+            ),
+            Self::NotAnOptionOfAnAdd(word) => write!(
+                formatter,
+                "{word} 는 add 가 받지 않습니다. 이름 뒤에는 {KEY}, {URL}, {IN}, {UNTIL}, {ACCESS_KEY_ID} 와 그 값만 적습니다"
+            ),
+            Self::OptionTwice(option) => write!(formatter, "{option} 은 한 번만 적습니다"),
+            Self::OptionWithoutItsWord(option) => {
+                write!(formatter, "{option} 뒤에는 그 값이 있어야 합니다")
+            }
+            Self::AddWithoutAScheme => write!(
+                formatter,
+                "add 에는 {KEY} 와 방식이 있어야 합니다. 방식은 {} 중 하나입니다",
+                names_of_the_schemes()
+            ),
+            Self::NotAScheme(word) => write!(
+                formatter,
+                "'{word}' 는 {KEY} 의 방식이 아닙니다. 방식은 {} 중 하나입니다",
+                names_of_the_schemes()
+            ),
+            Self::AddWithoutAnAddress(scheme) => write!(
+                formatter,
+                "{KEY} {scheme} 에는 {URL} 과 https 주소가 있어야 합니다"
+            ),
+            Self::NotAnAddress(word) => write!(
+                formatter,
+                "'{word}' 는 {URL} 에 적을 수 없습니다. https:// 로 시작하고 호스트가 있는 주소를 적습니다"
+            ),
+            Self::AddressWithAValue(word) => write!(
+                formatter,
+                "{KEY} {NAME_OF_THE_SCHEME_OF_A_VALUE} 에는 {URL} {word} 를 적지 않습니다"
+            ),
+            Self::NotADay(word) => write!(
+                formatter,
+                "'{word}' 는 {UNTIL} 에 적을 수 없습니다. 2027-06-30 처럼 달력에 있는 날을 적습니다"
+            ),
+            Self::AccessKeyIdWithoutSigv4(scheme) => write!(
+                formatter,
+                "{ACCESS_KEY_ID} 는 {KEY} {NAME_OF_SIGV4} 에만 적습니다. {KEY} {scheme} 에는 적지 않습니다"
+            ),
+            Self::Sigv4WithoutAnAccessKeyId => write!(
+                formatter,
+                "{KEY} {NAME_OF_SIGV4} 에는 {ACCESS_KEY_ID} 와 그 값이 있어야 합니다"
+            ),
+            Self::EmptyAccessKeyId => {
+                write!(formatter, "{ACCESS_KEY_ID} 의 값 '' 은 비어 있습니다")
+            }
+            Self::RemoveWithoutItsParts => write!(
+                formatter,
+                "remove 에는 키의 이름을 적고, 그 뒤에는 {IN} 과 환경만 적습니다"
+            ),
         }
     }
 }
@@ -94,10 +184,57 @@ pub enum ActOnTheConnection {
     Forget,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OptionOfAnAdd {
+    Key,
+    Url,
+    In,
+    Until,
+    AccessKeyId,
+}
+
+const KEY: &str = "--key";
+const URL: &str = "--url";
+const UNTIL: &str = "--until";
+const ACCESS_KEY_ID: &str = "--access-key-id";
+
+impl OptionOfAnAdd {
+    const EACH: [Self; 5] = [
+        Self::Key,
+        Self::Url,
+        Self::In,
+        Self::Until,
+        Self::AccessKeyId,
+    ];
+
+    fn word(self) -> &'static str {
+        match self {
+            Self::Key => KEY,
+            Self::Url => URL,
+            Self::In => IN,
+            Self::Until => UNTIL,
+            Self::AccessKeyId => ACCESS_KEY_ID,
+        }
+    }
+}
+
+fn names_of_the_schemes() -> String {
+    Scheme::EACH
+        .iter()
+        .map(|scheme| scheme.name())
+        .chain([NAME_OF_THE_SCHEME_OF_A_VALUE])
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 pub enum Act {
     AskingDevice(ActOnTheConnection),
     Enroll,
     Run(Order),
+    RunOfAValue(OrderOfAValue),
+    Add(Fields),
+    Added,
+    Remove(Named),
     Stand(Names),
     Record { count: usize },
     Lock,
@@ -147,7 +284,128 @@ fn names_and_the_rest(name: String, after: &[String]) -> Result<(Names, &[String
     }
 }
 
-fn order_from(arguments: &[String]) -> Result<Order, Failure> {
+fn options_of_an_add(words: &[String]) -> Result<Vec<(OptionOfAnAdd, &String)>, Failure> {
+    let mut options: Vec<(OptionOfAnAdd, &String)> = Vec::new();
+    let mut rest = words;
+    while let Some((word, after)) = rest.split_first() {
+        let option = OptionOfAnAdd::EACH
+            .into_iter()
+            .find(|option| option.word() == word)
+            .ok_or_else(|| Failure::NotAnOptionOfAnAdd(word.clone()))?;
+        if options.iter().any(|(given, _)| *given == option) {
+            return Err(Failure::OptionTwice(option.word()));
+        }
+        let Some((value, after)) = after.split_first() else {
+            return Err(Failure::OptionWithoutItsWord(option.word()));
+        };
+        options.push((option, value));
+        rest = after;
+    }
+    Ok(options)
+}
+
+fn address_of_an_add(
+    scheme: SchemeOfAnAddedKey,
+    address: Option<&String>,
+) -> Result<Option<String>, Failure> {
+    match (scheme, address) {
+        (SchemeOfAnAddedKey::Variable, None) => Ok(None),
+        (SchemeOfAnAddedKey::Variable, Some(address)) => {
+            Err(Failure::AddressWithAValue(address.clone()))
+        }
+        (SchemeOfAnAddedKey::OfAService(_), None) => {
+            Err(Failure::AddWithoutAnAddress(scheme.name()))
+        }
+        (SchemeOfAnAddedKey::OfAService(_), Some(address)) => {
+            if is_an_address_for_a_new_key(address) {
+                Ok(Some(address.clone()))
+            } else {
+                Err(Failure::NotAnAddress(address.clone()))
+            }
+        }
+    }
+}
+
+fn access_key_id_of_an_add(
+    scheme: SchemeOfAnAddedKey,
+    id: Option<&String>,
+) -> Result<Option<String>, Failure> {
+    match (scheme, id) {
+        (SchemeOfAnAddedKey::OfAService(Scheme::Sigv4), None) => {
+            Err(Failure::Sigv4WithoutAnAccessKeyId)
+        }
+        (SchemeOfAnAddedKey::OfAService(Scheme::Sigv4), Some(id)) if id.is_empty() => {
+            Err(Failure::EmptyAccessKeyId)
+        }
+        (SchemeOfAnAddedKey::OfAService(Scheme::Sigv4), Some(id)) => Ok(Some(id.clone())),
+        (
+            SchemeOfAnAddedKey::Variable
+            | SchemeOfAnAddedKey::OfAService(
+                Scheme::XApiKey | Scheme::ApikeyAndBearer | Scheme::Bearer,
+            ),
+            Some(_),
+        ) => Err(Failure::AccessKeyIdWithoutSigv4(scheme.name().to_owned())),
+        (
+            SchemeOfAnAddedKey::Variable
+            | SchemeOfAnAddedKey::OfAService(
+                Scheme::XApiKey | Scheme::ApikeyAndBearer | Scheme::Bearer,
+            ),
+            None,
+        ) => Ok(None),
+    }
+}
+
+fn add_from(arguments: &[String]) -> Result<Act, Failure> {
+    let Some((name, after_the_name)) = arguments.split_first() else {
+        return Err(Failure::AddWithoutAName);
+    };
+    if !is_a_name(name) {
+        return Err(Failure::NotAName(name.clone()));
+    }
+    let options = options_of_an_add(after_the_name)?;
+    let given = |option| {
+        options
+            .iter()
+            .find(|(given, _)| *given == option)
+            .map(|(_, word)| *word)
+    };
+    let scheme = given(OptionOfAnAdd::Key).ok_or(Failure::AddWithoutAScheme)?;
+    let scheme = SchemeOfAnAddedKey::of_the_name(scheme)
+        .ok_or_else(|| Failure::NotAScheme(scheme.clone()))?;
+    let address = address_of_an_add(scheme, given(OptionOfAnAdd::Url))?;
+    let environment = given(OptionOfAnAdd::In)
+        .map(|word| environment_of(Some(word)))
+        .transpose()?;
+    let until = given(OptionOfAnAdd::Until)
+        .map(|word| day_of(word).ok_or_else(|| Failure::NotADay(word.clone())))
+        .transpose()?;
+    let access_key_id = access_key_id_of_an_add(scheme, given(OptionOfAnAdd::AccessKeyId))?;
+    Ok(Act::Add(Fields {
+        name: name.clone(),
+        environment,
+        scheme,
+        address,
+        access_key_id,
+        until,
+    }))
+}
+
+fn remove_from(arguments: &[String]) -> Result<Act, Failure> {
+    let (name, environment) = match arguments {
+        [name] => (name, None),
+        [name, word, environment] if word == IN => (name, Some(environment_of(Some(environment))?)),
+        _ => return Err(Failure::RemoveWithoutItsParts),
+    };
+    if !is_a_name(name) {
+        return Err(Failure::NotAName(name.clone()));
+    }
+    Ok(Act::Remove(Named {
+        name: name.clone(),
+        environment,
+    }))
+}
+
+fn order_from(arguments: &[String]) -> Result<Act, Failure> {
     let Some((name, after_the_name)) = arguments.split_first() else {
         return Err(Failure::RunWithoutItsParts);
     };
@@ -156,12 +414,20 @@ fn order_from(arguments: &[String]) -> Result<Order, Failure> {
         [variable_of_the_address, variable_of_the_token, separator, command @ ..]
             if separator == SEPARATOR && !command.is_empty() =>
         {
-            Ok(Order {
+            Ok(Act::Run(Order {
                 names,
                 variable_of_the_address: variable_of_the_address.clone(),
                 variable_of_the_token: variable_of_the_token.clone(),
                 command: command.to_vec(),
-            })
+                added_keys: Vec::new(),
+            }))
+        }
+        [variable, separator, command @ ..] if separator == SEPARATOR && !command.is_empty() => {
+            Ok(Act::RunOfAValue(OrderOfAValue {
+                names,
+                variable: variable.clone(),
+                command: command.to_vec(),
+            }))
         }
         _ => Err(Failure::RunWithoutItsParts),
     }
@@ -228,7 +494,10 @@ pub fn act_from(arguments: &[String]) -> Result<Act, Failure> {
     };
     match act.as_str() {
         "enroll" => act_without_words(Act::Enroll, act, rest),
-        "run" => order_from(rest).map(Act::Run),
+        "run" => order_from(rest),
+        "add" => add_from(rest),
+        "added" => act_without_words(Act::Added, act, rest),
+        "remove" => remove_from(rest),
         "stand" => stand_from(rest),
         "record" => record_from(rest),
         "lock" => act_without_words(Act::Lock, act, rest),

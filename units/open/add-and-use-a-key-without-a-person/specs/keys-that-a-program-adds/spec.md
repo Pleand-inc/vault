@@ -210,7 +210,7 @@ A run SHALL look for each of its names, with its environment, among the added ke
 
 #### Scenario: A run of an added key and a key of the vault
 
-- **WHEN** `first` is an added key, `second` is a key of the vault, no process holds keys, and `vault-key run first ADDRESS TOKEN --then second -- <command>` is started
+- **WHEN** `first` is an added key, `second` is a key of the vault, no process holds keys, and `vault-key run first --then second ADDRESS TOKEN -- <command>` is started
 - **THEN** presence is asked once with a reason that holds `second` and not `first`
 
 #### Scenario: After a lock
@@ -233,7 +233,7 @@ A run SHALL open each of its added keys, and judge its end and the form of the r
 
 #### Scenario: An added key that ended beside a key of the vault
 
-- **WHEN** `first` is an added key that ended, or one that does not open, `second` is a key of the vault, no process holds keys, and `vault-key run first ADDRESS TOKEN --then second -- <command>` is started
+- **WHEN** `first` is an added key that ended, or one that does not open, `second` is a key of the vault, no process holds keys, and `vault-key run first --then second ADDRESS TOKEN -- <command>` is started
 - **THEN** the run ends with 1 for `first`, and no presence is asked
 
 ### Requirement: A run uses the added key as it was at its start
@@ -288,7 +288,7 @@ A run SHALL end with 2, start no command and ask nobody when: it names a key of 
 
 #### Scenario: The forms that do not fit
 
-- **WHEN** `database` is an added key of the scheme `variable` and `records` one of `bearer`, no process holds keys, and the runs `vault-key run records VALUE -- <command>`, `vault-key run database ADDRESS TOKEN -- <command>`, `vault-key run database VALUE --then records -- <command>` and `vault-key run records ADDRESS TOKEN --then database -- <command>`, and `vault-key stand database` are started
+- **WHEN** `database` is an added key of the scheme `variable` and `records` one of `bearer`, no process holds keys, and the runs `vault-key run records VALUE -- <command>`, `vault-key run database ADDRESS TOKEN -- <command>`, `vault-key run database --then records VALUE -- <command>` and `vault-key run records --then database ADDRESS TOKEN -- <command>`, and `vault-key stand database` are started
 - **THEN** each ends with 2, names the scheme of its key and the form that fits it, starts no command and serves no request
 
 #### Scenario: One variable for a name that is no added key

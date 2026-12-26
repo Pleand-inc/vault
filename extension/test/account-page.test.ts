@@ -302,6 +302,36 @@ test("a name of one character, one of 64 and one with markup are shown as they a
   }
 });
 
+test("a server that names no domain of the mail is shown with a field for any mail address, whose message stands at it", async () => {
+  const open = serverAtThisTime({
+    address: "https://vault-3.company.example",
+    mailDomain: undefined,
+  });
+  network.servers.push(open);
+  takeTheConnectionOut();
+  await openThePage();
+  await sendTheAddress(open.settings.address);
+
+  assert.deepEqual(shown(), [
+    "회사 계정에 연결",
+    open.settings.name,
+    open.settings.address,
+    "메일 주소",
+    "이 주소로 코드를 보내요",
+    "코드 받기",
+    "서버 주소 바꾸기",
+  ]);
+
+  await sendTheMail("other.example");
+  assert.equal(messageAt("address"), "메일 주소를 확인해 주세요");
+  assert.equal(field("address").value, "other.example");
+  await sendTheMail("lee@other.example");
+  assert.deepEqual(linesOf(open.asked), [
+    "GET /api/settings",
+    "POST /api/codes",
+  ]);
+});
+
 test("another server before the code is asked from an empty field, and the first one hears nothing more", async () => {
   takeTheConnectionOut();
   await openThePage();

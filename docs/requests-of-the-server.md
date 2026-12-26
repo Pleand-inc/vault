@@ -8,8 +8,8 @@
 
 | 요청 | 누가 | 하는 일 |
 | --- | --- | --- |
-| `GET /api/settings` | 누구나 | 서버의 설정 `{ address, name, mailDomain, passkeyDomain }` |
-| `POST /api/codes` `{ email }` | 누구나 | 회사 주소면 로그인이 코드를 메일로 보낸다. 어느 주소든 202 |
+| `GET /api/settings` | 누구나 | 서버의 설정 `{ address, name, mailDomain?, passkeyDomain }` |
+| `POST /api/codes` `{ email }` | 누구나 | 서버가 받는 메일 주소면 로그인이 코드를 메일로 보낸다. 어느 메일 주소든 202 |
 | `POST /api/tickets` `{ email, code }` | 누구나 | 맞는 코드면 10분짜리 티켓 `{ ticket }` |
 | `GET /api/keys` | 티켓 또는 기기 | `{ keys: [{ id, kind, salt, wrappedKey }], hasProof }`. `kind` 가 `admission` 이면 일회용 키로 감싼 키이고, `id` 는 그것을 둔 기기의 id. `kind` 가 `passkey` 이면 패스키로 감싼 키이고, `credential` 과 `rpId` 가 더 있다 |
 | `POST /api/devices` `{ proof, encryptionPublicKey, signaturePublicKey, description, seal }` | 티켓 | 기기를 더한다. `{ person, device }` |
@@ -28,18 +28,18 @@
 | `POST /api/asking-devices/<id>/end` | 기기 | 묻는 기기를 끝낸다. 이미 끝난 것이어도 200, 그 사람에게 그런 것이 없으면 404 |
 | `GET /api/approvals` | 기기 | 그 사람의 기다리는 승인. `{ approvals: [{ id, askingDevice, question, askedAt, endsAt }] }` |
 | `PUT /api/approvals/<id>` `{ answer }` | 기기 | 승인에 답한다. `answer` 가 `null` 이면 거절이다. 기다리지 않는 승인이면 409 `another-state`, 그 사람에게 그런 것이 없으면 404 |
-| `GET /api/words-of-the-shops` | 기기 | `{ words }`. 비밀번호를 스스로 바꾸면 안 되는 쇼핑몰의 단어. 1000개까지이고, 비어 있을 수 있다. 단어는 1~200자이고 앞뒤 빈칸이 없다 |
+| `GET /api/words-of-the-shops` | 기기 | `{ words }`. 비밀번호를 스스로 바꾸면 안 되는 쇼핑몰의 단어. 1000개까지이고, 비어 있을 수 있다. 단어는 1~200자이고 앞뒤 빈칸이 없다. 단어를 주지 않는 서버는 404 로 답하고, 그 서버의 기기는 비밀번호를 스스로 바꾸지 않는다 |
 | `POST /api/approvals` `{ question }` | 묻는 기기 | 승인을 청한다. 201 `{ id, endsAt }`. `endsAt` 은 10분 뒤다. `question` 은 1~4096바이트다 |
 | `GET /api/approvals/<id>` | 그 승인을 청한 묻는 기기 | `{ state, answer }`. `state` 는 `waits`, `given`, `refused`, `ended` 가운데 하나이고, `answer` 는 `given` 일 때만 있고 나머지는 `null` 이다. `endsAt` 이 지나면 답을 받은 승인도 `ended` 이고 답이 없다 |
 | `DELETE /api/approvals/<id>` | 그 승인을 청한 묻는 기기 | 기다리는 승인을 끝내고, 답을 받은 승인이면 질문과 답을 지운다. 끝내거나 지울 것이 없어도 200 |
 
-서버의 설정은 넷이다. 기기는 넷이 모두 맞는 200 만 받고, 다른 주소로 넘기는 답은 따라가지 않는다.
+서버의 설정은 넷이고, 그 가운데 `mailDomain` 은 없을 수 있다. 기기는 있는 값이 모두 맞는 200 만 받고, 다른 주소로 넘기는 답은 따라가지 않는다.
 
 | 이름 | 한 줄 |
 | --- | --- |
 | `address` | 그 요청이 온 주소. `https://vault.company.example` 처럼 경로 없이 적는다. 주소가 여럿인 서버는 주소마다 그 주소를 답한다 |
 | `name` | 사람에게 보일 서버의 이름. 1~64자이고, 앞뒤 빈칸과 보이지 않는 글자가 없다 |
-| `mailDomain` | 회사 메일의 도메인. 소문자로 적고 IP 주소는 쓰지 않는다 |
+| `mailDomain` | 회사 메일의 도메인. 소문자로 적고 IP 주소는 쓰지 않는다. 어떤 메일 주소든 받는 서버는 이 값을 뺀다. `null` 이나 빈 글을 적으면 기기가 설정 전체를 받지 않는다. 버전 1.1.8 까지의 금고는 이 값이 없는 서버를 받지 않는다 |
 | `passkeyDomain` | 패스키의 도메인. 적는 법은 `mailDomain` 과 같다. 두 도메인은 `address` 의 호스트와 달라도 된다 |
 
 바이트는 모두 패딩 없는 base64url 로 오간다. 시각은 ISO 8601 이다. 말할 것이 없는 200 과 201 은 본문이 없다.

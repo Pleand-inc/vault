@@ -280,7 +280,7 @@ function stepOfTheAddress(screen: AddressScreen) {
   if (screen.fixed !== null) return stepOfTheFixedAddress(screen, screen.fixed);
   const address = typedField({
     name: "address",
-    label: words.labelOfTheAddress,
+    label: words.labelOfTheAddress(screen.server.mailDomain),
     description: words.descriptionOfTheAddress(screen.server.mailDomain),
     value: screen.typed,
     message: textAt(screen.message, "field"),

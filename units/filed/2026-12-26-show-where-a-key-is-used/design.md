@@ -112,6 +112,7 @@ The unit touches the architecture, in what the extension asks a service and what
 - A key before of a person leaves the watch without a word when the maker of that person was taken out of a place that holds one of another person. Nobody is then asked to delete it.
 - An address says little where a server has no fixed one, as with workflows and functions.
 - The record can be changed by each program that can write an open vault, and by a device of the person. It is no proof against one of them.
+- The last message of `vault add --maker`, the help of `vault` and the README at the root of the repository say that a maker is used only when the vault makes a new key. With this unit the extension reads the lists with it too. The three sentences stay, because the unit leaves `vault` as it is; `extension/README.md` says what a maker is used for.
 - A member of an organization who is no admin was not tried. A list that such a member sees in part would end the watching of a key without a word, and would ask nobody to delete one.
 
 ## How an attack meets this

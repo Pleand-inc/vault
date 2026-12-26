@@ -187,6 +187,9 @@ export const settingsOfTheTests = {
 
 export const secondAddressOfTheTests = "https://vault-2.company.example";
 
+const isMailedAt = (email: string, domain?: string) =>
+  domain === undefined || email.endsWith(`@${domain}`);
+
 export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
   const settings = {
     ...settingsOfTheTests,
@@ -310,7 +313,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
   function mailACode(request: AskedOfTheFake) {
     const read = codeAsked.safeParse(JSON.parse(request.text));
     if (!read.success) return doesNotFit;
-    if (read.data.email.endsWith(`@${settings.mailDomain}`))
+    if (isMailedAt(read.data.email, settings.mailDomain))
       codes.set(read.data.email, String(randomInt(100_000, 1_000_000)));
     return { status: 202, body: {} };
   }

@@ -8,7 +8,7 @@ import type { WayToAServer } from "chrome-vault/src/server";
 import {
   addressIn,
   addressOfTheBuild,
-  settingsOfTheServer,
+  serverOfAConnection,
 } from "chrome-vault/src/server-settings";
 import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
 import { settingsOfTheTests } from "chrome-vault/test/fake-server";
@@ -95,8 +95,14 @@ test("the settings that fit are given as they are, for domains apart from the ad
   }
 });
 
-test("settings that lack a value or hold one that does not fit are none as a whole", async () => {
-  for (const name of settingsOfTheServer.keyof().options) {
+test("settings without a domain of the mail are given without one", async () => {
+  const { mailDomain: _, ...open } = settingsOfTheTests;
+
+  assert.deepEqual(await settingsReadFrom(open), open);
+});
+
+test("settings that lack a value that is needed or hold one that does not fit are none as a whole", async () => {
+  for (const name of serverOfAConnection.keyof().options) {
     const { [name]: _, ...others } = settingsOfTheTests;
     assert.equal(await settingsReadFrom(others), null, name);
   }
@@ -111,11 +117,14 @@ test("settings that lack a value or hold one that does not fit are none as a who
       "보기\n회사",
       "보기\u{202E}회사",
       "보기\u{2028}회사",
+      "보기\u{2029}회사",
+      1,
     ].map((name) => ({ name })),
+    ...[null, "", "*"].map((domain) => ({ mailDomain: domain })),
     ...["Company.example", "https://company.example", "127.0.0.1"].flatMap(
       (domain) => [{ mailDomain: domain }, { passkeyDomain: domain }],
     ),
-  ] satisfies Partial<SettingsOfTheServer>[];
+  ] satisfies Partial<Record<keyof SettingsOfTheServer, unknown>>[];
   for (const changed of unfit)
     assert.equal(
       await settingsReadFrom({ ...settingsOfTheTests, ...changed }),

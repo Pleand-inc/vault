@@ -49,6 +49,7 @@ import {
 } from "chrome-vault/src/kinds-of-numbers";
 import type { CountOfEntries, Moment } from "chrome-vault/src/kinds-of-numbers";
 import { passkeyIn } from "chrome-vault/src/passkey-of-a-service";
+import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
 import { messageThatStartsAMatch } from "chrome-vault/src/state-of-the-match";
 import type { OutcomeOfAMatch } from "chrome-vault/src/state-of-the-match";
 import {
@@ -126,6 +127,7 @@ const CAROL = "carol@example.com";
 const NAME_OF_64_CHARACTERS = "사무실에서쓰는긴이름의컴퓨터"
   .repeat(5)
   .slice(0, 64);
+const ADDRESS_OF_AN_OPEN_SERVER = "https://open.company.example";
 const ADDRESS_OF_A_SERVER_OF_100_CHARACTERS =
   `https://${"a".repeat(63)}.${"b".repeat(12)}.company.example` as const;
 const NAME_OF_A_COMPANY_OF_40_CHARACTERS = "이름이긴우리회사"
@@ -350,7 +352,10 @@ async function deviceOf(name: string) {
 type Device = Awaited<ReturnType<typeof deviceOf>>;
 
 const settled = (page: Page) =>
-  until(page, () => document.querySelector("#waiting")?.textContent === "");
+  until(page, () => {
+    const lines = [...document.querySelectorAll(".waiting")];
+    return lines.length > 0 && lines.every((line) => line.textContent === "");
+  });
 
 const untilTheHeadingIs = (page: Page, heading: string) =>
   until(
@@ -654,19 +659,15 @@ const serverShownOn = (page: Page) =>
     parts.map((part) => part.textContent ?? ""),
   );
 
-async function answerAsTheLongServer(page: Page) {
+async function answerAsAServerWith(page: Page, settings: SettingsOfTheServer) {
   await page.setRequestInterception(true);
   page.on("request", (request) => {
-    void (request.url().startsWith(ADDRESS_OF_A_SERVER_OF_100_CHARACTERS)
+    void (request.url().startsWith(settings.address)
       ? request.respond({
           status: 200,
           contentType: "application/json",
           headers: { "access-control-allow-origin": "*" },
-          body: JSON.stringify({
-            ...fake.settings,
-            address: ADDRESS_OF_A_SERVER_OF_100_CHARACTERS,
-            name: NAME_OF_64_CHARACTERS,
-          }),
+          body: JSON.stringify(settings),
         })
       : request.continue());
   });
@@ -1330,7 +1331,11 @@ try {
   );
 
   const pageOfALongServer = await first.account();
-  await answerAsTheLongServer(pageOfALongServer);
+  await answerAsAServerWith(pageOfALongServer, {
+    ...fake.settings,
+    address: ADDRESS_OF_A_SERVER_OF_100_CHARACTERS,
+    name: NAME_OF_64_CHARACTERS,
+  });
   await toTheStepOfTheAddress(
     pageOfALongServer,
     ADDRESS_OF_A_SERVER_OF_100_CHARACTERS,
@@ -1341,8 +1346,27 @@ try {
   ]);
   await fitsANarrowWindow(pageOfALongServer, "address-of-a-long-server");
   await pageOfALongServer.close();
-  await page.bringToFront();
   log("이름이 64자이고 주소가 100자인 서버의 주소 걸음");
+
+  const pageOfAnOpenServer = await first.account();
+  await answerAsAServerWith(pageOfAnOpenServer, {
+    ...fake.settings,
+    address: ADDRESS_OF_AN_OPEN_SERVER,
+    mailDomain: undefined,
+  });
+  await toTheStepOfTheAddress(pageOfAnOpenServer, ADDRESS_OF_AN_OPEN_SERVER);
+  const anyAddress = await fieldOf(pageOfAnOpenServer, "#field-address");
+  assert.equal(anyAddress.label, "메일 주소");
+  assert.deepEqual(anyAddress.described, ["이 주소로 코드를 보내요", ""]);
+  await typeInto(pageOfAnOpenServer, "#field-address", "other.example");
+  await pressAndSettle(pageOfAnOpenServer, "코드 받기");
+  const notAnAddress = await fieldOf(pageOfAnOpenServer, "#field-address");
+  assert.equal(notAnAddress.described[1], "메일 주소를 확인해 주세요");
+  assert.ok(notAnAddress.hasTheFocus);
+  await fitsANarrowWindow(pageOfAnOpenServer, "address-of-an-open-server");
+  await pageOfAnOpenServer.close();
+  await page.bringToFront();
+  log("메일 도메인이 없는 서버: 메일 주소 칸, 주소가 아닌 글은 칸에 메시지");
 
   assert.equal(await headingOf(page), "회사 계정에 연결");
   assert.deepEqual(await serverShownOn(page), [

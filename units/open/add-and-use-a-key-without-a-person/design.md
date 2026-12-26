@@ -162,6 +162,7 @@ A value that a person typed at a prompt of the shell would be shown as it is typ
 - A key that ended stays in the file until the next add or removal, and is used by no run.
 - A run and a standing address whose names are each an added key serve their requests in the process of the command, and what the serving of those requests returns as having gone wrong is dropped there (`vault-key/src/added_run.rs`).
 - `vault-key-presence make-asking-keys` makes two enclave keys, and an add keeps the one that opens. The one that signs stays in the enclave and nothing uses it.
+- No scenario shows that a run which is refused for an added key asks no other device, or that a refusal for a locked screen asks nobody beside a key of the vault. The scenarios show that no presence is asked. A reading of `run` of `vault-key/src/added_run.rs` says that each refusal for an added key returns before the run is handed to the process that asks a person or a device.
 
 ## How an attack meets this
 
@@ -187,7 +188,11 @@ Nothing moves by itself. A Mac that gets this `vault-key` has no file of the add
 
 One run searched the 20 requirements of the two delta specs with their 63 scenarios. It returned 93 clauses, 33 of them not shown or shown in part, and 24 behaviors that every scenario of their requirement passed.
 
+A second run searched three requirements of `keys-that-a-program-adds` after three of their scenarios were reworded to the form that `vault-key run` takes, with `--then` before the variables: "A run takes an added key without a person", "An added key is judged before a person is asked" and "The form of a run fits the scheme of its key". It returned 13 clauses, 8 of them shown in part, and 4 behaviors that every scenario of their requirement passed.
+
 Ended: 2026-12-26T21:33:42Z
+
+Ended: 2026-12-26T22:57:35Z
 
 Cut:
 
@@ -234,6 +239,13 @@ Added:
 | The line of a run does not tell that the command got the value | "`added-as-a-value` for one of the scheme `variable`" | "An added key of the scheme `variable`" |
 | The reason of a prompt at a run of an added key and another | | "An added key before a key of the vault" |
 | A run that left out `--in` is told nothing of the added key | "also names each environment under which the name is an added key" | "A name that is an added key under another environment" |
+| Second run: an added key after `--then`; a name that is an added key under another environment or under none | | "Added keys before and after `--then`", "A key of another environment" |
+| Second run: a run that reads the file of the vault and goes on when the reading fails | | "A file of the vault that is a pipe" |
+| Second run: a key of the vault of the run is named and opened, and the command starts after the presence | | "A run of an added key and a key of the vault", whose THEN now names them |
+| Second run: a run of an added key waits while the prompt for a key of another run is shown | "A run of an added key starts at once", of the proposal; the requirement now says "SHALL start its command while that process shows the prompt", and the delta of `keys-for-commands` modifies "Other programs wait while the prompt for an asked key is shown" | "The prompt of another run" |
+| Second run: an added key that stands after the key of the vault | | "An added key that ended beside a key of the vault", with both orders |
+| Second run: "ask nobody" and "start no command" for each form; a key of the vault before a key of the scheme `variable`; `vault-key stand` with such a key after `--then`; the form that fits for a name that is no added key | | "The forms that do not fit" and "One variable for a name that is no added key", whose WHEN and THEN now name them |
+| Second run: a run with one variable, for a name that is an added key under another environment alone, is not told that environment | "a refused name is told the environments under which it is an added key", of the proposal; the requirement now says "SHALL name each of those environments" | "One variable for a key of another environment" |
 
 Asked:
 
@@ -246,5 +258,7 @@ Dropped:
 - `vault-key added` lists a key that this Mac does not open: "open no key" allows it, and an add writes no such key.
 - The record holds the line of an add whose write failed, and no line for a key that was taken out after its end: "it stays when the write of the file fails after it" and "SHALL leave no line of its own" allow them, and "A write that fails after the line" and "A key that ended long ago" show them.
 - A run of an added key ends with 1 while the screen is locked and nobody is at the Mac: the requirement asks for it, and the proposal now names the locked screen.
+- Second run: a run of an added key ends with 1 while the settings file holds `keyMinutes: 0`: the scenario "A window outside its range" of `keys-for-commands` asks it of each run, and a reading of `places` of `vault-key/src/places.rs`, which each run calls first, says that the build does it.
+- Second run: a run that was started at 23:59 of the last day of an added key starts its command when the presence for another key comes at 00:01: "A run and a standing address that go on past the end of that day SHALL send no further request on with the key" allows it.
 
-Not searched: each requirement, sentence and scenario that this review added, which are those of the table above.
+Not searched: each requirement, sentence and scenario that this review added, which are those of the table above, the rows of the second run among them.

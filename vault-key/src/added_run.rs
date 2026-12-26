@@ -59,6 +59,8 @@ pub enum Refused {
     },
     NoAddedKey {
         key: String,
+        name: String,
+        environments: Vec<Option<String>>,
     },
 }
 
@@ -108,10 +110,24 @@ impl fmt::Display for Refused {
                 formatter,
                 "{key} 는 방식이 {scheme} 인 넣은 키입니다. {FORM_OF_A_RUN_OF_A_SERVICE} 으로 쓰세요."
             ),
-            Self::NoAddedKey { key } => write!(
-                formatter,
-                "{key} 는 이 Mac 에 넣은 키가 아닙니다. 변수 하나를 적는 실행은 방식이 {NAME_OF_THE_SCHEME_OF_A_VALUE} 인 넣은 키만 씁니다. vault-key added 로 넣은 키를 확인하세요."
-            ),
+            Self::NoAddedKey {
+                key,
+                name,
+                environments,
+            } => {
+                write!(
+                    formatter,
+                    "{key} 는 이 Mac 에 넣은 키가 아닙니다. 변수 하나를 적는 실행은 방식이 {NAME_OF_THE_SCHEME_OF_A_VALUE} 인 넣은 키만 씁니다. 다른 키는 {FORM_OF_A_RUN_OF_A_SERVICE} 으로 쓰세요. vault-key added 로 넣은 키를 확인하세요."
+                )?;
+                if environments.is_empty() {
+                    return Ok(());
+                }
+                write!(
+                    formatter,
+                    "\n{}",
+                    words_of_the_added_keys_of(name, environments)
+                )
+            }
         }
     }
 }
@@ -127,15 +143,18 @@ pub enum Failure {
     },
 }
 
-fn words_of_the_environments(environments: &[Option<String>]) -> String {
-    environments
+fn words_of_the_added_keys_of(name: &str, environments: &[Option<String>]) -> String {
+    let each = environments
         .iter()
         .map(|environment| match environment {
             Some(environment) => environment.clone(),
             None => String::from(WORDS_OF_NO_ENVIRONMENT),
         })
         .collect::<Vec<_>>()
-        .join(", ")
+        .join(", ");
+    format!(
+        "이 Mac 에 넣은 키 {name} 의 환경: {each}. 그 키를 쓰려면 --in 으로 환경을 맞춰 적으세요."
+    )
 }
 
 impl fmt::Display for Failure {
@@ -149,8 +168,8 @@ impl fmt::Display for Failure {
                 environments,
             } => write!(
                 formatter,
-                "{cause}\n이 Mac 에 넣은 키 {name} 의 환경: {}. 그 키를 쓰려면 --in 으로 환경을 맞춰 적으세요.",
-                words_of_the_environments(environments)
+                "{cause}\n{}",
+                words_of_the_added_keys_of(name, environments)
             ),
         }
     }
@@ -462,6 +481,8 @@ impl Runner {
         let Some(key) = keys.named(&order.names.name, order.names.environment.as_deref()) else {
             let refused = Refused::NoAddedKey {
                 key: order.names.label_of_the_first(),
+                name: order.names.name.clone(),
+                environments: keys.environments_of(&order.names.name),
             };
             return Err(self.refused_for_its_key(refused, run));
         };

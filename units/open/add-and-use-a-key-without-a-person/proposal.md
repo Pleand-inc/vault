@@ -38,7 +38,7 @@ What stays as it is:
 
 ### Modified Capabilities
 
-- `keys-for-commands`: a run asks for no presence when each of its names is an added key; a run takes a name from the added keys before it names an open key; a run of a key of the scheme `variable` gives its command the value; a refused name is told the environments under which it is an added key; the line of a run names an added key by the word `added`, and one of the scheme `variable` by `added-as-a-value`.
+- `keys-for-commands`: a run asks for no presence when each of its names is an added key; a run takes a name from the added keys before it names an open key; a run of a key of the scheme `variable` gives its command the value; a refused name is told the environments under which it is an added key; a run whose names are each an added key does not wait while the prompt for a key of another run is shown; the line of a run names an added key by the word `added`, and one of the scheme `variable` by `added-as-a-value`.
 
 ## Impact
 

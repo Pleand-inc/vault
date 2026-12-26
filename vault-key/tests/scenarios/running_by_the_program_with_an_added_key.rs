@@ -8,8 +8,12 @@ use std::net::TcpStream;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
+use std::thread;
+use std::time::Duration;
 
 const ACTS_OF_THE_HELPER_THAT_ASK_NO_PERSON: [&str; 2] = ["make-asking-keys", "open"];
+const FORM_OF_A_RUN_OF_A_SERVICE: &str = "<주소 변수> <토큰 변수> -- <명령>";
+const TENTHS_OF_A_SECOND_FOR_A_RUN: u32 = 200;
 const NOTES_THE_NAMES_OF_ITS_VARIABLES: &str = r#"env | cut -d= -f1 | sort > "$NAMES""#;
 const NOTES_THE_PORTS_AT_WHICH_ITS_PARENT_LISTENS: &str =
     r#"/usr/sbin/lsof -a -p "$PPID" -iTCP -sTCP:LISTEN -n -P > "$PORTS" 2>/dev/null"#;
@@ -177,7 +181,7 @@ fn a_run_whose_form_does_not_fit_the_scheme_of_its_key_ends_with_2_and_names_the
     );
     let command = ["--", "/usr/bin/touch", &started];
     let of_a_value = "<변수> -- <명령>";
-    let of_a_service = "<주소 변수> <토큰 변수> -- <명령>";
+    let of_a_service = FORM_OF_A_RUN_OF_A_SERVICE;
     let words_of =
         |words: &[&str]| -> Vec<String> { words.iter().map(|word| (*word).to_owned()).collect() };
     let run_of = |words: &[&str]| words_of(&[&["run"][..], words, &command[..]].concat());
@@ -195,7 +199,15 @@ fn a_run_whose_form_does_not_fit_the_scheme_of_its_key_ends_with_2_and_names_the
             run_of(&["records", "--then", "database", "ADDRESS", "TOKEN"]),
             ["variable", of_a_value],
         ),
+        (
+            run_of(&["measuring-1", "--then", "database", "ADDRESS", "TOKEN"]),
+            ["variable", of_a_value],
+        ),
         (words_of(&["stand", "database"]), ["variable", of_a_value]),
+        (
+            words_of(&["stand", "records", "--then", "database"]),
+            ["variable", of_a_value],
+        ),
     ];
 
     for (arguments, named) in forms {
@@ -228,9 +240,73 @@ fn a_run_with_one_variable_for_a_name_that_is_no_added_key_ends_with_2_and_asks_
         assert!(message.contains(name), "{message}");
         assert!(message.contains("넣은 키가 아닙니다"), "{message}");
         assert!(message.contains("vault-key added"), "{message}");
+        assert!(message.contains(FORM_OF_A_RUN_OF_A_SERVICE), "{message}");
     }
     assert!(!Path::new(&*started).exists());
     assert_eq!(mac.acts_of_the_helper(), Vec::<String>::new());
     assert!(!mac.home.world.places().presence_file.exists());
     assert!(!mac.home.has_a_process_that_holds_the_keys());
+}
+
+#[test]
+fn a_run_with_one_variable_names_the_environments_under_which_its_name_is_an_added_key() {
+    let mac = program_on_a_mac();
+    let started = mac.home.folder.join("started");
+    let started = started.to_string_lossy();
+    add(
+        &mac,
+        &["database", "--key", "variable", "--in", "production"],
+        "the-address",
+    );
+
+    let output = mac.output(&["run", "database", "VALUE", "--", "/usr/bin/touch", &started]);
+
+    assert_eq!(output.status.code(), Some(2));
+    let message = text_of(&output.stderr);
+    assert!(message.contains("넣은 키가 아닙니다"), "{message}");
+    assert!(message.contains("production"), "{message}");
+    assert!(!Path::new(&*started).exists());
+}
+
+#[test]
+fn a_run_of_an_added_key_ends_while_the_file_of_the_vault_is_a_pipe_that_nobody_writes_to() {
+    let mac = program_on_a_mac();
+    let started = mac.home.folder.join("started");
+    let vault_file = mac.home.world.places().vault_file;
+    add(
+        &mac,
+        &[
+            "records",
+            "--key",
+            "bearer",
+            "--url",
+            "https://api.example.com",
+        ],
+        "the-value",
+    );
+    fs::remove_file(&vault_file).unwrap();
+    let made = Command::new("/usr/bin/mkfifo")
+        .arg(&vault_file)
+        .status()
+        .unwrap();
+    assert!(made.success());
+    let mut run = mac
+        .command(&["run", "records", "ADDRESS", "TOKEN", "--", "/usr/bin/touch"])
+        .arg(&started)
+        .spawn()
+        .unwrap();
+
+    let mut status = None;
+    for _ in 0..TENTHS_OF_A_SECOND_FOR_A_RUN {
+        status = run.try_wait().unwrap();
+        if status.is_some() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    drop(run.kill());
+    drop(run.wait());
+
+    assert_eq!(status.and_then(|status| status.code()), Some(0));
+    assert!(started.exists());
 }

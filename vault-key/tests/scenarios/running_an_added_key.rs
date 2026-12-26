@@ -17,12 +17,13 @@ use time::macros::datetime;
 use vault_key::added_keys::Fields;
 use vault_key::added_run::{Failure, Refused};
 use vault_key::asking;
-use vault_key::client::{self, Order};
+use vault_key::client::{self, Order, State};
 use vault_key::keys::Level;
 use vault_key::protocol::{Ask, Names, Why};
 use vault_key::record::{By, KeyOfALine, Refusal};
 
 const WORDS_OF_A_REPLACED_KEY: &str = "바꿨습니다";
+const TENTHS_OF_A_SECOND_FOR_A_RUN: u32 = 200;
 
 fn ok(_request: &Recorded) -> Reply {
     Reply::of(200, "ok")
@@ -243,6 +244,87 @@ fn a_run_of_an_added_key_and_a_key_of_the_vault_asks_presence_for_the_key_of_the
         (keys[1].name.as_str(), keys[1].by),
         ("second", Some(By::Window))
     );
+    let state = client::state(&mac.world.places().socket).unwrap();
+    assert!(matches!(state, State::Open { .. }));
+}
+
+#[test]
+fn a_run_of_added_keys_before_and_after_then_asks_no_person() {
+    let service = service(ok);
+    let mac = Mac::new();
+    for name in ["first", "second"] {
+        mac.add(&bearer(name, &service.address("/v1/")), "the-value")
+            .unwrap();
+    }
+
+    let status = mac.run(sends_one_request(&["first", "second"]), sender_to(&service));
+
+    assert_eq!(status.unwrap(), 0);
+    assert_eq!(mac.world.prompts(), Vec::<String>::new());
+    assert_eq!(
+        mac.world.first_lines().pop().unwrap().keys,
+        [of_an_added_key("first"), of_an_added_key("second")]
+    );
+}
+
+#[test]
+fn an_added_key_without_an_environment_is_not_taken_for_a_run_of_an_environment() {
+    let service = service(ok);
+    let mac = mac_whose_vault_holds(&["vaulted"], &service);
+    let started = mac.world.folder.join("started");
+    open_the_keys_of_the_vault_by("vaulted", &mac);
+    mac.add(&bearer("plain", &service.address("/v1/")), "the-value")
+        .unwrap();
+
+    let failure = mac
+        .run(
+            marks(names_in("staging", &["plain"]), &started),
+            sender_to(&service),
+        )
+        .unwrap_err();
+
+    assert!(
+        matches!(failure, Failure::NoKeyBesideAddedKeys { .. }),
+        "{failure:?}"
+    );
+    assert!(!started.exists());
+}
+
+#[test]
+fn a_run_of_an_added_key_starts_while_the_prompt_for_a_key_of_another_run_is_shown() {
+    let service = service(ok);
+    let address = service.address("/v1/");
+    let mac = Mac::with_keys_of_the_vault(&[
+        asked(&key_entry("asked", &address, "bearer")),
+        key_entry("open", &address, "bearer"),
+    ]);
+    mac.world.start_agent_for(&service);
+    open_the_keys_of_the_vault_by("open", &mac);
+    mac.add(&bearer("records", &address), "the-value").unwrap();
+    mac.world.hold_the_next_prompts();
+
+    let ended_while_the_prompt_was_shown = thread::scope(|scope| {
+        let asking = scope.spawn(|| mac.world.run(&order_of(names_of(&["asked"]), "true")));
+        when(|| mac.world.prompts().len() == 2);
+        let sender = sender_to(&service);
+        let of_the_added_key = &mac;
+        let run =
+            scope.spawn(move || of_the_added_key.run(sends_one_request(&["records"]), sender));
+        for _ in 0..TENTHS_OF_A_SECOND_FOR_A_RUN {
+            if run.is_finished() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+        let ended = run.is_finished() && !asking.is_finished();
+        mac.world.let_the_held_prompts_end();
+        assert_eq!(run.join().unwrap().unwrap(), 0);
+        assert_eq!(asking.join().unwrap().unwrap(), 0);
+        ended
+    });
+
+    assert!(ended_while_the_prompt_was_shown);
+    assert_eq!(value_sent_to(&service), "Bearer the-value");
 }
 
 #[test]
@@ -341,9 +423,14 @@ fn an_added_key_that_ended_ends_the_run_before_a_person_is_asked_for_another_key
     mac.add(&first, "the-value").unwrap();
     mac.world.set_the_time(datetime!(2026-12-28 00:00 UTC));
 
-    let run = mac.run(sends_one_request(&["first", "second"]), sender_to(&service));
+    for names in [["first", "second"], ["second", "first"]] {
+        let run = mac.run(sends_one_request(&names), sender_to(&service));
 
-    assert!(matches!(refusal_of(run), Refused::Ended { .. }));
+        assert!(
+            matches!(refusal_of(run), Refused::Ended { .. }),
+            "{names:?}"
+        );
+    }
     assert_eq!(mac.world.prompts(), Vec::<String>::new());
 }
 
@@ -355,9 +442,14 @@ fn an_added_key_that_does_not_open_ends_the_run_before_a_person_is_asked_for_ano
         .unwrap();
     mac.take_the_file_to_another_mac();
 
-    let run = mac.run(sends_one_request(&["first", "second"]), sender_to(&service));
+    for names in [["first", "second"], ["second", "first"]] {
+        let run = mac.run(sends_one_request(&names), sender_to(&service));
 
-    assert!(matches!(refusal_of(run), Refused::NotOpen { .. }));
+        assert!(
+            matches!(refusal_of(run), Refused::NotOpen { .. }),
+            "{names:?}"
+        );
+    }
     assert_eq!(mac.world.prompts(), Vec::<String>::new());
 }
 

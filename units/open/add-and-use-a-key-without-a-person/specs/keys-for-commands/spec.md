@@ -168,3 +168,22 @@ The line that is written when a run is let through or refused is one JSON object
 
 - **WHEN** a run of an added key of the scheme `variable` is let through
 - **THEN** its line holds that key with `open` and `added-as-a-value`
+
+### Requirement: Other programs wait while the prompt for an asked key is shown
+
+While macOS shows the prompt for an asked key, the process that holds the keys answers no other program, as while the keys are being opened: a run that names a key that is no added key, a `vault-key state` and a `vault-key lock` that are started then wait until the prompt has ended. A request of a run that is going on does not wait. A run whose names are each an added key asks that process nothing and does not wait, as the spec `keys-that-a-program-adds` says.
+
+#### Scenario: Commands that are started during the prompt
+
+- **WHEN** the keys are open, the prompt for an asked key is shown, a run of a key that is not asked and `vault-key state` are started, and the person gives their presence 10 seconds later
+- **THEN** neither the command of that run is started nor `vault-key state` ends before the presence, and both go on as they do while the keys are open after it
+
+#### Scenario: A lock during the prompt
+
+- **WHEN** the keys are open, the prompt for an asked key is shown, `vault-key lock` is started, and the person gives their presence 10 seconds later
+- **THEN** `vault-key lock` ends with 0 after the presence and not before, and no process holds the keys after it
+
+#### Scenario: A request of a run that is going on
+
+- **WHEN** the command of a run of a key that is not asked sends a request while the prompt for an asked key is shown
+- **THEN** the request is sent on, and the command receives its answer before the prompt has ended

@@ -186,7 +186,7 @@ Before an add counts the keys of the file, and before an add or a removal writes
 
 ### Requirement: A run takes an added key without a person
 
-A run SHALL look for each of its names, with its environment, among the added keys of the Mac before any other key, and SHALL take the added key when there is one, also while a key of the vault with that name is open. For an added key it SHALL ask for no presence, no code and no other device, whatever the environment of the key, and SHALL read no file of a vault, whether or not a process holds keys open. A run SHALL find a key that was added or replaced before its start, with no `vault-key lock` between them, and `vault-key lock` SHALL take no added key away. The keys of the vault that are open, their window and their approvals SHALL stay as they were. A name of a run that is no added key SHALL be named, opened and asked for as the spec `keys-for-commands` says.
+A run SHALL look for each of its names, with its environment, among the added keys of the Mac before any other key, and SHALL take the added key when there is one, also while a key of the vault with that name is open. For an added key it SHALL ask for no presence, no code and no other device, whatever the environment of the key, and SHALL read no file of a vault, whether or not a process holds keys open. A run SHALL find a key that was added or replaced before its start, with no `vault-key lock` between them, and `vault-key lock` SHALL take no added key away. The keys of the vault that are open, their window and their approvals SHALL stay as they were. A name of a run that is no added key SHALL be named, opened and asked for as the spec `keys-for-commands` says. A run whose names are each an added key SHALL ask the process that holds keys nothing, and SHALL start its command while that process shows the prompt for a key of another run.
 
 #### Scenario: A run with a closed vault
 
@@ -211,12 +211,32 @@ A run SHALL look for each of its names, with its environment, among the added ke
 #### Scenario: A run of an added key and a key of the vault
 
 - **WHEN** `first` is an added key, `second` is a key of the vault, no process holds keys, and `vault-key run first --then second ADDRESS TOKEN -- <command>` is started
-- **THEN** presence is asked once with a reason that holds `second` and not `first`
+- **THEN** presence is asked once with a reason that holds `second` and not `first`, the command starts after it, the line of the run names `second` as a key of the window, and the keys of the vault are open after the run
 
 #### Scenario: After a lock
 
 - **WHEN** `vault-key lock` ended, and a run of an added key is started
 - **THEN** the command starts without a prompt
+
+#### Scenario: Added keys before and after `--then`
+
+- **WHEN** `first` and `second` are added keys of one address, no process holds keys, and `vault-key run first --then second ADDRESS TOKEN -- <command>` is started
+- **THEN** the command starts without a prompt, and the line of the run names both keys as added
+
+#### Scenario: A key of another environment
+
+- **WHEN** `records` was added with `--in staging` alone and `plain` without an environment, the keys of the vault are open and hold neither name, and a run of `records` without `--in` and a run of `plain --in staging` are started
+- **THEN** neither command starts, and each run ends as the spec `keys-for-commands` says of a name that no open key has
+
+#### Scenario: A file of the vault that is a pipe
+
+- **WHEN** `records` was added, no process holds keys, the file of the vault is a named pipe that no program writes to, and a run of `records` is started
+- **THEN** the command starts and the run ends, which a run that opens that file does not
+
+#### Scenario: The prompt of another run
+
+- **WHEN** the keys of the vault are open, the prompt for an asked key of another run is shown, and a run of an added key is started
+- **THEN** its command starts and the run ends while the prompt is shown
 
 ### Requirement: The requests of a run of an added key are judged as those of an open key
 
@@ -233,8 +253,8 @@ A run SHALL open each of its added keys, and judge its end and the form of the r
 
 #### Scenario: An added key that ended beside a key of the vault
 
-- **WHEN** `first` is an added key that ended, or one that does not open, `second` is a key of the vault, no process holds keys, and `vault-key run first --then second ADDRESS TOKEN -- <command>` is started
-- **THEN** the run ends with 1 for `first`, and no presence is asked
+- **WHEN** `first` is an added key that ended, or one that does not open, `second` is a key of the vault, no process holds keys, and `vault-key run first --then second ADDRESS TOKEN -- <command>` and `vault-key run second --then first ADDRESS TOKEN -- <command>` are started
+- **THEN** each run ends with 1 for `first`, and no presence is asked
 
 ### Requirement: A run uses the added key as it was at its start
 
@@ -284,17 +304,22 @@ While the screen of the Mac is locked, a run and a standing address that name an
 
 ### Requirement: The form of a run fits the scheme of its key
 
-A run SHALL end with 2, start no command and ask nobody when: it names a key of the scheme `variable` with two variables; it gives one variable and the key of that name has another scheme; it gives one variable and the name, with its environment, is no added key; or a key of the scheme `variable` stands before or after `--then`. `vault-key stand` SHALL end with 2 for a key of the scheme `variable`. The message SHALL name the scheme of the key, or say that the name is no added key, and SHALL give the form that fits.
+A run SHALL end with 2, start no command and ask nobody when: it names a key of the scheme `variable` with two variables; it gives one variable and the key of that name has another scheme; it gives one variable and the name, with its environment, is no added key; or a key of the scheme `variable` stands before or after `--then`. `vault-key stand` SHALL end with 2 for a key of the scheme `variable`. The message SHALL name the scheme of the key, or say that the name is no added key, and SHALL give the form that fits. Where the name is an added key under another environment, the message SHALL name each of those environments.
 
 #### Scenario: The forms that do not fit
 
-- **WHEN** `database` is an added key of the scheme `variable` and `records` one of `bearer`, no process holds keys, and the runs `vault-key run records VALUE -- <command>`, `vault-key run database ADDRESS TOKEN -- <command>`, `vault-key run database --then records VALUE -- <command>` and `vault-key run records --then database ADDRESS TOKEN -- <command>`, and `vault-key stand database` are started
-- **THEN** each ends with 2, names the scheme of its key and the form that fits it, starts no command and serves no request
+- **WHEN** `database` is an added key of the scheme `variable` and `records` one of `bearer`, `mail` is a key of the vault, no process holds keys, and the runs `vault-key run records VALUE -- <command>`, `vault-key run database ADDRESS TOKEN -- <command>`, `vault-key run database --then records VALUE -- <command>`, `vault-key run records --then database ADDRESS TOKEN -- <command>` and `vault-key run mail --then database ADDRESS TOKEN -- <command>`, and `vault-key stand database` and `vault-key stand records --then database` are started
+- **THEN** each ends with 2 without a prompt, names the scheme of its key and the form that fits it, starts no command and serves no request
 
 #### Scenario: One variable for a name that is no added key
 
 - **WHEN** `mail` is a key of the vault and no added key, no process holds keys, and `vault-key run mail VALUE -- <command>` and `vault-key run mistyped VALUE -- <command>` are started
-- **THEN** each ends with 2 without a prompt, says that the name is no added key, and names `vault-key added`
+- **THEN** each ends with 2 without a prompt, starts no command, says that the name is no added key, gives the form of a run with an address and a token, and names `vault-key added`
+
+#### Scenario: One variable for a key of another environment
+
+- **WHEN** `database` was added with `--key variable --in production` alone, and `vault-key run database DATABASE_URL -- <command>` is started without `--in`
+- **THEN** it ends with 2 and starts no command, and its message says that `database` is no added key and names `production`
 
 ### Requirement: An added key is not used after the day of its end
 

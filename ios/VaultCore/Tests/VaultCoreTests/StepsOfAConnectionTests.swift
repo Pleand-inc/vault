@@ -96,7 +96,7 @@ struct StepsOfAConnectionTests {
       await visit.goOnWithoutAConnection(with: "vault.company.example")
 
       #expect(visit.trouble == .noServer)
-      #expect(visit.steps.note?.isAboutTheField == true)
+      #expect(visit.steps.note?.comesWithItsStep == false)
       #expect(visit.steps.step == .server)
       #expect(visit.steps.typed == "vault.company.example")
       #expect(visit.server.asked == ["GET /api/settings"])
@@ -204,7 +204,7 @@ struct StepsOfAConnectionTests {
     await visit.goOnWithoutAConnection(with: Visit.oneTimeKey)
 
     #expect(visit.trouble == .ticketRanOut)
-    #expect(visit.steps.note?.isAboutTheField == false)
+    #expect(visit.steps.note?.comesWithItsStep == true)
     guard case .address = visit.steps.step else {
       Issue.record("the step is not that of the address")
       return

@@ -52,7 +52,7 @@ struct HeldPhone {
   }
 
   func account() throws -> OpenAccount {
-    guard case .open(let account, _) = app.stage else {
+    guard case .open(let account) = app.stage else {
       Issue.record("the app is not open")
       throw CancellationError()
     }

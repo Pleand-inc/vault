@@ -5,12 +5,13 @@ public struct VaultApp {
     case starting
     case connecting(StepsOfAConnection)
     case locked
-    case open(OpenAccount, at: ServerAddress)
+    case open(OpenAccount)
     case ended(StepsOfAConnection.Note?)
   }
 
   public private(set) var stage = Stage.starting
   public private(set) var needsAPasscode = false
+  public private(set) var address: ServerAddress?
   public private(set) var opening: Opening?
   public private(set) var pressesUnderWay: [PressUnderWay] = []
   public private(set) var touches = 0
@@ -66,7 +67,8 @@ public struct VaultApp {
     switch outcome.kind {
     case .opened(let account, let address):
       touch()
-      stage = .open(account, at: address)
+      self.address = address
+      stage = .open(account)
     case .notOpened:
       return
     case .keyIsGone:
@@ -106,14 +108,14 @@ public struct VaultApp {
   }
 
   public mutating func changeTheAccount(_ change: (inout OpenAccount) -> Void) {
-    if case .open(var account, let address) = stage {
+    if case .open(var account) = stage {
       change(&account)
-      stage = .open(account, at: address)
+      stage = .open(account)
     }
   }
 
   public mutating func take(_ looked: Looked) {
-    guard case .open(let account, _) = stage, looked.account == account.id else {
+    guard case .open(let account) = stage, looked.account == account.id else {
       return
     }
     if looked.isRecognized {
@@ -123,7 +125,13 @@ public struct VaultApp {
     }
   }
 
+  public mutating func pick(_ login: String, on card: Identifier) {
+    touch()
+    changeTheAccount { $0.pick(login, on: card) }
+  }
+
   public mutating func begin(_ press: Press, on card: Identifier) {
+    touch()
     var begun: PressUnderWay?
     changeTheAccount { begun = $0.begin(press, on: card) }
     if let begun {
@@ -173,7 +181,8 @@ public struct VaultApp {
     stage = .connecting(StepsOfAConnection(note: noteOfForgetting() ?? note))
   }
 
-  private func noteOfForgetting() -> StepsOfAConnection.Note? {
+  private mutating func noteOfForgetting() -> StepsOfAConnection.Note? {
+    address = nil
     do {
       try phone.removeTheConnection()
       try phone.removeAll()

@@ -33,16 +33,6 @@ public enum WordsOfTheConnection {
 }
 
 extension Trouble {
-  public var isAboutTheField: Bool {
-    switch self {
-    case .noAddress, .noServer, .addressOfAnotherDomain, .noCode, .wrongCode,
-      .wrongConnectionKey, .wrongOneTimeKey, .keyOfAnotherAccount:
-      true
-    case .ticketRanOut, .askedTooOften, .away, .fault:
-      false
-    }
-  }
-
   public var sentence: String {
     switch self {
     case .noAddress: "주소를 확인해 주세요. 예: vault.example.com"
@@ -63,10 +53,10 @@ extension Trouble {
 }
 
 extension StepsOfAConnection.Note {
-  public var isAboutTheField: Bool {
+  public var comesWithItsStep: Bool {
     switch self {
-    case .trouble(let trouble): trouble.isAboutTheField
-    case .connectAgain, .codeSentAgain: false
+    case .connectAgain, .trouble(.ticketRanOut): true
+    case .codeSentAgain, .trouble: false
     }
   }
 

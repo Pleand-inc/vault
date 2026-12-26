@@ -56,7 +56,6 @@ async function xcodebuild(action: string, ...given: string[]) {
     "xcodebuild",
     [
       action,
-      "-quiet",
       "-project",
       path.join(folderOfTheApp, "Vault.xcodeproj"),
       "-scheme",
@@ -104,6 +103,7 @@ try {
     startThePhone(),
     xcodebuild(
       "build-for-testing",
+      "-quiet",
       "-destination",
       "generic/platform=iOS Simulator",
       "ARCHS=arm64",

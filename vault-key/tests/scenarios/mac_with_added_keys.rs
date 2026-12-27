@@ -2,13 +2,15 @@
 
 use crate::connected_mac::ScreenOfAMac;
 use crate::support::{
-    asker_in, command_of_the_program_at, free_port, parts_in, request, send, when, write_a_program,
-    Got, Home, World,
+    asker_in, command_of_the_program_at, copy_of_vault_key_in, free_port, parts_in, request, send,
+    when, Got, Home, World,
 };
+use crate::written_program::write_a_program;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use std::fs::{self, File};
+use std::fs::{self, File, Permissions};
 use std::io;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::mpsc::{self, Receiver};
@@ -327,12 +329,11 @@ impl Mac {
     }
 
     pub fn keep_the_file_from_being_replaced(&self) {
-        let kept = Command::new("/usr/bin/chflags")
-            .arg("uchg")
-            .arg(self.file())
-            .status()
-            .unwrap();
-        assert!(kept.success());
+        fs::set_permissions(&self.world.folder, Permissions::from_mode(0o500)).unwrap();
+    }
+
+    pub fn let_the_file_be_replaced(&self) {
+        fs::set_permissions(&self.world.folder, Permissions::from_mode(0o700)).unwrap();
     }
 
     pub fn lines_of_its_adds_and_removals(&self) -> Vec<LineOfAnAddedKey> {
@@ -419,8 +420,7 @@ pub struct ProgramOnAMac {
 
 pub fn program_on_a_mac() -> ProgramOnAMac {
     let home = Home::with_a_vault();
-    let program = home.folder.join("vault-key");
-    fs::copy(env!("CARGO_BIN_EXE_vault-key"), &program).unwrap();
+    let program = copy_of_vault_key_in(&home.folder);
     write_a_helper_that_notes_its_acts(&home.folder, &screen_under(&home.folder));
     ProgramOnAMac { home, program }
 }

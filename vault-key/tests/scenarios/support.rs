@@ -3,6 +3,7 @@
 use crate::connected_mac::presence_of_the_tests;
 use crate::folder_of_a_test;
 use crate::vault_on_disk::{add_a_passkey_to, take_the_master_password_out_of};
+use crate::written_program::write_a_program;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use hkdf::Hkdf;
@@ -10,11 +11,10 @@ use p256::{PublicKey, SecretKey};
 use rustls::pki_types::{CertificateDer, PrivatePkcs8KeyDer};
 use rustls::{ServerConfig, ServerConnection, StreamOwned};
 use sha2::Sha256;
-use std::fs::{self, File, OpenOptions, Permissions};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::ops::{Range, RangeInclusive};
-use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -58,7 +58,7 @@ const MOST_TIME_OF_A_PAUSE: Duration = Duration::from_millis(50);
 const MOST_TIME_A_PROMPT_IS_HELD: Duration = Duration::from_secs(30);
 const TIME_TO_SEE_IT: Duration = Duration::from_secs(10);
 const MOST_TIME_UNTIL_A_COPIED_PROGRAM_ACTS: Duration = Duration::from_secs(60);
-const PORTS_BELOW_THE_ONES_OF_CONNECTIONS: Range<u16> = 20_000..49_000;
+const PORTS_BELOW_THE_ONES_OF_CONNECTIONS: Range<u16> = 20_000..32_768;
 
 pub struct World {
     pub folder: PathBuf,
@@ -678,6 +678,25 @@ pub fn vault_key(home: &Home, arguments: &[&str]) -> Output {
     command_of_vault_key(home, arguments).output().unwrap()
 }
 
+pub fn copy_a_program(program: &Path, copy: &Path) {
+    let copied = Command::new("cp").args([program, copy]).status().unwrap();
+    assert!(copied.success());
+}
+
+pub fn copy_of_vault_key_in(folder: &Path) -> PathBuf {
+    let copy = folder.join("vault-key");
+    copy_a_program(Path::new(env!("CARGO_BIN_EXE_vault-key")), &copy);
+    copy
+}
+
+pub fn script_at_a_terminal(home: &Home, script: &str) -> Command {
+    let shell = home.folder.join("shell-of-the-terminal");
+    write_a_program(&shell, script);
+    let mut terminal = command_of_the_program_at(Path::new("script"), home, &["-q", "/dev/null"]);
+    terminal.env("SHELL", shell).stdout(Stdio::piped());
+    terminal
+}
+
 pub fn error_of(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
@@ -701,17 +720,15 @@ pub struct MarkingProgram {
 }
 
 pub fn program_whose_presence_marks_a_file(home: &Home) -> MarkingProgram {
-    let program = home.folder.join("vault-key");
-    fs::copy(env!("CARGO_BIN_EXE_vault-key"), &program).unwrap();
     let asked = home.folder.join("presence-asked");
-    let helper = home.folder.join("vault-key-presence");
-    fs::write(
-        &helper,
-        format!("#!/bin/sh\ntouch '{}'\nexit 3\n", asked.display()),
-    )
-    .unwrap();
-    fs::set_permissions(&helper, Permissions::from_mode(0o700)).unwrap();
-    MarkingProgram { program, asked }
+    write_a_program(
+        &home.folder.join("vault-key-presence"),
+        &format!("cat > /dev/null\ntouch '{}'\nexit 3", asked.display()),
+    );
+    MarkingProgram {
+        program: copy_of_vault_key_in(&home.folder),
+        asked,
+    }
 }
 
 struct EnclaveThatTellsItsSecret {
@@ -770,18 +787,11 @@ impl Drop for GivingProgram {
     }
 }
 
-pub fn write_a_program(program: &Path, script: &str) {
-    fs::write(program, format!("#!/bin/sh\n{script}\n")).unwrap();
-    fs::set_permissions(program, Permissions::from_mode(0o700)).unwrap();
-}
-
 pub fn program_whose_presence_is_given(home: &Home) -> GivingProgram {
     home.world.enroll();
     let secret = secret_of_the_enrollment(&home.world);
-    let program = home.folder.join("vault-key");
-    fs::copy(env!("CARGO_BIN_EXE_vault-key"), &program).unwrap();
     let giving = GivingProgram {
-        program,
+        program: copy_of_vault_key_in(&home.folder),
         socket: home.socket(),
     };
     write_a_program(
@@ -814,15 +824,13 @@ pub fn program_under_a_limit(home: &Home, program: &Path, limit: &str) -> PathBu
         "under-a-limit-{}",
         hex_of(&random_bytes::<6>().unwrap())
     ));
-    fs::write(
+    write_a_program(
         &script,
-        format!(
-            "#!/bin/sh\nulimit {limit} || exit 125\nexec '{}' \"$@\"\n",
+        &format!(
+            "ulimit {limit} || exit 125\nexec '{}' \"$@\"",
             program.display()
         ),
-    )
-    .unwrap();
-    fs::set_permissions(&script, Permissions::from_mode(0o700)).unwrap();
+    );
     script
 }
 

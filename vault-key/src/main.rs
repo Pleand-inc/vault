@@ -1,3 +1,4 @@
+use rustix::process::Pid;
 use serde::Serialize;
 use signal_hook::consts::{SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
@@ -501,17 +502,29 @@ fn stand(names: Names, program: &Path) -> Result<u8, Failure> {
     ))
 }
 
-fn name_of_the_program_that_started_this_one() -> Option<String> {
-    let parent = rustix::process::getppid()?;
+fn first_word_of_the_command_line_of(process: Pid) -> Option<String> {
+    let line = fs::read(format!("/proc/{}/cmdline", process.as_raw_nonzero())).ok()?;
+    let word = line.split(|byte| *byte == 0).next()?;
+    String::from_utf8(word.to_vec())
+        .ok()
+        .filter(|word| !word.is_empty())
+}
+
+fn name_that_ps_gives_of(process: Pid) -> Option<String> {
     let named = Command::new("/bin/ps")
         .args(["-o", "comm=", "-p"])
-        .arg(parent.as_raw_nonzero().to_string())
+        .arg(process.as_raw_nonzero().to_string())
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
         .ok()?;
     let name = String::from_utf8(named.stdout).ok()?;
     Some(name.trim().to_owned()).filter(|name| !name.is_empty())
+}
+
+fn name_of_the_program_that_started_this_one() -> Option<String> {
+    let parent = rustix::process::getppid()?;
+    first_word_of_the_command_line_of(parent).or_else(|| name_that_ps_gives_of(parent))
 }
 
 fn adder_of_this_mac(program: &Path) -> Result<Adder, Failure> {

@@ -5,9 +5,10 @@ use crate::standing::{
 };
 use crate::support::{
     answer_on, ask_on, asked, entries_of, error_of, key_entry, key_entry_in, names_in, names_of,
-    no_service, order_of, program_whose_presence_is_given, service, value_of, when,
-    write_a_program, GivingProgram, Granted, Home, Recorded, Reply, Service, World,
+    no_service, order_of, program_whose_presence_is_given, service, value_of, when, GivingProgram,
+    Granted, Home, Recorded, Reply, Service, World,
 };
+use crate::written_program::write_a_program;
 use std::fs;
 use std::io::Write;
 use std::net::TcpStream;
@@ -411,7 +412,7 @@ fn a_program_of_the_presence_that_fails_ends_the_run_with_what_failed_and_leaves
 
     write_a_program(
         &giving.helper(),
-        "echo 'what failed in the program' >&2; exit 4",
+        "cat > /dev/null; echo 'what failed in the program' >&2; exit 4",
     );
     let of_a_failure = output_of_a_run_of_the_asked_key(&home, &giving);
     fs::remove_file(giving.helper()).unwrap();

@@ -1,22 +1,23 @@
 #![cfg(test)]
 
-use crate::support::{command_of_the_program_at, command_of_vault_key, error_of, vault_key, Home};
+use crate::support::{
+    command_of_the_program_at, command_of_vault_key, copy_of_vault_key_in, error_of, vault_key,
+    Home,
+};
+use crate::written_program::write_a_program;
 use std::env;
-use std::fs::{self, Permissions};
-use std::os::unix::fs::{symlink, PermissionsExt};
+use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 
 const RUN_OF_THE_KEY: [&str; 6] = ["run", "measuring-1", "ADDRESS", "TOKEN", "--", "true"];
 
 fn mark_of_another_helper_in_the_home_of(home: &Home) -> PathBuf {
     let started = home.folder.join("started");
-    let another_helper = home.folder.join("vault-key-presence");
-    fs::write(
-        &another_helper,
-        format!("#!/bin/sh\ntouch '{}'\n", started.display()),
-    )
-    .unwrap();
-    fs::set_permissions(&another_helper, Permissions::from_mode(0o700)).unwrap();
+    write_a_program(
+        &home.folder.join("vault-key-presence"),
+        &format!("touch '{}'", started.display()),
+    );
     started
 }
 
@@ -58,11 +59,11 @@ fn a_program_named_as_the_helper_beside_a_link_to_vault_key_is_not_started() {
 fn a_run_whose_prompt_is_cancelled_ends_with_1_and_starts_no_command() {
     let home = Home::with_a_vault();
     home.world.enroll();
-    let program = home.folder.join("vault-key");
-    fs::copy(env!("CARGO_BIN_EXE_vault-key"), &program).unwrap();
-    let helper = home.folder.join("vault-key-presence");
-    fs::write(&helper, "#!/bin/sh\nexit 3\n").unwrap();
-    fs::set_permissions(&helper, Permissions::from_mode(0o700)).unwrap();
+    let program = copy_of_vault_key_in(&home.folder);
+    write_a_program(
+        &home.folder.join("vault-key-presence"),
+        "cat > /dev/null; exit 3",
+    );
     let started = home.folder.join("started");
     let run = [
         "run",
@@ -83,7 +84,8 @@ fn a_run_whose_prompt_is_cancelled_ends_with_1_and_starts_no_command() {
         .output()
         .unwrap();
 
-    assert!(error_of(&output).contains("인증이 취소됐습니다"));
+    let error = error_of(&output);
+    assert!(error.contains("인증이 취소됐습니다"), "{error}");
     assert_eq!(output.status.code(), Some(1));
     assert!(!started.exists());
 }

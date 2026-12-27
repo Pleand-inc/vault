@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use crate::mac_with_added_keys::{program_on_a_mac, text_of, ProgramOnAMac};
-use crate::support::when;
+use crate::support::{script_at_a_terminal, when};
 use std::env;
 use std::fs::{self, Permissions};
 use std::io::{self, Seek};
@@ -228,23 +228,23 @@ fn an_addition_that_is_not_of_the_form_ends_with_2_names_its_word_and_reads_no_v
 fn an_add_at_a_terminal_ends_with_2_without_waiting_and_says_to_pipe_the_value() {
     let mac = program_on_a_mac();
     let (never_written, kept_open) = io::pipe().unwrap();
-    let mut at_a_terminal = Command::new("/usr/bin/script");
-    at_a_terminal
-        .args(["-q", "/dev/null"])
-        .arg(&mac.program)
-        .arg("add")
-        .args(RECORDS_OF_STAGING)
-        .env("HOME", &mac.home.folder)
-        .stdin(never_written)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    let status = mac.home.folder.join("status");
+    let script = format!(
+        "'{}' add {}\necho $? > '{}'",
+        mac.program.display(),
+        RECORDS_OF_STAGING.join(" "),
+        status.display()
+    );
 
-    let mut started = at_a_terminal.spawn().unwrap();
+    let mut started = script_at_a_terminal(&mac.home, &script)
+        .stdin(never_written)
+        .spawn()
+        .unwrap();
     when(|| started.try_wait().unwrap().is_some());
     let output = started.wait_with_output().unwrap();
     drop(kept_open);
 
-    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(fs::read_to_string(status).unwrap(), "2\n");
     assert!(text_of(&output.stdout).contains("파이프"));
     assert!(!mac.file().exists());
 }

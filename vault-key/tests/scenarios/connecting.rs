@@ -1,13 +1,15 @@
 #![cfg(test)]
 
 use crate::connected_mac::{asking_device, presence_of_the_tests, AskingDevice};
-use crate::support::{command_of_the_program_at, error_of, vault_key, Home};
+use crate::support::{
+    command_of_the_program_at, copy_a_program, copy_of_vault_key_in, error_of, vault_key, Home,
+};
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine;
 use serde::Deserialize;
 use std::fs;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Output, Stdio};
 use vault_key::address::is_an_address_of_a_server;
 
@@ -27,14 +29,11 @@ struct Mac {
 impl Mac {
     fn new() -> Self {
         let home = Home::with_a_vault();
-        let built = Path::new(env!("CARGO_BIN_EXE_vault-key"));
-        let program = home.folder.join("vault-key");
-        fs::copy(built, &program).unwrap();
-        fs::copy(
-            presence_of_the_tests(),
-            home.folder.join("vault-key-presence"),
-        )
-        .unwrap();
+        let program = copy_of_vault_key_in(&home.folder);
+        copy_a_program(
+            &presence_of_the_tests(),
+            &home.folder.join("vault-key-presence"),
+        );
         Self { home, program }
     }
 

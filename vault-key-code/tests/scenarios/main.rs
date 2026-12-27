@@ -21,4 +21,6 @@ mod user_of_sudo;
 mod vault_on_disk;
 mod vaults_without_a_master_password;
 mod writing_the_rule;
+#[path = "../../../vault-key/tests/scenarios/written_program.rs"]
+mod written_program;
 mod wrong_codes;

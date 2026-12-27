@@ -422,7 +422,7 @@ fn an_ask_that_arrives_in_two_parts_gets_one_answer() {
 #[test]
 fn an_ask_of_64_kib_is_answered_and_one_byte_more_ends_the_connection_without_an_answer() {
     let world = World::with_keys(&two_keys());
-    world.start_agent(no_service());
+    let agent = world.start_agent(no_service());
     let most = 64 * 1024;
     let mut within = world.connect();
     let mut over = world.connect();
@@ -434,6 +434,7 @@ fn an_ask_of_64_kib_is_answered_and_one_byte_more_ends_the_connection_without_an
 
     assert_eq!(answered, Answer::Unknown);
     assert_eq!(answer_read_on(&mut over), "");
+    agent.join().unwrap();
     assert!(fs::read_to_string(world.folder.join("log"))
         .unwrap()
         .contains("프로그램의 요청이 너무 깁니다"));

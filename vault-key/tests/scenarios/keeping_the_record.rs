@@ -7,9 +7,10 @@ use crate::starting_to_stand::{
 };
 use crate::support::{
     error_of, holding_by_the_program_at, holding_with_its_line, key_entry, names_of, no_service,
-    numbered_lines, order_of, program_whose_presence_is_given, service, vault_key, write_a_program,
-    Home, Reply, World,
+    numbered_lines, order_of, program_whose_presence_is_given, service, vault_key, Home, Reply,
+    World,
 };
+use crate::written_program::write_a_program;
 use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::ExitStatusExt;

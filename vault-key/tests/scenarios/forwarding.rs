@@ -16,6 +16,7 @@ use zeroize::Zeroizing;
 
 const LONGER_THAN_THE_PROCESS_TAKES_TO_SEE_THE_END_OF_THE_WINDOW: Duration =
     Duration::from_millis(200);
+const FILE_FOR_THE_CERTIFICATE_OF_THE_SERVICE: &str = "FILE_OF_A_TEST_FOR_THE_CERTIFICATE";
 
 fn ok(_request: &Recorded) -> Reply {
     Reply::of(200, "the answer of the service")
@@ -579,7 +580,7 @@ fn a_proxy_in_the_environment_receives_no_connection() {
 #[test]
 fn a_service_outside_the_roots_of_the_web_receives_no_value() {
     let service = service(ok);
-    if let Ok(file) = env::var("SSL_CERT_FILE") {
+    if let Ok(file) = env::var(FILE_FOR_THE_CERTIFICATE_OF_THE_SERVICE) {
         fs::write(file, &service.pem).unwrap();
     }
     let world = World::with_keys(&[key_entry(
@@ -608,10 +609,14 @@ fn a_service_outside_the_roots_of_the_web_receives_no_value() {
 fn a_certificate_file_in_the_environment_makes_no_service_trusted() {
     let world = World::new();
     let file = world.folder.join("certificate.pem");
+    let name_of_the_file = file.to_string_lossy();
 
     let passed = passes_in_a_process_with(
         "forwarding::a_service_outside_the_roots_of_the_web_receives_no_value",
-        &[("SSL_CERT_FILE", &file.to_string_lossy())],
+        &[
+            (FILE_FOR_THE_CERTIFICATE_OF_THE_SERVICE, &name_of_the_file),
+            ("SSL_CERT_FILE", &name_of_the_file),
+        ],
     );
 
     assert!(passed);

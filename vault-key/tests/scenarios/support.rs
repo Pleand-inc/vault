@@ -34,6 +34,7 @@ use vault_key::http::{
     length_in, read_head, read_head_of_an_answer, values_of, write_head, BodyInChunks,
 };
 use vault_key::news::News;
+use vault_key::open_files;
 use vault_key::parts::Parts;
 use vault_key::places::{presence_file_of, Places};
 use vault_key::presence;
@@ -270,6 +271,7 @@ impl Drop for World {
 
 impl World {
     pub fn new() -> Self {
+        open_files::raise_the_limit();
         Self {
             folder: folder_of_a_test::new_folder_in(&std::env::temp_dir(), "vk-"),
             id: STANDARD.encode(random_bytes::<16>().unwrap()),

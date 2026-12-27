@@ -560,16 +560,16 @@ With the third failure in a row and each further one the device SHALL give the k
 
 ### Requirement: A new value that a person gives a key ends its failure and counts as its last change
 
-When `vault add` with `--key`, or a save in the popup, gives a key another value than the one that it held, it SHALL take `changeFailure` out and set `passwordChangedAt` to the time of the write, and leave `change`, `keyBeingMade` and `keysAtTheIssuer`.
+When `vault key add --vault`, or a save in the popup, gives a key another value than the one that it held, it SHALL take `changeFailure` out and set `passwordChangedAt` to the time of the write, and leave `change`, `keyBeingMade` and `keysAtTheIssuer`.
 
 #### Scenario: A value from the terminal and one from the popup
 
-- **WHEN** K holds a `changeFailure`, its last change was made by the vault, and a person gives it another value with `vault add db-dev --key bearer --url https://localhost:47319/`, and in another run in the popup
+- **WHEN** K holds a `changeFailure`, its last change was made by the vault, and a person gives it another value with `vault key add db-dev --vault --scheme bearer --url https://localhost:47319/`, and in another run in the popup
 - **THEN** each time K holds that value, `passwordChangedAt` with the time of the write, `change` and `keysAtTheIssuer` as before, and no `changeFailure`, and the alarm that comes then makes no key
 
 #### Scenario: The value as it was, and the field of a change
 
-- **WHEN** a person runs `vault add` on K and types the value that it holds, and in another run another one while K holds a `keyBeingMade`
+- **WHEN** a person runs `vault key add --vault` on K and types the value that it holds, and in another run another one while K holds a `keyBeingMade`
 - **THEN** K holds each of the five fields as before, and in the other run `keyBeingMade` as before
 
 ### Requirement: A key of the vault that a person replaced ends seven days later
@@ -590,7 +590,7 @@ Below the choice `키 자동 변경` and its description the screen SHALL show t
 | The key holds a `keyBeingMade` whose `since` is less than 15 minutes away | `지금 새 키로 바꾸고 있어요` |
 | Another entry holds the value | `값이 같은 항목이 또 있어서 바꾸지 않아요. 하나만 남겨 주세요` |
 | The device is not connected | `이 기기가 계정에 연결되어 있지 않아서 바꾸지 않아요. 계정에 연결해 주세요` |
-| The file holds no maker of the key, or the last failure has `no-maker` | `이 키의 계정에서 새 키를 만들 발급용 키가 없어요. 터미널에서 vault add --maker로 넣어 주세요` |
+| The file holds no maker of the key, or the last failure has `no-maker` | `이 키의 계정에서 새 키를 만들 발급용 키가 없어요. 터미널에서 vault key add --vault --maker로 넣어 주세요` |
 | The last failure has `key-refused` | `서비스가 지금 키를 받지 않아요. 새 키를 넣어 주세요` |
 | Another failure | `지난번에 바꾸지 못했어요. <the time 24 hours after the failure> 뒤에 다시 바꿔요` |
 | The key has `passwordChangedAt` | `마지막으로 바꾼 때: <time>` |
@@ -659,7 +659,7 @@ The vault program and the extension SHALL leave each of the five fields of a key
 
 #### Scenario: Writes for another entry
 
-- **WHEN** the file holds K with each of the five fields, one with a further field inside it, `vault add` adds an entry, `vault rm` takes another one out, `vault master change` is run, another entry is saved in the popup, a match takes an entry in, and K itself gets another note in the popup and is moved to a company
+- **WHEN** the file holds K with each of the five fields, one with a further field inside it, `vault login add` and `vault key add --vault` each add an entry, `vault login remove` and `vault key remove --vault` each take another one out, `vault master change` is run, another entry is saved in the popup, a match takes an entry in, and K itself gets another note in the popup and is moved to a company
 - **THEN** K holds the five fields with their values, and in the company too
 
 ### Requirement: The extension does not reload itself during a change of a key

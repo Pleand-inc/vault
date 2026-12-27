@@ -49,7 +49,7 @@ const sameValue =
 const notConnected =
   "이 기기가 계정에 연결되어 있지 않아서 바꾸지 않아요. 계정에 연결해 주세요";
 const noMaker =
-  "이 키의 계정에서 새 키를 만들 발급용 키가 없어요. 터미널에서 vault add --maker로 넣어 주세요";
+  "이 키의 계정에서 새 키를 만들 발급용 키가 없어요. 터미널에서 vault key add --vault --maker로 넣어 주세요";
 const refused = "서비스가 지금 키를 받지 않아요. 새 키를 넣어 주세요";
 const triesAgain =
   "지난번에 바꾸지 못했어요. 12월 27일 오후 3시 뒤에 다시 바꿔요";

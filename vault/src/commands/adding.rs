@@ -1,11 +1,10 @@
-use super::adding_a_key::add_a_key;
 use super::failure::Failure;
 use super::naming::{
-    has_the_name, identifier_of, keys_named, label_of, options_that_change, the_entry_now,
+    commands_that_change, has_the_name, identifier_of, keys_named, label_of, the_entry_now,
 };
 use super::refusal::Refusal;
 use super::session::Session;
-use crate::command_line::EntryToAdd;
+use crate::command_line::LoginToAdd;
 use crate::site::address_of_a_login;
 use crate::terminal;
 use std::slice;
@@ -18,15 +17,12 @@ struct Login {
 }
 
 impl Login {
-    fn from(wanted: &EntryToAdd, name: &str) -> Result<Self, Refusal> {
-        if wanted.environment.is_some() {
-            return Err(Refusal::EnvironmentOfALogin);
-        }
-        if !wanted.levels.is_empty() {
-            return Err(Refusal::LevelOfALogin);
+    fn from(wanted: &LoginToAdd) -> Result<Self, Refusal> {
+        if let Some(option) = wanted.option_of_a_key {
+            return Err(Refusal::OptionOfAKeyAtANewLogin(option));
         }
         Ok(Self {
-            name: name.to_owned(),
+            name: wanted.name.clone().ok_or(Refusal::NoNameOfALogin)?,
             address: wanted
                 .url
                 .as_deref()
@@ -108,9 +104,9 @@ impl Login {
 
 fn refuse_a_key(keys: &[Entry]) -> Result<(), Refusal> {
     keys.first().map_or(Ok(()), |key| {
-        Err(Refusal::IsAKey {
+        Err(Refusal::IsAKeyToChange {
             name: key.text(Field::Title).to_owned(),
-            options: options_that_change(keys),
+            commands: commands_that_change(keys),
         })
     })
 }
@@ -130,15 +126,6 @@ pub fn confirm_the_change_of(session: &mut Session, entry: &Entry) -> Result<(),
     }
 }
 
-pub fn add(session: &mut Session, wanted: &EntryToAdd) -> Result<(), Failure> {
-    let name = wanted
-        .name
-        .as_deref()
-        .ok_or(Failure::Refused(Refusal::NoNameToAdd))?;
-    if wanted.scheme.is_some() {
-        return add_a_key(session, wanted, name);
-    }
-    Login::from(wanted, name)
-        .map_err(Failure::Refused)?
-        .add(session)
+pub fn add_a_login(session: &mut Session, wanted: &LoginToAdd) -> Result<(), Failure> {
+    Login::from(wanted).map_err(Failure::Refused)?.add(session)
 }

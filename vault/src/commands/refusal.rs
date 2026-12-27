@@ -1,3 +1,4 @@
+use crate::command_line::OptionOfAKey;
 use crate::site;
 use std::fmt;
 use vault_file::keys::{Scheme, MOST_CHARACTERS_OF_AN_ENVIRONMENT};
@@ -7,22 +8,45 @@ const FORM_OF_THE_ADDRESS_OF_A_KEY: &str =
 
 #[derive(Debug)]
 pub enum Refusal {
-    NoNameToAdd,
+    NoNameOfALogin,
+    NoNameOfAKey,
     NoNameToRemove,
-    EnvironmentOfALogin,
-    LevelOfALogin,
+    OptionOfAKeyAtANewLogin(OptionOfAKey),
+    OptionOfAKeyAtARemoval {
+        option: OptionOfAKey,
+        command: String,
+    },
     Site(site::Failure),
-    IsAKey { name: String, options: String },
+    IsAKeyToChange {
+        name: String,
+        commands: String,
+    },
+    IsAKeyToRemove {
+        name: String,
+        commands: String,
+    },
+    IsALogin {
+        name: String,
+        command: String,
+    },
     NotAScheme(String),
     NoAddressOfAKey,
     NotAnAddressOfAKey(String),
     NotAnEnvironment(String),
     MoreThanOneLevel,
     NoAccessKeyId,
-    TwoKeys { label: String },
-    HasAPasskey { name: String },
-    GotAPasskey { label: String },
-    WentMeanwhile { label: String },
+    TwoKeys {
+        label: String,
+    },
+    HasAPasskey {
+        name: String,
+    },
+    GotAPasskey {
+        label: String,
+    },
+    WentMeanwhile {
+        label: String,
+    },
     NoEntry(String),
     NoKey(String),
     NoKeyOfTheEnvironment(String, KeysToPick),
@@ -35,25 +59,48 @@ pub struct KeysToPick {
     pub options: String,
 }
 
+fn subject_of(option: OptionOfAKey) -> &'static str {
+    match option {
+        OptionOfAKey::Scheme => "방식은",
+        OptionOfAKey::Environment => "환경은",
+        OptionOfAKey::Level => "단계는",
+    }
+}
+
 impl fmt::Display for Refusal {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NoNameToAdd => formatter.write_str("이름을 주세요: vault add <이름>"),
-            Self::NoNameToRemove => formatter.write_str("항목 이름을 주세요."),
-            Self::EnvironmentOfALogin => formatter.write_str(
-                "환경은 키에만 있습니다. --environment 는 --key 와 함께 주세요.",
+            Self::NoNameOfALogin => formatter.write_str("이름을 주세요: vault login add <이름>"),
+            Self::NoNameOfAKey => formatter.write_str(
+                "이름을 주세요: vault key add <이름> --vault --scheme <방식> --url <주소>",
             ),
-            Self::LevelOfALogin => formatter.write_str(
-                "단계는 키에만 있습니다. --asked, --open, --maker 는 --key 와 함께 주세요.",
+            Self::NoNameToRemove => formatter.write_str("항목 이름을 주세요."),
+            Self::OptionOfAKeyAtANewLogin(option) => write!(
+                formatter,
+                "{} 키에만 있습니다. 키는 vault key add --vault 로 넣으세요.",
+                subject_of(*option)
+            ),
+            Self::OptionOfAKeyAtARemoval { option, command } => write!(
+                formatter,
+                "{} 키에만 있습니다. 키를 지우려면 이렇게 실행하세요: {command}",
+                subject_of(*option)
             ),
             Self::Site(cause) => cause.fmt(formatter),
-            Self::IsAKey { name, options } => write!(
+            Self::IsAKeyToChange { name, commands } => write!(
                 formatter,
-                "{name:?} 은 키입니다. 값을 바꾸려면 {options} --url <주소> 를 함께 주세요."
+                "{name:?} 은 키입니다. 값을 바꾸려면 이렇게 실행하세요: {commands}"
+            ),
+            Self::IsAKeyToRemove { name, commands } => write!(
+                formatter,
+                "{name:?} 은 키입니다. 지우려면 이렇게 실행하세요: {commands}"
+            ),
+            Self::IsALogin { name, command } => write!(
+                formatter,
+                "{name:?} 은 로그인입니다. 지우려면 이렇게 실행하세요: {command}"
             ),
             Self::NotAScheme(written) => write!(
                 formatter,
-                "{written:?} 는 키의 방식이 아닙니다. --key 에 {} 중 하나를 주세요.",
+                "{written:?} 는 키의 방식이 아닙니다. --scheme 에 {} 중 하나를 주세요.",
                 Scheme::EACH.map(Scheme::name).join(", ")
             ),
             Self::NoAddressOfAKey => write!(

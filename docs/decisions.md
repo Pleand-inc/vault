@@ -480,7 +480,7 @@ After that day in UTC no request is sent on with the key, also for a run that go
 
 ### `../vault-key/src/adding.rs` `Adder::add_from` The value of an add comes from a standard input that is no terminal
 
-- Reason: a value that a person typed at a prompt of the shell would be shown as it is typed. A person types a key into the vault with `vault add`.
+- Reason: a value that a person typed at a prompt of the shell would be shown as it is typed. A person types a key into the vault with `vault key add --vault`.
 
 ### `../vault-key/src/choosing.rs`, `../vault-key/src/added_run.rs` `Runner` A run looks among the added keys first, and an added key asks no person, whatever its environment
 

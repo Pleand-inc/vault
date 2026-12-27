@@ -50,9 +50,9 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 계정에 연결한 기기의 암호문 맞추기, 사람이 승인한 키나 로그인을 물은 Mac 에게 봉인해 보내기뿐입니다.
 비밀번호를 잘못 넣었다면 항목을 열어 새 값을 두 번 입력해 덮어씁니다.
 
-**키**는 터미널에서 `vault add <이름> --key <방식> --url <주소>` 로 넣은 항목(`kind: key`)이고, 확장에서는 만들 수 없습니다.
+**키**는 터미널에서 `vault key add <이름> --vault --scheme <방식> --url <주소>` 로 넣은 항목(`kind: key`)이고, 확장에서는 만들 수 없습니다.
 목록에는 이름과 주소로 나옵니다. 키에는 보기 버튼이 없고, 키로 로그인 폼을 채우지 않으며, 편집 화면에서 주소와 아이디
-(`sigv4` 키의 액세스 키 ID)를 바꿀 수 없습니다(둘은 `vault add` 로 같은 이름의 키를 다시 넣어 바꿉니다). 키의 환경(`environment`)과 등급(`level`)은
+(`sigv4` 키의 액세스 키 ID)를 바꿀 수 없습니다(둘은 `vault key add --vault` 로 같은 이름의 키를 다시 넣어 바꿉니다). 키의 환경(`environment`)과 등급(`level`)은
 [승인 카드](#mac-이-묻는-키와-로그인-승인하기)에만 나오고, 확장이 금고 파일을 쓸 때 그대로 남습니다. 다른 기기로 보내면 받는 쪽에도 `kind`·`scheme`·`environment`·`level` 이
 그대로 있는 키로 저장됩니다. 받는 쪽 확장이 어떤 필드를 모르는 이전 버전이면 그 필드가 빠진 채 저장됩니다. [발급용 키](#키-자동-변경)는
 다른 기기로 보내지 않습니다.
@@ -236,7 +236,7 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 터미널에서 넣습니다.
 
 ```zsh
-vault add db-maker --key bearer --url https://localhost:47319/ --maker   # 바꿀 키와 같은 호스트의 주소
+vault key add db-maker --vault --scheme bearer --url https://localhost:47319/ --maker   # 바꿀 키와 같은 호스트의 주소
 ```
 
 금고가 열려 있으면 백그라운드가 10분마다 계정과 맞춘 뒤 바꿀 때가 된 키를 차례로 바꿉니다. 브라우저의 창은 없어도 됩니다. 새 키를 전의 키
@@ -270,7 +270,7 @@ Neon 의 키, 곧 주소가 `https://console.neon.tech/` 인 키는 언제 어�
 넣습니다.
 
 ```zsh
-vault add neon-maker --key bearer --url https://console.neon.tech/ --maker
+vault key add neon-maker --vault --scheme bearer --url https://console.neon.tech/ --maker
 ```
 
 - 발급용 키는 그 사람이 Neon 에서 할 수 있는 모든 것을 할 수 있고, 금고를 연 사람은 그 키를 가집니다. 확장은 그 키로 그 사람의 키 목록, 그 사람이

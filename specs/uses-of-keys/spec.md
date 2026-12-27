@@ -256,7 +256,7 @@ When an entry has another value than that of a key of `keysSeen` without a `repl
 
 #### Scenario: A new value in the terminal
 
-- **WHEN** the alarm came, and `vault add` gives N the value of `chat-2`
+- **WHEN** the alarm came, and `vault key add --vault` gives N the value of `chat-2`
 - **THEN** N holds `keysSeen` and `uses` as before, and after the next alarm it holds both keys
 
 #### Scenario: A new value without its time
@@ -413,7 +413,7 @@ The edit screen of a key SHALL show `바꾼 때` with `madeAt` of the present ke
 #### Scenario: A key without a maker
 
 - **WHEN** the file holds N and no maker, and a person opens N, and a key with the address `https://api.example.com/`
-- **THEN** the screen of N shows `마지막으로 쓴 때를 보려면 터미널에서 vault add --maker로 Neon의 개인 키를 넣어 주세요`, and that of the other key shows neither the sentence nor a last use
+- **THEN** the screen of N shows `마지막으로 쓴 때를 보려면 터미널에서 vault key add --vault --maker로 Neon의 개인 키를 넣어 주세요`, and that of the other key shows neither the sentence nor a last use
 
 #### Scenario: A login
 

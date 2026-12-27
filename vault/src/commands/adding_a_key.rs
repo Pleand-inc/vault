@@ -6,7 +6,7 @@ use super::naming::{
 };
 use super::refusal::Refusal;
 use super::session::Session;
-use crate::command_line::{EntryToAdd, LevelToGive};
+use crate::command_line::{KeyToAdd, LevelToGive};
 use vault_file::entry::{Entry, Field};
 use vault_file::keys::{
     is_an_address_for_a_new_key, Scheme, KIND_OF_A_KEY, LEVEL_OF_AN_ASKED_KEY, LEVEL_OF_A_MAKER,
@@ -68,10 +68,10 @@ fn words_of_the_level(before: Option<&str>, now: &str) -> String {
 }
 
 impl Key {
-    fn from(wanted: &EntryToAdd, name: &str) -> Result<Self, Refusal> {
-        let scheme = wanted.scheme.as_deref().unwrap_or_default();
-        let scheme =
-            Scheme::of_the_name(scheme).ok_or_else(|| Refusal::NotAScheme(scheme.to_owned()))?;
+    fn from(wanted: &KeyToAdd) -> Result<Self, Refusal> {
+        let name = wanted.name.clone().ok_or(Refusal::NoNameOfAKey)?;
+        let scheme = Scheme::of_the_name(&wanted.scheme)
+            .ok_or_else(|| Refusal::NotAScheme(wanted.scheme.clone()))?;
         let address = wanted.url.clone().ok_or(Refusal::NoAddressOfAKey)?;
         if !is_an_address_for_a_new_key(&address) {
             return Err(Refusal::NotAnAddressOfAKey(address));
@@ -83,7 +83,7 @@ impl Key {
             [_, ..] => return Err(Refusal::MoreThanOneLevel),
         };
         Ok(Self {
-            name: name.to_owned(),
+            name,
             scheme,
             address,
             environment,
@@ -185,8 +185,6 @@ impl Key {
     }
 }
 
-pub fn add_a_key(session: &mut Session, wanted: &EntryToAdd, name: &str) -> Result<(), Failure> {
-    Key::from(wanted, name)
-        .map_err(Failure::Refused)?
-        .add(session)
+pub fn add_a_key(session: &mut Session, wanted: &KeyToAdd) -> Result<(), Failure> {
+    Key::from(wanted).map_err(Failure::Refused)?.add(session)
 }

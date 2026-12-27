@@ -55,7 +55,7 @@ pub fn init(session: &mut Session) -> Result<(), Failure> {
     new.give(session, |session| write_a_new_vault(session, &new.vault))?;
     session
         .terminal
-        .say("금고를 만들었습니다. vault add <이름> 으로 항목을 추가하세요.");
+        .say("금고를 만들었습니다. vault login add <이름> 으로 항목을 추가하세요.");
     Ok(())
 }
 

@@ -28,9 +28,12 @@ pub fn run(
     };
     let ended = match command {
         CommandOfTheVault::Init => secrets::init(&mut session),
-        CommandOfTheVault::Add(entry) => adding::add(&mut session, entry),
-        CommandOfTheVault::List => listing::list(&mut session),
-        CommandOfTheVault::Remove(entry) => removing::remove(&mut session, entry),
+        CommandOfTheVault::AddALogin(login) => adding::add_a_login(&mut session, login),
+        CommandOfTheVault::ListTheLogins => listing::list_the_logins(&mut session),
+        CommandOfTheVault::RemoveALogin(login) => removing::remove_a_login(&mut session, login),
+        CommandOfTheVault::AddAKey(key) => adding_a_key::add_a_key(&mut session, key),
+        CommandOfTheVault::ListTheKeys => listing::list_the_keys(&mut session),
+        CommandOfTheVault::RemoveAKey(key) => removing::remove_a_key(&mut session, key),
         CommandOfTheVault::ChangeThePassword => secrets::change_the_password(&mut session),
         CommandOfTheVault::Recover { key_file } => {
             secrets::recover(&mut session, key_file.as_deref())

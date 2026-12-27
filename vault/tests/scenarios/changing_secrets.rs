@@ -107,7 +107,7 @@ fn a_word_too_many_and_an_option_of_another_command_count_for_nothing_at_each_co
     type Answers = fn(&mut Terminal, &str);
     let commands: [(&[&str], Answers, &str); 4] = [
         (
-            &["rm", "Mail", "extra", "--dir", "D"],
+            &["login", "remove", "Mail", "extra", "--dir", "D"],
             |terminal, _key| {
                 terminal.unlock();
                 terminal.answer("\"Mail\" 항목을 지울까요? (y/N) ", "y");

@@ -502,7 +502,7 @@ async function titlesListedBy(device: Device) {
   const terminal = cliTerminalOf(VAULT_BIN, {
     ...process.env,
     VAULT_FILE: device.vaultFile,
-  })("list");
+  })("login", "list");
   await terminal.expect("마스터 비밀번호: ");
   terminal.type(PASSWORD);
   await terminal.expect("개");
@@ -1831,7 +1831,7 @@ try {
   const listed = await titlesListedBy(second);
   for (const { title } of three) assert.ok(listed.includes(title), title);
   log(
-    "빈 금고의 둘째 기기가 계정의 항목 셋을 받음: vault list 가 제목 셋을 보이고, 금고 id 와 키 포장은 그대로이고, 마스터 비밀번호와 복구 키로 열림",
+    "빈 금고의 둘째 기기가 계정의 항목 셋을 받음: vault login list 가 제목 셋을 보이고, 금고 id 와 키 포장은 그대로이고, 마스터 비밀번호와 복구 키로 열림",
   );
 
   await (await buttonOf(page, "연결 키 새로 만들기")).focus();

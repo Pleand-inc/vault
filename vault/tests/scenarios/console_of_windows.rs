@@ -11,7 +11,7 @@ fn a_console_without_a_window_is_no_terminal() {
 
     let said = said_by(
         world
-            .command(&["list"])
+            .command(&["login", "list"])
             .creation_flags(A_CONSOLE_WITHOUT_A_WINDOW),
     );
 

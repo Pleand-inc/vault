@@ -35,7 +35,7 @@ const isChanging = "지금 새 키로 바꾸고 있어요";
 const anotherEntryHoldsTheValue =
   "값이 같은 항목이 또 있어서 바꾸지 않아요. 하나만 남겨 주세요";
 const noMaker =
-  "이 키의 계정에서 새 키를 만들 발급용 키가 없어요. 터미널에서 vault add --maker로 넣어 주세요";
+  "이 키의 계정에서 새 키를 만들 발급용 키가 없어요. 터미널에서 vault key add --vault --maker로 넣어 주세요";
 const theKeyIsRefused = "서비스가 지금 키를 받지 않아요. 새 키를 넣어 주세요";
 
 export const whatIsLeftOfAKey = (entry: Entry) =>

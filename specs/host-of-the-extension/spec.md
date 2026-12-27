@@ -177,8 +177,8 @@ For a `baseRevision` that is not that of the file, the host SHALL answer `confli
 
 #### Scenario: A change of another program
 
-- **WHEN** `vault add` adds an entry after the extension read V, and the host gets `write` with R, and in another run with `null`
-- **THEN** both answers are `conflict` with the revision that the file has now, and the file stays as `vault add` wrote it
+- **WHEN** `vault login add` adds an entry after the extension read V, and the host gets `write` with R, and in another run with `null`
+- **THEN** both answers are `conflict` with the revision that the file has now, and the file stays as `vault login add` wrote it
 
 #### Scenario: A file that went
 

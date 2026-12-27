@@ -231,14 +231,19 @@ async function terminalWithThePassword(password: string, ...args: string[]) {
 }
 
 async function listOfTheTerminal(password: string) {
-  const terminal = await terminalWithThePassword(password, "list");
+  const terminal = await terminalWithThePassword(password, "login", "list");
   await terminal.expect("개");
   assert.equal(await terminal.exit(), 0);
   return terminal.screen;
 }
 
 async function addInTheTerminal(title: string) {
-  const terminal = await terminalWithThePassword(PASSWORD, "add", title);
+  const terminal = await terminalWithThePassword(
+    PASSWORD,
+    "login",
+    "add",
+    title,
+  );
   await terminal.expect("이메일: ");
   terminal.type("name@example.com");
   await terminal.expect("\n비밀번호: ");
@@ -791,7 +796,7 @@ try {
   assert.equal("passkeys" in vaultOfTheFile(), false);
   assert.equal((await titlesOfTheFile()).length, 3);
   log(
-    "패스키 없이 쓴 금고: 팝업과 vault add 가 쓴 뒤에도 password 는 그대로이고 passkeys 가 없다",
+    "패스키 없이 쓴 금고: 팝업과 vault login add 가 쓴 뒤에도 password 는 그대로이고 passkeys 가 없다",
   );
 
   const withoutPrf = await authenticatorWith({ hasPrf: false });
@@ -980,7 +985,7 @@ try {
   assert.equal(await shows(options, "#passkeys-none"), false);
   await fitsANarrowWindow(options, "#card-passkeys", "passkeys");
   log(
-    "열린 금고의 목록: vault add 가 쓴 파일의 패스키 셋을 순서대로 보이고, 쓸 수 없는 것을 말한다",
+    "열린 금고의 목록: vault login add 가 쓴 파일의 패스키 셋을 순서대로 보이고, 쓸 수 없는 것을 말한다",
   );
 
   assert.equal(await shows(options, "#btn-lock-now"), true);
@@ -1461,7 +1466,7 @@ try {
     "btn-add-passkey",
   );
   log(
-    "패스키 지우기: 그 사이 vault add 가 쓴 항목은 남고 그 슬롯만 빠지며, 목록과 문장이 따라 바뀐다",
+    "패스키 지우기: 그 사이 vault login add 가 쓴 항목은 남고 그 슬롯만 빠지며, 목록과 문장이 따라 바뀐다",
   );
 
   await lockOnThePage();
@@ -1637,7 +1642,11 @@ try {
   await fillAnEntry("비밀번호 없는 금고의 팝업 항목");
   await saveTheEntry();
   assert.equal("password" in vaultOfTheFile(), false);
-  const adding = openCliTerminal("add", "비밀번호 없는 금고의 터미널 항목");
+  const adding = openCliTerminal(
+    "login",
+    "add",
+    "비밀번호 없는 금고의 터미널 항목",
+  );
   await adding.expect("복구 키 (입력은 화면에 보이지 않음): ");
   adding.type(newKey);
   await adding.expect("이메일: ");
@@ -1653,7 +1662,7 @@ try {
   await lockInThePopup();
   await openByThePasskey();
   log(
-    "팝업과 vault add 가 쓴 마스터 비밀번호 없는 금고: 여전히 그 필드가 없고 패스키가 연다",
+    "팝업과 vault login add 가 쓴 마스터 비밀번호 없는 금고: 여전히 그 필드가 없고 패스키가 연다",
   );
 
   await lockOnThePage();
@@ -1997,10 +2006,10 @@ try {
   );
   await lockOnThePage();
   await openByThePasskey();
-  const listing = openCliTerminal("list");
+  const listing = openCliTerminal("login", "list");
   await listing.expect("복구 키 (입력은 화면에 보이지 않음): ");
   listing.type(keyOfTheNewVault);
-  await listing.expect("저장된 항목이 없습니다");
+  await listing.expect("저장된 로그인이 없습니다");
   assert.equal(await listing.exit(), 0);
   await visitTheOptions("unlocked");
   assert.equal(await addressOfTheLink(), pageOfTheAccount);

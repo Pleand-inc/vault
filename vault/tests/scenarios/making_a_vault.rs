@@ -1,14 +1,14 @@
 #![cfg(test)]
 
 use crate::support::{list_of, names_in, vault_with, World, MAIL, PASSWORD};
-use crate::terminal::{last_characters_of, CTRL_C, QUESTION_FOR_A_FOLDER};
+use crate::terminal::{last_characters_of, CTRL_C, PROMPT, QUESTION_FOR_A_FOLDER};
 use unicode_normalization::UnicodeNormalization;
 use vault_file::form::Vault;
 
 const LABEL: &str = "마스터 비밀번호 (10자 이상)";
 const TOO_SHORT: &str = "마스터 비밀번호는 10자 이상이어야 합니다.";
 const DIFFERENT: &str = "두 번 입력한 값이 다릅니다.";
-const MADE: &str = "금고를 만들었습니다. vault add <이름> 으로 항목을 추가하세요.\r\n";
+const MADE: &str = "금고를 만들었습니다. vault login add <이름> 으로 항목을 추가하세요.\r\n";
 
 pub fn make_a_vault(world: &World) -> String {
     let mut terminal = world.runs(&["file", "init"]);
@@ -34,10 +34,21 @@ fn a_new_vault_is_empty_and_opens_with_both_secrets() {
     )));
     assert!(screen.ends_with(MADE));
 
-    let mut terminal = world.runs(&["list"]);
-    terminal.unlock();
-    terminal.expect("저장된 항목이 없습니다. vault add <이름> 으로 추가하세요.\r\n");
-    terminal.ends_with(0);
+    for (list, said) in [
+        (
+            &["login", "list"][..],
+            "저장된 로그인이 없습니다. vault login add <이름> 으로 추가하세요.",
+        ),
+        (
+            &["key", "list", "--vault"],
+            "금고 파일에 저장된 키가 없습니다. vault key add <이름> --vault --scheme <방식> --url <주소> 로 추가하세요.",
+        ),
+    ] {
+        let mut terminal = world.runs(list);
+        terminal.unlock();
+        terminal.ends_with(0);
+        assert_eq!(terminal.screen(), format!("{PROMPT}\r\n{said}\r\n"));
+    }
 
     let mut terminal = world.runs(&["master", "recover"]);
     terminal.answer("복구 키 (입력은 화면에 보이지 않음): ", &key);

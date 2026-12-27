@@ -36,7 +36,7 @@ fn wait_for_the_folder(terminal: &mut Terminal) {
 
 const COMMANDS: [CommandThatWaits; 5] = [
     CommandThatWaits {
-        arguments: &["add", "New"],
+        arguments: &["login", "add", "New"],
         wait: |terminal, _| {
             terminal.unlock();
             terminal.answer("이메일: ", "");
@@ -47,7 +47,7 @@ const COMMANDS: [CommandThatWaits; 5] = [
         said_at_another_vault: NOT_OPENED,
     },
     CommandThatWaits {
-        arguments: &["rm", "Mail"],
+        arguments: &["login", "remove", "Mail"],
         wait: |terminal, _| {
             terminal.unlock();
             terminal.expect("(y/N) ");
@@ -124,6 +124,19 @@ fn an_entry_that_came_meanwhile_stays() {
             !has_a_new_key
         );
     }
+}
+
+#[test]
+fn a_removal_of_a_key_leaves_an_entry_that_came_meanwhile() {
+    let records = key_of("", "");
+    let (world, made) = World::with_a_vault_of(&list_of(&[&records]));
+    let mut terminal = world.runs(&["key", "remove", "records", "--vault"]);
+    terminal.unlock();
+    terminal.expect("(y/N) ");
+    world.save_as_another_program(&made.key, &list_of(&[&records, SHOP]));
+    terminal.type_line("y");
+    terminal.ends_with(0);
+    assert_eq!(world.titles(&made.key), ["Shop"]);
 }
 
 #[test]
@@ -210,7 +223,7 @@ impl ConfirmedChange {
 fn change_of_mail(answer: fn(&mut Terminal)) -> ConfirmedChange {
     ConfirmedChange {
         entry: MAIL.to_owned(),
-        arguments: &["add", "Mail"],
+        arguments: &["login", "add", "Mail"],
         answer,
     }
 }
@@ -235,7 +248,16 @@ fn a_login_that_went_after_its_change_was_confirmed_is_not_made_again() {
         change_of_mail(give_another_email_and_password),
         ConfirmedChange {
             entry: MAIL.to_owned(),
-            arguments: &["add", "Mail", "--key", "bearer", "--url", ADDRESS_OF_A_KEY],
+            arguments: &[
+                "key",
+                "add",
+                "Mail",
+                "--vault",
+                "--scheme",
+                "bearer",
+                "--url",
+                ADDRESS_OF_A_KEY,
+            ],
             answer: |terminal| give_a_value(terminal, "new-value-1"),
         },
     ] {
@@ -251,9 +273,11 @@ fn a_key_that_went_after_its_change_was_confirmed_is_not_made_again() {
     ConfirmedChange {
         entry: key_of("staging", "asked"),
         arguments: &[
+            "key",
             "add",
             "records",
-            "--key",
+            "--vault",
+            "--scheme",
             "bearer",
             "--url",
             ADDRESS_OF_A_KEY,
@@ -273,6 +297,6 @@ fn a_login_that_became_a_key_after_its_change_was_confirmed_gets_no_email_and_no
     let as_a_key = with(MAIL, &[r#""kind":"key""#, r#""scheme":"bearer""#]);
     change_of_mail(give_another_email_and_password).is_refused_after(
         &list_of(&[&as_a_key]),
-        "\"Mail\" 은 키입니다. 값을 바꾸려면 --key bearer --url <주소> 를 함께 주세요.",
+        "\"Mail\" 은 키입니다. 값을 바꾸려면 이렇게 실행하세요: vault key add Mail --vault --scheme bearer --url <주소>",
     );
 }

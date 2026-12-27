@@ -29,7 +29,7 @@ fn vault_with_mail() -> World {
 fn a_command_asks_and_answers_on_the_terminal_wherever_its_input_and_output_lead() {
     let world = vault_with_mail();
     fs::write(world.folder.join("input.txt"), "another text\n").unwrap();
-    let mut terminal = world.runs_in_a_shell(r#""$0" list <input.txt >output.txt"#);
+    let mut terminal = world.runs_in_a_shell(r#""$0" login list <input.txt >output.txt"#);
 
     terminal.unlock();
     terminal.expect("Mail");
@@ -61,7 +61,7 @@ fn a_secret_is_corrected_while_it_is_typed() {
         format!("{PASSWORD}금{BACKSPACE}"),
         format!("wrong{CTRL_U}correct\t horse battery"),
     ] {
-        let mut terminal = world.runs(&["list"]);
+        let mut terminal = world.runs(&["login", "list"]);
         terminal.answer(PROMPT, &typed);
         terminal.expect("Mail");
         terminal.ends_with(0);
@@ -81,11 +81,11 @@ fn an_arrow_key_adds_what_it_sends_after_the_escape_character() {
     terminal.save_the_new_recovery_key_into("~/keys");
     terminal.ends_with(0);
 
-    let mut terminal = world.runs(&["list"]);
+    let mut terminal = world.runs(&["login", "list"]);
     terminal.unlock();
     terminal.expect("비밀번호가 올바르지 않습니다.");
     terminal.answer(PROMPT, &format!("{PASSWORD}[D"));
-    terminal.expect("저장된 항목이 없습니다.");
+    terminal.expect("저장된 로그인이 없습니다.");
     terminal.ends_with(0);
 }
 
@@ -99,7 +99,7 @@ const ASKING_FOR_A_NEW_PASSWORD: Asking = Asking {
     prompt: "새 마스터 비밀번호: ",
 };
 const ASKING_FOR_A_NAME: Asking = Asking {
-    arguments: &["add", "New"],
+    arguments: &["login", "add", "New"],
     prompt: "이메일: ",
 };
 
@@ -145,7 +145,7 @@ fn ctrl_c_and_the_end_of_the_input_at_a_prompt_that_shows_what_is_typed_cancel_t
         terminal.press(CTRL_C);
     });
 
-    let mut terminal = world.runs(&["add", "New"]);
+    let mut terminal = world.runs(&["login", "add", "New"]);
     terminal.unlock();
     terminal.expect("이메일: ");
     terminal.close_the_input();
@@ -284,7 +284,7 @@ fn a_signal_before_the_screen_of_a_recovery_key_and_after_it_clears_no_screen() 
 fn a_few_words_alone_are_a_yes() {
     for answer in [" Y ", "yes", "예", "네", "ㅇ"] {
         let (world, made) = World::with_a_vault_of(&list_of(&[MAIL]));
-        let mut terminal = world.runs(&["rm", "Mail"]);
+        let mut terminal = world.runs(&["login", "remove", "Mail"]);
         terminal.unlock();
         terminal.answer("(y/N) ", answer);
         terminal.ends_with(0);
@@ -297,7 +297,7 @@ fn each_other_answer_is_a_no() {
     let world = vault_with_mail();
     let before = world.bytes();
     for answer in ["", "n", "응"] {
-        let mut terminal = world.runs(&["rm", "Mail"]);
+        let mut terminal = world.runs(&["login", "remove", "Mail"]);
         terminal.unlock();
         terminal.answer("(y/N) ", answer);
         terminal.expect(CANCELLED);

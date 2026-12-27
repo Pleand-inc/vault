@@ -90,7 +90,7 @@ async function unlockCli(masterPassword: string, ...args: string[]) {
 }
 
 async function cliList(masterPassword: string) {
-  const t = await unlockCli(masterPassword, "list");
+  const t = await unlockCli(masterPassword, "login", "list");
   await t.expect("개");
   assert.equal(await t.exit(), 0);
   return t.screen;
@@ -448,7 +448,7 @@ try {
   );
 
   await addThroughCli(
-    await unlockCli(PW1, "add", "cli-entry", "--url", SITE),
+    await unlockCli(PW1, "login", "add", "cli-entry", "--url", SITE),
     CLI_CRED,
   );
   popup = await pressToolbarIcon(site);
@@ -956,7 +956,14 @@ try {
   );
 
   await addThroughCli(
-    await unlockCli(PW3, "add", "after-backup", "--url", "example.com"),
+    await unlockCli(
+      PW3,
+      "login",
+      "add",
+      "after-backup",
+      "--url",
+      "example.com",
+    ),
     { username: "x@example.com", password: "later!pw" },
   );
   assert.match(await cliList(PW3), /after-backup/);

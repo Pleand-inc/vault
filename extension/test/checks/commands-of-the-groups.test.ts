@@ -32,8 +32,12 @@ const scriptsAndWorkflows = ["scripts", ".github/workflows"].flatMap(
 
 const documents = ["README.md", "extension/README.md"];
 
-const oldWord =
-  "(?:init|where|use|passwd|recover|recovery-key|connect-chrome|disconnect-chrome|update-source)(?![\\w-])";
+const wordsOfNoEntry =
+  "init|where|use|passwd|recover|recovery-key|connect-chrome|disconnect-chrome|update-source";
+
+const oneOf = (words: string) => `(?:${words})(?![\\w-])` as const;
+
+const oldWord = oneOf(`${wordsOfNoEntry}|add|list|rm`);
 
 const anotherWordThanAnAct =
   "(?!\\s|(?:check|install|source|--apply)(?![\\w-]))\\S+";
@@ -69,15 +73,22 @@ test("no source, script, workflow or document names vault update before another 
   );
 });
 
-test("no text between backticks of the two documents starts with an old word", () => {
-  assert.deepEqual(placesOf(`\`${oldWord}`, documents), []);
+test("no text between backticks of the two documents starts with an old word that is no act of login and of key", () => {
+  assert.deepEqual(
+    placesOf(`\`${oneOf(`${wordsOfNoEntry}|rm`)}`, documents),
+    [],
+  );
 });
 
 test("no script and no job of a workflow starts vault with an old word, in a line of a shell or in a list of words", () => {
-  const programInALine = "(?:vault(?:\\.exe)?[\"']|\\$\\{?\\w+\\}?[\"']?)\\s+";
+  const programInALine =
+    "(?:vault(?:\\.exe)?[\"']|\\$\\{?\\w+\\}?[\"']?)[^\\S\\n]+";
 
   assert.deepEqual(
-    placesOf(`(?:${programInALine}|["'])${oldWord}`, scriptsAndWorkflows),
+    placesOf(
+      `(?:${programInALine}["']?|[[(]\\s*["'])${oldWord}|["']${oneOf(wordsOfNoEntry)}`,
+      scriptsAndWorkflows,
+    ),
     [],
   );
   assert.deepEqual(

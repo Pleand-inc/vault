@@ -1,12 +1,12 @@
 #![cfg(test)]
 
 use crate::support::{
-    base64_of, code_of, set_immutable, text_of, World, SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
+    base64_of, code_of, set_mode, text_of, World, SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
     VAULT_KEY_OF_A_WRITTEN_ENROLLMENT,
 };
-use std::fs::{self, Permissions};
+use crate::written_program::write_a_program;
+use std::fs;
 use std::io::Read;
-use std::os::unix::fs::PermissionsExt;
 use std::process::{Command, Stdio};
 use vault_key::escapes::hex_of;
 use vault_key_code::code::base32_of;
@@ -20,10 +20,11 @@ fn a_right_code_runs_lock_and_then_hold_with_the_key_of_the_vault_on_its_input()
 
     assert_eq!(output.status.code(), Some(0), "{}", text_of(&output.stderr));
     assert!(text_of(&output.stdout).contains("키를 열었습니다"));
+    assert!(text_of(&output.stdout).contains("vault key state"));
     assert_eq!(
         world.started(),
         [
-            format!("lock {}", world.vault_file.display()),
+            format!("part lock {}", world.vault_file.display()),
             format!("hold {}", world.vault_file.display()),
         ]
     );
@@ -53,17 +54,13 @@ fn when_hold_does_not_open_the_keys_open_gives_its_message_and_the_code_stays_us
 fn when_lock_fails_open_ends_with_1_and_starts_no_hold() {
     let world = World::new();
     world.write_an_enrollment(0, 0);
-    fs::write(
-        &world.vault_key,
-        "#!/bin/sh\necho 'lock refused' >&2\nexit 1\n",
-    )
-    .unwrap();
-    fs::set_permissions(&world.vault_key, Permissions::from_mode(0o755)).unwrap();
+    write_a_program(&world.vault_key, "echo 'lock refused' >&2\nexit 1");
 
     let output = world.open_at(SECONDS_IN_THE_STEP_100, &code_of(SECRET, STEP_100));
 
     assert_eq!(output.status.code(), Some(1));
     assert!(text_of(&output.stderr).contains("lock refused"));
+    assert!(text_of(&output.stderr).contains("vault key lock"));
     assert_eq!(world.log_of("sudo.log").matches("args:").count(), 1);
 }
 
@@ -71,11 +68,10 @@ fn when_lock_fails_open_ends_with_1_and_starts_no_hold() {
 fn when_the_step_cannot_be_written_open_starts_nothing() {
     let world = World::new();
     world.write_an_enrollment(0, 0);
-    set_immutable(&world.places().enrollment_file, true);
+    set_mode(&world.places().enrollment_file, 0o400);
 
     let output = world.open_at(SECONDS_IN_THE_STEP_100, &code_of(SECRET, STEP_100));
 
-    set_immutable(&world.places().enrollment_file, false);
     assert_eq!(output.status.code(), Some(1));
     assert!(text_of(&output.stderr).contains("등록 파일을 쓰지 못했습니다"));
     assert_eq!(world.started(), Vec::<String>::new());
@@ -90,16 +86,11 @@ fn programs_named_vault_key_in_the_path_and_in_the_folder_of_vault_are_not_start
     for name in ["first-in-the-path", "folder-of-vault"] {
         let folder = world.path_of(name);
         fs::create_dir(&folder).unwrap();
-        let other = folder.join("vault-key");
-        fs::write(
-            &other,
-            format!(
-                "#!/bin/sh\ntouch '{}'\n",
-                world.path_of(&format!("{name}-started")).display()
-            ),
-        )
-        .unwrap();
-        fs::set_permissions(&other, Permissions::from_mode(0o755)).unwrap();
+        let started = world.path_of(&format!("{name}-started"));
+        write_a_program(
+            &folder.join("vault-key"),
+            &format!("touch '{}'", started.display()),
+        );
         folders.push(folder.display().to_string());
     }
     let path = format!("{}:{}", folders.join(":"), std::env::var("PATH").unwrap());
@@ -136,9 +127,9 @@ fn sudo_starts_lock_and_hold_as_the_enrolled_user_and_nothing_given_holds_a_secr
 
     assert_eq!(output.status.code(), Some(0), "{}", text_of(&output.stderr));
     let sudo = world.log_of("sudo.log");
-    for act in ["lock", "hold"] {
+    for words in ["part lock", "hold"] {
         assert!(sudo.contains(&format!(
-            "args: -n -H -u #501 VAULT_FILE={} {} {act}\n",
+            "args: -n -H -u #501 VAULT_FILE={} {} {words}\n",
             world.vault_file.display(),
             world.vault_key.display()
         )));

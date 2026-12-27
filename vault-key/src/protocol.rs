@@ -1,6 +1,15 @@
+use crate::added_keys::OpenedAddedKey;
 use crate::keys::label_of;
+use crate::keys_of_a_device::HandedKey;
+use crate::login_of_a_device::{HandedLogin, LoginToFill};
 use serde::{Deserialize, Serialize};
 use std::fmt;
+
+pub const STARTS_OF_THE_REQUESTS_TO_TAKE: [&[u8]; 3] = [
+    br#"{"ask":"take-keys","#,
+    br#"{"ask":"take-login","#,
+    br#"{"ask":"with-added-keys","#,
+];
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct Names {
@@ -61,7 +70,23 @@ pub enum Ask {
         status: Option<u8>,
     },
     StateOfKeys,
+    TakeKeys {
+        keys: Vec<HandedKey>,
+    },
+    RunWithoutAPerson {
+        names: Names,
+        program: Option<String>,
+    },
+    StateOfEachKey,
+    TakeLogin(HandedLogin),
+    GiveLogin {
+        page: String,
+    },
     Close,
+    WithAddedKeys {
+        keys: Vec<OpenedAddedKey>,
+        wrapped: Box<Ask>,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -114,6 +139,19 @@ pub enum AskedKeys {
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct Window {
+    pub unix_time: u64,
+    pub asked_keys: Option<AskedKeys>,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct OpenKeyOfADevice {
+    pub name: String,
+    pub environment: Option<String>,
+    pub unix_time: u64,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(tag = "answer", rename_all = "kebab-case")]
 pub enum Answer {
     Opened,
@@ -128,6 +166,19 @@ pub enum Answer {
         unix_time: u64,
         asked_keys: Option<AskedKeys>,
     },
+    StateOfEachKey {
+        window: Option<Window>,
+        keys_of_devices: Vec<OpenKeyOfADevice>,
+        #[serde(default)]
+        holds_a_login: bool,
+    },
+    NeedsAPerson {
+        names: Vec<String>,
+    },
+    LoginHeld,
+    LoginNotTaken,
+    Login(LoginToFill),
+    NoLoginHeld,
     NotOpen,
     EndRecorded,
     EndNotRecorded {
@@ -183,20 +234,20 @@ impl fmt::Display for Why {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotEnrolled => formatter.write_str(
-                "이 Mac 은 이 금고에 등록되지 않았습니다. 터미널에서 vault-key enroll 을 실행하세요.",
+                "이 Mac 은 이 금고에 등록되지 않았습니다. 터미널에서 vault key enroll 을 실행하세요.",
             ),
             Self::PresenceRefused => formatter.write_str(
                 "키를 열지 못했습니다. 인증이 취소됐습니다. 다시 실행해 인증하세요.",
             ),
             Self::PresenceStale => formatter.write_str(
-                "인증 파일로 금고가 열리지 않습니다. 터미널에서 vault-key enroll 을 다시 실행하세요.",
+                "인증 파일로 금고가 열리지 않습니다. 터미널에서 vault key enroll 을 다시 실행하세요.",
             ),
             Self::WindowOutOfRange { message } | Self::NotRecorded { message } => {
                 write!(formatter, "{message}.")
             }
             Self::NoKey { name } => write!(
                 formatter,
-                "{name} 키가 열린 키 가운데 없습니다. 금고에 방금 넣었다면 vault-key lock 을 실행한 뒤 다시 시도하세요."
+                "{name} 키가 열린 키 가운데 없습니다. 금고에 방금 넣었다면 vault key lock 을 실행한 뒤 다시 시도하세요."
             ),
             Self::NoKeyForTheEnvironment {
                 name,
@@ -206,13 +257,15 @@ impl fmt::Display for Why {
             } => {
                 let missing = match environment {
                     Some(environment) => format!("{environment} 환경의 {name} 키가 없습니다"),
-                    None => format!("환경이 없는 {name} 키가 없습니다. --in 뒤에 환경을 적으세요"),
+                    None => format!(
+                        "환경이 없는 {name} 키가 없습니다. --environment 뒤에 환경을 적으세요"
+                    ),
                 };
                 let of_the_name =
                     environments_that_the_name_has(name, environments, *has_one_without);
                 write!(
                     formatter,
-                    "{missing}. {of_the_name}. 금고에 방금 넣었다면 vault-key lock 을 실행한 뒤 다시 시도하세요."
+                    "{missing}. {of_the_name}. 금고에 방금 넣었다면 vault key lock 을 실행한 뒤 다시 시도하세요."
                 )
             }
             Self::TwoKeys { name } => write!(
@@ -236,7 +289,7 @@ impl fmt::Display for Why {
             ),
             Self::AskedKeyAtAStandingAddress { name } => write!(
                 formatter,
-                "{name} 키는 쓸 때마다 인증을 묻는 키라서 고정 주소로 쓰지 못합니다. vault-key run 으로 쓰세요."
+                "{name} 키는 쓸 때마다 인증을 묻는 키라서 고정 주소로 쓰지 못합니다. vault key run 으로 쓰세요."
             ),
             Self::Trouble { message } => write!(formatter, "키를 열지 못했습니다. {message}."),
         }

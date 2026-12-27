@@ -28,7 +28,7 @@ pub struct StandingAt {
 pub struct KeysOfARun {
     pub first: Key,
     pub then: Vec<Key>,
-    pub until: SystemTime,
+    pub until: Option<SystemTime>,
     pub approved_until: Option<SystemTime>,
 }
 
@@ -37,7 +37,7 @@ pub struct Granted {
     listener: TcpListener,
     address_of_the_listener: SocketAddr,
     run: Run,
-    until: SystemTime,
+    until: Option<SystemTime>,
     approved_until: Option<SystemTime>,
     ends_with_the_window: bool,
     changes_of_the_current: Sender<Change>,
@@ -179,6 +179,17 @@ impl Granted {
     }
 
     #[must_use]
+    pub fn that_goes_on_past_the_end_of_its_keys(mut self) -> Self {
+        self.ends_with_the_window = false;
+        self
+    }
+
+    #[must_use]
+    pub fn address_of_its_listener(&self) -> SocketAddr {
+        self.address_of_the_listener
+    }
+
+    #[must_use]
     pub fn answer(&self) -> Answer {
         Answer::Run {
             address: format!("http://{}", self.address_of_the_listener),
@@ -187,7 +198,7 @@ impl Granted {
     }
 
     fn has_ended_with_the_window(&self, parts: &Parts) -> bool {
-        self.ends_with_the_window && (parts.clock)() >= self.until
+        self.ends_with_the_window && self.until.is_some_and(|until| (parts.clock)() >= until)
     }
 
     fn served_with(

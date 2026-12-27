@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use crate::support::{
-    entries_of, free_port, key_entry, names_of, order_of, request, send, service,
+    entries_of, free_port, key_entry, maker, names_of, order_of, request, send, service,
     service_whose_first_connection_gets_no_answer, start_agent_in, value_of, when, Got, Recorded,
     Reply, Service, World,
 };
@@ -14,8 +14,9 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
-use vault_key::client::{self, Failure, News, Stand, Surroundings, PAUSE_BEFORE_ASKING_AGAIN};
+use vault_key::client::{self, Failure, Stand, Surroundings, PAUSE_BEFORE_ASKING_AGAIN};
 use vault_key::escapes::hex_of;
+use vault_key::news::News;
 use vault_key::protocol::{Answer, Names, Why};
 use vault_key::relay;
 use vault_key::sealed::random_bytes;
@@ -101,6 +102,13 @@ impl Surroundings for SurroundingsOfATest {
                 after: *after,
             },
             News::NotPassed { .. } => Told::NotPassed,
+            News::WaitsForAnotherRun
+            | News::WaitsForAnApproval { .. }
+            | News::LoginWaitsForItsTurn
+            | News::LoginWaitsForAnApproval
+            | News::ServerNotReached
+            | News::ConnectionEnded
+            | News::RunNotRecorded { .. } => panic!("a standing address asked another device"),
         };
         send_while_the_test_watches(&self.told, told);
     }
@@ -288,6 +296,7 @@ fn started(world: &World, names: Names, surroundings: SurroundingsOfATest) -> St
             port,
             token: token.clone(),
         },
+        added_keys: Vec::new(),
     };
     let socket = world.places().socket;
     let ending = thread::spawn(move || client::stand(&socket, &order, &surroundings));
@@ -500,6 +509,22 @@ fn a_name_that_no_key_has_ends_the_standing_address_with_the_name_in_its_message
         Failure::Refused(Why::NoKey { name }) if name == "absent"
     ));
     assert!(failure.to_string().contains("absent"));
+    assert!(port_has_no_listener);
+}
+
+#[test]
+fn a_maker_gets_no_standing_address() {
+    let service = service(ok);
+    let address = service.address("/");
+    let world = World::with_keys(&[
+        key_entry("records", &address, "bearer"),
+        maker(&key_entry("records-maker", &address, "bearer")),
+    ]);
+
+    let (failure, port_has_no_listener) =
+        failure_of_a_stand_in(&world, &["records-maker"], &service);
+
+    assert!(failure.to_string().contains("records-maker"));
     assert!(port_has_no_listener);
 }
 

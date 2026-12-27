@@ -39,7 +39,7 @@ impl fmt::Display for Failure {
         match self {
             Self::CheckFailed => formatter.write_str("새 버전을 확인하지 못했습니다"),
             Self::NoTerminal(_) => formatter.write_str(
-                "터미널이 없어 설치 여부를 물을 수 없습니다. 묻지 않고 설치하려면: vault update --yes",
+                "터미널이 없어 설치 여부를 물을 수 없습니다. 묻지 않고 설치하려면: vault update install --yes",
             ),
             Self::Cancelled => terminal::Failure::Cancelled.fmt(formatter),
             Self::OfThisComputer(cause) => cause.fmt(formatter),

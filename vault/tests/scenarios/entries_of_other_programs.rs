@@ -1,15 +1,18 @@
 #![cfg(test)]
 
-use crate::keys::{give_a_value, is_refused_after_the_password, key_of, ADD_RECORDS, VALUE};
+use crate::keys::{
+    give_a_value, is_refused_after_the_password, key_of, shown_by, ADD_RECORDS, VALUE,
+};
 use crate::logins::give_a_login;
 use crate::support::{entries_from, fields_of, list_of, quoted, Fields, World};
-use crate::terminal::{Terminal, PROMPT};
+use crate::terminal::Terminal;
 use std::collections::BTreeMap;
 use vault_file::changing::NewVault;
 use vault_file::entry::{Entry, Field};
 
 pub const OF_A_COMPANY: &str = r#""company":"company-a","passwordToChangeSince":"2026-12-01T09:00:00.000Z","passkeyToChangeSince":"2026-12-01T09:00:00.000Z""#;
 pub const OF_A_CHANGE: &str = r#""change":{"recipe":"test-site","days":30,"later":{"tags":["a",1]}},"passwordBeingSet":{"password":"new-secret-2","since":"2026-12-22T09:00:00.000Z"},"passwordKept":[{"password":"kept-secret-1","until":"2027-01-01T09:00:00.000Z"}],"passwordChangedAt":"2026-11-21T09:00:00.000Z","changeFailure":{"at":"2026-12-21T09:00:00.000Z","count":2,"step":3}"#;
+const OF_A_CHANGE_OF_A_KEY: &str = r#""change":{"issuer":"test-issuer","days":30,"later":{"tags":["a",1]}},"keyBeingMade":{"name":"db-dev-1","since":"2026-12-22T09:00:00.000Z","later":["b"]},"keysAtTheIssuer":[{"password":"kept-secret-1","endsAt":"2027-01-01T09:00:00.000Z","later":true}],"passwordChangedAt":"2026-11-21T09:00:00.000Z","changeFailure":{"at":"2026-12-21T09:00:00.000Z","reason":"no-maker","later":3}"#;
 const OF_A_PASSKEY: &str = r#""passkey":{"credential":"Y3JlZGVudGlhbA==","rpId":"example.com","userHandle":"dXNlcg==","userName":"alice@example.com","privateKey":"cHJpdmF0ZSBrZXk=","addedAt":"2026-12-22T00:00:00.000Z","later":{"a":[1,"<b>"]}}"#;
 const SECRET: &str = "old-secret-1";
 const TYPED: &str = "typed-secret-3";
@@ -47,14 +50,18 @@ fn fields_by_id(world: &World, made: &NewVault) -> BTreeMap<String, Fields> {
         .collect()
 }
 
-fn answer_as_the_command_asks(terminal: &mut Terminal, command: &str) {
-    match command {
-        "add" => give_a_login(terminal),
-        "rm" => {
+fn answer_as_the_command_asks(terminal: &mut Terminal, line: &[&str]) {
+    match line {
+        ["login", "add", ..] => give_a_login(terminal),
+        ["key", "add", ..] => {
+            terminal.unlock();
+            give_a_value(terminal, VALUE);
+        }
+        [_, "remove", ..] => {
             terminal.unlock();
             terminal.answer("지울까요? (y/N) ", "y");
         }
-        "passwd" => {
+        ["master", "change"] => {
             terminal.unlock();
             terminal.answer_twice("새 마스터 비밀번호", "another long secret");
         }
@@ -77,11 +84,8 @@ fn change_the_login(terminal: &mut Terminal, email: &str, password: &str) {
     terminal.ends_with(0);
 }
 
-fn listed(world: &World) -> String {
-    let mut terminal = world.runs(&["list"]);
-    terminal.unlock();
-    terminal.ends_with(0);
-    terminal.screen_after(PROMPT)
+fn listed(world: &World) -> [String; 2] {
+    [&["login", "list"][..], &["key", "list", "--vault"]].map(|list| shown_by(world, list))
 }
 
 #[test]
@@ -94,20 +98,38 @@ fn each_command_keeps_the_fields_of_the_entries_that_it_does_not_change() {
         moved_to(&login("old", "portal"), "new"),
         login("new", "portal"),
         with(&key("key"), &[OF_A_COMPANY]),
+        with(&key("changing key"), &[OF_A_CHANGE_OF_A_KEY]),
         key_of("production", "asked"),
     ];
-    let other = login("other", "Mail");
+    let others = [login("other", "Mail"), key_of("staging", "")];
     for line in [
-        &["add", "New"][..],
-        &["rm", "Mail"],
-        &["passwd"],
-        &["recovery-key"],
+        &["login", "add", "New"][..],
+        &["login", "remove", "Mail"],
+        &[
+            "key",
+            "add",
+            "another",
+            "--vault",
+            "--scheme",
+            "bearer",
+            "--url",
+            "https://api.example.com/",
+        ],
+        &[
+            "key",
+            "remove",
+            "records",
+            "--vault",
+            "--environment",
+            "staging",
+        ],
+        &["master", "change"],
+        &["master", "recovery-key"],
     ] {
-        let mut entries: Vec<&str> = kept.iter().map(String::as_str).collect();
-        entries.push(&other);
+        let entries: Vec<&str> = kept.iter().chain(&others).map(String::as_str).collect();
         let (world, made) = World::with_a_vault_of(&list_of(&entries));
 
-        answer_as_the_command_asks(&mut world.runs(line), line[0]);
+        answer_as_the_command_asks(&mut world.runs(line), line);
 
         let after = world.entries(&made.key);
         let after: Vec<Fields> = after.iter().take(kept.len()).map(fields_of).collect();
@@ -127,7 +149,7 @@ fn another_password_ends_what_a_change_left_and_takes_the_mark_of_a_company_away
     );
     let (world, made) = World::with_a_vault_of(&list_of(&[&shared]));
 
-    change_the_login(&mut world.runs(&["add", "shared"]), "", TYPED);
+    change_the_login(&mut world.runs(&["login", "add", "shared"]), "", TYPED);
 
     let after = &fields_by_id(&world, &made)["shared"];
     let mut expected = in_the_form_of_the_file(&shared);
@@ -147,7 +169,11 @@ fn a_write_that_leaves_the_password_keeps_what_a_change_left_and_the_mark() {
     for (email, password) in [("new@example.com", ""), ("", SECRET)] {
         let (world, made) = World::with_a_vault_of(&list_of(&[&shared]));
 
-        change_the_login(&mut world.runs(&["add", "shared"]), email, password);
+        change_the_login(
+            &mut world.runs(&["login", "add", "shared"]),
+            email,
+            password,
+        );
 
         let mut after = fields_by_id(&world, &made)["shared"].clone();
         let mut before = in_the_form_of_the_file(&shared);
@@ -167,16 +193,39 @@ fn change_the_key(terminal: &mut Terminal, value: &str) {
 }
 
 #[test]
-fn another_value_of_a_key_takes_the_mark_away_and_the_same_value_keeps_it() {
-    let marked = with(&key("key"), &[OF_A_COMPANY]);
-    for (value, keeps_the_mark) in [(VALUE, false), ("value of ", true)] {
-        let (world, made) = World::with_a_vault_of(&list_of(&[&marked]));
-        change_the_key(&mut world.runs(&ADD_RECORDS), value);
-        let after = &fields_by_id(&world, &made)["key"];
-        assert_eq!(after.contains_key("passwordToChangeSince"), keeps_the_mark);
-        assert_eq!(after["company"], quoted("company-a"));
-        assert!(!after.contains_key("passwordChangedAt"));
+fn another_value_of_a_key_ends_its_failure_and_its_mark_and_is_the_time_of_a_change() {
+    let marked = with(&key("key"), &[OF_A_COMPANY, OF_A_CHANGE_OF_A_KEY]);
+    let (world, made) = World::with_a_vault_of(&list_of(&[&marked]));
+
+    change_the_key(&mut world.runs(&ADD_RECORDS), VALUE);
+
+    let after = &fields_by_id(&world, &made)["key"];
+    let mut expected = in_the_form_of_the_file(&marked);
+    for ended in ["passwordToChangeSince", "changeFailure"] {
+        expected.remove(ended).unwrap();
     }
+    let written_at = after["updatedAt"].clone();
+    expected.insert("password".to_owned(), quoted(VALUE));
+    expected.insert("url".to_owned(), after["url"].clone());
+    expected.insert("passwordChangedAt".to_owned(), written_at.clone());
+    expected.insert("updatedAt".to_owned(), written_at);
+    assert_eq!(*after, expected);
+}
+
+#[test]
+fn the_value_that_a_key_has_leaves_each_field_of_its_change() {
+    let marked = with(&key("key"), &[OF_A_COMPANY, OF_A_CHANGE_OF_A_KEY]);
+    let (world, made) = World::with_a_vault_of(&list_of(&[&marked]));
+
+    change_the_key(&mut world.runs(&ADD_RECORDS), "value of ");
+
+    let mut after = fields_by_id(&world, &made)["key"].clone();
+    let mut before = in_the_form_of_the_file(&marked);
+    for fields in [&mut after, &mut before] {
+        fields.remove("url");
+        fields.remove("updatedAt");
+    }
+    assert_eq!(after, before);
 }
 
 #[test]
@@ -237,7 +286,7 @@ fn a_passkey_that_comes_while_a_command_asks_is_not_lost() {
     for (line, sentence) in [
         (&ADD_RECORDS[..], REFUSES_A_KEY),
         (
-            &["rm", "records"],
+            &["login", "remove", "records"],
             "그 사이 \"records\" 항목에 패스키가 생겼습니다. 다시 실행하세요.",
         ),
     ] {
@@ -248,7 +297,7 @@ fn a_passkey_that_comes_while_a_command_asks_is_not_lost() {
         world.save_as_another_program(&made.key, &list_of(&[&with_one]));
         let before = world.bytes();
         terminal.type_line("y");
-        if line[0] == "add" {
+        if line == ADD_RECORDS {
             give_a_value(&mut terminal, VALUE);
         }
         terminal.expect(&format!("vault: {sentence}\r\n"));
@@ -261,7 +310,7 @@ fn a_passkey_that_comes_while_a_command_asks_is_not_lost() {
 fn the_question_of_a_removal_says_that_a_passkey_goes_too() {
     let mail = with(&login("a", "메일"), &[OF_A_PASSKEY]);
     let (world, made) = World::with_a_vault_of(&list_of(&[&mail]));
-    let mut terminal = world.runs(&["rm", "메일"]);
+    let mut terminal = world.runs(&["login", "remove", "메일"]);
     terminal.unlock();
     terminal.answer(
         "\r\n\"메일\" 항목을 지우면 이 항목의 패스키도 함께 지워지고, 되돌릴 수 없습니다. 지울까요? (y/N) ",
@@ -271,8 +320,8 @@ fn the_question_of_a_removal_says_that_a_passkey_goes_too() {
     assert!(world.entries(&made.key).is_empty());
 }
 
-fn remove(world: &World, name: &str) {
-    answer_as_the_command_asks(&mut world.runs(&["rm", name]), "rm");
+fn remove(world: &World, line: &[&str]) {
+    answer_as_the_command_asks(&mut world.runs(line), line);
 }
 
 #[test]
@@ -280,16 +329,16 @@ fn the_old_entry_of_a_move_is_neither_listed_nor_changed_and_goes_with_the_new_o
     let old = moved_to(&login("old", "portal"), "new");
     let (world, made) = World::with_a_vault_of(&list_of(&[&old, &login("new", "portal")]));
     assert_eq!(
-        listed(&world),
+        shown_by(&world, &["login", "list"]),
         "\r\nportal  ·  mail.example.com\r\n\r\n1개\r\n"
     );
 
-    change_the_login(&mut world.runs(&["add", "portal"]), "", TYPED);
+    change_the_login(&mut world.runs(&["login", "add", "portal"]), "", TYPED);
     let after = fields_by_id(&world, &made);
     assert_eq!(after["old"], in_the_form_of_the_file(&old));
     assert_eq!(after["new"]["password"], quoted(TYPED));
 
-    remove(&world, "portal");
+    remove(&world, &["login", "remove", "portal"]);
     assert!(world.entries(&made.key).is_empty());
 }
 
@@ -301,14 +350,19 @@ fn a_key_that_moved_twice_is_one_key_and_goes_with_each_old_one() {
         &key("last"),
         &login("other", "other"),
     ]));
-    let on_the_screen = listed(&world);
-    assert_eq!(on_the_screen.matches("records").count(), 1);
-    assert!(on_the_screen.contains("\r\n2개"));
+    let logins = "\r\nother  ·  mail.example.com\r\n\r\n1개\r\n";
+    let [listed_logins, keys] = listed(&world);
+    assert_eq!(listed_logins, logins);
+    assert_eq!(keys.matches("records").count(), 1);
+    assert!(keys.contains("\r\n1개"));
 
     change_the_key(&mut world.runs(&ADD_RECORDS), VALUE);
-    remove(&world, "records");
+    remove(&world, &["key", "remove", "records", "--vault"]);
 
     assert_eq!(world.titles(&made.key), ["other"]);
+    let [listed_logins, keys] = listed(&world);
+    assert_eq!(listed_logins, logins);
+    assert!(!keys.contains("records"));
 }
 
 #[test]
@@ -332,9 +386,12 @@ fn an_entry_whose_move_leads_nowhere_or_back_is_listed_as_each_other() {
     ] {
         let (world, _made) =
             World::with_a_vault_of(&list_of(&entries.each_ref().map(String::as_str)));
-        let on_the_screen = listed(&world);
-        for text in ["portal  ·  ", "records  ·  ", "other  ·  ", "\r\n3개"] {
-            assert!(on_the_screen.contains(text), "{on_the_screen}");
+        let [logins, keys] = listed(&world);
+        for text in ["portal  ·  ", "other  ·  ", "\r\n2개"] {
+            assert!(logins.contains(text), "{logins}");
+        }
+        for text in ["records  ·  ", "\r\n1개"] {
+            assert!(keys.contains(text), "{keys}");
         }
     }
 }
@@ -352,12 +409,12 @@ fn a_command_on_one_of_the_entries_that_lead_back_changes_it_and_its_old_ones_al
         &second,
     ]));
 
-    change_the_login(&mut world.runs(&["add", "portal"]), "", TYPED);
+    change_the_login(&mut world.runs(&["login", "add", "portal"]), "", TYPED);
     let after = fields_by_id(&world, &made);
     assert_eq!(after["a"]["password"], quoted(TYPED));
     assert_eq!(after["b"], in_the_form_of_the_file(&second));
 
-    remove(&world, "portal");
+    remove(&world, &["login", "remove", "portal"]);
     let after = fields_by_id(&world, &made);
     assert_eq!(after.len(), 2);
     assert_eq!(after["old b"], in_the_form_of_the_file(&old_of_the_second));
@@ -370,7 +427,7 @@ fn an_entry_that_moves_while_a_command_asks_is_changed_in_its_new_place_alone() 
     let old = moved_to(&before, "new");
     let after_the_move = list_of(&[&old, &login("new", "portal")]);
     let (world, made) = World::with_a_vault_of(&list_of(&[&before]));
-    let mut terminal = world.runs(&["add", "portal"]);
+    let mut terminal = world.runs(&["login", "add", "portal"]);
     terminal.unlock();
     terminal.expect("수정할까요? (y/N) ");
     world.save_as_another_program(&made.key, &after_the_move);
@@ -384,7 +441,7 @@ fn an_entry_that_moves_while_a_command_asks_is_changed_in_its_new_place_alone() 
     assert_eq!(after["new"]["password"], quoted(TYPED));
 
     let (world, made) = World::with_a_vault_of(&list_of(&[&before]));
-    let mut terminal = world.runs(&["rm", "portal"]);
+    let mut terminal = world.runs(&["login", "remove", "portal"]);
     terminal.unlock();
     terminal.expect("지울까요? (y/N) ");
     world.save_as_another_program(&made.key, &after_the_move);

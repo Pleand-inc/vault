@@ -8,8 +8,8 @@
 
 | 요청 | 누가 | 하는 일 |
 | --- | --- | --- |
-| `GET /api/settings` | 누구나 | 서버의 설정 `{ address, name, mailDomain, passkeyDomain }` |
-| `POST /api/codes` `{ email }` | 누구나 | 회사 주소면 로그인이 코드를 메일로 보낸다. 어느 주소든 202 |
+| `GET /api/settings` | 누구나 | 서버의 설정 `{ address, name, mailDomain?, passkeyDomain }` |
+| `POST /api/codes` `{ email }` | 누구나 | 서버가 받는 메일 주소면 로그인이 코드를 메일로 보낸다. 어느 메일 주소든 202 |
 | `POST /api/tickets` `{ email, code }` | 누구나 | 맞는 코드면 10분짜리 티켓 `{ ticket }` |
 | `GET /api/keys` | 티켓 또는 기기 | `{ keys: [{ id, kind, salt, wrappedKey }], hasProof }`. `kind` 가 `admission` 이면 일회용 키로 감싼 키이고, `id` 는 그것을 둔 기기의 id. `kind` 가 `passkey` 이면 패스키로 감싼 키이고, `credential` 과 `rpId` 가 더 있다 |
 | `POST /api/devices` `{ proof, encryptionPublicKey, signaturePublicKey, description, seal }` | 티켓 | 기기를 더한다. `{ person, device }` |
@@ -22,16 +22,24 @@
 | `POST /api/keys/passkeys` `{ credential, rpId, salt, wrappedKey }` | 기기 | 패스키로 감싼 키를 더한다. 201 `{ id }`. 그 사람에게 그 `credential` 의 것이 이미 있으면 바꾸지 않고 200 과 그 `id` |
 | `DELETE /api/keys/passkeys/<id>` | 기기 | 패스키로 감싼 키를 지운다. 그런 것이 없어도 200, `id` 가 UUID 가 아니면 404 |
 | `GET /api/devices` | 기기 | 기기 목록 |
-| `POST /api/devices/<id>/end` | 기기 | 기기를 끝낸다 |
-| `GET /api/words-of-the-shops` | 기기 | `{ words }`. 비밀번호를 스스로 바꾸면 안 되는 쇼핑몰의 단어. 1000개까지이고, 비어 있을 수 있다. 단어는 1~200자이고 앞뒤 빈칸이 없다 |
+| `POST /api/devices/<id>/end` | 기기 | 기기를 끝낸다. 그 기기가 더한, 묻는 기기도 함께 끝난다 |
+| `POST /api/asking-devices` `{ encryptionPublicKey, signaturePublicKey, description, seal }` | 기기 | 묻는 기기를 더한다. 201 `{ device }`. 끝나지 않은 것은 한 사람에게 10대까지다 |
+| `GET /api/asking-devices` | 기기 | 그 사람의 묻는 기기 목록. `{ devices: [{ id, encryptionPublicKey, signaturePublicKey, description, seal, addedBy, addedAt, endedAt }] }`. 끝난 것도 들어 있고, 끝나지 않은 것의 `endedAt` 은 `null` 이다 |
+| `POST /api/asking-devices/<id>/end` | 기기 | 묻는 기기를 끝낸다. 이미 끝난 것이어도 200, 그 사람에게 그런 것이 없으면 404 |
+| `GET /api/approvals` | 기기 | 그 사람의 기다리는 승인. `{ approvals: [{ id, askingDevice, question, askedAt, endsAt }] }` |
+| `PUT /api/approvals/<id>` `{ answer }` | 기기 | 승인에 답한다. `answer` 가 `null` 이면 거절이다. 기다리지 않는 승인이면 409 `another-state`, 그 사람에게 그런 것이 없으면 404 |
+| `GET /api/words-of-the-shops` | 기기 | `{ words }`. 비밀번호를 스스로 바꾸면 안 되는 쇼핑몰의 단어. 1000개까지이고, 비어 있을 수 있다. 단어는 1~200자이고 앞뒤 빈칸이 없다. 단어를 주지 않는 서버는 404 로 답하고, 그 서버의 기기는 비밀번호를 스스로 바꾸지 않는다 |
+| `POST /api/approvals` `{ question }` | 묻는 기기 | 승인을 청한다. 201 `{ id, endsAt }`. `endsAt` 은 10분 뒤다. `question` 은 1~4096바이트다 |
+| `GET /api/approvals/<id>` | 그 승인을 청한 묻는 기기 | `{ state, answer }`. `state` 는 `waits`, `given`, `refused`, `ended` 가운데 하나이고, `answer` 는 `given` 일 때만 있고 나머지는 `null` 이다. `endsAt` 이 지나면 답을 받은 승인도 `ended` 이고 답이 없다 |
+| `DELETE /api/approvals/<id>` | 그 승인을 청한 묻는 기기 | 기다리는 승인을 끝내고, 답을 받은 승인이면 질문과 답을 지운다. 끝내거나 지울 것이 없어도 200 |
 
-서버의 설정은 넷이다. 기기는 넷이 모두 맞는 200 만 받고, 다른 주소로 넘기는 답은 따라가지 않는다.
+서버의 설정은 넷이고, 그 가운데 `mailDomain` 은 없을 수 있다. 기기는 있는 값이 모두 맞는 200 만 받고, 다른 주소로 넘기는 답은 따라가지 않는다.
 
 | 이름 | 한 줄 |
 | --- | --- |
 | `address` | 그 요청이 온 주소. `https://vault.company.example` 처럼 경로 없이 적는다. 주소가 여럿인 서버는 주소마다 그 주소를 답한다 |
 | `name` | 사람에게 보일 서버의 이름. 1~64자이고, 앞뒤 빈칸과 보이지 않는 글자가 없다 |
-| `mailDomain` | 회사 메일의 도메인. 소문자로 적고 IP 주소는 쓰지 않는다 |
+| `mailDomain` | 회사 메일의 도메인. 소문자로 적고 IP 주소는 쓰지 않는다. 어떤 메일 주소든 받는 서버는 이 값을 뺀다. `null` 이나 빈 글을 적으면 기기가 설정 전체를 받지 않는다. 버전 1.1.8 까지의 금고는 이 값이 없는 서버를 받지 않는다 |
 | `passkeyDomain` | 패스키의 도메인. 적는 법은 `mailDomain` 과 같다. 두 도메인은 `address` 의 호스트와 달라도 된다 |
 
 바이트는 모두 패딩 없는 base64url 로 오간다. 시각은 ISO 8601 이다. 말할 것이 없는 200 과 201 은 본문이 없다.
@@ -39,6 +47,41 @@
 `/api/keys/admission` 의 두 요청은 서명한 시각의 차례로 듣는다. 서명한 시각이 그 기기가 보낸 둘 중 마지막으로 들은 것보다 늦지 않으면, 서버는 200 으로 답하고 아무것도 바꾸지 않는다.
 
 `credential` 은 패스키의 id 로 1~1023바이트이고, `rpId` 는 그 패스키를 만든 도메인이다. `salt` 와 `wrappedKey` 는 각각 1~1024바이트다.
+
+## 묻는 기기
+
+묻는 기기는 한 Mac 의 명령이 그 사람의 기기들에게 물을 때의 신분이다. id 하나와 키 쌍 둘이고, 계정의 기기가 아니어서 `GET /api/devices` 에
+나오지 않는다. `addedBy` 는 그것을 더한 기기의 id 다.
+
+묻는 기기는 요청에 [기기의 서명](#티켓과-기기의-서명)을 붙이고, `vault-device` 에 자기 id 를 적는다. 승인을 청하는 세 요청만 부른다.
+
+`description` 과 `seal` 은 계정의 키를 가진 기기가 만들고, 서버는 풀지 않는다. `seal` 은 32바이트다.
+
+`POST /api/approvals` 가 거부되는 것은 셋이다.
+
+| 상태 | `reason` | 언제 |
+| --- | --- | --- |
+| 409 | `another-state` 와 기다리는 승인의 `id` | 그 묻는 기기가 청한 승인이 이미 기다릴 때. 그 승인을 `DELETE` 로 끝내고 다시 청할 수 있다 |
+| 409 | `another-state` | 그 묻는 기기가 같은 바이트의 `question` 을 전에 보냈을 때 |
+| 429 | `asked-too-often` | 그 묻는 기기가 한 시간에 30번을 청한 뒤, 그리고 그 승인이 거절된 지 10분이 안 됐을 때 |
+
+`POST /api/asking-devices` 의 409 는 둘이다.
+
+| `reason` | 언제 |
+| --- | --- |
+| `keys-are-taken` | 공개 키 하나를 이미 다른 기기나 묻는 기기가 가지고 있을 때. 끝나지 않은 묻는 기기가 10대이면, 그 키를 같은 사람의 것이 가지고 있을 때만 |
+| `another-state` | 끝나지 않은 묻는 기기가 10대일 때. 그 키를 다른 사람의 것이 가지고 있어도 이것이다 |
+
+## 승인
+
+승인은 묻는 기기의 질문 하나와 그 답이다. 답을 받거나, 거절되거나, 물은 지 10분이 지나거나, 그 묻는 기기가 끝날 때까지 기다린다. 답은 하나만 받는다.
+
+`askingDevice` 는 물은 묻는 기기의 id 이고, `askedAt` 과 `endsAt` 은 서버의 시각이다. `question` 과 `answer` 는 봉인되어 있고 서버는 풀지 않는다. `answer` 는 1~65,536바이트다.
+
+| 바이트 | 자리 |
+| --- | --- |
+| `question` | `1 ‖ 벡터 12 ‖ 암호문과 태그` |
+| `answer` | `1 ‖ 임시 공개 키 65 ‖ 벡터 12 ‖ 암호문과 태그`. 키나 로그인을 주는 승인과, 그것을 줄 수 없는 이유가 같은 모양이어서 서버는 둘을 길이로만 가늠한다 |
 
 ## 회사의 요청
 
@@ -109,7 +152,7 @@
 | 401 | `not-recognized`, 그리고 서버의 시각 `time` (유닉스 초) |
 | 403 | `another-proof` |
 | 404 | `not-found` |
-| 409 | `another-version` 과 데이터베이스의 `version`, `deleted` / `another-wrapping` / `keys-are-taken` / `taken-away` (지운 지 10분이 안 된 `credential` 로 패스키로 감싼 키를 더할 때) |
+| 409 | `another-version` 과 데이터베이스의 `version`, `deleted` / `another-wrapping` / `keys-are-taken` / `another-state` (묻는 기기가 이미 10대이거나, 승인이 기다리지 않을 때) / `taken-away` (지운 지 10분이 안 된 `credential` 로 패스키로 감싼 키를 더할 때) |
 | 413 | `too-large` (본문이 128 KiB 를 넘음) |
 | 429 | `asked-too-often` |
 | 503 | `a-service-is-away`. 쓰는 요청이면 쓰였을 수도 있으니 읽고 나서 다시 쓴다 |

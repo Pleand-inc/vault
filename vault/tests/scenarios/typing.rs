@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use crate::new_recovery_keys::{CommandThatShowsANewKey, COMMANDS_THAT_SHOW_A_NEW_KEY};
+use crate::new_recovery_keys::{CommandThatShowsANewKey, COMMANDS_THAT_SHOW_A_NEW_KEY, FILE_INIT};
 use crate::support::{list_of, World, MAIL, PASSWORD, PROGRAM};
 use crate::terminal::{
     Terminal, ARROW_TO_THE_LEFT, BACKSPACE, CLEARED, CTRL_C, CTRL_D, CTRL_U, OTHER_SCREEN, PROMPT,
@@ -29,7 +29,7 @@ fn vault_with_mail() -> World {
 fn a_command_asks_and_answers_on_the_terminal_wherever_its_input_and_output_lead() {
     let world = vault_with_mail();
     fs::write(world.folder.join("input.txt"), "another text\n").unwrap();
-    let mut terminal = world.runs_in_a_shell(r#""$0" list <input.txt >output.txt"#);
+    let mut terminal = world.runs_in_a_shell(r#""$0" login list <input.txt >output.txt"#);
 
     terminal.unlock();
     terminal.expect("Mail");
@@ -41,7 +41,7 @@ fn a_command_asks_and_answers_on_the_terminal_wherever_its_input_and_output_lead
 #[test]
 fn a_secret_is_taken_as_it_was_typed_and_not_shown() {
     let world = World::new();
-    let mut terminal = world.runs(&["init"]);
+    let mut terminal = world.runs(&FILE_INIT);
 
     terminal.answer_twice("마스터 비밀번호 (10자 이상)", PASSWORD_OF_SEVERAL_SCRIPTS);
     terminal.note_the_new_recovery_key();
@@ -61,7 +61,7 @@ fn a_secret_is_corrected_while_it_is_typed() {
         format!("{PASSWORD}금{BACKSPACE}"),
         format!("wrong{CTRL_U}correct\t horse battery"),
     ] {
-        let mut terminal = world.runs(&["list"]);
+        let mut terminal = world.runs(&["login", "list"]);
         terminal.answer(PROMPT, &typed);
         terminal.expect("Mail");
         terminal.ends_with(0);
@@ -72,7 +72,7 @@ fn a_secret_is_corrected_while_it_is_typed() {
 #[test]
 fn an_arrow_key_adds_what_it_sends_after_the_escape_character() {
     let world = World::new();
-    let mut terminal = world.runs(&["init"]);
+    let mut terminal = world.runs(&FILE_INIT);
 
     terminal.answer_twice(
         "마스터 비밀번호 (10자 이상)",
@@ -81,11 +81,11 @@ fn an_arrow_key_adds_what_it_sends_after_the_escape_character() {
     terminal.save_the_new_recovery_key_into("~/keys");
     terminal.ends_with(0);
 
-    let mut terminal = world.runs(&["list"]);
+    let mut terminal = world.runs(&["login", "list"]);
     terminal.unlock();
     terminal.expect("비밀번호가 올바르지 않습니다.");
     terminal.answer(PROMPT, &format!("{PASSWORD}[D"));
-    terminal.expect("저장된 항목이 없습니다.");
+    terminal.expect("저장된 로그인이 없습니다.");
     terminal.ends_with(0);
 }
 
@@ -95,11 +95,11 @@ struct Asking {
 }
 
 const ASKING_FOR_A_NEW_PASSWORD: Asking = Asking {
-    arguments: &["passwd"],
+    arguments: &["master", "change"],
     prompt: "새 마스터 비밀번호: ",
 };
 const ASKING_FOR_A_NAME: Asking = Asking {
-    arguments: &["add", "New"],
+    arguments: &["login", "add", "New"],
     prompt: "이메일: ",
 };
 
@@ -128,7 +128,7 @@ fn ctrl_c_and_ctrl_d_at_a_prompt_for_a_secret_cancel_the_command() {
 
     let before = world.bytes();
     for key in [CTRL_C, CTRL_D] {
-        let mut terminal = world.runs_in_a_terminal_that_stays(&["passwd"]);
+        let mut terminal = world.runs_in_a_terminal_that_stays(&["master", "change"]);
         terminal.expect(PROMPT);
         terminal.press(key);
         terminal.expect(CANCELLED);
@@ -145,7 +145,7 @@ fn ctrl_c_and_the_end_of_the_input_at_a_prompt_that_shows_what_is_typed_cancel_t
         terminal.press(CTRL_C);
     });
 
-    let mut terminal = world.runs(&["add", "New"]);
+    let mut terminal = world.runs(&["login", "add", "New"]);
     terminal.unlock();
     terminal.expect("이메일: ");
     terminal.close_the_input();
@@ -173,7 +173,7 @@ fn a_password_that_was_typed_in_full_is_not_taken_when_the_terminal_closes_befor
         &[
             "/bin/sh",
             "-c",
-            r#"trap : HUP; "$0" passwd; echo "$?" >status.new; mv status.new status.txt"#,
+            r#"trap : HUP; "$0" master change; echo "$?" >status.new; mv status.new status.txt"#,
             PROGRAM,
         ],
     );
@@ -202,10 +202,10 @@ struct ShownKey {
 impl ShownKey {
     fn of((command, answer): CommandThatShowsANewKey) -> Self {
         let (world, made) = World::with_a_vault_of(&list_of(&[MAIL]));
-        if command == "init" {
+        if command == FILE_INIT {
             fs::remove_file(world.vault_file()).unwrap();
         }
-        let mut terminal = world.runs_in_a_terminal_that_stays(&[command]);
+        let mut terminal = world.runs_in_a_terminal_that_stays(&command);
         let process = terminal.process_of_the_program();
         answer(&mut terminal, &made.recovery_key);
         Self {
@@ -265,7 +265,7 @@ fn a_signal_before_the_screen_of_a_recovery_key_and_after_it_clears_no_screen() 
         ("-HUP", before_that_screen, PROMPT),
         ("-INT", after_that_screen, QUESTION_FOR_A_FOLDER),
     ] {
-        let mut terminal = world.runs_in_a_terminal_that_stays(&["recovery-key"]);
+        let mut terminal = world.runs_in_a_terminal_that_stays(&["master", "recovery-key"]);
         let process = terminal.process_of_the_program();
         go_there(&mut terminal);
         terminal.expect(prompt);
@@ -284,7 +284,7 @@ fn a_signal_before_the_screen_of_a_recovery_key_and_after_it_clears_no_screen() 
 fn a_few_words_alone_are_a_yes() {
     for answer in [" Y ", "yes", "예", "네", "ㅇ"] {
         let (world, made) = World::with_a_vault_of(&list_of(&[MAIL]));
-        let mut terminal = world.runs(&["rm", "Mail"]);
+        let mut terminal = world.runs(&["login", "remove", "Mail"]);
         terminal.unlock();
         terminal.answer("(y/N) ", answer);
         terminal.ends_with(0);
@@ -297,7 +297,7 @@ fn each_other_answer_is_a_no() {
     let world = vault_with_mail();
     let before = world.bytes();
     for answer in ["", "n", "응"] {
-        let mut terminal = world.runs(&["rm", "Mail"]);
+        let mut terminal = world.runs(&["login", "remove", "Mail"]);
         terminal.unlock();
         terminal.answer("(y/N) ", answer);
         terminal.expect(CANCELLED);

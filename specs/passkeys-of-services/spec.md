@@ -300,7 +300,7 @@ An entry fits a creation when it is no key, its address fits the page as at a fi
 
 #### Scenario: A file that changed while the question stood
 
-- **WHEN** the question stands at an entry, `vault add` adds another entry and changes the password of the chosen one, and the person presses `금고에 보관`, and in a second run `vault rm` takes the chosen entry out before the press, and in a third `vault add` makes a key of it
+- **WHEN** the question stands at an entry, `vault login add` adds another entry and changes the password of the chosen one, and the person presses `금고에 보관`, and in a second run `vault login remove` takes the chosen entry out before the press, and in a third `vault key add --vault` makes a key of it
 - **THEN** the file holds the entry that was added, and the chosen one with the changed password and the passkey, and in the second and the third run the passkey in a new entry
 
 ### Requirement: A passkey that came into the chosen entry meanwhile is replaced only after a further press
@@ -560,7 +560,7 @@ On a press on the button of a passkey the extension SHALL answer the call with t
 
 #### Scenario: A passkey that is gone, and a key that cannot sign
 
-- **WHEN** `vault rm` takes the entry out while the question stands, and the person presses its button, and in a second run `privateKey` of the passkey holds 32 bytes that are no key
+- **WHEN** `vault login remove` takes the entry out while the question stands, and the person presses its button, and in a second run `privateKey` of the passkey holds 32 bytes that are no key
 - **THEN** each time the question shows the sentence, and the page has no answer until the person presses another button
 
 ### Requirement: A press while the file cannot be read says so and can be made again
@@ -956,7 +956,7 @@ The vault program and the extension SHALL leave the field `passkey` of each entr
 
 #### Scenario: The vault program writes the file
 
-- **WHEN** an entry holds a passkey with a member that no program knows, and `vault add` changes the password of that entry and adds another one, `vault rm` takes another one out, and `vault passwd` and `vault recovery-key` are run
+- **WHEN** an entry holds a passkey with a member that no program knows, and `vault login add` changes the password of that entry and adds another one, `vault key add --vault` adds a key, `vault login remove` and `vault key remove --vault` each take another one out, and `vault master change` and `vault master recovery-key` are run
 - **THEN** after each the field has the value that it had before, and it signs in at the service
 
 #### Scenario: The popup changes the entry
@@ -976,7 +976,7 @@ The vault program and the extension SHALL leave the field `passkey` of each entr
 
 #### Scenario: A command that uses a key
 
-- **WHEN** a file holds a key and a login with a passkey, `vault-key run` names the key, and in a second run on a Mac that `vault-key-code enroll` enrolled with that file the keys are opened with `vault-key-code open` and a code
+- **WHEN** a file holds a key and a login with a passkey, `vault key run` names the key, and in a second run on a Mac that `vault-key-code enroll` enrolled with that file the keys are opened with `vault-key-code open` and a code
 - **THEN** each time the command is served with the key
 
 ### Requirement: An entry that moved counts once
@@ -993,13 +993,13 @@ While the file holds the entry that the field `movedTo` of another one names, as
 - **WHEN** the question of a creation stands at an entry of the person, the entry is moved to the company `플리앤드` meanwhile, and the person presses `금고에 보관`
 - **THEN** the entry that the move made holds the passkey, and the old one does not
 
-### Requirement: `vault add` makes no key of a login with a passkey
+### Requirement: `vault key add --vault` makes no key of a login with a passkey
 
-When `vault add <name> --key <scheme>` would make a key of a login that has the field `passkey`, it SHALL end with 1 and change nothing. It SHALL ask for no confirmation and for no value, and its message SHALL be `"<title>" 항목에는 패스키가 있어 키로 바꿀 수 없습니다. 키에는 다른 이름을 쓰세요.` with the title of the entry.
+When `vault key add <name> --vault --scheme <scheme>` would make a key of a login that has the field `passkey`, it SHALL end with 1 and change nothing. It SHALL ask for no confirmation and for no value, and its message SHALL be `"<title>" 항목에는 패스키가 있어 키로 바꿀 수 없습니다. 키에는 다른 이름을 쓰세요.` with the title of the entry.
 
 #### Scenario: A login with a passkey
 
-- **WHEN** a person runs `vault add records --key bearer --url https://api.example.com/`, and once more with `--environment staging`, on a vault that holds a login `Records` with a passkey and no key of that name
+- **WHEN** a person runs `vault key add records --vault --scheme bearer --url https://api.example.com/`, and once more with `--environment staging`, on a vault that holds a login `Records` with a passkey and no key of that name
 - **THEN** each command ends with 1 with the message and `"Records"` in it, the terminal asked for the master password alone, and the vault file is as it was
 
 #### Scenario: A login and a key of one name
@@ -1076,18 +1076,18 @@ In the list of the popup an entry with the field `passkeyToChangeSince` SHALL ca
 - **WHEN** the person presses `삭제` at an entry without a passkey
 - **THEN** no dialog is shown, and the button reads `한 번 더 누르면 삭제`
 
-### Requirement: `vault rm` says that the passkey goes too
+### Requirement: `vault login remove` says that the passkey goes too
 
-At an entry with the field `passkey`, `vault rm` SHALL ask `"<title>" 항목을 지우면 이 항목의 패스키도 함께 지워지고, 되돌릴 수 없습니다. 지울까요?`, and SHALL take the entry out only after the person confirmed. At an entry without the field it SHALL ask what it asked before.
+At an entry with the field `passkey`, `vault login remove` SHALL ask `"<title>" 항목을 지우면 이 항목의 패스키도 함께 지워지고, 되돌릴 수 없습니다. 지울까요?`, and SHALL take the entry out only after the person confirmed. At an entry without the field it SHALL ask what it asked before.
 
 #### Scenario: A login with a passkey
 
-- **WHEN** a person runs `vault rm` on a login `메일` with a passkey and does not confirm, and runs it again and confirms
+- **WHEN** a person runs `vault login remove` on a login `메일` with a passkey and does not confirm, and runs it again and confirms
 - **THEN** each time the question was the sentence with `"메일"`, after the first the vault file is as it was, and after the second it holds the entry no more
 
 #### Scenario: A login without a passkey
 
-- **WHEN** a person runs `vault rm` on a login `메일` without a passkey
+- **WHEN** a person runs `vault login remove` on a login `메일` without a passkey
 - **THEN** the question is `"메일" 항목을 지울까요?`
 
 ### Requirement: An entry with a passkey and no password fills the user name alone
@@ -1104,11 +1104,11 @@ A fill from an entry with an empty password SHALL write the user name and leave 
 - **WHEN** the person opens that entry for editing, changes its name and saves, and then opens it again, types a password twice and saves
 - **THEN** `저장된 비밀번호` was not shown before the password was saved and is after it, and the entry holds the new name, the password and the passkey
 
-### Requirement: `vault list` says nothing of a passkey
+### Requirement: `vault login list` says nothing of a passkey
 
-`vault list` SHALL print for an entry with a passkey the line that it prints for one without.
+`vault login list` SHALL print for a login with a passkey the line that it prints for one without.
 
 #### Scenario: A list with a passkey
 
-- **WHEN** `vault list` is run on a file with a login, and after a passkey was kept in that login
+- **WHEN** `vault login list` is run on a file with a login, and after a passkey was kept in that login
 - **THEN** the two outputs are the same

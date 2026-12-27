@@ -1,0 +1,7 @@
+{
+  "login": {
+    "url": "https://shop.example/admin",
+    "username": "main",
+    "password": "password of 본점"
+  }
+}

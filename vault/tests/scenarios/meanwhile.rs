@@ -36,7 +36,7 @@ fn wait_for_the_folder(terminal: &mut Terminal) {
 
 const COMMANDS: [CommandThatWaits; 5] = [
     CommandThatWaits {
-        arguments: &["add", "New"],
+        arguments: &["login", "add", "New"],
         wait: |terminal, _| {
             terminal.unlock();
             terminal.answer("이메일: ", "");
@@ -47,7 +47,7 @@ const COMMANDS: [CommandThatWaits; 5] = [
         said_at_another_vault: NOT_OPENED,
     },
     CommandThatWaits {
-        arguments: &["rm", "Mail"],
+        arguments: &["login", "remove", "Mail"],
         wait: |terminal, _| {
             terminal.unlock();
             terminal.expect("(y/N) ");
@@ -56,7 +56,7 @@ const COMMANDS: [CommandThatWaits; 5] = [
         said_at_another_vault: NOT_OPENED,
     },
     CommandThatWaits {
-        arguments: &["passwd"],
+        arguments: &["master", "change"],
         wait: |terminal, _| {
             terminal.unlock();
             terminal.answer("새 마스터 비밀번호: ", NEW_PASSWORD);
@@ -66,7 +66,7 @@ const COMMANDS: [CommandThatWaits; 5] = [
         said_at_another_vault: ANOTHER_VAULT,
     },
     CommandThatWaits {
-        arguments: &["recover"],
+        arguments: &["master", "recover"],
         wait: |terminal, made| {
             terminal.answer("복구 키 (입력은 화면에 보이지 않음): ", &made.recovery_key);
             terminal.answer_twice("새 마스터 비밀번호", NEW_PASSWORD);
@@ -76,7 +76,7 @@ const COMMANDS: [CommandThatWaits; 5] = [
         said_at_another_vault: ANOTHER_VAULT,
     },
     CommandThatWaits {
-        arguments: &["recovery-key"],
+        arguments: &["master", "recovery-key"],
         wait: |terminal, _| {
             terminal.unlock();
             wait_for_the_folder(terminal);
@@ -113,12 +113,12 @@ fn an_entry_that_came_meanwhile_stays() {
             });
         terminal.ends_with(0);
         assert_eq!(world.titles(&made.key), titles, "{:?}", command.arguments);
-        let has_a_new_password = matches!(command.arguments[0], "passwd" | "recover");
+        let has_a_new_password = matches!(command.arguments, ["master", "change" | "recover"]);
         assert_eq!(
             world.opens_with_the_password(NEW_PASSWORD),
             has_a_new_password
         );
-        let has_a_new_key = matches!(command.arguments[0], "recovery-key" | "recover");
+        let has_a_new_key = matches!(command.arguments, ["master", "recovery-key" | "recover"]);
         assert_eq!(
             world.opens_with_the_recovery_key(&made.recovery_key),
             !has_a_new_key
@@ -127,11 +127,24 @@ fn an_entry_that_came_meanwhile_stays() {
 }
 
 #[test]
+fn a_removal_of_a_key_leaves_an_entry_that_came_meanwhile() {
+    let records = key_of("", "");
+    let (world, made) = World::with_a_vault_of(&list_of(&[&records]));
+    let mut terminal = world.runs(&["key", "remove", "records", "--vault"]);
+    terminal.unlock();
+    terminal.expect("(y/N) ");
+    world.save_as_another_program(&made.key, &list_of(&[&records, SHOP]));
+    terminal.type_line("y");
+    terminal.ends_with(0);
+    assert_eq!(world.titles(&made.key), ["Shop"]);
+}
+
+#[test]
 fn a_new_recovery_key_opens_a_vault_that_got_an_entry_meanwhile() {
-    for arguments in [["recovery-key"], ["recover"]] {
+    for act in ["recovery-key", "recover"] {
         let (world, made) = World::with_a_vault_of(&list_of(&[MAIL]));
-        let mut terminal = world.runs(&arguments);
-        if arguments[0] == "recover" {
+        let mut terminal = world.runs(&["master", act]);
+        if act == "recover" {
             terminal.answer("복구 키 (입력은 화면에 보이지 않음): ", &made.recovery_key);
             terminal.answer_twice("새 마스터 비밀번호", NEW_PASSWORD);
         } else {
@@ -174,7 +187,7 @@ fn a_file_that_went_meanwhile_is_not_made_again_and_no_file_of_a_new_key_is_left
                 fs::remove_file(world.vault_file()).unwrap();
             });
         terminal.expect(&format!(
-            "vault: 금고가 없습니다: {}\r\n먼저 vault init 을 실행하세요.\r\n",
+            "vault: 금고가 없습니다: {}\r\n먼저 vault file init 을 실행하세요.\r\n",
             world.vault_file().display()
         ));
         terminal.ends_with(1);
@@ -210,7 +223,7 @@ impl ConfirmedChange {
 fn change_of_mail(answer: fn(&mut Terminal)) -> ConfirmedChange {
     ConfirmedChange {
         entry: MAIL.to_owned(),
-        arguments: &["add", "Mail"],
+        arguments: &["login", "add", "Mail"],
         answer,
     }
 }
@@ -235,7 +248,16 @@ fn a_login_that_went_after_its_change_was_confirmed_is_not_made_again() {
         change_of_mail(give_another_email_and_password),
         ConfirmedChange {
             entry: MAIL.to_owned(),
-            arguments: &["add", "Mail", "--key", "bearer", "--url", ADDRESS_OF_A_KEY],
+            arguments: &[
+                "key",
+                "add",
+                "Mail",
+                "--vault",
+                "--scheme",
+                "bearer",
+                "--url",
+                ADDRESS_OF_A_KEY,
+            ],
             answer: |terminal| give_a_value(terminal, "new-value-1"),
         },
     ] {
@@ -251,9 +273,11 @@ fn a_key_that_went_after_its_change_was_confirmed_is_not_made_again() {
     ConfirmedChange {
         entry: key_of("staging", "asked"),
         arguments: &[
+            "key",
             "add",
             "records",
-            "--key",
+            "--vault",
+            "--scheme",
             "bearer",
             "--url",
             ADDRESS_OF_A_KEY,
@@ -273,6 +297,6 @@ fn a_login_that_became_a_key_after_its_change_was_confirmed_gets_no_email_and_no
     let as_a_key = with(MAIL, &[r#""kind":"key""#, r#""scheme":"bearer""#]);
     change_of_mail(give_another_email_and_password).is_refused_after(
         &list_of(&[&as_a_key]),
-        "\"Mail\" 은 키입니다. 값을 바꾸려면 --key bearer --url <주소> 를 함께 주세요.",
+        "\"Mail\" 은 키입니다. 값을 바꾸려면 이렇게 실행하세요: vault key add Mail --vault --scheme bearer --url <주소>",
     );
 }

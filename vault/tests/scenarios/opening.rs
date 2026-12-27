@@ -7,7 +7,7 @@ use std::os::unix::fs::PermissionsExt;
 use vault_file::sealed::seal;
 
 const WRONG: &str = "비밀번호가 올바르지 않습니다.";
-const SAYS_INTO_FILES: &str = r#""$0" list >output.txt 2>error.txt"#;
+const SAYS_INTO_FILES: &str = r#""$0" login list >output.txt 2>error.txt"#;
 
 fn vault_with_mail() -> World {
     World::with_a_vault_of(&list_of(&[MAIL])).0
@@ -16,7 +16,7 @@ fn vault_with_mail() -> World {
 #[test]
 fn the_third_password_may_be_the_right_one() {
     let world = vault_with_mail();
-    let mut terminal = world.runs(&["list"]);
+    let mut terminal = world.runs(&["login", "list"]);
     for _ in 0..2 {
         terminal.answer(PROMPT, "wrong password");
         terminal.expect(WRONG);
@@ -30,7 +30,7 @@ fn the_third_password_may_be_the_right_one() {
 #[test]
 fn three_wrong_passwords_end_the_command() {
     let world = vault_with_mail();
-    let mut terminal = world.runs(&["list"]);
+    let mut terminal = world.runs(&["login", "list"]);
     for _ in 0..3 {
         terminal.answer(PROMPT, "wrong password");
     }
@@ -45,19 +45,31 @@ fn three_wrong_passwords_end_the_command() {
 fn a_command_without_a_vault_names_the_way_to_one() {
     let world = World::new();
     for line in [
-        &["add", "New"][..],
-        &["list"],
-        &["rm", "Mail"],
-        &["passwd"],
-        &["recover"],
-        &["recovery-key"],
+        &["login", "add", "New"][..],
+        &["login", "list"],
+        &["login", "remove", "Mail"],
+        &[
+            "key",
+            "add",
+            "records",
+            "--vault",
+            "--scheme",
+            "bearer",
+            "--url",
+            "https://api.example.com/",
+        ],
+        &["key", "list", "--vault"],
+        &["key", "remove", "records", "--vault"],
+        &["master", "change"],
+        &["master", "recover"],
+        &["master", "recovery-key"],
     ] {
         let mut terminal = world.runs(line);
         terminal.ends_with(1);
         assert_eq!(
             terminal.screen(),
             format!(
-                "vault: 금고가 없습니다: {}\r\n먼저 vault init 을 실행하세요.\r\n",
+                "vault: 금고가 없습니다: {}\r\n먼저 vault file init 을 실행하세요.\r\n",
                 world.vault_file().display()
             ),
             "{line:?}"
@@ -89,7 +101,7 @@ fn a_configuration_that_cannot_be_read_is_told_with_one_sentence() {
     let world = World::new();
     world.write_the_configuration("{");
     let mut terminal =
-        world.runs_in_a_shell(r#"unset VAULT_FILE; "$0" list >output.txt 2>error.txt"#);
+        world.runs_in_a_shell(r#"unset VAULT_FILE; "$0" login list >output.txt 2>error.txt"#);
 
     terminal.ends_with(1);
 
@@ -169,7 +181,7 @@ fn a_byte_that_changed_in_the_entries_is_told_apart_from_a_wrong_password() {
     let rest = bytes.get(1..).unwrap();
     let changed = format!("{before}\"data\"{iv}\"ct\": \"{first}{rest}");
     fs::write(world.vault_file(), &changed).unwrap();
-    let mut terminal = world.runs(&["list"]);
+    let mut terminal = world.runs(&["login", "list"]);
 
     terminal.unlock();
 
@@ -192,7 +204,7 @@ fn entries_of_another_form_are_refused_after_the_password() {
             serde_json::to_string(&sealed).unwrap()
         );
         fs::write(world.vault_file(), &changed).unwrap();
-        for line in [&["list"][..], &["add", "New"]] {
+        for line in [&["login", "list"][..], &["login", "add", "New"]] {
             let mut terminal = world.runs(line);
             terminal.answer(PROMPT, PASSWORD);
             terminal.expect("vault: 금고 데이터 구조가 올바르지 않습니다\r\n");

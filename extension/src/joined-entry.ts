@@ -3,6 +3,12 @@ import type {
   DigestsOfTheParts,
   PartOfAnEntry,
 } from "chrome-vault/src/agreements";
+import { joinedKeysOf } from "chrome-vault/src/keys-at-the-issuer";
+import {
+  digestOfAValue,
+  joinedKeysSeenOf,
+  joinedUsesOf,
+} from "chrome-vault/src/uses-of-a-key";
 import type { Entry } from "chrome-vault/src/vault";
 
 export interface SideOfAMatch {
@@ -24,8 +30,8 @@ const isChanged = (
   part: PartOfAnEntry,
 ) => sides[side].parts[part] !== agreed[part];
 
-async function changedThePasswordBeingSetAlone({ agreed, device }: TwoSides) {
-  const { passwordBeingSet: _, ...rest } = device.entry;
+async function changedWhatIsBeingSetAlone({ agreed, device }: TwoSides) {
+  const { passwordBeingSet: _, keyBeingMade: __, ...rest } = device.entry;
   return (await digestOfThePart(rest, "password")) === agreed.password;
 }
 
@@ -38,7 +44,7 @@ async function sideOfThePart(sides: TwoSides, part: PartOfAnEntry) {
     part === "change" ||
     (part === "password" &&
       (device.entry.password === account.entry.password ||
-        (await changedThePasswordBeingSetAlone(sides))));
+        (await changedWhatIsBeingSetAlone(sides))));
   return comesFromTheAccount ? ("account" satisfies NameOfASide) : null;
 }
 
@@ -76,12 +82,20 @@ export async function joinedEntry(sides: TwoSides) {
     password,
     fieldsOfThePassword.passwordChangedAt,
   );
+  const { password: present } = sides[password].entry;
+  const entries = { account: sides.account.entry, device: sides.device.entry };
+  const keysAtTheIssuer = joinedKeysOf(entries, present);
+  const keysSeen = joinedKeysSeenOf(entries, await digestOfAValue(present));
+  const uses = joinedUsesOf(entries);
   return {
     id,
     ...fieldsOfTheOthers,
     ...fieldsOfThePart(sides[change].entry, "change"),
     ...fieldsOfThePassword,
-    password: sides[password].entry.password,
+    password: present,
+    ...(keysAtTheIssuer.length > 0 && { keysAtTheIssuer }),
+    ...(keysSeen.length > 0 && { keysSeen }),
+    ...(uses.length > 0 && { uses }),
     ...(createdAt !== undefined && { createdAt }),
     ...(updatedAt !== undefined && { updatedAt }),
     ...(passwordToChangeSince !== undefined && { passwordToChangeSince }),

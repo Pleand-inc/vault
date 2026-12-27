@@ -6,14 +6,31 @@ use std::path::PathBuf;
 pub const USAGE: &str = "\
 vault-key-code: 인증 앱의 일회용 코드로 vault-key 의 키를 엽니다
 
-  sudo vault-key-code enroll <금고 파일>
+  vault otp enroll
       이 Mac 과 인증 앱을 등록합니다. 터미널에서 마스터 비밀번호와 첫 코드를 묻습니다.
       마스터 비밀번호가 없는 금고에서는 복구 키와 첫 코드를 묻습니다.
-  sudo vault-key-code open <6자리 코드>
+  vault otp open <6자리 코드>
       코드가 맞으면 등록한 사용자의 키를 엽니다.
-  sudo vault-key-code forget
-      등록과 sudo 규칙을 지웁니다. 열린 키는 닫지 않습니다.
+  vault otp forget
+      등록을 지웁니다. 열린 키는 닫지 않습니다.
 ";
+
+#[derive(Debug)]
+pub enum VaultOtp {
+    Enroll,
+    Open,
+    Forget,
+}
+
+impl fmt::Display for VaultOtp {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Enroll => "vault otp enroll",
+            Self::Open => "vault otp open <6자리 코드>",
+            Self::Forget => "vault otp forget",
+        })
+    }
+}
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Failure {
@@ -32,7 +49,7 @@ impl fmt::Display for Failure {
                 write!(formatter, "{act} 는 vault-key-code 의 명령이 아닙니다")
             }
             Self::EnrollWithoutOneVaultFile => {
-                formatter.write_str("enroll 뒤에는 금고 파일 하나만 적습니다")
+                formatter.write_str("vault-key-code 는 enroll 뒤에 금고 파일 하나를 받습니다")
             }
             Self::OpenWithoutOneCode => {
                 formatter.write_str("open 뒤에는 6자리 숫자 코드 하나만 적습니다")

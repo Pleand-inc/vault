@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import http from "node:http";
+import type http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
+import { bytesToB64 } from "chrome-vault/src/crypto";
 import type { Bytes } from "chrome-vault/src/crypto";
 import { tab as numberOfATab } from "chrome-vault/src/kinds-of-numbers";
 import type { Tab } from "chrome-vault/src/kinds-of-numbers";
@@ -33,6 +34,10 @@ import {
   programIn,
 } from "chrome-vault/test/e2e/program-of-the-vault";
 import {
+  serverThatGives,
+  whatWasSentWith,
+} from "chrome-vault/test/e2e/server-that-gives";
+import {
   millisecondsMoved,
   serverOfTheTests,
 } from "chrome-vault/test/fake-server";
@@ -44,7 +49,14 @@ import { finite } from "code-checks/values/sets";
 import { milliseconds } from "code-checks/values/time";
 import type { Milliseconds } from "code-checks/values/time";
 import puppeteer, { TargetType } from "puppeteer-core";
-import type { Browser, EvaluateFunc, Page } from "puppeteer-core";
+import type {
+  Browser,
+  EvaluateFunc,
+  Page,
+  TargetFilterCallback,
+} from "puppeteer-core";
+
+type AlarmOfTheChanges = "change-passwords" | "change-keys";
 
 export const pixelsOfAPage = kindOf(["pixelsOfAPage"], finite);
 
@@ -104,15 +116,10 @@ interface VaultToConnect {
 export class ServerOfTheChanges {
   isAway = true;
   private fake: ServerOfTheTests | undefined;
-  private readonly server = http.createServer((request, response) => {
-    this.answerTo(request).then(
-      async (answer) =>
-        response
-          .writeHead(answer.status, { "content-type": "application/json" })
-          .end(await answer.text()),
-      () => request.socket.destroy(),
-    );
-  });
+  private device: DeviceOfTheTests | undefined;
+  private readonly server = serverThatGives((request) =>
+    this.answerTo(request),
+  );
 
   async listen() {
     await new Promise<void>((resolve) => {
@@ -128,6 +135,7 @@ export class ServerOfTheChanges {
 
   async itemsOfADeviceWith({ vault, dek }: VaultToConnect) {
     const device = new DeviceOfTheTests(this.fakeOfNow());
+    this.device = device;
     const holder = { ...device.vault(vault.id), keyOfTheFile: dek };
     device.holder = holder;
     const { page, screen } = await codeGivenOn(device);
@@ -136,12 +144,21 @@ export class ServerOfTheChanges {
     return Object.fromEntries(device.storage.data);
   }
 
+  async accountOfTheDevice() {
+    assert.ok(this.device);
+    return {
+      fake: this.fakeOfNow(),
+      address: this.device.address,
+      keyOfTheAccount: await this.device.keyOfTheAccount(),
+    };
+  }
+
   close() {
     this.server.close();
     this.server.closeAllConnections();
   }
 
-  private fakeOfNow() {
+  fakeOfNow() {
     assert.ok(this.fake);
     this.fake.advance(
       millisecondsMoved.of(Date.now() - plain(this.fake.now())),
@@ -150,19 +167,10 @@ export class ServerOfTheChanges {
   }
 
   private async answerTo(request: http.IncomingMessage) {
-    const chunks = new Array<Buffer>();
-    for await (const chunk of request)
-      if (Buffer.isBuffer(chunk)) chunks.push(chunk);
+    const sent = await whatWasSentWith(request);
     if (this.isAway) return new Response("{}", { status: 503 });
-    const headers = new Headers();
-    for (const [name, value] of Object.entries(request.headers))
-      if (typeof value === "string") headers.set(name, value);
     const fake = this.fakeOfNow();
-    return fake.fetch(`${fake.settings.address}${request.url}`, {
-      method: request.method,
-      headers,
-      body: chunks.length === 0 ? undefined : Buffer.concat(chunks),
-    });
+    return fake.fetch(`${fake.settings.address}${request.url}`, sent);
   }
 }
 
@@ -175,8 +183,8 @@ export class ChangingBrowser {
   private readonly file = path.join(this.folder, "data", "vault.json");
   private readonly profile = path.join(this.folder, "profile");
   private readonly env = { ...process.env, VAULT_FILE: this.file };
+  readonly server = new ServerOfTheChanges();
   private readonly made = createVault(passwordOfTheVault, []);
-  private readonly server = new ServerOfTheChanges();
   private running: Browser | undefined;
   private id = "";
 
@@ -186,13 +194,13 @@ export class ChangingBrowser {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     execFileSync(
       this.program,
-      [
-        "connect-chrome",
-        "--dir",
-        path.join(this.profile, "NativeMessagingHosts"),
-      ],
+      ["chrome", "connect", "--dir", this.folderOfTheHosts],
       { env: this.env },
     );
+  }
+
+  get folderOfTheHosts() {
+    return path.join(this.profile, "NativeMessagingHosts");
   }
 
   get browser() {
@@ -200,8 +208,8 @@ export class ChangingBrowser {
     return this.running;
   }
 
-  async start(...further: string[]) {
-    this.running = await puppeteer.launch({
+  private launched(further: string[], targetFilter?: TargetFilterCallback) {
+    return puppeteer.launch({
       executablePath: findChrome(),
       headless: !process.env.HEADFUL,
       pipe: true,
@@ -211,11 +219,23 @@ export class ChangingBrowser {
         "--no-first-run",
         "--no-default-browser-check",
         "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable",
-        "--host-resolver-rules=MAP www.example.com:80 127.0.0.1:47318, MAP www.example.com:443 127.0.0.1:9",
+        "--host-resolver-rules=MAP www.example.com:80 127.0.0.1:47318, MAP www.example.com:443 127.0.0.1:9, MAP console.neon.tech 127.0.0.1:9",
         ...further,
       ],
       env: this.env,
+      targetFilter,
     });
+  }
+
+  async startWithoutADebuggerOnTheScript() {
+    this.running = await this.launched(
+      [],
+      (target) => target.type() !== TargetType.SERVICE_WORKER,
+    );
+  }
+
+  async start(...further: string[]) {
+    this.running = await this.launched(further);
     const script = await this.script();
     this.id = new URL(script.url()).host;
     await waitUntil("the script of the extension runs", () =>
@@ -360,11 +380,13 @@ export class ChangingBrowser {
     }, length);
   }
 
-  async alarm() {
+  async alarm(name: AlarmOfTheChanges = "change-passwords") {
     this.server.isAway = false;
     const script = await this.script();
-    await script.evaluate(() =>
-      chrome.alarms.create("change-passwords", { delayInMinutes: 0.001 }),
+    await script.evaluate(
+      (given: AlarmOfTheChanges) =>
+        chrome.alarms.create(given, { delayInMinutes: 0.001 }),
+      name,
     );
   }
 
@@ -450,8 +472,17 @@ export class ChangingBrowser {
     return popup;
   }
 
-  async unlock() {
-    const site = await this.pageAt(`${siteOfTheTests}/elsewhere`);
+  async unlockWithoutAPage() {
+    const { dek } = await this.made;
+    const script = await this.script();
+    await script.evaluate(
+      (given: string) => chrome.storage.session.set({ dek: given }),
+      bytesToB64(dek),
+    );
+  }
+
+  async unlock(address = `${siteOfTheTests}/elsewhere`) {
+    const site = await this.pageAt(address);
     const popup = await this.popupOver(site);
     await popup.type("#unlock-password", passwordOfTheVault);
     await popup.click("#btn-unlock");
@@ -468,7 +499,7 @@ export class ChangingBrowser {
     return popup;
   }
 
-  async editInATabBeside(tab: Page, id: string, width: PixelsOfAPage) {
+  async popupInATabBeside(tab: Page, width: PixelsOfAPage) {
     const page = this.watch(await this.browser.newPage());
     const address = this.address("popup/popup.html");
     await waitUntil("the popup is open in a tab", () =>
@@ -480,6 +511,11 @@ export class ChangingBrowser {
     await page.setViewport({ width: plain(width), height: 600 });
     await tab.bringToFront();
     await page.reload();
+    return page;
+  }
+
+  async editInATabBeside(tab: Page, id: string, width: PixelsOfAPage) {
+    const page = await this.popupInATabBeside(tab, width);
     const main = `.entry[data-id="${id}"] .entry-main` as const;
     await shows(page, (at) => document.querySelector(at) !== null, main);
     await page.$eval(main, (button) => {
@@ -492,6 +528,30 @@ export class ChangingBrowser {
     return page;
   }
 }
+
+export const partsThatAreCutOff = (page: Page, parts: string) =>
+  page.evaluate((selector) => {
+    const { scrollWidth, clientWidth } = document.documentElement;
+    const isOutside = [...document.querySelectorAll(selector)]
+      .filter((each) => each.getClientRects().length > 0)
+      .filter((each) => {
+        const { left, right } = each.getBoundingClientRect();
+        return (
+          left < 0 ||
+          right > clientWidth ||
+          (each.tagName !== "SELECT" &&
+            each.tagName !== "OPTION" &&
+            getComputedStyle(each).display !== "inline" &&
+            each.scrollWidth > each.clientWidth + 1)
+        );
+      })
+      .map((each) => each.textContent);
+    return {
+      width: clientWidth,
+      isScrolled: scrollWidth > clientWidth,
+      isOutside,
+    };
+  }, parts);
 
 export const shows = <Params extends unknown[]>(
   page: Page,

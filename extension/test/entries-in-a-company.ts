@@ -22,7 +22,10 @@ import { bytesAskedAs } from "chrome-vault/test/fake-server";
 import type { ServerOfTheTests } from "chrome-vault/test/fake-server";
 import { entryOf } from "chrome-vault/test/match-devices";
 import { openedByNode } from "chrome-vault/test/opened-by-node";
-import { recipesOfTheTests } from "chrome-vault/test/recipes-of-the-tests";
+import {
+  issuersOfTheTests,
+  recipesOfTheTests,
+} from "chrome-vault/test/recipes-of-the-tests";
 import { plain } from "code-checks/values/kind";
 
 export interface PlaceOfACiphertext {
@@ -61,6 +64,7 @@ export async function saveInThePopupOf(
     change: {
       chosen: "as-it-stood",
       recipes: recipesOfTheTests,
+      issuers: issuersOfTheTests,
     },
     ...fields,
   } satisfies FormWithAPlace;

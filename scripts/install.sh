@@ -98,16 +98,20 @@ if [ -n "$SUDO" ]; then
 fi
 
 if [ -n "${VAULT_HOST_DIR:-}" ]; then
-  "$BIN_DIR/vault" connect-chrome --dir "$VAULT_HOST_DIR" >/dev/null
+  "$BIN_DIR/vault" chrome connect --dir "$VAULT_HOST_DIR" >/dev/null
 else
-  "$BIN_DIR/vault" connect-chrome >/dev/null
+  "$BIN_DIR/vault" chrome connect >/dev/null
 fi
 
 echo
 echo "설치했습니다."
 echo "  CLI:  $BIN_DIR/vault"
-echo "  키:   $BIN_DIR/vault-key"
-echo "  코드: $CODE_DIR/vault-key-code"
+echo "  키:   $BIN_DIR/vault key"
+if [ -z "${VAULT_CODE_DIR:-}" ]; then
+  echo "  코드: $BIN_DIR/vault otp"
+else
+  echo "  코드: $CODE_DIR/vault-key-code"
+fi
 echo "  확장: $EXT_DIR ($VERSION_NAME)"
 found=$(command -v vault || true)
 if [ "$found" != "$BIN_DIR/vault" ]; then

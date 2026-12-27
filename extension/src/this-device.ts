@@ -5,19 +5,32 @@ import type {
 } from "chrome-vault/src/connection";
 import type { DeviceWithAFile } from "chrome-vault/src/file-of-a-match";
 import { HostUnavailableError, callHost } from "chrome-vault/src/host";
+import { issuersOfTheBuild } from "chrome-vault/src/issuers";
 import { moment } from "chrome-vault/src/kinds-of-numbers";
 import type { WayToAServer } from "chrome-vault/src/server";
+import type { ClockOfAChange } from "chrome-vault/src/steps-of-a-change";
 import {
   getSessionDek,
   loadVault,
   readVaultFile,
 } from "chrome-vault/src/store";
 import { InvalidVaultError } from "chrome-vault/src/vault";
+import { plain } from "code-checks/values/kind";
 
 export const wayToAServer = {
   fetch: (input, init) => fetch(input, init),
   now: () => moment.of(Date.now()),
 } satisfies WayToAServer;
+
+export const clockOfThisDevice = {
+  now: wayToAServer.now,
+  wait: (time) =>
+    new Promise((resolve) => {
+      setTimeout(resolve, plain(time));
+    }),
+} satisfies ClockOfAChange;
+
+export const issuersOfThisDevice = issuersOfTheBuild(wayToAServer);
 
 export const storageOf = (area: chrome.storage.StorageArea) =>
   ({

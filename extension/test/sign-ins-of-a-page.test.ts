@@ -348,7 +348,7 @@ test("a passkey with a member that the extension does not know signs in and keep
       notes: "another note",
       password: "another password",
       company: null,
-      change: { chosen: "as-it-stood", recipes: null },
+      change: { chosen: "as-it-stood", recipes: null, issuers: null },
     }),
   );
   assert.deepEqual((await extension.entry(entry.id)).passkey, passkey);
@@ -370,7 +370,7 @@ test("a login of a company that moved to the person is offered once, without the
       notes: "",
       password: "",
       company: null,
-      change: { chosen: "as-it-stood", recipes: null },
+      change: { chosen: "as-it-stood", recipes: null, issuers: null },
     }),
   );
   const call = callOf(signIn());

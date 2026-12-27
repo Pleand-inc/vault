@@ -1,5 +1,6 @@
 pub const KIND_OF_A_KEY: &str = "key";
 pub const LEVEL_OF_AN_ASKED_KEY: &str = "asked";
+pub const LEVEL_OF_A_MAKER: &str = "maker";
 pub const MOST_CHARACTERS_OF_AN_ENVIRONMENT: usize = 32;
 const HTTPS: &str = "https://";
 

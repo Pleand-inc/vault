@@ -15,6 +15,10 @@ import type {
 } from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
 import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
+import { approvalsOfTheTests } from "chrome-vault/test/fake-approvals";
+import type { ApprovalOfTheFake } from "chrome-vault/test/fake-approvals";
+import { askingDevicesOfTheTests } from "chrome-vault/test/fake-asking-devices";
+import type { AskingDeviceOfTheFake } from "chrome-vault/test/fake-asking-devices";
 import {
   companiesOfTheTests,
   isTooLargeForACompany,
@@ -65,6 +69,8 @@ export interface PersonOfTheFake {
   id: string;
   hashOfTheProof: string | null;
   devices: DeviceOfTheFake[];
+  askingDevices: AskingDeviceOfTheFake[];
+  approvals: ApprovalOfTheFake[];
   wrappings: WrappingOfTheFake[];
   oneTimeWrappings: Map<DeviceOfTheFake["id"], OneTimeWrappingOfTheFake>;
   entries: Map<string, EntryOfTheFake>;
@@ -181,6 +187,9 @@ export const settingsOfTheTests = {
 
 export const secondAddressOfTheTests = "https://vault-2.company.example";
 
+const isMailedAt = (email: string, domain?: string) =>
+  domain === undefined || email.endsWith(`@${domain}`);
+
 export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
   const settings = {
     ...settingsOfTheTests,
@@ -208,6 +217,13 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
     },
   });
 
+  const askingDevices = askingDevicesOfTheTests({
+    people,
+    now: () => new Date(time),
+  });
+
+  const approvals = approvalsOfTheTests({ now: () => new Date(time) });
+
   const notRecognized = () =>
     ({
       status: 401,
@@ -223,6 +239,8 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
       id: randomUUID(),
       hashOfTheProof: null,
       devices: [],
+      askingDevices: [],
+      approvals: [],
       wrappings: [],
       oneTimeWrappings: new Map<
         DeviceOfTheFake["id"],
@@ -244,7 +262,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
 
   async function signatureHolds(
     request: AskedOfTheFake,
-    device: DeviceOfTheFake,
+    device: Pick<DeviceOfTheFake, "signaturePublicKey">,
   ) {
     const signature = bytesOfBase64Url(
       request.headers.get("vault-signature") ?? "",
@@ -273,15 +291,19 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
     );
   }
 
-  async function signerOf(request: AskedOfTheFake) {
+  async function signerOf<
+    Signer extends DeviceOfTheFake | AskingDeviceOfTheFake,
+  >(request: AskedOfTheFake, devicesOf: (person: PersonOfTheFake) => Signer[]) {
     const person = [...people.values()].find(
       (each) => each.id === request.headers.get("vault-person"),
     );
-    const device = person?.devices.find(
-      (each) =>
-        each.id === request.headers.get("vault-device") &&
-        each.endedAt === null,
-    );
+    const device =
+      person &&
+      devicesOf(person).find(
+        (each) =>
+          each.id === request.headers.get("vault-device") &&
+          each.endedAt === null,
+      );
     const signedAt = Number(request.headers.get("vault-time"));
     if (!person || !device) return null;
     if (!(Math.abs(signedAt - seconds()) <= secondsOfASignature)) return null;
@@ -291,7 +313,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
   function mailACode(request: AskedOfTheFake) {
     const read = codeAsked.safeParse(JSON.parse(request.text));
     if (!read.success) return doesNotFit;
-    if (read.data.email.endsWith(`@${settings.mailDomain}`))
+    if (isMailedAt(read.data.email, settings.mailDomain))
       codes.set(read.data.email, String(randomInt(100_000, 1_000_000)));
     return { status: 202, body: {} };
   }
@@ -374,6 +396,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
     const device = person.devices.find((each) => each.id === identifier);
     if (!device) return { status: 404, body: { reason: "not-found" } };
     device.endedAt ??= new Date(time);
+    askingDevices.endThoseAddedBy(person, device.id);
     person.oneTimeWrappings.delete(device.id);
     return { status: 200, body: { id: device.id, endedAt: device.endedAt } };
   }
@@ -543,7 +566,17 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
   async function toldByADevice(request: AskedOfTheFake, line: string) {
     if (isTooLargeForACompany(request))
       return { status: 413, body: { reason: "too-large" } };
-    const signer = await signerOf(request);
+    const asking = await signerOf(request, ({ askingDevices: all }) => all);
+    if (asking)
+      return (
+        approvals.toldToAnAskingDevice({
+          person: asking.person,
+          askingDevice: asking.device,
+          line,
+          text: request.text,
+        }) ?? notRecognized()
+      );
+    const signer = await signerOf(request, ({ devices }) => devices);
     if (!signer) return notRecognized();
     const { person, device } = signer;
     const toldOfTheCompanies = companies.told({
@@ -554,6 +587,11 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
       text: request.text,
     });
     if (toldOfTheCompanies !== null) return toldOfTheCompanies;
+    const askedForTheCommands = { person, device, line, text: request.text };
+    const toldOfTheCommands =
+      askingDevices.told(askedForTheCommands) ??
+      approvals.told(askedForTheCommands);
+    if (toldOfTheCommands !== null) return toldOfTheCommands;
     const [path = "", query] = request.path.split("?");
     if (request.method === "GET" && path === "/api/entries")
       return entriesOf(person, query);

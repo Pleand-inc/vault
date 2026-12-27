@@ -208,7 +208,7 @@ const timeOfTheLastChange = (file: string) =>
   statSync(file, { bigint: true }).ctimeNs;
 
 test(
-  "install.sh installs into the folders that it is given, and writes the manifest of the extension last",
+  "install.sh installs into the folders that it is given, names vault key as the command of the keys, and writes the manifest of the extension last",
   { skip: !onAMac },
   () => {
     const { repository, extension } = repositoryIn(newPlace());
@@ -218,13 +218,19 @@ test(
     const earlier = path.join(folders.VAULT_EXT_DIR, "src", "earlier.js");
     writeFileSync(earlier, "");
 
-    const { status, stderr } = scriptIn(
+    const { status, stdout, stderr } = scriptIn(
       repository,
       ["scripts/install.sh"],
       folders,
     );
 
     assert.equal(status, 0, stderr);
+    assert.ok(
+      stdout
+        .split("\n")
+        .includes(`  키:   ${path.join(folders.VAULT_BIN_DIR, "vault")} key`),
+      stdout,
+    );
     assert.equal(
       versionOfTheProgramIn(folders.VAULT_BIN_DIR),
       versionOfTheRepository,

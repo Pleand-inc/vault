@@ -14,7 +14,6 @@ export const changeTheServer = "서버 주소 바꾸기";
 export const theServerIsAskedOnceMore =
   "회사 서버 주소를 한 번 다시 넣어 주세요. 연결과 항목은 그대로 있어요";
 export const connectToThisServer = "이 서버에 연결";
-export const labelOfTheAddress = "회사 메일";
 export const askForACode = "코드 받기";
 export const labelOfTheCode = "메일로 온 코드";
 export const connect = "연결";
@@ -64,6 +63,34 @@ export const questionOfTheEndOfTheLastDevice =
 export const questionOfTheEndOfTheLastDeviceWithAPasskey =
   "이 기기의 연결을 끊을까요? 다시 쓰려면 패스키로 새로 연결해야 해요";
 
+export const headingOfTheMacs = "명령을 연결한 Mac";
+export const thisMac = "이 Mac";
+export const macThatIsNotConfirmed = "확인되지 않은 Mac";
+export const connectTheCommands = "이 Mac의 명령 연결하기";
+export const theCommandsAreConnected = "이 Mac의 명령을 연결했어요";
+export const questionOfAnotherAccount =
+  "이 Mac의 명령을 이 계정에 연결할까요? 지금 연결된 다른 계정에서는 끊겨요";
+export const connectAfterTheQuestion = "연결하기";
+
+export const messagesOfTheMacs = {
+  notConnected:
+    "이 Mac의 명령을 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요",
+  tooManyMacs:
+    "명령을 연결한 Mac이 이미 10대예요. 쓰지 않는 Mac의 연결을 끊고 다시 시도해 주세요",
+} as const;
+
+export const questionOfTheEndOfAMac = (name: string) =>
+  `${name}의 명령 연결을 끊을까요? 다시 쓰려면 그 Mac에서 새로 연결해야 해요` as const;
+
+export const sentenceOfTheEndOfAMac = (name: string) =>
+  `${name}의 명령 연결을 끊었어요` as const;
+
+export const sentenceOfTheMacsOf = (name: string) =>
+  `${name}에서 연결한 Mac의 명령도 함께 끊겨요` as const;
+
+export const sentenceOfTheMacsThatMayBeOf = (name: string) =>
+  `${name}에서 연결한 Mac이 있으면 그 명령도 함께 끊겨요` as const;
+
 export const theConnectionEnded = "이 기기의 연결이 끊겼어요";
 export const connectAgain = "다시 연결";
 
@@ -93,11 +120,18 @@ export const messages = {
   fault: "문제가 생겼어요. 잠시 뒤에 다시 시도해 주세요",
 } as const;
 
-export const descriptionOfTheAddress = (domain: string) =>
-  `@${domain} 메일로 코드를 보내요` as const;
+export const labelOfTheAddress = (domain?: string) =>
+  domain === undefined ? "메일 주소" : "회사 메일";
 
-export const addressOfAnotherDomain = (domain: string) =>
-  `@${domain} 메일을 입력해 주세요` as const;
+export const descriptionOfTheAddress = (domain?: string) =>
+  domain === undefined
+    ? "이 주소로 코드를 보내요"
+    : (`@${domain} 메일로 코드를 보내요` as const);
+
+export const addressThatIsNotTaken = (domain?: string) =>
+  domain === undefined
+    ? "메일 주소를 확인해 주세요"
+    : (`@${domain} 메일을 입력해 주세요` as const);
 
 export const sentenceOfTheSentCode = (address: string) =>
   `${address}로 코드를 보냈어요` as const;
@@ -122,15 +156,16 @@ export function dateOf(moment: Date, now: Date) {
   return `${moment.getFullYear()}년 ${date}` as const;
 }
 
-export function dateAndTimeOf(moment: Date, now: Date) {
+export function timeOfDayOf(moment: Date) {
   const hours = moment.getHours();
   const half = hours < 12 ? "오전" : "오후";
   const minutes = moment.getMinutes();
   const time = `${half} ${hours % 12 || 12}시` as const;
-  return minutes === 0
-    ? (`${dateOf(moment, now)} ${time}` as const)
-    : (`${dateOf(moment, now)} ${time} ${minutes}분` as const);
+  return minutes === 0 ? time : (`${time} ${minutes}분` as const);
 }
+
+export const dateAndTimeOf = (moment: Date, now: Date) =>
+  `${dateOf(moment, now)} ${timeOfDayOf(moment)}` as const;
 
 export function whenAdded(added: Date, now: Date) {
   const seconds = Math.floor((now.getTime() - added.getTime()) / 1000);

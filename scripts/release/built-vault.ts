@@ -32,7 +32,7 @@ export function failWhenItHasAnotherVersion(program: string[], place: string) {
 }
 
 function failWhenItHasAnotherSource(program: string[], place: string) {
-  const [source = "", token = ""] = sayingOf(program, ["update-source"])
+  const [source = "", token = ""] = sayingOf(program, ["update", "source"])
     .split("\n")
     .map((line) => line.trim());
   const wanted = `github:${variable("GITHUB_REPOSITORY")}` as const;

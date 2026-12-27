@@ -1,6 +1,8 @@
 #![cfg(test)]
 
-use crate::support::{fields_in, fields_of, list_of, quoted, World, MAIL, PASSWORD};
+use crate::entries_of_other_programs::with;
+use crate::keys::{is_refused_after_the_password, key_of};
+use crate::support::{entries_from, fields_in, fields_of, list_of, quoted, World, MAIL, PASSWORD};
 use crate::terminal::{Terminal, PROMPT};
 use vault_file::changing::NewVault;
 use vault_file::entry::{Entry, Field};
@@ -22,7 +24,7 @@ pub fn give_a_login(terminal: &mut Terminal) {
 }
 
 fn adds_a_login(world: &World, arguments: &[&str]) {
-    let mut terminal = world.runs(&[&["add"], arguments].concat());
+    let mut terminal = world.runs(&[&["login", "add"], arguments].concat());
     give_a_login(&mut terminal);
     terminal.expect("저장했습니다: ");
     terminal.ends_with(0);
@@ -41,7 +43,7 @@ fn entry_named(world: &World, made: &NewVault, name: &str) -> Entry {
 #[test]
 fn a_login_is_added_with_the_email_shown_and_the_password_not() {
     let (world, made) = vault_with_mail();
-    let mut terminal = world.runs(&["add", "Bank"]);
+    let mut terminal = world.runs(&["login", "add", "Bank"]);
 
     give_a_login(&mut terminal);
     terminal.ends_with(0);
@@ -59,7 +61,7 @@ fn a_login_is_added_with_the_email_shown_and_the_password_not() {
 #[test]
 fn an_empty_email_is_no_user_name() {
     let (world, made) = vault_with_mail();
-    let mut terminal = world.runs(&["add", "Bank"]);
+    let mut terminal = world.runs(&["login", "add", "Bank"]);
     terminal.unlock();
     terminal.answer("이메일: ", "");
     terminal.answer_twice("비밀번호", SECRET);
@@ -73,7 +75,7 @@ fn an_empty_email_is_no_user_name() {
 #[test]
 fn a_password_that_is_empty_and_two_that_differ_are_asked_for_again() {
     let (world, made) = vault_with_mail();
-    let mut terminal = world.runs(&["add", "Bank"]);
+    let mut terminal = world.runs(&["login", "add", "Bank"]);
     terminal.unlock();
     terminal.answer("이메일: ", EMAIL);
     terminal.answer("비밀번호: ", "");
@@ -93,7 +95,7 @@ fn a_password_that_is_empty_and_two_that_differ_are_asked_for_again() {
 fn three_passwords_that_differ_end_the_command() {
     let (world, _made) = vault_with_mail();
     let before = world.bytes();
-    let mut terminal = world.runs(&["add", "Bank"]);
+    let mut terminal = world.runs(&["login", "add", "Bank"]);
     terminal.unlock();
     terminal.answer("이메일: ", EMAIL);
     for _ in 0..3 {
@@ -108,11 +110,11 @@ fn three_passwords_that_differ_end_the_command() {
 #[test]
 fn a_login_without_a_name_is_refused_before_the_password() {
     let (world, _made) = vault_with_mail();
-    let mut terminal = world.runs(&["add"]);
+    let mut terminal = world.runs(&["login", "add"]);
     terminal.ends_with(1);
     assert_eq!(
         terminal.screen(),
-        "vault: 이름을 주세요: vault add <이름>\r\n"
+        "vault: 이름을 주세요: vault login add <이름>\r\n"
     );
 }
 
@@ -122,7 +124,7 @@ fn a_word_too_many_and_an_option_of_another_command_count_for_nothing() {
     adds_a_login(&world, &["Bank", "extra"]);
     assert_eq!(world.titles(&made.key), ["Mail", "Bank"]);
 
-    let mut terminal = world.runs(&["list", "extra", "--url", "x"]);
+    let mut terminal = world.runs(&["login", "list", "extra", "--url", "x"]);
     terminal.unlock();
     terminal.expect("Bank\r\n");
     terminal.expect("Mail  ·  mail.example.com\r\n");
@@ -183,7 +185,7 @@ fn an_address_that_no_login_can_hold_is_named_before_the_password() {
         "intranet",
         "https://exa mple.com",
     ] {
-        let mut terminal = world.runs(&["add", "New", "--url", address]);
+        let mut terminal = world.runs(&["login", "add", "New", "--url", address]);
         terminal.expect("vault: ");
         terminal.expect(address);
         terminal.ends_with(1);
@@ -195,7 +197,7 @@ fn an_address_that_no_login_can_hold_is_named_before_the_password() {
 #[test]
 fn another_password_leaves_the_rest_of_the_login() {
     let (world, made) = vault_with_mail();
-    let mut terminal = world.runs(&["add", "mail"]);
+    let mut terminal = world.runs(&["login", "add", "mail"]);
     terminal.unlock();
     terminal.answer(QUESTION, "y");
     terminal.answer(EMAIL_UNLESS_KEPT, "");
@@ -220,7 +222,7 @@ fn another_password_leaves_the_rest_of_the_login() {
 #[test]
 fn another_email_and_another_address_leave_the_password() {
     let (world, made) = vault_with_mail();
-    let mut terminal = world.runs(&["add", "Mail", "--url", "post.example.com"]);
+    let mut terminal = world.runs(&["login", "add", "Mail", "--url", "post.example.com"]);
     terminal.unlock();
     terminal.answer(QUESTION, "y");
     terminal.answer(EMAIL_UNLESS_KEPT, EMAIL);
@@ -237,7 +239,7 @@ fn another_email_and_another_address_leave_the_password() {
 fn a_change_that_is_not_confirmed_asks_for_no_email() {
     let (world, _made) = vault_with_mail();
     let before = world.bytes();
-    let mut terminal = world.runs(&["add", "Mail"]);
+    let mut terminal = world.runs(&["login", "add", "Mail"]);
     terminal.unlock();
     terminal.answer(QUESTION, "n");
     terminal.ends_with(130);
@@ -256,9 +258,10 @@ fn the_list_shows_names_and_addresses_in_order_and_nothing_else() {
     let (world, _made) = World::with_a_vault_of(&list_of(&[
         &login("beta", "https://b.example.com"),
         &login("Alpha", "http://localhost:3000"),
+        &key_of("", ""),
         &login("gamma", ""),
     ]));
-    let mut terminal = world.runs(&["list"]);
+    let mut terminal = world.runs(&["login", "list"]);
     terminal.answer(PROMPT, PASSWORD);
     terminal.ends_with(0);
     assert_eq!(
@@ -273,16 +276,117 @@ fn the_list_shows_names_and_addresses_in_order_and_nothing_else() {
 fn the_list_shows_a_port_at_https() {
     let (world, _made) =
         World::with_a_vault_of(&list_of(&[&login("beta", "https://b.example.com:8443")]));
-    let mut terminal = world.runs(&["list"]);
+    let mut terminal = world.runs(&["login", "list"]);
     terminal.unlock();
     terminal.expect("\r\nbeta  ·  b.example.com:8443\r\n");
     terminal.ends_with(0);
 }
 
 #[test]
+fn the_list_of_a_vault_with_keys_alone_shows_no_key_and_no_count() {
+    let (world, _made) = World::with_a_vault_of(&list_of(&[&key_of("", "")]));
+    let mut terminal = world.runs(&["login", "list"]);
+    terminal.unlock();
+    terminal.ends_with(0);
+    assert_eq!(
+        terminal.screen(),
+        format!(
+            "{PROMPT}\r\n저장된 로그인이 없습니다. vault login add <이름> 으로 추가하세요.\r\n"
+        )
+    );
+}
+
+#[test]
+fn an_option_of_a_key_is_refused_before_the_password() {
+    let (world, _made) = vault_with_mail();
+    let before = world.bytes();
+    for (option, subject, environment) in [
+        (&["--scheme", "bearer"][..], "방식은", ""),
+        (
+            &["--environment", "staging"],
+            "환경은",
+            " --environment staging",
+        ),
+        (&["--environment="], "환경은", " --environment ''"),
+        (&["--asked"], "단계는", ""),
+        (&["--open"], "단계는", ""),
+        (&["--maker"], "단계는", ""),
+    ] {
+        for (line, more) in [
+            (
+                &["login", "add", "work-mail"][..],
+                String::from("키는 vault key add --vault 로 넣으세요."),
+            ),
+            (
+                &["login", "remove", "Mail"],
+                format!(
+                    "키를 지우려면 이렇게 실행하세요: vault key remove Mail --vault{environment}"
+                ),
+            ),
+            (
+                &["login", "remove", "it's mine"],
+                format!(
+                    r"키를 지우려면 이렇게 실행하세요: vault key remove 'it'\''s mine' --vault{environment}"
+                ),
+            ),
+            (
+                &["login", "remove"],
+                format!(
+                    "키를 지우려면 이렇게 실행하세요: vault key remove <이름> --vault{environment}"
+                ),
+            ),
+        ] {
+            let mut terminal = world.runs(&[line, option].concat());
+            terminal.ends_with(1);
+            assert_eq!(
+                terminal.screen(),
+                format!("vault: {subject} 키에만 있습니다. {more}\r\n")
+            );
+        }
+    }
+    assert!(before == world.bytes());
+}
+
+#[test]
+fn a_name_that_keys_alone_have_is_answered_with_the_commands_that_remove_them() {
+    let (world, _made) = World::with_a_vault_of(&list_of(&[
+        &key_of("production", ""),
+        &key_of("staging", ""),
+        &key_of("", ""),
+    ]));
+    for name in ["records", "RECORDS"] {
+        is_refused_after_the_password(
+            &world,
+            &["login", "remove", name],
+            "\"records\" 은 키입니다. 지우려면 이렇게 실행하세요: vault key remove records --vault --environment production 또는 vault key remove records --vault --environment staging 또는 vault key remove records --vault",
+        );
+    }
+}
+
+#[test]
+fn a_login_that_shares_its_name_with_a_key_is_taken_out_alone() {
+    let records = key_of("", "");
+    let with_a_passkey = with(
+        &login("Records", ""),
+        &[r#""passkey":{"credential":"Y3JlZGVudGlhbA=="}"#],
+    );
+    let (world, made) = World::with_a_vault_of(&list_of(&[&records, &with_a_passkey]));
+    let mut terminal = world.runs(&["login", "remove", "records"]);
+    terminal.unlock();
+    terminal.answer("\"Records\" 항목을 지우면 이 항목의 패스키도 함께", "y");
+    terminal.ends_with(0);
+    let entries = world.entries(&made.key);
+    assert_eq!(entries.len(), 1);
+    assert_eq!(
+        fields_of(&entries[0]),
+        fields_of(&entries_from(&list_of(&[&records]))[0])
+    );
+}
+
+#[test]
 fn an_entry_is_taken_out_by_its_name_in_either_case() {
     let (world, made) = vault_with_mail();
-    let mut terminal = world.runs(&["rm", "MAIL"]);
+    let mut terminal = world.runs(&["login", "remove", "MAIL"]);
     terminal.unlock();
     terminal.answer("\r\n\"Mail\" 항목을 지울까요? (y/N) ", "y");
     terminal.expect("지웠습니다: Mail\r\n");
@@ -292,15 +396,20 @@ fn an_entry_is_taken_out_by_its_name_in_either_case() {
 
 #[test]
 fn a_name_that_no_entry_has_is_told_with_the_entries_that_are_like_it() {
-    let (world, _made) = vault_with_mail();
+    let mail_sender = key_of("", "").replace("records", "mail-sender");
+    let (world, _made) =
+        World::with_a_vault_of(&list_of(&[MAIL, &mail_sender, &login("Mailing list", "")]));
     let before = world.bytes();
     for (line, said) in [
         (
-            &["rm", "mai"][..],
-            "비슷한 항목: Mail\r\nvault: \"mai\" 항목이 없습니다.\r\n",
+            &["login", "remove", "mai"][..],
+            "비슷한 항목: Mail, Mailing list\r\nvault: \"mai\" 항목이 없습니다.\r\n",
         ),
-        (&["rm", "Bank"], "vault: \"Bank\" 항목이 없습니다.\r\n"),
-        (&["rm"], "vault: 항목 이름을 주세요.\r\n"),
+        (
+            &["login", "remove", "Bank"],
+            "vault: \"Bank\" 항목이 없습니다.\r\n",
+        ),
+        (&["login", "remove"], "vault: 항목 이름을 주세요.\r\n"),
     ] {
         let mut terminal = world.runs(line);
         terminal.unlock();

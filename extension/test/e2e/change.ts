@@ -22,6 +22,7 @@ import type { TimeAgo } from "chrome-vault/test/changing-devices";
 import {
   ChangingBrowser,
   longestWaitForAStep,
+  partsThatAreCutOff,
   pixelsOfAPage,
   shows,
   sleep,
@@ -1017,32 +1018,10 @@ async function fitsThePopup() {
             each.click();
         });
         assert.deepEqual(
-          await popup.evaluate(() => {
-            const { scrollWidth, clientWidth } = document.documentElement;
-            const isOutside = [
-              ...document.querySelectorAll(
-                "#edit-unsure *, #edit-kept *, #edit-change-field *",
-              ),
-            ]
-              .filter((each) => each.getClientRects().length > 0)
-              .filter((each) => {
-                const { left, right } = each.getBoundingClientRect();
-                return (
-                  left < 0 ||
-                  right > clientWidth ||
-                  (each.tagName !== "SELECT" &&
-                    each.tagName !== "OPTION" &&
-                    getComputedStyle(each).display !== "inline" &&
-                    each.scrollWidth > each.clientWidth + 1)
-                );
-              })
-              .map((each) => each.textContent);
-            return {
-              width: clientWidth,
-              isScrolled: scrollWidth > clientWidth,
-              isOutside,
-            };
-          }),
+          await partsThatAreCutOff(
+            popup,
+            "#edit-unsure *, #edit-kept *, #edit-change-field *",
+          ),
           { width, isScrolled: false, isOutside: [] },
           `${id} at ${width}`,
         );

@@ -1,7 +1,9 @@
 #![cfg(test)]
 
+use crate::connected_mac::presence_of_the_tests;
 use crate::folder_of_a_test;
 use crate::vault_on_disk::{add_a_passkey_to, take_the_master_password_out_of};
+use crate::written_program::write_a_program;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use hkdf::Hkdf;
@@ -9,11 +11,10 @@ use p256::{PublicKey, SecretKey};
 use rustls::pki_types::{CertificateDer, PrivatePkcs8KeyDer};
 use rustls::{ServerConfig, ServerConnection, StreamOwned};
 use sha2::Sha256;
-use std::fs::{self, File, OpenOptions, Permissions};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::ops::{Range, RangeInclusive};
-use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -22,14 +23,18 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 use time::OffsetDateTime;
 use vault_key::agent;
-use vault_key::client::{self, Failure, News, Order, Surroundings};
-use vault_key::enclave::{self, Agreement, Enclave, EnclaveKey};
+use vault_key::asking::{self, AskerOfARun};
+use vault_key::asking_a_device::Asker;
+use vault_key::client::{self, Failure, Look, Order, Surroundings};
+use vault_key::enclave::{self, Agreement, Enclave, EnclaveKey, HelperProgram};
 use vault_key::enroll;
 use vault_key::escapes::hex_of;
 use vault_key::hold;
 use vault_key::http::{
     length_in, read_head, read_head_of_an_answer, values_of, write_head, BodyInChunks,
 };
+use vault_key::news::News;
+use vault_key::open_files;
 use vault_key::parts::Parts;
 use vault_key::places::{presence_file_of, Places};
 use vault_key::presence;
@@ -48,10 +53,14 @@ const BYTES_OF_THE_RECOVERY_KEY: [u8; 20] = [
 ];
 pub const SECONDS_AT_THE_START: u64 = 1_800_000_000;
 pub const LINE_OF_OPEN_KEYS: &str = "키를 열었습니다.\n";
+pub const LINE_OF_THE_COMMANDS_OF_KEYS: &str =
+    "키를 쓰는 명령은 vault key 로 칩니다. vault key --help 로 볼 수 있습니다.";
 const ITERATIONS: u32 = 100_000;
+const MOST_TIME_OF_A_PAUSE: Duration = Duration::from_millis(50);
 const MOST_TIME_A_PROMPT_IS_HELD: Duration = Duration::from_secs(30);
 const TIME_TO_SEE_IT: Duration = Duration::from_secs(10);
-const PORTS_BELOW_THE_ONES_OF_CONNECTIONS: Range<u16> = 20_000..49_000;
+const MOST_TIME_UNTIL_A_COPIED_PROGRAM_ACTS: Duration = Duration::from_secs(60);
+const PORTS_BELOW_THE_ONES_OF_CONNECTIONS: Range<u16> = 20_000..32_768;
 
 pub struct World {
     pub folder: PathBuf,
@@ -136,6 +145,10 @@ pub fn asked(entry: &str) -> String {
     with_fields(entry, r#""level":"asked""#)
 }
 
+pub fn maker(entry: &str) -> String {
+    with_fields(entry, r#""level":"maker""#)
+}
+
 pub fn value_in(environment: &str, name: &str) -> String {
     value_of(&format!("{name} of {environment}"))
 }
@@ -169,6 +182,7 @@ pub fn order_of(names: Names, script: &str) -> Order {
         variable_of_the_address: String::from("ADDRESS"),
         variable_of_the_token: String::from("TOKEN"),
         command: vec![String::from("sh"), String::from("-c"), script.to_owned()],
+        added_keys: Vec::new(),
     }
 }
 
@@ -176,11 +190,21 @@ pub fn order_of(names: Names, script: &str) -> Order {
 pub enum ToldOfARun {
     KeysClosedByTheUpdate,
     EndNotRecorded(String),
+    OfAnotherDevice(String),
 }
 
-struct SurroundingsOfARun<Start> {
-    start: Start,
-    told: mpsc::Sender<ToldOfARun>,
+impl ToldOfARun {
+    pub fn text(&self) -> String {
+        match self {
+            Self::KeysClosedByTheUpdate => News::KeysClosedByTheUpdate.to_string(),
+            Self::EndNotRecorded(text) | Self::OfAnotherDevice(text) => text.clone(),
+        }
+    }
+}
+
+pub struct SurroundingsOfARun<Start> {
+    pub start: Start,
+    pub told: mpsc::Sender<ToldOfARun>,
 }
 
 impl<Start: Fn() -> io::Result<()> + Sync> Surroundings for SurroundingsOfARun<Start> {
@@ -192,6 +216,13 @@ impl<Start: Fn() -> io::Result<()> + Sync> Surroundings for SurroundingsOfARun<S
         let told = match news {
             News::KeysClosedByTheUpdate => ToldOfARun::KeysClosedByTheUpdate,
             News::EndNotRecorded { message } => ToldOfARun::EndNotRecorded(message.clone()),
+            News::WaitsForAnotherRun
+            | News::WaitsForAnApproval { .. }
+            | News::LoginWaitsForItsTurn
+            | News::LoginWaitsForAnApproval
+            | News::ServerNotReached
+            | News::ConnectionEnded
+            | News::RunNotRecorded { .. } => ToldOfARun::OfAnotherDevice(news.to_string()),
             News::Stands { .. }
             | News::KeysClosed { .. }
             | News::AskingAgain { .. }
@@ -200,7 +231,9 @@ impl<Start: Fn() -> io::Result<()> + Sync> Surroundings for SurroundingsOfARun<S
         self.told.send(told).unwrap();
     }
 
-    fn wait(&self, _pause: Duration, _goes_on: &dyn Fn() -> bool) {}
+    fn wait(&self, pause: Duration, _goes_on: &dyn Fn() -> bool) {
+        thread::sleep(pause.min(MOST_TIME_OF_A_PAUSE));
+    }
 
     fn is_told_to_end(&self) -> bool {
         false
@@ -240,6 +273,7 @@ impl Drop for World {
 
 impl World {
     pub fn new() -> Self {
+        open_files::raise_the_limit();
         Self {
             folder: folder_of_a_test::new_folder_in(&std::env::temp_dir(), "vk-"),
             id: STANDARD.encode(random_bytes::<16>().unwrap()),
@@ -424,12 +458,33 @@ impl World {
         start: impl Fn() -> io::Result<()> + Sync,
     ) -> (Result<u8, Failure>, Vec<ToldOfARun>) {
         let (told, told_of_the_run) = mpsc::channel();
-        let status = client::run(
-            &self.places().socket,
-            order,
-            &SurroundingsOfARun { start, told },
-        );
+        let hears_nothing = || Err(io::Error::other("no signal is to be heard"));
+        let asker = AskerOfARun {
+            asker: asker_in(&self.folder),
+            hear_signals: Box::new(hears_nothing),
+        };
+        let status = asker
+            .run(order, &SurroundingsOfARun { start, told })
+            .map_err(|failure| match failure {
+                asking::Failure::Client(failure) => failure,
+                asking::Failure::Ended(_) | asking::Failure::Fault(_) => {
+                    panic!("a run asked another device: {failure}")
+                }
+            });
         (status, told_of_the_run.try_iter().collect())
+    }
+
+    pub fn look_of_a_run(&self, names: &Names) -> Result<Look, Failure> {
+        let (told, _told_of_the_run) = mpsc::channel();
+        let surroundings = SurroundingsOfARun {
+            start: || Err(io::Error::other("no process is to be started")),
+            told,
+        };
+        client::run_without_a_person(
+            &self.places().socket,
+            &order_of(names.clone(), "true"),
+            (&surroundings, &|| true),
+        )
     }
 
     pub fn run(&self, order: &Order) -> Result<u8, Failure> {
@@ -514,7 +569,7 @@ impl World {
     }
 }
 
-fn granted_on(mut connection: BufReader<UnixStream>, ask: &Ask) -> Result<Granted, Why> {
+pub fn granted_on(mut connection: BufReader<UnixStream>, ask: &Ask) -> Result<Granted, Why> {
     let answer = ask_on(&mut connection, ask);
     if let Answer::Refused { why } = answer {
         return Err(why);
@@ -534,8 +589,8 @@ pub fn numbered_lines(numbers: RangeInclusive<usize>) -> String {
     format!("{}\n", lines.join("\n"))
 }
 
-pub fn when(condition: impl Fn() -> bool) {
-    let deadline = Instant::now() + TIME_TO_SEE_IT;
+pub fn when(mut condition: impl FnMut() -> bool) {
+    let deadline = Instant::now() + MOST_TIME_UNTIL_A_COPIED_PROGRAM_ACTS;
     while !condition() {
         assert!(Instant::now() < deadline, "it did not come to be");
         thread::sleep(Duration::from_millis(10));
@@ -587,6 +642,11 @@ impl Home {
             .join("Library/Application Support/vault/vault-key.json")
     }
 
+    pub fn connection_file(&self) -> PathBuf {
+        self.folder
+            .join("Library/Application Support/vault/vault-key-connection.json")
+    }
+
     pub fn record_file(&self) -> PathBuf {
         self.folder
             .join("Library/Application Support/vault/vault-key-record.jsonl")
@@ -620,6 +680,37 @@ pub fn vault_key(home: &Home, arguments: &[&str]) -> Output {
     command_of_vault_key(home, arguments).output().unwrap()
 }
 
+pub fn command_of_the_part_at(program: &Path, home: &Home, act: &[&str]) -> Command {
+    command_of_the_program_at(program, home, &[&["part"], act].concat())
+}
+
+pub fn command_of_the_part(home: &Home, act: &[&str]) -> Command {
+    command_of_the_part_at(Path::new(env!("CARGO_BIN_EXE_vault-key")), home, act)
+}
+
+pub fn output_of_the_part(home: &Home, act: &[&str]) -> Output {
+    command_of_the_part(home, act).output().unwrap()
+}
+
+pub fn copy_a_program(program: &Path, copy: &Path) {
+    let copied = Command::new("cp").args([program, copy]).status().unwrap();
+    assert!(copied.success());
+}
+
+pub fn copy_of_vault_key_in(folder: &Path) -> PathBuf {
+    let copy = folder.join("vault-key");
+    copy_a_program(Path::new(env!("CARGO_BIN_EXE_vault-key")), &copy);
+    copy
+}
+
+pub fn script_at_a_terminal(home: &Home, script: &str) -> Command {
+    let shell = home.folder.join("shell-of-the-terminal");
+    write_a_program(&shell, script);
+    let mut terminal = command_of_the_program_at(Path::new("script"), home, &["-q", "/dev/null"]);
+    terminal.env("SHELL", shell).stdout(Stdio::piped());
+    terminal
+}
+
 pub fn error_of(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
@@ -643,17 +734,15 @@ pub struct MarkingProgram {
 }
 
 pub fn program_whose_presence_marks_a_file(home: &Home) -> MarkingProgram {
-    let program = home.folder.join("vault-key");
-    fs::copy(env!("CARGO_BIN_EXE_vault-key"), &program).unwrap();
     let asked = home.folder.join("presence-asked");
-    let helper = home.folder.join("vault-key-presence");
-    fs::write(
-        &helper,
-        format!("#!/bin/sh\ntouch '{}'\nexit 3\n", asked.display()),
-    )
-    .unwrap();
-    fs::set_permissions(&helper, Permissions::from_mode(0o700)).unwrap();
-    MarkingProgram { program, asked }
+    write_a_program(
+        &home.folder.join("vault-key-presence"),
+        &format!("cat > /dev/null\ntouch '{}'\nexit 3", asked.display()),
+    );
+    MarkingProgram {
+        program: copy_of_vault_key_in(&home.folder),
+        asked,
+    }
 }
 
 struct EnclaveThatTellsItsSecret {
@@ -699,8 +788,8 @@ impl GivingProgram {
         self.program.with_file_name("vault-key-presence")
     }
 
-    pub fn output(&self, home: &Home, arguments: &[&str]) -> Output {
-        command_of_the_program_at(&self.program, home, arguments)
+    pub fn output(&self, home: &Home, act: &[&str]) -> Output {
+        command_of_the_part_at(&self.program, home, act)
             .output()
             .unwrap()
     }
@@ -712,18 +801,11 @@ impl Drop for GivingProgram {
     }
 }
 
-pub fn write_a_program(program: &Path, script: &str) {
-    fs::write(program, format!("#!/bin/sh\n{script}\n")).unwrap();
-    fs::set_permissions(program, Permissions::from_mode(0o700)).unwrap();
-}
-
 pub fn program_whose_presence_is_given(home: &Home) -> GivingProgram {
     home.world.enroll();
     let secret = secret_of_the_enrollment(&home.world);
-    let program = home.folder.join("vault-key");
-    fs::copy(env!("CARGO_BIN_EXE_vault-key"), &program).unwrap();
     let giving = GivingProgram {
-        program,
+        program: copy_of_vault_key_in(&home.folder),
         socket: home.socket(),
     };
     write_a_program(
@@ -756,15 +838,13 @@ pub fn program_under_a_limit(home: &Home, program: &Path, limit: &str) -> PathBu
         "under-a-limit-{}",
         hex_of(&random_bytes::<6>().unwrap())
     ));
-    fs::write(
+    write_a_program(
         &script,
-        format!(
-            "#!/bin/sh\nulimit {limit} || exit 125\nexec '{}' \"$@\"\n",
+        &format!(
+            "ulimit {limit} || exit 125\nexec '{}' \"$@\"",
             program.display()
         ),
-    )
-    .unwrap();
-    fs::set_permissions(&script, Permissions::from_mode(0o700)).unwrap();
+    );
     script
 }
 
@@ -793,6 +873,10 @@ fn places_in(folder: &Path) -> Places {
         vault_file,
         settings_file: folder.join("vault-key.json"),
         record_file: folder.join("vault-key-record.jsonl"),
+        connection_file: folder.join("vault-key-connection.json"),
+        waiting_keys_file: folder.join("vault-key-waiting-keys.json"),
+        turn_file: folder.join("vault-key-turn-to-ask.lock"),
+        added_keys_file: folder.join("added-keys.json"),
         socket: folder.join("agent.sock"),
     }
 }
@@ -816,7 +900,19 @@ pub fn no_service() -> Sender {
     Sender::with_roots(Vec::new()).unwrap()
 }
 
-fn parts_in(folder: PathBuf, sender: Sender) -> Parts {
+pub fn asker_in(folder: &Path) -> Asker {
+    let of_the_clock = folder.to_owned();
+    Asker {
+        places: places_in(folder),
+        helper: HelperProgram {
+            program: presence_of_the_tests(),
+        },
+        sender: no_service(),
+        clock: Box::new(move || time_in(&of_the_clock)),
+    }
+}
+
+pub fn parts_in(folder: PathBuf, sender: Sender) -> Parts {
     Parts {
         places: places_in(&folder),
         enclave: Box::new(SoftwareEnclave {
@@ -827,7 +923,7 @@ fn parts_in(folder: PathBuf, sender: Sender) -> Parts {
     }
 }
 
-fn time_in(folder: &Path) -> SystemTime {
+pub fn time_in(folder: &Path) -> SystemTime {
     let seconds: u64 = fs::read_to_string(folder.join("clock"))
         .ok()
         .and_then(|text| text.trim().parse().ok())
@@ -839,14 +935,18 @@ pub fn ask_on(connection: &mut BufReader<UnixStream>, ask: &Ask) -> Answer {
     answer_to_a_line(connection, &serde_json::to_string(ask).unwrap())
 }
 
-pub fn answer_to_a_line(connection: &mut BufReader<UnixStream>, line: &str) -> Answer {
+pub fn text_of_the_answer_to(connection: &mut BufReader<UnixStream>, line: &str) -> String {
     connection
         .get_mut()
         .write_all(format!("{line}\n").as_bytes())
         .unwrap();
     let mut answer = String::new();
     connection.read_line(&mut answer).unwrap();
-    serde_json::from_str(&answer).unwrap()
+    answer
+}
+
+pub fn answer_to_a_line(connection: &mut BufReader<UnixStream>, line: &str) -> Answer {
+    serde_json::from_str(&text_of_the_answer_to(connection, line)).unwrap()
 }
 
 pub struct Granted {

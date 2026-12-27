@@ -7,9 +7,10 @@ use crate::starting_to_stand::{
 };
 use crate::support::{
     error_of, holding_by_the_program_at, holding_with_its_line, key_entry, names_of, no_service,
-    numbered_lines, order_of, program_whose_presence_is_given, service, vault_key, write_a_program,
-    Home, Reply, World,
+    numbered_lines, order_of, output_of_the_part, program_whose_presence_is_given, service, Home,
+    Reply, World,
 };
+use crate::written_program::write_a_program;
 use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::ExitStatusExt;
@@ -116,7 +117,7 @@ fn an_end_that_cannot_be_written_is_told_in_one_line_and_changes_no_status() {
 
     for status in [0, 7] {
         let script = format!("chmod 0444 '{record}'; exit {status}");
-        let output = vault_key(
+        let output = output_of_the_part(
             &home,
             &[
                 "run",
@@ -250,7 +251,7 @@ fn a_run_whose_line_a_full_disk_does_not_take_ends_with_1_and_starts_nothing() {
     let (_holding, _line) = holding_by_the_program_at(&on_a_full_disk, &home);
     let started = home.folder.join("started");
 
-    let output = vault_key(
+    let output = output_of_the_part(
         &home,
         &[
             "run",

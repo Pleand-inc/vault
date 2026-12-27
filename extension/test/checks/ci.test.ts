@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -89,6 +89,47 @@ test("the tests of the crates run on macOS for the whole workspace and on Window
   for (const step of steps) assert.doesNotMatch(step, /continue-on-error/u);
 });
 
+test("the job that tests on Windows runs the tests of the helper of the key program with Windows PowerShell, and hides no failure", () => {
+  const step = stepThatRuns(".\\vault-key-presence\\main.test.ps1");
+
+  assert.match(step, /\n {8}if: runner\.os == 'Windows'\n/u);
+  assert.match(step, /\n {8}shell: powershell\n/u);
+  assert.doesNotMatch(step, /continue-on-error/u);
+});
+
+test("a job on Linux tests vault and the two key programs, the one of the codes with a folder that the runner alone can write, and no step hides a failure", () => {
+  const job = jobNamed("key-programs-on-linux");
+  const steps = stepsOf(job).filter((step) => /cargo test\b/u.test(step));
+
+  assert.match(job, /\n {4}runs-on: ubuntu-latest\n/u);
+  assert.deepEqual(
+    steps.map((step) => /run: (.*)/u.exec(step)?.[1]),
+    [
+      "cargo test --locked -p vault-key",
+      'mkdir -m 700 "$HOME/temporary" && TMPDIR="$HOME/temporary" cargo test --locked -p vault-key-code',
+      "cargo test --locked -p vault",
+    ],
+  );
+  assert.doesNotMatch(job, /continue-on-error|\|\||; /u);
+});
+
+test("no test of the two key programs is left out on a system or marked as ignored", () => {
+  const left = ["vault-key/tests", "vault-key-code/tests"].flatMap((folder) =>
+    readdirSync(path.join(repositoryFolder, folder), {
+      recursive: true,
+      encoding: "utf8",
+    })
+      .filter((file) => file.endsWith(".rs"))
+      .filter((file) =>
+        /#!?\[(?:ignore|cfg(?:_attr)?\((?!test\)))/u.test(
+          readFileSync(path.join(repositoryFolder, folder, file), "utf8"),
+        ),
+      ),
+  );
+
+  assert.deepEqual(left, []);
+});
+
 test("the files of a release are built and installed on a runner of their platform", () => {
   const [windows, macOS] = [jobNamed("installer"), jobNamed("bundle-macos")];
 
@@ -104,6 +145,7 @@ test("the files of a release are built and installed on a runner of their platfo
 test("each job that builds the extension checks out the submodule", () => {
   const commandsThatBuild = [
     ["test", "npm test"],
+    ["key-change", "npm run test:change-of-a-key"],
     ["installer", "scripts\\build-installer.ps1"],
     ["bundle-macos", "scripts/bundle-macos.sh"],
   ] as const;
@@ -156,7 +198,7 @@ test("each run of the comment check in the workflow names one root, and one name
 
   assert.ok(roots.includes(" --root extension"), roots.join());
   for (const root of roots) {
-    assert.match(root ?? "", /^ --root [\w-]+$/u);
+    assert.match(root ?? "", /^ --root [\w/-]+$/u);
   }
 });
 

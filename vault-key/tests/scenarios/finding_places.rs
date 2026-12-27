@@ -36,6 +36,14 @@ fn without_a_variable_and_without_a_config_everything_is_in_the_folder_of_vault(
     assert_eq!(found.presence_file, folder.join("vault.json.presence"));
     assert_eq!(found.settings_file, folder.join("vault-key.json"));
     assert_eq!(found.record_file, folder.join("vault-key-record.jsonl"));
+    assert_eq!(
+        found.connection_file,
+        folder.join("vault-key-connection.json")
+    );
+    assert_eq!(
+        found.waiting_keys_file,
+        folder.join("vault-key-waiting-keys.json")
+    );
     assert_eq!(found.socket, folder.join("key/agent.sock"));
 }
 

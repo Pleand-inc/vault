@@ -1,8 +1,8 @@
 #![cfg(test)]
 
 use crate::support::{
-    asked, command_of_the_program_at, command_of_vault_key, entries_of, error_of,
-    holding_with_its_line, key_entry, no_service, program_whose_presence_marks_a_file, Home, World,
+    asked, command_of_the_part_at, entries_of, error_of, holding_with_its_line, key_entry,
+    no_service, output_of_the_part, program_whose_presence_marks_a_file, Home, World,
     LINE_OF_OPEN_KEYS,
 };
 use time::macros::{datetime, time};
@@ -29,6 +29,10 @@ fn time_of(world: &World) -> OffsetDateTime {
     OffsetDateTime::from(world.now())
 }
 
+fn time_in_utc(unix_time: u64) -> OffsetDateTime {
+    OffsetDateTime::from_unix_timestamp(i64::try_from(unix_time).unwrap()).unwrap()
+}
+
 #[test]
 fn keys_opened_at_9_without_key_minutes_are_open_until_17_at_10() {
     let world = World::with_keys(&a_key());
@@ -38,10 +42,14 @@ fn keys_opened_at_9_without_key_minutes_are_open_until_17_at_10() {
     assert_eq!(world.ask(&open_of_the_key()), Answer::Opened);
 
     world.set_minutes_after_the_start(120);
-    let State::Open { unix_time, .. } = client::state(&world.places().socket).unwrap() else {
+    let State::Open {
+        window: Some(window),
+        ..
+    } = client::state(&world.places().socket).unwrap()
+    else {
         panic!("the keys are not open");
     };
-    let until = OffsetDateTime::from_unix_timestamp(i64::try_from(unix_time).unwrap()).unwrap();
+    let until = time_in_utc(window.unix_time);
 
     assert_eq!(
         words_of_open_keys(until, time_of(&world)).unwrap(),
@@ -51,8 +59,15 @@ fn keys_opened_at_9_without_key_minutes_are_open_until_17_at_10() {
 
 fn asked_keys_of(world: &World) -> Option<AskedKeys> {
     match client::state(&world.places().socket).unwrap() {
-        State::Open { asked_keys, .. } => asked_keys,
-        State::Closed | State::HeldByAnOlderProcess => panic!("the keys are not open"),
+        State::Open {
+            window: Some(window),
+            ..
+        } => window.asked_keys,
+        State::Open { window: None, .. }
+        | State::Closed
+        | State::HeldForALoginAlone
+        | State::HeldByAProcessThatTakesNoKeys(_)
+        | State::HeldByAnOlderProcess => panic!("the keys are not open"),
     }
 }
 
@@ -66,7 +81,7 @@ fn asked_keys_that_a_code_opened_at_9_are_open_until_9_15_and_then_closed() {
     let Some(AskedKeys::OpenUntil { unix_time }) = asked_keys_of(&world) else {
         panic!("the asked keys are not open");
     };
-    let until = OffsetDateTime::from_unix_timestamp(i64::try_from(unix_time).unwrap()).unwrap();
+    let until = time_in_utc(unix_time);
     let words = words_of_open_asked_keys(until, time_of(&world)).unwrap();
     world.set_minutes_after_the_start(80);
 
@@ -99,7 +114,7 @@ fn a_code_writes_a_second_line_for_a_vault_with_an_asked_key_alone() {
     ] {
         let (_holding, _line) = holding_with_its_line(&home);
 
-        let output = command_of_vault_key(&home, &["state"]).output().unwrap();
+        let output = output_of_the_part(&home, &["state"]);
 
         let said = String::from_utf8_lossy(&output.stdout).into_owned();
         assert_eq!(output.status.code(), Some(0), "{}", error_of(&output));
@@ -128,7 +143,7 @@ fn keys_that_no_process_holds_are_closed_with_3_without_a_process_or_a_presence(
     home.world.enroll();
     let marking = program_whose_presence_marks_a_file(&home);
 
-    let output = command_of_the_program_at(&marking.program, &home, &["state"])
+    let output = command_of_the_part_at(&marking.program, &home, &["state"])
         .output()
         .unwrap();
 
@@ -160,7 +175,7 @@ fn keys_that_a_process_holds_open_end_with_0_and_say_until_when() {
     let (_holding, line) = holding_with_its_line(&home);
     assert_eq!(line, LINE_OF_OPEN_KEYS);
 
-    let output = command_of_vault_key(&home, &["state"]).output().unwrap();
+    let output = output_of_the_part(&home, &["state"]);
 
     let said = String::from_utf8_lossy(&output.stdout).into_owned();
     assert_eq!(output.status.code(), Some(0), "{}", error_of(&output));

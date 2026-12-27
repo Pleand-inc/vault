@@ -1,0 +1,7 @@
+{
+  "nonce": "AAECAwQFBgcICQoLDA0ODw",
+  "askedAt": "2026-12-25T03:00:00.000Z",
+  "kind": "login",
+  "page": "https://shop.example",
+  "minutes": 15
+}

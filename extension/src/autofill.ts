@@ -1,16 +1,16 @@
-export type FillReason = "host-changed" | "no-password-field" | "no-fields";
+export type FillReason = "origin-changed" | "no-password-field" | "no-fields";
 
 export type FillResult =
   | { ok: true; filledUsername: boolean; filledPassword: boolean }
   | { ok: false; reason: FillReason };
 
 export function fillCredentials(
-  expectedHostname: string,
+  expectedOrigin: string,
   username: string,
   password: string,
 ) {
-  if (location.hostname !== expectedHostname)
-    return { ok: false, reason: "host-changed" } satisfies FillResult;
+  if (location.origin !== expectedOrigin)
+    return { ok: false, reason: "origin-changed" } satisfies FillResult;
 
   const usableInputs = new Set(
     [...document.querySelectorAll("input")].filter(

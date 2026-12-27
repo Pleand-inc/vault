@@ -1,9 +1,11 @@
 use super::refusal::{KeysToPick, Refusal};
 use crate::site;
 use vault_file::entry::{moves_in, Entry, Field};
-use vault_file::keys::{is_an_environment, LEVEL_OF_AN_ASKED_KEY};
+use vault_file::keys::{is_an_environment, LEVEL_OF_AN_ASKED_KEY, LEVEL_OF_A_MAKER};
 
 const BETWEEN_THE_PARTS_OF_A_LINE: &str = "  ·  ";
+const BETWEEN_COMMANDS: &str = " 또는 ";
+const MARKS_WITHOUT_QUOTES: [char; 4] = ['-', '_', '.', '@'];
 
 pub fn has_the_name(entry: &Entry, name: &str) -> bool {
     entry.text(Field::Title).to_lowercase() == name.to_lowercase()
@@ -63,43 +65,87 @@ pub fn label_of(entry: &Entry) -> String {
     )
 }
 
-fn line_of_a_key(key: &Entry) -> String {
+pub fn line_of_a_key(key: &Entry) -> String {
     let mut parts = vec![key.text(Field::Title)];
     if !key.text(Field::Environment).is_empty() {
         parts.push(key.text(Field::Environment));
     }
     parts.push(key.text(Field::Url));
     let line = parts.join(BETWEEN_THE_PARTS_OF_A_LINE);
-    if key.text(Field::Level) == LEVEL_OF_AN_ASKED_KEY {
-        format!("{line}  [키] [쓸 때마다 물음]")
-    } else {
-        format!("{line}  [키]")
-    }
+    let mark = match key.text(Field::Level) {
+        LEVEL_OF_AN_ASKED_KEY => " [쓸 때마다 물음]",
+        LEVEL_OF_A_MAKER => " [발급용]",
+        _ => "",
+    };
+    format!("{line}  [키]{mark}")
 }
 
-pub fn line_of(entry: &Entry) -> String {
-    if entry.is_a_key() {
-        return line_of_a_key(entry);
-    }
-    let name = entry.text(Field::Title);
-    match site::label_of(entry.text(Field::Url)) {
+pub fn line_of_a_login(login: &Entry) -> String {
+    let name = login.text(Field::Title);
+    match site::label_of(login.text(Field::Url)) {
         Some(site) => format!("{name}{BETWEEN_THE_PARTS_OF_A_LINE}{site}"),
         None => name.to_owned(),
     }
 }
 
-pub fn options_that_change(keys: &[Entry]) -> String {
-    let options: Vec<String> = keys
+fn as_a_word_of_a_shell(text: &str) -> String {
+    let stands_without_quotes = !text.is_empty()
+        && text
+            .chars()
+            .all(|each| each.is_alphanumeric() || MARKS_WITHOUT_QUOTES.contains(&each));
+    if stands_without_quotes {
+        text.to_owned()
+    } else {
+        format!("'{}'", text.replace('\'', r"'\''"))
+    }
+}
+
+fn with_the_option_of_the_environment(command: &str, environment: Option<&str>) -> String {
+    match environment {
+        None => command.to_owned(),
+        Some(environment) => format!(
+            "{command} --environment {}",
+            as_a_word_of_a_shell(environment)
+        ),
+    }
+}
+
+fn environment_in(key: &Entry) -> Option<&str> {
+    Some(key.text(Field::Environment)).filter(|environment| !environment.is_empty())
+}
+
+fn command_that_changes(key: &Entry) -> String {
+    let command = with_the_option_of_the_environment(
+        &format!(
+            "vault key add {} --vault --scheme {}",
+            as_a_word_of_a_shell(key.text(Field::Title)),
+            key.text(Field::Scheme)
+        ),
+        environment_in(key),
+    );
+    format!("{command} --url <주소>")
+}
+
+pub fn command_that_removes_a_key(name: Option<&str>, environment: Option<&str>) -> String {
+    let name = name.map_or_else(|| String::from("<이름>"), as_a_word_of_a_shell);
+    with_the_option_of_the_environment(&format!("vault key remove {name} --vault"), environment)
+}
+
+pub fn command_that_removes_a_login(name: &str) -> String {
+    format!("vault login remove {}", as_a_word_of_a_shell(name))
+}
+
+pub fn commands_that_change(keys: &[Entry]) -> String {
+    let commands: Vec<String> = keys.iter().map(command_that_changes).collect();
+    commands.join(BETWEEN_COMMANDS)
+}
+
+pub fn commands_that_remove(keys: &[Entry]) -> String {
+    let commands: Vec<String> = keys
         .iter()
-        .map(|key| {
-            let scheme = key.text(Field::Scheme);
-            match key.text(Field::Environment) {
-                "" => format!("--key {scheme}"),
-                environment => format!("--key {scheme} --environment {environment}"),
-            }
-        })
+        .map(|key| command_that_removes_a_key(Some(key.text(Field::Title)), environment_in(key)))
         .collect();
-    options.join(" 또는 ")
+    commands.join(BETWEEN_COMMANDS)
 }
 
 pub fn keys_to_pick(name: &str, keys: &[Entry]) -> KeysToPick {

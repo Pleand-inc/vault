@@ -5,9 +5,10 @@ use crate::standing::{
 };
 use crate::support::{
     answer_on, ask_on, asked, entries_of, error_of, key_entry, key_entry_in, names_in, names_of,
-    no_service, order_of, program_whose_presence_is_given, service, value_of, when,
-    write_a_program, GivingProgram, Granted, Home, Recorded, Reply, Service, World,
+    no_service, order_of, program_whose_presence_is_given, service, value_of, when, GivingProgram,
+    Granted, Home, Recorded, Reply, Service, World,
 };
+use crate::written_program::write_a_program;
 use std::fs;
 use std::io::Write;
 use std::net::TcpStream;
@@ -378,17 +379,21 @@ fn assert_the_other_key_is_open_without_a_presence(home: &Home, giving: &GivingP
 }
 
 #[test]
-fn an_asked_key_on_a_mac_without_a_presence_file_is_refused_with_enroll_and_the_path_of_the_program(
-) {
+fn an_asked_key_on_a_mac_without_a_presence_file_is_refused_with_enroll_and_the_path_of_vault() {
     let (home, giving) = home_opened_for_a_key_that_is_not_asked();
     fs::remove_file(home.world.places().presence_file).unwrap();
 
     let output = output_of_a_run_of_the_asked_key(&home, &giving);
 
     let error = error_of(&output);
-    let program = fs::canonicalize(&giving.program).unwrap();
-    assert!(error.contains("vault-key enroll"), "{error}");
-    assert!(error.contains(&program.display().to_string()), "{error}");
+    let vault = fs::canonicalize(&giving.program)
+        .unwrap()
+        .with_file_name("vault");
+    assert!(error.contains("vault key enroll"), "{error}");
+    assert!(
+        error.contains(&format!("{} 입니다", vault.display())),
+        "{error}"
+    );
     assert_eq!(home.world.prompts().len(), 1);
     assert_the_other_key_is_open_without_a_presence(&home, &giving);
 }
@@ -401,7 +406,7 @@ fn an_asked_key_whose_presence_file_does_not_open_the_vault_is_refused_with_enro
 
     let output = output_of_a_run_of_the_asked_key(&home, &giving);
 
-    assert!(error_of(&output).contains("vault-key enroll"));
+    assert!(error_of(&output).contains("vault key enroll"));
     assert_the_other_key_is_open_without_a_presence(&home, &giving);
 }
 
@@ -411,7 +416,7 @@ fn a_program_of_the_presence_that_fails_ends_the_run_with_what_failed_and_leaves
 
     write_a_program(
         &giving.helper(),
-        "echo 'what failed in the program' >&2; exit 4",
+        "cat > /dev/null; echo 'what failed in the program' >&2; exit 4",
     );
     let of_a_failure = output_of_a_run_of_the_asked_key(&home, &giving);
     fs::remove_file(giving.helper()).unwrap();
@@ -551,7 +556,7 @@ fn a_later_asked_key_that_the_opening_did_not_name_is_asked_for_by_itself() {
     assert!(prompts[1].contains("second"), "{prompts:?}");
 }
 
-fn assert_says_that_the_keys_are_closed(run: &Granted) {
+pub fn assert_says_that_the_keys_are_closed(run: &Granted) {
     let got = run.sends_after_bearer("/v1/models").unwrap();
     assert_eq!(got.status, 403);
     assert!(got.text().contains("키가 닫혔습니다"), "{}", got.text());
@@ -574,7 +579,7 @@ fn the_end_of_an_approval_closes_the_run_of_its_key_and_no_other() {
     assert_eq!(world.prompts().len(), 1);
 }
 
-fn sent_in_the_background(run: &Granted) -> TcpStream {
+pub fn sent_in_the_background(run: &Granted) -> TcpStream {
     let mut connection = TcpStream::connect(&run.address).unwrap();
     write!(
         connection,
@@ -585,7 +590,7 @@ fn sent_in_the_background(run: &Granted) -> TcpStream {
     connection
 }
 
-fn service_that_holds_its_answer_until(released: Receiver<()>) -> Service {
+pub fn service_that_holds_its_answer_until(released: Receiver<()>) -> Service {
     service(move |_request| {
         released.recv().unwrap();
         Reply::of(200, "the answer of the service")
@@ -769,7 +774,7 @@ fn assert_is_refused_a_standing_address(world: &World, names: &[&str]) {
         "{message}"
     );
     assert!(message.contains(asked_key), "{message}");
-    assert!(message.contains("vault-key run"), "{message}");
+    assert!(message.contains("vault key run"), "{message}");
     assert!(port_has_no_listener, "{names:?}");
 }
 
@@ -847,7 +852,7 @@ fn a_standing_address_whose_key_became_an_asked_key_goes_on_without_it_after_the
 
     assert_eq!(before.status, 200);
     assert!(message.contains("first"), "{message}");
-    assert!(message.contains("vault-key run"), "{message}");
+    assert!(message.contains("vault key run"), "{message}");
     assert!(!stood.has_ended());
     assert_eq!(after.status, 503);
     assert_eq!(after.header("retry-after"), "1");

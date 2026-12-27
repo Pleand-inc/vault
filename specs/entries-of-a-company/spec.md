@@ -788,8 +788,8 @@ The vault program and the extension SHALL leave the fields `company`, `passwordT
 
 #### Scenario: The vault program writes another entry
 
-- **WHEN** a file holds an entry of A with the fields `company`, `passwordToChangeSince` and `passkeyToChangeSince` and an entry with the field `movedTo`, and `vault add` adds an entry and `vault rm` takes out another one
-- **THEN** the two entries hold the four fields with their values, and the added entry has none of them
+- **WHEN** a file holds an entry of A with the fields `company`, `passwordToChangeSince` and `passkeyToChangeSince` and an entry with the field `movedTo`, and `vault login add` and `vault key add --vault` each add an entry and `vault login remove` and `vault key remove --vault` each take out another one
+- **THEN** the two entries hold the four fields with their values, and the added entries have none of them
 
 #### Scenario: The extension writes an entry
 
@@ -798,12 +798,12 @@ The vault program and the extension SHALL leave the fields `company`, `passwordT
 
 ### Requirement: The fill, `vault` and `vault-key` use an entry of a company as one of the person
 
-An entry of a company SHALL be filled into a page, listed by `vault list` and used by `vault-key run` as an entry without the field `company` is.
+An entry of a company SHALL be filled into a page, listed by `vault login list` or `vault key list --vault` and used by `vault key run` as an entry without the field `company` is.
 
 #### Scenario: An entry of a company in each program
 
-- **WHEN** the file of E1 holds a login of A for `https://example.com` and a key of A, the login is filled from the popup and from the icon in the field, `vault list` is run, and `vault-key run` names the key
-- **THEN** the page holds the user name and the password, the list holds the titles of both, and the command of the run is served with the key
+- **WHEN** the file of E1 holds a login of A for `https://example.com` and a key of A, the login is filled from the popup and from the icon in the field, `vault login list` and `vault key list --vault` are run, and `vault key run` names the key
+- **THEN** the page holds the user name and the password, the first list holds the title of the login and the second that of the key, and the command of the run is served with the key
 
 ### Requirement: The entries of a company are matched as those of the person are
 
@@ -992,18 +992,18 @@ In the list of the popup an entry of a company SHALL carry the name of the compa
 - **WHEN** a backup with an entry of A is restored on a device that never matched A, and the popup is opened before a match
 - **THEN** the entry carries `알 수 없는 회사`
 
-### Requirement: `vault add` takes the mark away with another password
+### Requirement: `vault login add` and `vault key add --vault` take the mark away with another password
 
-When `vault add` writes to an entry that exists a password, or with `--key` a value, that differs from the one that the entry held, it SHALL take the field `passwordToChangeSince` out of the entry. On every other write the vault program SHALL keep the field.
+When `vault login add` writes to an entry that exists a password, or `vault key add --vault` a value, that differs from the one that the entry held, it SHALL take the field `passwordToChangeSince` out of the entry. On every other write the vault program SHALL keep the field.
 
 #### Scenario: Another password, and another value of a key
 
-- **WHEN** a login and a key of A have the field, `vault add <title>` is run for the first and `vault add <title> --key bearer --url https://api.example.com/v1/` for the second, each is confirmed, and another password and another value are typed
+- **WHEN** a login and a key of A have the field, `vault login add <title>` is run for the first and `vault key add <title> --vault --scheme bearer --url https://api.example.com/v1/` for the second, each is confirmed, and another password and another value are typed
 - **THEN** neither entry has the field, and both keep the field `company` with its value
 
 #### Scenario: A write that leaves the password
 
-- **WHEN** `vault add` is run three times on a login of A with the field, once with another address of mail and Enter at the password, once with the password that the entry held typed again, and once without the confirmation
+- **WHEN** `vault login add` is run three times on a login of A with the field, once with another address of mail and Enter at the password, once with the password that the entry held typed again, and once without the confirmation
 - **THEN** each time the entry has the field with its value
 
 ### Requirement: Another password in the popup takes the mark away
@@ -1084,42 +1084,42 @@ While the file holds an entry with the field `movedTo` and the entry that the fi
 
 ### Requirement: `vault` and `vault-key` pass over the old entry of a move
 
-While the file holds an entry with the field `movedTo` and the entry that the field names, `vault` SHALL neither list nor change the first, and `vault-key` SHALL open no key from it. `vault rm` SHALL take out of the file, with the entry that a person removes, each older entry whose fields `movedTo` lead to it, however many moves there were. An entry whose field `movedTo` names no entry of the file SHALL be used by both programs as one without the field, and so SHALL each of the entries whose fields `movedTo` lead from one to the next and back to the first. `vault rm` of one entry of such a circle SHALL leave the others of the circle in the file, and of the older entries outside the circle it SHALL take out those whose fields `movedTo` lead to the removed entry before they lead to another one of the circle.
+While the file holds an entry with the field `movedTo` and the entry that the field names, `vault` SHALL neither list nor change the first, and `vault-key` SHALL open no key from it. `vault login remove` and `vault key remove --vault` SHALL take out of the file, with the entry that a person removes, each older entry whose fields `movedTo` lead to it, however many moves there were. An entry whose field `movedTo` names no entry of the file SHALL be used by both programs as one without the field, and so SHALL each of the entries whose fields `movedTo` lead from one to the next and back to the first. A removal of one entry of such a circle SHALL leave the others of the circle in the file, and of the older entries outside the circle it SHALL take out those whose fields `movedTo` lead to the removed entry before they lead to another one of the circle.
 
 #### Scenario: Two entries that name each other in the programs
 
-- **WHEN** a file holds a login and a key of which the field `movedTo` of each names the other, `vault list` is run, and `vault-key run` names the key
-- **THEN** the list holds both, and the command is served with the key
+- **WHEN** a file holds a login and a key of which the field `movedTo` of each names the other, `vault login list` and `vault key list --vault` are run, and `vault key run` names the key
+- **THEN** the first list holds the login and the second the key, and the command is served with the key
 
 #### Scenario: Three entries whose moves lead back to the first
 
-- **WHEN** a file holds a login, a key and another login whose fields `movedTo` lead from the first to the second, from the second to the third and from the third to the first, `vault list` is run, and `vault-key run` names the key
-- **THEN** the list holds the three, and the command is served with the key
+- **WHEN** a file holds a login, a key and another login whose fields `movedTo` lead from the first to the second, from the second to the third and from the third to the first, `vault login list` and `vault key list --vault` are run, and `vault key run` names the key
+- **THEN** the first list holds the two logins and the second the key, and the command is served with the key
 
-#### Scenario: `vault rm` of one of three entries whose moves lead back to the first
+#### Scenario: A removal of one of three entries whose moves lead back to the first
 
-- **WHEN** a file holds three such entries, one older entry whose field `movedTo` names the first of them and one whose field names the second, and `vault rm` of the first is run and confirmed
+- **WHEN** a file holds three such entries, one older entry whose field `movedTo` names the first of them and one whose field names the second, and `vault login remove` of the first is run and confirmed
 - **THEN** the file holds the second, the third and the older entry of the second as they were, and neither the first nor its older entry
 
 #### Scenario: The vault program
 
-- **WHEN** a file holds the old entry of a login that moved and the new one, both with the same title, and `vault list`, `vault add <title>` with another password and `vault rm <title>` are run in this order, each confirmed
-- **THEN** the list holds the title once, after `vault add` the new entry has the other password and the old one what it had, and after `vault rm` the file holds neither
+- **WHEN** a file holds the old entry of a login that moved and the new one, both with the same title, and `vault login list`, `vault login add <title>` with another password and `vault login remove <title>` are run in this order, each confirmed
+- **THEN** the list holds the title once, after `vault login add` the new entry has the other password and the old one what it had, and after `vault login remove` the file holds neither
 
 #### Scenario: A run of a key that moved
 
-- **WHEN** a file holds the old entry of a key that moved and the new one with another value, both with the same name, `vault-key run` names the key, and the command sends a request
+- **WHEN** a file holds the old entry of a key that moved and the new one with another value, both with the same name, `vault key run` names the key, and the command sends a request
 - **THEN** the service receives the request once, with the new value
 
-#### Scenario: `vault rm` of a key that moved twice
+#### Scenario: A removal of a key that moved twice
 
-- **WHEN** a file holds a login and the three entries of a key that moved twice, all three with the same name and each with another value, `vault list` is run, `vault-key run` names the key and the command sends a request, `vault rm` of the key is run and confirmed, the keys that `vault-key` holds open are locked, and `vault list` and `vault-key run` are run again
-- **THEN** the first list holds the key once and the service receives the value of the third entry, and after `vault rm` the file and the list hold the login alone, and `vault-key run` finds no key of that name
+- **WHEN** a file holds a login and the three entries of a key that moved twice, all three with the same name and each with another value, `vault login list` and `vault key list --vault` are run, `vault key run` names the key and the command sends a request, `vault key remove --vault` of the key is run and confirmed, the keys that `vault-key` holds open are locked, and the two lists and `vault key run` are run again
+- **THEN** the list of the keys holds the key once and the service receives the value of the third entry, and after the removal the file holds the login alone, the list of the logins holds it, the list of the keys holds no key, and `vault key run` finds no key of that name
 
 #### Scenario: A mark that names no entry of the file
 
-- **WHEN** a file holds a login and a key whose fields `movedTo` name identifiers that no entry has, `vault list` is run, and `vault-key run` names the key
-- **THEN** the list holds both, and the command is served with the key
+- **WHEN** a file holds a login and a key whose fields `movedTo` name identifiers that no entry has, `vault login list` and `vault key list --vault` are run, and `vault key run` names the key
+- **THEN** the first list holds the login and the second the key, and the command is served with the key
 
 ### Requirement: The old entry of a move is deleted once the new one was taken
 
@@ -1243,7 +1243,7 @@ Under the heading of a company, on a device that keeps the root of the company a
 
 ### Requirement: A device that is no longer in a company removes its entries and its keys
 
-When the answer 200 to `GET /api/companies` does not hold a company, or the state of a company says that the enrollment of this device ended, the device SHALL remove each entry of that company from its file but those that it made or changed and did not send, and each key, each agreement and the name of that company from its storage. It SHALL send no deletion for them. It SHALL keep the entries of the person and of each other company. The keys that the process of `vault-key` holds open SHALL stay as they are until its window ends or `vault-key lock`.
+When the answer 200 to `GET /api/companies` does not hold a company, or the state of a company says that the enrollment of this device ended, the device SHALL remove each entry of that company from its file but those that it made or changed and did not send, and each key, each agreement and the name of that company from its storage. It SHALL send no deletion for them. It SHALL keep the entries of the person and of each other company. The keys that the process of `vault-key` holds open SHALL stay as they are until its window ends or `vault key lock`.
 
 #### Scenario: A person who left
 
@@ -1252,7 +1252,7 @@ When the answer 200 to `GET /api/companies` does not hold a company, or the stat
 
 #### Scenario: A key that `vault-key` holds open
 
-- **WHEN** the file of E1 holds a key of A, `vault-key` on the same computer opened the keys, E1 removes the entries of A because Q left, a run names that key, `vault-key lock` is run, the keys are opened again, and a run names the key once more
+- **WHEN** the file of E1 holds a key of A, `vault-key` on the same computer opened the keys, E1 removes the entries of A because Q left, a run names that key, `vault key lock` is run, the keys are opened again, and a run names the key once more
 - **THEN** the first run is served with the key, and the second finds no key of that name
 
 #### Scenario: An enrollment that an admin ended
@@ -1457,12 +1457,27 @@ When a backup is restored on the options page, the device SHALL remove the agree
 
 ### Requirement: The server gets nothing of an entry of a company in clear
 
-The device SHALL send of an entry of a company only its company, its identifier, its version, its generation, its mark of deletion and its ciphertext.
+The device SHALL send of an entry of a company only its company, its identifier, its version, its generation, its mark of deletion and its ciphertext, and of a key or a login of a company also what the spec `entries-of-an-account` lets it send of one for an approval.
 
 #### Scenario: The requests of a company
 
 - **WHEN** D1 sent a login and a key of A in which each field but `id` and `company` holds a known value, the times, the environment, the level and `passwordToChangeSince` among them, the key turned, and D1 wrote them again
 - **THEN** no request of D1 holds one of those values, in clear, in base64 or in base64url, and the body of each `PUT` has the fields `version`, `deleted`, `generation` and `ciphertext` alone
+
+#### Scenario: A key of a company that is given for an approval
+
+- **WHEN** E1 holds a key of A whose fields hold known values, Q presses `승인` at an approval of that key, and the request is read and its answer opened
+- **THEN** the body of the `PUT /api/approvals/<id>` has the field `answer` alone, the request holds none of those values and not the identifier of A, in clear, in base64 or in base64url, and the answer holds the key without its company
+
+#### Scenario: Keys of a company that are not given for an approval
+
+- **WHEN** E1 holds two keys of A of one name and one environment whose fields hold known values, Q presses `이유 보내기` at an approval of that name and environment, and the request is read and its answer opened
+- **THEN** the body of the `PUT /api/approvals/<id>` has the field `answer` alone, the request holds none of those values and not the identifier of A, in clear, in base64 or in base64url, and the answer holds the name, the environment and the reason `two-keys` and no other of those values
+
+#### Scenario: A login of a company that is given for an approval
+
+- **WHEN** E1 holds a login of A whose fields hold known values, Q presses `승인` at an approval of a login for its site, and the request is read and its answer opened
+- **THEN** the body of the `PUT /api/approvals/<id>` has the field `answer` alone, the request holds none of those values and not the identifier of A, in clear, in base64 or in base64url, and the answer holds the login without its company
 
 ### Requirement: The page says how the device stands for each company
 

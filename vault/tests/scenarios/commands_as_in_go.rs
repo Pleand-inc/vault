@@ -25,6 +25,8 @@ const SAYS_INTO_FILES_WITHOUT_THE_VARIABLE: &str =
     r#"unset VAULT_FILE; "$0" "$@" >output.txt 2>error.txt"#;
 const SAYS_INTO_FILES_WITHOUT_A_HOME: &str = r#"unset HOME; "$0" "$@" >output.txt 2>error.txt"#;
 const PROMPT_FOR_A_KEY: &str = "복구 키 (입력은 화면에 보이지 않음): ";
+const PROMPT_FOR_A_TOKEN: &str =
+    "토큰 (https 출처는 클라이언트ID:비밀, github 출처는 GitHub 토큰. 비우면 지움): ";
 const NEW: &str = "새 마스터 비밀번호";
 const FIRST: &str = "마스터 비밀번호 (10자 이상)";
 const NEW_PASSWORD: &str = "another long secret";
@@ -338,60 +340,60 @@ fn a_command_line_that_needs_no_vault() {
         &[
             silent(&[]),
             silent(&["help"]),
-            silent(&["add", "--help"]),
+            silent(&["show", "--help"]),
             silent(&["show", "-h"]),
             silent(&["--url", "x"]),
             silent(&["show", "Mail"]),
             silent(&["show \"quoted\""]),
-            silent(&["add", "Mail", "--password", "old"]),
-            silent(&["add", "Mail", "--url"]),
-            silent(&["add", "Mail", "--key"]),
-            silent(&["rm", "Mail", "--environment"]),
-            silent(&["connect-chrome", "--dir"]),
-            silent(&["connect-chrome", "--dir=hosts"]),
-            silent(&["recover", "--key-file"]),
-            silent(&["recover", "--key-file=key.txt"]),
+            silent(&["login", "add", "Mail", "--password", "old"]),
+            silent(&["login", "add", "Mail", "--url"]),
+            silent(&["login", "add", "Mail", "--scheme"]),
+            silent(&["login", "remove", "Mail", "--environment"]),
+            silent(&["chrome", "connect", "--dir"]),
+            silent(&["chrome", "connect", "--dir=hosts"]),
+            silent(&["master", "recover", "--key-file"]),
+            silent(&["master", "recover", "--key-file=key.txt"]),
             silent(&["version", "extra"]),
-            silent(&["update", "extra"]),
+            silent(&["update", "install", "extra"]),
             silent(&["update", "--apply", "a"]),
-            silent(&["update-source", "a", "b"]),
-            silent(&["update-source", "github:example"]),
-            silent(&["update-source", "github:example/vault"]),
-            silent(&["update-source", "https://updates.example.com/vault"]).after(|world| {
+            silent(&["update", "source", "a", "b"]),
+            silent(&["update", "source", "github:example"]),
+            silent(&["update", "source", "github:example/vault"]),
+            silent(&["update", "source", "https://updates.example.com/vault"]).after(|world| {
                 world.write_the_configuration(r#"{"vaultFile":"~/safe/vault.json"}"#);
             }),
             case(
-                &["update-source", "github:example/vault", "--token"],
-                |terminal, _| terminal.type_line("token-1"),
+                &["update", "source", "github:example/vault", "--token"],
+                |terminal, _| terminal.answer(PROMPT_FOR_A_TOKEN, "token-1"),
             ),
             case(
-                &["update-source", "github:example/vault", "--token"],
-                |terminal, _| {
-                    terminal.type_line("");
-                },
+                &["update", "source", "github:example/vault", "--token"],
+                |terminal, _| terminal.answer(PROMPT_FOR_A_TOKEN, ""),
             ),
-            silent(&["use"]),
-            silent(&["use", "a", "b"]),
-            silent(&["use", "safe/../vault.json"]).without_the_variable(),
-            silent(&["use", "~/safe/vault.json"])
+            silent(&["file", "use"]),
+            silent(&["file", "use", "a", "b"]),
+            silent(&["file", "use", "safe/../vault.json"]).without_the_variable(),
+            silent(&["file", "use", "~/safe/vault.json"])
                 .without_the_variable()
                 .after(|world| {
                     world.write_the_configuration(
                         r#"{"updateSource":"https://updates.example.com/"}"#,
                     );
                 }),
-            silent(&["where"]),
-            silent(&["where"]).without_the_variable(),
-            silent(&["where"]).without_a_home(),
-            case(&["list"], unlock).without_a_home(),
-            silent(&["where"]).after(no_vault),
-            silent(&["where"]).after(|world| fs::write(world.vault_file(), "{}").unwrap()),
-            silent(&["where"]).after(|world| {
+            silent(&["file", "where"]),
+            silent(&["file", "where"]).without_the_variable(),
+            silent(&["file", "where"]).without_a_home(),
+            case(&["login", "list"], unlock).without_a_home(),
+            silent(&["file", "where"]).after(no_vault),
+            silent(&["file", "where"]).after(|world| fs::write(world.vault_file(), "{}").unwrap()),
+            silent(&["file", "where"]).after(|world| {
                 fs::set_permissions(world.vault_file(), Permissions::from_mode(0o644)).unwrap();
             }),
-            silent(&["where"]).without_the_variable().after(|world| {
-                world.write_the_configuration(r#"{"vaultFile":"~/safe/vault.json"}"#);
-            }),
+            silent(&["file", "where"])
+                .without_the_variable()
+                .after(|world| {
+                    world.write_the_configuration(r#"{"vaultFile":"~/safe/vault.json"}"#);
+                }),
         ],
     );
 }
@@ -401,11 +403,12 @@ fn a_connection_with_chrome() {
     assert_the_outcomes_of_go(
         "a connection with chrome",
         &[
-            silent(&["connect-chrome"]),
-            silent(&["connect-chrome"]).without_the_variable(),
-            silent(&["connect-chrome", "extra", "--dir", ""]).without_the_variable(),
-            silent(&["connect-chrome", "--dir", "./hosts/../later/hosts"]).without_the_variable(),
-            silent(&["connect-chrome", "--dir", "hosts"]).after(|world| {
+            silent(&["chrome", "connect"]),
+            silent(&["chrome", "connect"]).without_the_variable(),
+            silent(&["chrome", "connect", "extra", "--dir", ""]).without_the_variable(),
+            silent(&["chrome", "connect", "--dir", "./hosts/../later/hosts"])
+                .without_the_variable(),
+            silent(&["chrome", "connect", "--dir", "hosts"]).after(|world| {
                 fs::create_dir(world.folder.join("hosts")).unwrap();
                 fs::write(
                     world.folder.join("hosts").join("com.pleand.vault.json"),
@@ -413,13 +416,13 @@ fn a_connection_with_chrome() {
                 )
                 .unwrap();
             }),
-            silent(&["connect-chrome", "--dir", "hosts"])
+            silent(&["chrome", "connect", "--dir", "hosts"])
                 .without_the_variable()
                 .after(|world| {
                     world.write_the_configuration(r#"{"vaultFile":"~/safe/vault.json"}"#);
                 }),
-            silent(&["disconnect-chrome"]),
-            silent(&["disconnect-chrome", "--dir", "hosts"]).after(|world| {
+            silent(&["chrome", "disconnect"]),
+            silent(&["chrome", "disconnect", "--dir", "hosts"]).after(|world| {
                 fs::create_dir(world.folder.join("hosts")).unwrap();
                 for name in ["com.pleand.vault.json", "com.example.another.json"] {
                     fs::write(world.folder.join("hosts").join(name), "{}").unwrap();
@@ -434,31 +437,37 @@ fn the_question_for_the_secret_of_the_vault() {
     assert_the_outcomes_of_go(
         "the question for the secret of the vault",
         &[
-            case(&["list"], unlock).on(&[SHOP, &key_of("", ""), &key_of("staging", "asked"), MAIL]),
-            case(&["list", "extra", "--url", "x"], unlock).on(&[]),
-            silent(&["list"]).after(no_vault),
-            silent(&["list"]).after(|world| fs::write(world.vault_file(), "{}").unwrap()),
-            silent(&["list"]).after(|world| fs::write(world.vault_file(), "no JSON").unwrap()),
-            case(&["list"], |terminal, _| {
+            case(&["login", "list"], unlock).on(&[
+                SHOP,
+                &key_of("", ""),
+                &key_of("staging", "asked"),
+                MAIL,
+            ]),
+            case(&["login", "list", "extra", "--url", "x"], unlock).on(&[]),
+            silent(&["login", "list"]).after(no_vault),
+            silent(&["login", "list"]).after(|world| fs::write(world.vault_file(), "{}").unwrap()),
+            silent(&["login", "list"])
+                .after(|world| fs::write(world.vault_file(), "no JSON").unwrap()),
+            case(&["login", "list"], |terminal, _| {
                 for _ in 0..3 {
                     terminal.answer(PROMPT, "wrong password");
                 }
             }),
-            case(&["list"], |terminal, _| {
+            case(&["login", "list"], |terminal, _| {
                 terminal.answer(
                     PROMPT,
                     &format!("wrong{CTRL_U}{PASSWORD}금{BACKSPACE}\t\u{1}"),
                 );
             }),
-            case(&["list"], |terminal, _| {
+            case(&["login", "list"], |terminal, _| {
                 terminal.answer(PROMPT, &format!("{PASSWORD}{ARROW_TO_THE_LEFT}"));
                 terminal.unlock();
             }),
-            case(&["list"], |terminal, _| {
+            case(&["login", "list"], |terminal, _| {
                 terminal.expect(PROMPT);
                 terminal.press(CTRL_C);
             }),
-            case(&["list"], |terminal, _| {
+            case(&["login", "list"], |terminal, _| {
                 terminal.answer(PROMPT, "wrong password");
                 terminal.expect(PROMPT);
                 terminal.press(CTRL_D);
@@ -472,16 +481,17 @@ fn a_login_that_is_added_or_changed() {
     assert_the_outcomes_of_go(
         "a login that is added or changed",
         &[
-            silent(&["add"]),
-            silent(&["add", "New", "--url", "ftp://example.com"]),
-            silent(&["add", "New", "--url", "https://금고.example"]),
-            silent(&["add", "New", "--url", "intranet"]),
-            silent(&["add", "New", "--url", "https://exa mple.com"]),
-            silent(&["add", "New", "--asked"]),
-            silent(&["add", "New", "--environment", "staging"]),
-            case(&["add", "New", "extra"], give_a_login),
+            silent(&["login", "add"]),
+            silent(&["login", "add", "New", "--url", "ftp://example.com"]),
+            silent(&["login", "add", "New", "--url", "https://금고.example"]),
+            silent(&["login", "add", "New", "--url", "intranet"]),
+            silent(&["login", "add", "New", "--url", "https://exa mple.com"]),
+            silent(&["login", "add", "New", "--asked"]),
+            silent(&["login", "add", "New", "--environment", "staging"]),
+            case(&["login", "add", "New", "extra"], give_a_login),
             case(
                 &[
+                    "login",
                     "add",
                     "새 \"이름\"",
                     "--url=Bank.example.com:443/login?next=1",
@@ -489,7 +499,7 @@ fn a_login_that_is_added_or_changed() {
                 give_a_login,
             )
             .on(&[]),
-            case(&["add", "New"], |terminal, _| {
+            case(&["login", "add", "New"], |terminal, _| {
                 terminal.unlock();
                 terminal.answer("이메일: ", " ");
                 terminal.answer("비밀번호: ", "");
@@ -498,20 +508,20 @@ fn a_login_that_is_added_or_changed() {
                     terminal.answer("비밀번호 확인: ", "two");
                 }
             }),
-            case(&["add", "New"], |terminal, _| {
+            case(&["login", "add", "New"], |terminal, _| {
                 terminal.unlock();
                 terminal.expect("이메일: ");
                 terminal.close_the_input();
             }),
-            case(&["add", "mail"], say_no),
-            case(&["add", "mail"], |terminal, made| {
+            case(&["login", "add", "mail"], say_no),
+            case(&["login", "add", "mail"], |terminal, made| {
                 say_yes(terminal, made);
                 terminal.answer("이메일 (Enter: 기존 값 유지): ", "");
                 terminal.answer("비밀번호 (Enter: 기존 값 유지): ", "typed-1");
                 terminal.answer("비밀번호 확인: ", "typed-1");
             }),
             case(
-                &["add", "Mail", "--url", "post.example.com"],
+                &["login", "add", "Mail", "--url", "post.example.com"],
                 |terminal, made| {
                     say_yes(terminal, made);
                     terminal.answer("이메일 (Enter: 기존 값 유지): ", "new@example.com");
@@ -522,43 +532,52 @@ fn a_login_that_is_added_or_changed() {
     );
 }
 
+const ADD_RECORDS_OF_PRODUCTION: &[&str] = &[
+    "key",
+    "add",
+    "records",
+    "--vault",
+    "--scheme",
+    "bearer",
+    "--url",
+    "https://api.example.com/v1/",
+    "--environment",
+    "production",
+];
+
 #[test]
 fn a_key_that_is_added_or_changed() {
     let (production, staging) = (key_of("production", "asked"), key_of("staging", ""));
-    let bearer: &[&str] = &[
-        "add",
-        "records",
-        "--key",
-        "bearer",
-        "--url",
-        "https://api.example.com/v1/",
-        "--environment",
-        "production",
-    ];
     assert_the_outcomes_of_go(
         "a key that is added or changed",
         &[
             silent(&[
+                "key",
                 "add",
                 "records",
-                "--key",
+                "--vault",
+                "--scheme",
                 "basic",
                 "--url",
                 "https://api.example.com/",
             ]),
             silent(&[
+                "key",
                 "add",
                 "records",
-                "--key",
+                "--vault",
+                "--scheme",
                 "bearer",
                 "--url",
                 "http://api.example.com/",
             ]),
-            silent(&["add", "records", "--key", "bearer"]),
+            silent(&["key", "add", "records", "--vault", "--scheme", "bearer"]),
             silent(&[
+                "key",
                 "add",
                 "records",
-                "--key",
+                "--vault",
+                "--scheme",
                 "bearer",
                 "--url",
                 "https://api.example.com/",
@@ -566,22 +585,26 @@ fn a_key_that_is_added_or_changed() {
                 "Production",
             ]),
             silent(&[
+                "key",
                 "add",
                 "records",
-                "--key",
+                "--vault",
+                "--scheme",
                 "bearer",
                 "--url",
                 "https://api.example.com/",
                 "--asked",
                 "--open",
             ]),
-            case(bearer, give_a_value),
-            case(bearer, change_the_value).on(&[&staging, &production]),
+            case(ADD_RECORDS_OF_PRODUCTION, give_a_value),
+            case(ADD_RECORDS_OF_PRODUCTION, change_the_value).on(&[&staging, &production]),
             case(
                 &[
+                    "key",
                     "add",
                     "records",
-                    "--key",
+                    "--vault",
+                    "--scheme",
                     "sigv4",
                     "--url",
                     "https://api.example.com/v1/",
@@ -598,17 +621,19 @@ fn a_key_that_is_added_or_changed() {
             .on(&[&production]),
             case(
                 &[
+                    "key",
                     "add",
                     "Mail",
-                    "--key",
+                    "--vault",
+                    "--scheme",
                     "bearer",
                     "--url",
                     "https://api.example.com/v1/",
                 ],
                 change_the_value,
             ),
-            case(&["add", "records"], unlock).on(&[&production, &staging]),
-            case(bearer, unlock).on(&[&production, &production]),
+            case(&["login", "add", "records"], unlock).on(&[&production, &staging]),
+            case(ADD_RECORDS_OF_PRODUCTION, unlock).on(&[&production, &production]),
         ],
     );
 }
@@ -620,16 +645,57 @@ fn an_entry_that_is_taken_out() {
     assert_the_outcomes_of_go(
         "an entry that is taken out",
         &[
-            case(&["rm"], unlock),
-            case(&["rm", "MAIL"], say_yes).on(&entries),
-            case(&["rm", "Mail"], say_no),
-            case(&["rm", "a"], unlock).on(&entries),
-            case(&["rm", "Bank"], unlock),
-            case(&["rm", "records"], unlock).on(&entries),
-            case(&["rm", "records", "--environment", "preview"], unlock).on(&entries),
-            case(&["rm", "records", "--environment", "staging"], say_yes).on(&entries),
-            case(&["rm", "Mail", "--environment", "staging"], unlock).on(&entries),
-            silent(&["rm", "records", "--environment", "Staging"]).on(&entries),
+            case(&["login", "remove"], unlock),
+            case(&["login", "remove", "MAIL"], say_yes).on(&entries),
+            case(&["login", "remove", "Mail"], say_no),
+            case(&["login", "remove", "a"], unlock).on(&entries),
+            case(&["login", "remove", "Bank"], unlock),
+            case(&["key", "remove", "records", "--vault"], unlock).on(&entries),
+            case(
+                &[
+                    "key",
+                    "remove",
+                    "records",
+                    "--vault",
+                    "--environment",
+                    "preview",
+                ],
+                unlock,
+            )
+            .on(&entries),
+            case(
+                &[
+                    "key",
+                    "remove",
+                    "records",
+                    "--vault",
+                    "--environment",
+                    "staging",
+                ],
+                say_yes,
+            )
+            .on(&entries),
+            case(
+                &[
+                    "key",
+                    "remove",
+                    "Mail",
+                    "--vault",
+                    "--environment",
+                    "staging",
+                ],
+                unlock,
+            )
+            .on(&entries),
+            silent(&[
+                "key",
+                "remove",
+                "records",
+                "--vault",
+                "--environment",
+                "Staging",
+            ])
+            .on(&entries),
         ],
     );
 }
@@ -639,32 +705,32 @@ fn a_vault_that_is_made_and_its_secrets_that_change() {
     assert_the_outcomes_of_go(
         "a vault that is made and its secrets that change",
         &[
-            silent(&["init"]),
-            case(&["init"], |terminal, _| {
+            silent(&["file", "init"]),
+            case(&["file", "init"], |terminal, _| {
                 terminal.answer(&format!("{FIRST}: "), "short");
                 terminal.answer_twice(FIRST, PASSWORD);
                 terminal.save_the_new_recovery_key_into("");
             })
             .after(no_vault),
-            case(&["init"], |terminal, _| {
+            case(&["file", "init"], |terminal, _| {
                 terminal.answer_twice(FIRST, PASSWORD);
                 terminal.see_the_new_recovery_key();
                 terminal.press(CTRL_C);
             })
             .after(no_vault),
-            case(&["passwd"], |terminal, _| {
+            case(&["master", "change"], |terminal, _| {
                 terminal.unlock();
                 terminal.answer(&format!("{NEW}: "), NEW_PASSWORD);
                 terminal.answer(&format!("{NEW} 확인: "), "another long secrex");
                 terminal.answer_twice(NEW, NEW_PASSWORD);
             }),
-            case(&["passwd"], |terminal, _| {
+            case(&["master", "change"], |terminal, _| {
                 terminal.unlock();
                 for _ in 0..3 {
                     terminal.answer(&format!("{NEW}: "), "short");
                 }
             }),
-            case(&["recovery-key"], |terminal, _| {
+            case(&["master", "recovery-key"], |terminal, _| {
                 terminal.unlock();
                 terminal.see_the_new_recovery_key();
                 terminal.type_line("");
@@ -676,7 +742,7 @@ fn a_vault_that_is_made_and_its_secrets_that_change() {
                 fs::create_dir(world.folder.join("second")).unwrap();
                 fs::write(world.folder.join("second").join("README.md"), "# mine").unwrap();
             }),
-            case(&["recovery-key"], |terminal, _| {
+            case(&["master", "recovery-key"], |terminal, _| {
                 terminal.unlock();
                 terminal.see_the_new_recovery_key();
                 terminal.type_line("");
@@ -687,20 +753,20 @@ fn a_vault_that_is_made_and_its_secrets_that_change() {
                     terminal.type_line("");
                 }
             }),
-            case(&["recover"], |terminal, made| {
+            case(&["master", "recover"], |terminal, made| {
                 terminal.answer(PROMPT_FOR_A_KEY, "no recovery key");
                 terminal.answer(PROMPT_FOR_A_KEY, &made.recovery_key.to_lowercase());
                 terminal.answer_twice(NEW, NEW_PASSWORD);
                 terminal.note_the_new_recovery_key();
             }),
-            case(&["recover"], |terminal, _| {
+            case(&["master", "recover"], |terminal, _| {
                 for _ in 0..3 {
                     terminal.answer(PROMPT_FOR_A_KEY, "no recovery key");
                 }
             }),
-            silent(&["recover", "--key-file", "key.txt"])
+            silent(&["master", "recover", "--key-file", "key.txt"])
                 .after(|world| fs::write(world.folder.join("key.txt"), "hello").unwrap()),
-            silent(&["recover", "--key-file", "key.txt"]).after(|world| {
+            silent(&["master", "recover", "--key-file", "key.txt"]).after(|world| {
                 fs::write(
                     world.folder.join("key.txt"),
                     "0000-0000-0000-0000-0000-0000-0000-0000\n",
@@ -720,11 +786,15 @@ fn an_entry_that_another_program_wrote() {
     assert_the_outcomes_of_go(
         "an entry that another program wrote",
         &[
-            case(&["list"], unlock).on(&[&old, SHOP, &with(SHOP_OF_A_COMPANY, &[OF_A_CHANGE])]),
-            case(&["rm", "Shop"], say_yes).on(&[&old, SHOP, SHOP_OF_A_COMPANY]),
-            case(&["rm", "Mail"], unlock).on(&[&old, SHOP]),
-            case(&["rm", "Mail"], say_yes).on(&[&with_a_passkey, SHOP]),
-            case(&["add", "Mail"], |terminal, made| {
+            case(&["login", "list"], unlock).on(&[
+                &old,
+                SHOP,
+                &with(SHOP_OF_A_COMPANY, &[OF_A_CHANGE]),
+            ]),
+            case(&["login", "remove", "Shop"], say_yes).on(&[&old, SHOP, SHOP_OF_A_COMPANY]),
+            case(&["login", "remove", "Mail"], unlock).on(&[&old, SHOP]),
+            case(&["login", "remove", "Mail"], say_yes).on(&[&with_a_passkey, SHOP]),
+            case(&["login", "add", "Mail"], |terminal, made| {
                 say_yes(terminal, made);
                 terminal.answer("이메일 (Enter: 기존 값 유지): ", "");
                 terminal.answer("비밀번호 (Enter: 기존 값 유지): ", "typed-1");
@@ -733,9 +803,11 @@ fn an_entry_that_another_program_wrote() {
             .on(&[&changing]),
             case(
                 &[
+                    "key",
                     "add",
                     "Mail",
-                    "--key",
+                    "--vault",
+                    "--scheme",
                     "bearer",
                     "--url",
                     "https://api.example.com/v1/",
@@ -745,9 +817,11 @@ fn an_entry_that_another_program_wrote() {
             .on(&[&changing]),
             case(
                 &[
+                    "key",
                     "add",
                     "Mail",
-                    "--key",
+                    "--vault",
+                    "--scheme",
                     "bearer",
                     "--url",
                     "https://api.example.com/v1/",
@@ -764,22 +838,22 @@ fn a_vault_without_a_master_password() {
     assert_the_outcomes_of_go(
         "a vault without a master password",
         &[
-            case(&["list"], |terminal, made| {
+            case(&["login", "list"], |terminal, made| {
                 terminal.answer(PROMPT_FOR_A_KEY, "no recovery key");
                 terminal.answer(PROMPT_FOR_A_KEY, &made.recovery_key);
             })
             .after(no_master_password),
-            case(&["passwd"], |terminal, made| {
+            case(&["master", "change"], |terminal, made| {
                 terminal.answer(PROMPT_FOR_A_KEY, &made.recovery_key);
                 terminal.answer_twice(NEW, NEW_PASSWORD);
             })
             .after(no_master_password),
-            case(&["recovery-key"], |terminal, made| {
+            case(&["master", "recovery-key"], |terminal, made| {
                 terminal.answer(PROMPT_FOR_A_KEY, &made.recovery_key);
                 terminal.note_the_new_recovery_key();
             })
             .after(no_master_password),
-            case(&["rm", "Mail"], |terminal, _| {
+            case(&["login", "remove", "Mail"], |terminal, _| {
                 for _ in 0..3 {
                     terminal.answer(PROMPT_FOR_A_KEY, "0000-0000-0000-0000-0000-0000-0000-0000");
                 }

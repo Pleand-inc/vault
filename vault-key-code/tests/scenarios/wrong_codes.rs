@@ -1,6 +1,8 @@
 #![cfg(test)]
 
-use crate::support::{code_of, text_of, World, SECONDS_IN_THE_STEP_100, SECRET, STEP_100};
+use crate::support::{
+    assert_tells_to_type, code_of, text_of, World, SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
+};
 
 fn a_wrong_code() -> String {
     code_of(SECRET, STEP_100 + 5)
@@ -32,21 +34,19 @@ fn a_right_code_between_wrong_ones_does_not_lower_the_count() {
     assert_eq!(world.enrollment().wrong_codes, 2);
 }
 
-fn says_to_enroll_again(world: &World, errors: &[u8]) -> bool {
-    let errors = text_of(errors);
-    errors.contains("vault-key-code enroll 을 실행해 다시 등록하세요")
-        && errors.contains(&world.program.display().to_string())
+fn assert_says_to_enroll_again(world: &World, errors: &[u8]) {
+    assert_tells_to_type(world, errors, "vault otp enroll 을 실행해 다시 등록하세요");
 }
 
 #[test]
-fn the_twentieth_wrong_code_says_to_enroll_again_and_gives_the_path_of_the_program() {
+fn the_twentieth_wrong_code_says_to_enroll_again_and_names_vault_otp_enroll() {
     let world = World::new();
     world.write_an_enrollment(0, 19);
 
     let output = world.open_at(SECONDS_IN_THE_STEP_100, &a_wrong_code());
 
     assert_eq!(output.status.code(), Some(1));
-    assert!(says_to_enroll_again(&world, &output.stderr));
+    assert_says_to_enroll_again(&world, &output.stderr);
     assert_eq!(world.enrollment().wrong_codes, 20);
 }
 
@@ -59,7 +59,7 @@ fn no_code_is_taken_after_the_twentieth_and_the_count_stays_20() {
         let output = world.open_at(SECONDS_IN_THE_STEP_100, &code);
 
         assert_eq!(output.status.code(), Some(1));
-        assert!(says_to_enroll_again(&world, &output.stderr));
+        assert_says_to_enroll_again(&world, &output.stderr);
     }
     assert_eq!(world.started(), Vec::<String>::new());
     assert_eq!(world.enrollment().wrong_codes, 20);

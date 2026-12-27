@@ -9,8 +9,8 @@ import type { HostResponse } from "chrome-vault/src/host";
 import { requestToTheHost } from "chrome-vault/src/kinds-of-numbers";
 import type { Port, RequestToTheHost } from "chrome-vault/src/kinds-of-numbers";
 import { isAPasskeyOfAService } from "chrome-vault/src/passkey-of-a-service";
-import { KEY_SCHEMES } from "chrome-vault/src/vault";
-import type { Entry, KeyScheme } from "chrome-vault/src/vault";
+import { KEY_LEVELS, KEY_SCHEMES } from "chrome-vault/src/vault";
+import type { Entry, KeyLevel, KeyScheme } from "chrome-vault/src/vault";
 
 const subtle = globalThis.crypto.subtle;
 const utf8 = (s: string) => new TextEncoder().encode(s);
@@ -485,13 +485,16 @@ export async function receiveNext(ch: Channel, key: CryptoKey) {
         environment: parsed.environment,
       }),
     ...(parsed.kind === "key" &&
-      parsed.level === "asked" && { level: parsed.level }),
+      isKeyLevel(parsed.level) && { level: parsed.level }),
     ...(isAPasskeyOfAService(parsed.passkey) && { passkey: parsed.passkey }),
   } satisfies SharedEntry;
 }
 
 const isKeyScheme = (value: unknown): value is KeyScheme =>
   KEY_SCHEMES.some((scheme) => scheme === value);
+
+const isKeyLevel = (value: unknown): value is KeyLevel =>
+  KEY_LEVELS.some((level) => level === value);
 
 const isKeyEnvironment = (value: unknown): value is string =>
   typeof value === "string" && /^[a-z\d-]{1,32}$/u.test(value);

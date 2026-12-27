@@ -224,6 +224,13 @@
   outline-offset: 2px;
 }
 
+.account .macs {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  margin-top: 1rem;
+}
+
 .account .companies {
   display: grid;
   gap: 2rem;
@@ -277,6 +284,7 @@
   margin-top: 1rem;
 }
 
+.account .macs h2,
 .account .company h2,
 .account .entries h2 {
   margin: 0;

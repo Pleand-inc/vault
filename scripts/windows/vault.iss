@@ -5,7 +5,7 @@
 ; scripts/install.ps1 과 같은 곳에 같은 것을 둔다. 다른 점은 Chrome 연결이다. install.ps1 은 실행한 사용자의 HKCU 에
 ; 등록하지만, 이 설치 파일은 관리자 권한으로 돌므로 HKLM 에 등록하고 호스트 설정 파일도 Program Files 에 둔다.
 ; 그래서 이 PC 의 모든 사용자에게 적용되고, 호스트 설정까지 관리자만 바꿀 수 있다. (HKCU 등록이 있으면 Chrome 은
-; 그쪽을 먼저 본다 — 사용자가 따로 vault connect-chrome 을 했다면 그것이 쓰인다.)
+; 그쪽을 먼저 본다 — 사용자가 따로 vault chrome connect 를 했다면 그것이 쓰인다.)
 ;
 ; 호스트 설정의 path 는 "vault.exe" 다. Windows 의 Chrome 은 상대 경로를 설정 파일이 있는 폴더 기준으로 푼다.
 ; 이 파일은 UTF-8 BOM 으로 저장한다 (Inno Setup 이 한글을 바르게 읽도록).
@@ -68,7 +68,7 @@ Root: HKLM; Subkey: "{#HostKey}"; ValueType: string; ValueName: ""; ValueData: "
 Root: HKLM; Subkey: "{#EnvKey}"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Check: NeedsAddPath(ExpandConstant('{app}'))
 
 [UninstallDelete]
-; 자동 업데이트(vault update)가 관리자 전용 작업 폴더로 쓰는 곳.
+; 자동 업데이트(vault update install)가 관리자 전용 작업 폴더로 쓰는 곳.
 Type: filesandordirs; Name: "{app}\update"
 
 [Run]

@@ -2,10 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 
-import {
-  changeTheConnection,
-  nameOfTheConnectionOf,
-} from "chrome-vault/src/connection";
+import { nameOfTheConnectionOf } from "chrome-vault/src/connection";
 import type { Connection } from "chrome-vault/src/connection";
 import {
   countOfBytes,
@@ -26,6 +23,7 @@ import {
 } from "chrome-vault/test/account-pages";
 import { passkeyOf } from "chrome-vault/test/asks-of-a-service";
 import { CredentialOfTheTests } from "chrome-vault/test/authenticators";
+import { devicesWithoutAMatch } from "chrome-vault/test/devices-without-a-match";
 import { bytesAskedAs, serverOfTheTests } from "chrome-vault/test/fake-server";
 import type { Plan } from "chrome-vault/test/fake-server";
 import {
@@ -86,24 +84,6 @@ function listOfTheDeviceOf(held: Connection) {
   return held.state.device;
 }
 
-async function connectionChangedOn(
-  device: MatchingDevice,
-  change: (held: Connection) => Connection,
-) {
-  await changeTheConnection(device.holder(), (held) => {
-    assert.ok(held);
-    return change(held);
-  });
-}
-
-async function connectedAnd(prepare: (device: MatchingDevice) => unknown) {
-  const { device } = await firstDevice(serverOfTheTests(), [
-    entryOf("one", "a"),
-  ]);
-  await prepare(device);
-  return device;
-}
-
 const secondVersionOf = (entry: Entry) => ({
   id: entry.id,
   version: secondVersion,
@@ -121,45 +101,7 @@ test("a connected device with an open vault sends its entries to the account", a
 });
 
 test("a device without a connection, with one that waits or ended, whose own end was not taken, with a locked vault, without a vault or without its program asks nothing and writes nothing", async () => {
-  const fake = serverOfTheTests();
-  const unconnected = new MatchingDevice(fake);
-  await unconnected.hold([entryOf("one", "a")]);
-  const devices = [
-    unconnected,
-    await connectedAnd((device) =>
-      connectionChangedOn(device, (held) => ({
-        ...held,
-        state: { kind: "waits", connectedBefore: false },
-      })),
-    ),
-    await connectedAnd((device) =>
-      connectionChangedOn(device, (held) => ({
-        ...held,
-        state: { kind: "ended" },
-      })),
-    ),
-    await connectedAnd(async (device) => {
-      const page = device.pages.page();
-      const shown = listOfDevices(await page.load());
-      const [row] = shown.rows;
-      assert.ok(row);
-      const end = `POST /api/devices/${row.id}/end` as const;
-      device.fake.next(end, answeredWith(503));
-      device.fake.next(end, answeredWith(503));
-      await page.endADevice(shown, row);
-    }),
-    await connectedAnd((device) => {
-      device.isLocked = true;
-    }),
-    await connectedAnd((device) => {
-      device.vault = null;
-    }),
-    await connectedAnd((device) => {
-      device.hostIsAway = true;
-    }),
-  ];
-
-  for (const device of devices) {
+  for (const device of await devicesWithoutAMatch()) {
     const kept = device.pages.textOfTheStorage();
 
     assert.deepEqual(await device.matched(), []);

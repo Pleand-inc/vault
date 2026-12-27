@@ -225,15 +225,21 @@ const keyIn = (privateKey: string) =>
 export const publicKeyOf = (privateKey: string) =>
   createPublicKey(keyIn(privateKey));
 
+export function writingsOfBytes(bytes: Uint8Array) {
+  const buffer = Buffer.from(bytes);
+  return [
+    buffer.toString("base64").replace(/=+$/u, ""),
+    buffer.toString("base64url"),
+    buffer.toString("hex"),
+    [...buffer].join(","),
+  ];
+}
+
 export function writingsOf(privateKey: string) {
   const { d } = keyIn(privateKey).export({ format: "jwk" });
   assert.ok(d);
   return [
     Buffer.from(privateKey, "base64"),
     Buffer.from(d, "base64url"),
-  ].flatMap((each) => [
-    each.toString("base64").replace(/=+$/u, ""),
-    each.toString("base64url"),
-    [...each].join(","),
-  ]);
+  ].flatMap(writingsOfBytes);
 }

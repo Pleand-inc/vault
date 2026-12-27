@@ -32,7 +32,7 @@
           금고 파일은 vault 앱이 관리하고, 이 확장은 앱을 거쳐 암호화된 파일을
           읽고 써요. 터미널에서 아래 명령을 한 번 실행한 뒤 다시 확인해 주세요
         </p>
-        <pre class="cmd">vault connect-chrome</pre>
+        <pre class="cmd">vault chrome connect</pre>
         <p class="hint" id="connect-detail"></p>
         <button class="btn btn-primary" id="btn-reconnect">다시 확인</button>
       </section>
@@ -94,8 +94,8 @@
         <h2>새 금고 만들기</h2>
         <p class="muted">
           저장하는 모든 계정은 이 비밀번호로 만든 키로 암호화해요. 비밀번호는
-          어디에도 저장하지 않아요. 터미널에서 <code>vault init</code> 으로
-          만들어도 같아요
+          어디에도 저장하지 않아요. 터미널에서 <code>vault file init</code>
+          으로 만들어도 같아요
         </p>
         <form id="form-setup">
           <label class="field"
@@ -454,7 +454,7 @@
             업데이트를 받는 저장소가 비공개라 읽기 토큰이 필요해요. 터미널에서
             아래 명령을 한 번 실행해 주세요 (입력은 화면에 보이지 않아요)
           </p>
-          <pre class="cmd">vault update-source --token</pre>
+          <pre class="cmd">vault update source --token</pre>
         </div>
         <div class="row">
           <button class="btn" id="btn-app-update-check" type="button">

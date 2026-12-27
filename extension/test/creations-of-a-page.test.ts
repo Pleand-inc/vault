@@ -593,7 +593,7 @@ test("a passkey goes into the entry that the chosen one moved to while the quest
       notes: "",
       password: "",
       company,
-      change: { chosen: "as-it-stood", recipes: null },
+      change: { chosen: "as-it-stood", recipes: null, issuers: null },
     }),
   );
 

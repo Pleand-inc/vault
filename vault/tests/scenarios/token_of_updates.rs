@@ -32,7 +32,7 @@ fn a_token_is_typed_unseen_kept_for_the_user_and_taken_out_by_an_empty_line() {
     let file = world.configuration_file();
     fs::set_permissions(&file, Permissions::from_mode(0o644)).unwrap();
 
-    let terminal = terminal_that_ends_after(&world, &["update-source", "--token"], TOKEN);
+    let terminal = terminal_that_ends_after(&world, &["update", "source", "--token"], TOKEN);
 
     let told = format!("토큰: 있음 (설정 파일 {})", file.display());
     assert!(terminal.screen().contains(&told), "{}", terminal.screen());
@@ -42,12 +42,12 @@ fn a_token_is_typed_unseen_kept_for_the_user_and_taken_out_by_an_empty_line() {
     let mode = fs::metadata(&file).unwrap().permissions().mode();
     assert_eq!(mode & 0o7777, 0o600);
 
-    let mut again = world.runs(&["update-source"]);
+    let mut again = world.runs(&["update", "source"]);
     again.expect(&told);
     again.ends_with(0);
     assert!(!again.screen().contains("secret-of-the-token"));
 
-    let mut terminal = terminal_that_ends_after(&world, &["update-source", "--token"], "");
+    let mut terminal = terminal_that_ends_after(&world, &["update", "source", "--token"], "");
     terminal.expect("토큰을 지웠습니다.");
     assert!(!configuration_of(&world).contains_key("updateToken"));
 }
@@ -56,7 +56,8 @@ fn a_token_is_typed_unseen_kept_for_the_user_and_taken_out_by_an_empty_line() {
 fn one_command_sets_a_source_and_asks_for_the_token_alone() {
     let world = World::new();
 
-    let terminal = terminal_that_ends_after(&world, &["update-source", SOURCE, "--token"], TOKEN);
+    let terminal =
+        terminal_that_ends_after(&world, &["update", "source", SOURCE, "--token"], TOKEN);
 
     let screen = terminal.screen();
     assert_eq!(screen.matches("): ").count(), 1, "{screen}");
@@ -70,7 +71,7 @@ fn one_command_sets_a_source_and_asks_for_the_token_alone() {
 #[test]
 fn a_token_that_is_cancelled_leaves_the_source_alone() {
     let world = World::new();
-    let mut terminal = world.runs(&["update-source", SOURCE, "--token"]);
+    let mut terminal = world.runs(&["update", "source", SOURCE, "--token"]);
     terminal.expect(PROMPT);
     terminal.press(CTRL_C);
 
@@ -94,7 +95,7 @@ fn a_token_on_the_standard_input_is_not_taken() {
         let mut command = Command::new("/usr/bin/perl");
         world.surround(&mut command);
         command
-            .args(["-e", STARTS_WITHOUT_A_TERMINAL, PROGRAM, "update-source"])
+            .args(["-e", STARTS_WITHOUT_A_TERMINAL, PROGRAM, "update", "source"])
             .args(arguments)
             .stdin(File::open(typed).unwrap());
 

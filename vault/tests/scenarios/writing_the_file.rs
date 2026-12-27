@@ -66,7 +66,7 @@ pub fn vault_with_more_fields(more: &[(&str, &str)]) -> (World, NewVault) {
 }
 
 fn change_the_password(world: &World, new: &str) {
-    let mut terminal = world.runs(&["passwd"]);
+    let mut terminal = world.runs(&["master", "change"]);
     terminal.unlock();
     terminal.answer_twice("새 마스터 비밀번호", new);
     terminal.ends_with(0);
@@ -111,7 +111,7 @@ fn a_command_writes_the_fields_in_the_order_of_the_form() {
 #[test]
 fn a_command_drops_a_field_of_the_file_that_it_does_not_know() {
     let (world, made) = vault_with_more_fields(&[("later", "true")]);
-    let mut terminal = world.runs(&["add", "New"]);
+    let mut terminal = world.runs(&["login", "add", "New"]);
     give_a_login(&mut terminal);
     terminal.ends_with(0);
     assert_eq!(world.titles(&made.key), ["Mail", "New"]);
@@ -133,7 +133,7 @@ fn a_command_encrypts_anew_what_it_changes_alone() {
     assert_eq!(second.recovery.wrapped, first.recovery.wrapped);
     assert_eq!(second.data, first.data);
 
-    let mut terminal = world.runs(&["recovery-key"]);
+    let mut terminal = world.runs(&["master", "recovery-key"]);
     terminal.answer(PROMPT, NEW_PASSWORD);
     terminal.note_the_new_recovery_key();
     terminal.ends_with(0);
@@ -182,7 +182,7 @@ fn has_the_form_of_a_time(text: &str) -> bool {
 fn a_login_that_is_added_holds_eight_fields_with_an_identifier_of_its_own_and_one_time() {
     let (world, made) = World::with_a_vault_of("[]");
     for name in ["One", "Two"] {
-        let mut terminal = world.runs(&["add", name]);
+        let mut terminal = world.runs(&["login", "add", name]);
         give_a_login(&mut terminal);
         terminal.ends_with(0);
     }
@@ -223,7 +223,7 @@ fn a_file_that_the_system_keeps_from_being_replaced_stays_and_no_new_file_is_lef
         .unwrap();
     assert!(kept.success());
     let names_before = names_in(&world.folder);
-    let mut terminal = world.runs(&["add", "New"]);
+    let mut terminal = world.runs(&["login", "add", "New"]);
 
     give_a_login(&mut terminal);
 

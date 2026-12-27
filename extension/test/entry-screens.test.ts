@@ -62,7 +62,7 @@ const form = (fields: Partial<FormWithAPlace>) =>
     notes: "",
     password: "",
     company: null,
-    change: { chosen: "as-it-stood", recipes: null },
+    change: { chosen: "as-it-stood", recipes: null, issuers: null },
     ...fields,
   }) satisfies FormWithAPlace;
 
@@ -187,6 +187,18 @@ test("새 항목은 목록 끝에 새 id 로 들어간다", () => {
   assert.equal(entries[1]?.title, "위키");
   assert.equal(entries[1]?.password, "pw");
   assert.notEqual(entries[1]?.id, LOGIN.id);
+});
+
+test("환경과 등급이 있는 키 옆에 새로 저장한 로그인에는 환경도 등급도 없다", () => {
+  const [, login] = saveEntry(
+    [ASKED_KEY],
+    null,
+    form({ title: "위키", password: "pw" }),
+  );
+
+  assert.ok(login);
+  assert.equal("environment" in login, false);
+  assert.equal("level" in login, false);
 });
 
 test("회사에 보관한 새 항목은 그 회사의 식별자를 갖고, 개인으로 보관한 새 항목은 회사 필드가 없다", () => {

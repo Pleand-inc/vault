@@ -99,8 +99,13 @@ fn told_of_a_connection(world: &World, folder: &Path, warning: &str) -> String {
     )
 }
 
-fn in_a_folder<Folder: AsRef<OsStr>>(command: &str, folder: Folder) -> [std::ffi::OsString; 3] {
-    [command.into(), "--dir".into(), folder.as_ref().into()]
+fn in_a_folder<Folder: AsRef<OsStr>>(act: &str, folder: Folder) -> [std::ffi::OsString; 4] {
+    [
+        "chrome".into(),
+        act.into(),
+        "--dir".into(),
+        folder.as_ref().into(),
+    ]
 }
 
 fn on_the_default_file(world: &World, arguments: &[impl AsRef<OsStr>]) -> Said {
@@ -119,7 +124,7 @@ fn a_registration_names_the_program_behind_a_link_each_time() {
         let mut command = Command::new(&link);
         world.surround(&mut command);
         command
-            .args(in_a_folder("connect-chrome", &folder))
+            .args(in_a_folder("connect", &folder))
             .env_remove("VAULT_FILE");
 
         assert_eq!(
@@ -145,7 +150,7 @@ fn a_registration_of_another_program_is_replaced() {
     )
     .unwrap();
 
-    let said = on_the_default_file(&world, &in_a_folder("connect-chrome", &folder));
+    let said = on_the_default_file(&world, &in_a_folder("connect", &folder));
 
     assert_eq!(said, success(told_of_a_connection(&world, &folder, "")));
     assert_eq!(registration_in(&folder), registration_of_this_program());
@@ -158,7 +163,7 @@ fn without_a_folder_the_registration_goes_where_chrome_looks() {
     let folder = folder_of_the_user(&world);
 
     assert_eq!(
-        on_the_default_file(&world, &["connect-chrome"]),
+        on_the_default_file(&world, &["chrome", "connect"]),
         success(told_of_a_connection(&world, &folder, ""))
     );
     assert_eq!(registration_in(&folder), registration_of_this_program());
@@ -168,7 +173,7 @@ fn without_a_folder_the_registration_goes_where_chrome_looks() {
         folder.join(NAME_OF_THE_FILE).display()
     );
     assert_eq!(
-        on_the_default_file(&world, &["disconnect-chrome"]),
+        on_the_default_file(&world, &["chrome", "disconnect"]),
         success(told)
     );
     assert!(!folder.join(NAME_OF_THE_FILE).exists());
@@ -181,12 +186,12 @@ fn a_file_that_only_the_terminal_uses_is_warned_of() {
     let folder = world.folder.join("hosts");
     let other = world.folder.join("other.json");
     let warning = format!(
-        "\n주의: 이 셸은 VAULT_FILE 로 {} 를 쓰지만 Chrome 은 그 환경변수를 모릅니다.\n  같은 파일을 쓰려면: vault use {:?}\n",
+        "\n주의: 이 셸은 VAULT_FILE 로 {} 를 쓰지만 Chrome 은 그 환경변수를 모릅니다.\n  같은 파일을 쓰려면: vault file use {:?}\n",
         other.display(),
         other.to_str().unwrap()
     );
     let of_chrome = world.folders().of_the_configuration.join("vault.json");
-    let line = in_a_folder("connect-chrome", &folder);
+    let line = in_a_folder("connect", &folder);
 
     for (variable, warning) in [(&other, warning.as_str()), (&of_chrome, "")] {
         let said = said_by(world.command(&line).env("VAULT_FILE", variable));
@@ -203,7 +208,7 @@ fn chrome_is_told_the_file_of_the_configuration_and_a_broken_one_is_named() {
     let _registry = RegistryOfBefore::kept();
     let world = World::new();
     let folder = world.folder.join("hosts");
-    let line = in_a_folder("connect-chrome", &folder);
+    let line = in_a_folder("connect", &folder);
     world.write_the_configuration(r#"{"vaultFile":"~/vault.json"}"#);
 
     let said = on_the_default_file(&world, &line);
@@ -231,12 +236,12 @@ fn a_registration_is_taken_away_and_the_vault_stays() {
     let (world, _made) = World::with_a_vault_of(&list_of(&[MAIL]));
     let there = world.bytes();
     let folder = world.folder.join("hosts");
-    said_by(&mut world.command(&in_a_folder("connect-chrome", &folder)));
+    said_by(&mut world.command(&in_a_folder("connect", &folder)));
     assert!(folder.join(NAME_OF_THE_FILE).exists());
 
     for _ in 0..2 {
         assert_eq!(
-            said_by(&mut world.command(&in_a_folder("disconnect-chrome", &folder))),
+            said_by(&mut world.command(&in_a_folder("disconnect", &folder))),
             success(format!(
                 "Chrome 연결을 해제했습니다: {}\n",
                 folder.join(NAME_OF_THE_FILE).display()
@@ -247,6 +252,42 @@ fn a_registration_is_taken_away_and_the_vault_stays() {
     assert_eq!(world.bytes(), there);
 }
 
+#[test]
+fn a_folder_is_read_before_the_group_and_before_the_act() {
+    let _registry = RegistryOfBefore::kept();
+    let world = World::new();
+    let folder = world.folder.join("hosts");
+    let there = folder.to_str().unwrap();
+
+    let connected = said_by(&mut world.command(&["--dir", there, "chrome", "connect"]));
+    assert_eq!(connected.status, 0);
+    assert_eq!(registration_in(&folder), registration_of_this_program());
+
+    let disconnected = said_by(&mut world.command(&["chrome", "--dir", there, "disconnect"]));
+    assert_eq!(disconnected.status, 0);
+    assert!(!folder.join(NAME_OF_THE_FILE).exists());
+}
+
+#[test]
+fn a_word_too_many_and_an_option_of_another_command_count_for_nothing_at_a_registration() {
+    let _registry = RegistryOfBefore::kept();
+    let world = World::new();
+    let folder = world.folder.join("hosts");
+    let there = folder.to_str().unwrap();
+
+    for (act, is_registered) in [("connect", true), ("disconnect", false)] {
+        let line = ["chrome", act, "extra", "--url", "x", "--dir", there];
+        let said = said_by(&mut world.command(&line));
+
+        assert_eq!(said.status, 0, "{act}");
+        assert_eq!(folder.join(NAME_OF_THE_FILE).exists(), is_registered);
+        assert_eq!(
+            said,
+            said_by(&mut world.command(&in_a_folder(act, &folder)))
+        );
+    }
+}
+
 #[cfg(windows)]
 #[test]
 fn the_registry_names_the_file_of_the_last_registration_until_it_is_taken_away() {
@@ -254,20 +295,20 @@ fn the_registry_names_the_file_of_the_last_registration_until_it_is_taken_away()
     let world = World::new();
     let folder = world.folder.join("hosts");
 
-    on_the_default_file(&world, &["connect-chrome"]);
+    on_the_default_file(&world, &["chrome", "connect"]);
     assert_eq!(
         file_that_the_registry_names(),
         Some(folder_of_the_user(&world).join(NAME_OF_THE_FILE))
     );
 
-    on_the_default_file(&world, &in_a_folder("connect-chrome", &folder));
+    on_the_default_file(&world, &in_a_folder("connect", &folder));
     assert_eq!(
         file_that_the_registry_names(),
         Some(folder.join(NAME_OF_THE_FILE))
     );
 
     for _ in 0..2 {
-        let said = on_the_default_file(&world, &["disconnect-chrome"]);
+        let said = on_the_default_file(&world, &["chrome", "disconnect"]);
 
         assert_eq!(said.status, 0);
         assert_eq!(file_that_the_registry_names(), None);

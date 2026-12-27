@@ -14,6 +14,12 @@
         Vault
       </div>
       <div class="bar-actions">
+        <button
+          class="btn btn-sm"
+          id="btn-record"
+          type="button"
+          hidden
+        ></button>
         <button class="btn btn-sm" id="btn-lock" hidden>잠금</button>
         <button class="btn btn-sm" id="btn-settings" title="설정 · 백업 · 복구">
           설정
@@ -37,7 +43,7 @@
           금고 파일은 vault 앱이 관리해요. 터미널에서 아래 명령을 한 번 실행해
           주세요
         </p>
-        <pre class="cmd">vault connect-chrome</pre>
+        <pre class="cmd">vault chrome connect</pre>
         <p class="hint" id="connect-detail"></p>
         <button class="btn btn-primary btn-block" id="btn-reconnect">
           다시 확인
@@ -49,7 +55,7 @@
         <h2>금고가 아직 없어요</h2>
         <p class="muted">
           마스터 비밀번호와 복구 키를 만들어야 계정을 저장할 수 있어요.
-          터미널에서 <code>vault init</code> 으로 만들어도 돼요
+          터미널에서 <code>vault file init</code> 으로 만들어도 돼요
         </p>
         <button class="btn btn-primary btn-block" id="btn-setup">
           금고 만들기
@@ -110,6 +116,7 @@
           </button>
           <button class="btn btn-primary" id="btn-add">+ 추가</button>
         </div>
+        <div id="approvals"></div>
         <div id="list"></div>
         <!-- 여러 항목 보내기: 항목을 고른 뒤 연결된 기기를 누르면 서비스 워커가 끝까지 보낸다 (src/share-agent.ts). -->
         <div class="send-bar" id="send-bar" hidden>
@@ -121,11 +128,30 @@
         </div>
       </section>
 
+      <section id="screen-record" class="screen" hidden>
+        <div class="head-of-the-record">
+          <h2 id="record-title"></h2>
+          <button
+            class="btn btn-sm"
+            id="btn-record-back"
+            type="button"
+          ></button>
+        </div>
+        <div id="record"></div>
+      </section>
+
       <!-- 추가 · 편집 -->
       <section id="screen-edit" class="screen" hidden>
         <form id="form-edit" autocomplete="off">
           <h2 id="edit-title">새 항목</h2>
           <div id="edit-unsure" class="unsure" hidden></div>
+          <div id="edit-uses"></div>
+          <button
+            class="btn btn-sm to-the-record"
+            id="btn-record-of-the-key"
+            type="button"
+            hidden
+          ></button>
           <div class="field" id="edit-place-field" hidden>
             <label for="edit-place" id="edit-place-label"></label>
             <select id="edit-place" aria-describedby="edit-place-hint"></select>
@@ -176,7 +202,7 @@
             />
           </label>
           <div class="field" id="edit-change-field" hidden>
-            <label for="edit-change">비밀번호 자동 변경</label>
+            <label for="edit-change" id="edit-change-label"></label>
             <select
               id="edit-change"
               aria-describedby="edit-change-hint edit-change-state"
@@ -185,10 +211,11 @@
               <option value="30">30일마다</option>
               <option value="90">90일마다</option>
             </select>
-            <p class="hint" id="edit-change-hint">
-              금고가 열려 있을 때 사이트에서 새 비밀번호로 바꿔요
-            </p>
+            <p class="hint" id="edit-change-hint"></p>
             <p class="hint" id="edit-change-state" hidden></p>
+          </div>
+          <div class="field" id="edit-key-left" hidden>
+            <p class="hint" id="edit-key-left-text"></p>
           </div>
           <div class="field" id="edit-passkey" hidden></div>
           <label class="field">

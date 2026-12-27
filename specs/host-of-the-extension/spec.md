@@ -8,55 +8,55 @@ The host is `vault`, started by Chrome with the origin of the extension as its f
 
 The origin of the extension is `chrome-extension://edabhbnanfaficofdkiibfopdoodgjhc/`, the name of the host `com.pleand.vault`. The registration of the host is the file `com.pleand.vault.json`, which names the program and the one origin that may start it, and on Windows the value of a key of the registry that names that file. The revision of a file is the SHA-256 of its bytes in lower-case hexadecimal.
 
-The file of the vault is that of the spec `file-of-the-vault`. The requests of the updates, `update-status` and `update-apply`, are those of the spec `signed-updates`, and the requests that begin with `share-` those of the spec `sending-between-devices`. In the scenarios V is the file of a vault, R its revision, and the host uses the file that `VAULT_FILE` names.
+The file of the vault is that of the spec `file-of-the-vault`. The requests of the updates, `update-status` and `update-apply`, are those of the spec `signed-updates`, the requests that begin with `share-` those of the spec `sending-between-devices`, the requests that begin with `asking-device-` those of the spec `connection-of-the-commands`, and the request `login-ask` that of the spec `logins-that-ask-another-device`. In the scenarios V is the file of a vault, R its revision, and the host uses the file that `VAULT_FILE` names.
 
 ## Requirements
 
-### Requirement: `vault connect-chrome` registers the host
+### Requirement: `vault chrome connect` registers the host
 
-`vault connect-chrome` SHALL write the registration with the absolute path of the program, links followed, with the type `stdio` and with the origin of the extension as the only one. It SHALL write it into the folder where Chrome looks for the hosts of the user on macOS, and on Windows into the folder of the program's registrations and name it in `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.pleand.vault`. With `--dir` the file SHALL go into that folder, and on Windows the registry SHALL name the file of that folder. A registration that is there SHALL be replaced.
+`vault chrome connect` SHALL write the registration with the absolute path of the program, links followed, with the type `stdio` and with the origin of the extension as the only one. It SHALL write it into the folder where Chrome looks for the hosts of the user on macOS, and on Windows into the folder of the program's registrations and name it in `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.pleand.vault`. With `--dir` the file SHALL go into that folder, and on Windows the registry SHALL name the file of that folder. A registration that is there SHALL be replaced.
 
 #### Scenario: A registration
 
-- **WHEN** a person runs `vault connect-chrome --dir <a folder that is not there>` through a link to the program, twice
+- **WHEN** a person runs `vault chrome connect --dir <a folder that is not there>` through a link to the program, twice
 - **THEN** the folder holds `com.pleand.vault.json` with the name of the host, the path of the program behind the link, the type `stdio` and the one origin, and each run names that file and the program and ends with 0
 
 #### Scenario: A registration of another program
 
-- **WHEN** `vault connect-chrome --dir <a folder>` is run where the folder holds a `com.pleand.vault.json` that names another program and another origin
+- **WHEN** `vault chrome connect --dir <a folder>` is run where the folder holds a `com.pleand.vault.json` that names another program and another origin
 - **THEN** the file names this program and the origin of the extension alone
 
 #### Scenario: A folder on Windows
 
-- **WHEN** `vault connect-chrome` and then `vault connect-chrome --dir <a folder>` are run on Windows
+- **WHEN** `vault chrome connect` and then `vault chrome connect --dir <a folder>` are run on Windows
 - **THEN** the value of the registry names `com.pleand.vault.json` of that folder
 
 #### Scenario: Chrome starts the host
 
-- **WHEN** a person runs `vault connect-chrome` on macOS and on Windows, and the extension is opened in Chrome
+- **WHEN** a person runs `vault chrome connect` on macOS and on Windows, and the extension is opened in Chrome
 - **THEN** the extension reads the file of the vault through the program that the registration names
 
-### Requirement: `vault connect-chrome` says which file Chrome will use
+### Requirement: `vault chrome connect` says which file Chrome will use
 
-`vault connect-chrome` SHALL print the file of the vault that a program without `VAULT_FILE` uses, because Chrome does not hand on the variables of a terminal, and SHALL warn when the terminal uses another file.
+`vault chrome connect` SHALL print the file of the vault that a program without `VAULT_FILE` uses, because Chrome does not hand on the variables of a terminal, and SHALL warn when the terminal uses another file.
 
 #### Scenario: A variable of the terminal
 
-- **WHEN** a person runs `vault connect-chrome` with `VAULT_FILE` set to `/tmp/other.json`, and in another run without it
-- **THEN** both print the file of the configuration, and the first alone adds a line that starts with `주의:` and names `vault use "/tmp/other.json"`
+- **WHEN** a person runs `vault chrome connect` with `VAULT_FILE` set to `/tmp/other.json`, and in another run without it
+- **THEN** both print the file of the configuration, and the first alone adds a line that starts with `주의:` and names `vault file use "/tmp/other.json"`
 
-### Requirement: `vault disconnect-chrome` takes the registration away
+### Requirement: `vault chrome disconnect` takes the registration away
 
-`vault disconnect-chrome` SHALL delete the registration that `vault connect-chrome` wrote, with the value of the registry on Windows, and end with 0 also when there is none. The file of the vault SHALL stay.
+`vault chrome disconnect` SHALL delete the registration that `vault chrome connect` wrote, with the value of the registry on Windows, and end with 0 also when there is none. The file of the vault SHALL stay.
 
 #### Scenario: Twice
 
-- **WHEN** a person runs `vault disconnect-chrome --dir <the folder of a registration>` twice
+- **WHEN** a person runs `vault chrome disconnect --dir <the folder of a registration>` twice
 - **THEN** the first deletes the file, both say `Chrome 연결을 해제했습니다: <the path>` and end with 0, and V stays
 
 #### Scenario: The registry
 
-- **WHEN** a person runs `vault connect-chrome` and then `vault disconnect-chrome` on Windows
+- **WHEN** a person runs `vault chrome connect` and then `vault chrome disconnect` on Windows
 - **THEN** the registry has no key `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.pleand.vault`, and the file of the registration is gone
 
 ### Requirement: The host serves the extension alone
@@ -80,12 +80,17 @@ The file of the vault is that of the spec `file-of-the-vault`. The requests of t
 
 ### Requirement: The host answers each request in order until the input ends
 
-The host SHALL answer each request with one message that carries the `id` of the request as it was, in the order of the requests, and SHALL end with 0 when its input ends between two messages. It SHALL write nothing on the standard output but messages.
+The host SHALL answer each request with one message that carries the `id` of the request as it was, and SHALL end with 0 when its input ends between two messages. It SHALL give the answers in the order of the requests, but for the answer to `login-ask`, which it gives when the asking ended and which holds back no other answer. It SHALL write nothing on the standard output but messages.
 
 #### Scenario: Three requests
 
 - **WHEN** the host gets `ping` with the `id` 1, `read` with the `id` `"b"` and `ping` without an `id`, and the input ends
 - **THEN** it gives three answers in this order with the `id` 1, the `id` `"b"` and none, and ends with 0
+
+#### Scenario: Requests beside an asking
+
+- **WHEN** the host gets `login-ask` with the `id` 1 on a connected Mac, then `ping` with the `id` 2 and `read` with the `id` 3 while the asking waits for its approval, and the approval is given after both were answered
+- **THEN** it answers 2 and 3 in this order within 2 seconds, and 1 after them
 
 ### Requirement: The host says which build it is
 
@@ -172,8 +177,8 @@ For a `baseRevision` that is not that of the file, the host SHALL answer `confli
 
 #### Scenario: A change of another program
 
-- **WHEN** `vault add` adds an entry after the extension read V, and the host gets `write` with R, and in another run with `null`
-- **THEN** both answers are `conflict` with the revision that the file has now, and the file stays as `vault add` wrote it
+- **WHEN** `vault login add` adds an entry after the extension read V, and the host gets `write` with R, and in another run with `null`
+- **THEN** both answers are `conflict` with the revision that the file has now, and the file stays as `vault login add` wrote it
 
 #### Scenario: A file that went
 

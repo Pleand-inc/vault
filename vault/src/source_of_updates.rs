@@ -110,7 +110,7 @@ impl<Output: Write> SourceOfUpdates<Output> {
         let token = match surroundings.token() {
             Token::OfTheEnvironment(_) => String::from("VAULT_UPDATE_TOKEN 환경변수"),
             Token::OfTheConfiguration(_) => format!("있음 (설정 파일 {file})"),
-            Token::None => String::from("없음 (출처가 막혀 있으면 vault update-source --token)"),
+            Token::None => String::from("없음 (출처가 막혀 있으면 vault update source --token)"),
         };
         self.print(&format!("업데이트 출처: {source}\n토큰: {token}"))
     }

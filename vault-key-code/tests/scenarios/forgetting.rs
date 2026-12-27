@@ -1,7 +1,8 @@
 #![cfg(test)]
 
 use crate::support::{
-    code_of, set_immutable, text_of, World, SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
+    assert_tells_to_type, code_of, set_mode, text_of, World, SECONDS_IN_THE_STEP_100, SECRET,
+    STEP_100,
 };
 
 #[test]
@@ -19,7 +20,7 @@ fn forget_deletes_the_rule_and_the_enrollment_and_an_old_code_opens_nothing_afte
     assert!(!world.rule_file().exists());
     assert!(!world.enrollment_file_exists());
     assert_eq!(opened.status.code(), Some(1));
-    assert!(text_of(&opened.stderr).contains("vault-key-code enroll"));
+    assert_tells_to_type(&world, &opened.stderr, "vault otp enroll");
     assert_eq!(world.started(), Vec::<String>::new());
 }
 
@@ -48,7 +49,7 @@ fn forget_closes_no_keys_and_says_so_naming_vault_key_lock() {
 
     assert_eq!(output.status.code(), Some(0));
     assert!(text_of(&output.stdout).contains("이미 열린 키는 닫지 않았으니"));
-    assert!(text_of(&output.stdout).contains("vault-key lock"));
+    assert!(text_of(&output.stdout).contains("vault key lock"));
     assert_eq!(world.started().len(), 2);
 }
 
@@ -59,11 +60,10 @@ fn forget_ends_with_1_when_the_enrollment_file_cannot_be_deleted_after_the_rule_
         world.enroll_at(SECONDS_IN_THE_STEP_100).status.code(),
         Some(0)
     );
-    set_immutable(&world.places().enrollment_file, true);
+    set_mode(&world.places().enrollment_folder, 0o500);
 
     let output = world.run(SECONDS_IN_THE_STEP_100, &["forget"]);
 
-    set_immutable(&world.places().enrollment_file, false);
     assert_eq!(output.status.code(), Some(1));
     assert!(text_of(&output.stderr).contains("등록 파일을 지우지 못했습니다"));
     assert!(!world.rule_file().exists());

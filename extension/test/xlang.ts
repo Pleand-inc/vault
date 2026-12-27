@@ -121,7 +121,7 @@ async function saveInThePopup(
     notes: entry.notes ?? "",
     password: "",
     company: entry.company ?? null,
-    change: { chosen: "as-it-stood", recipes: null },
+    change: { chosen: "as-it-stood", recipes: null, issuers: null },
     ...changesInTheForm.parse(JSON.parse(changed)),
   } satisfies FormWithAPlace;
   writeTo(file, await writeEntries(vault, dek, saveEntry(entries, id, form)));

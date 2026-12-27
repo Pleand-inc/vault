@@ -44,12 +44,12 @@ The vault program and the extension SHALL read a file with the list `passkeys` a
 
 #### Scenario: A file that the extension wrote
 
-- **WHEN** the extension writes a file with two passkeys, and `vault list` is run on it with the master password
-- **THEN** it lists the titles of the entries
+- **WHEN** the extension writes a file with two passkeys, and `vault login list` is run on it with the master password
+- **THEN** it lists the titles of the logins
 
 #### Scenario: A file that the vault program wrote
 
-- **WHEN** `vault add` writes a file with two passkeys, and the extension reads it
+- **WHEN** `vault login add` writes a file with two passkeys, and the extension reads it
 - **THEN** the master password opens it in the popup, and the options page lists the two passkeys
 
 #### Scenario: A file from before the passkeys
@@ -73,7 +73,7 @@ The vault program and the extension SHALL read a file without the field `passwor
 
 #### Scenario: A file that each of them writes
 
-- **WHEN** an entry is saved in the popup and another one with `vault add` on a vault without a master password
+- **WHEN** an entry is saved in the popup and another one with `vault login add` on a vault without a master password
 - **THEN** after each the file has no field `password`, and the passkey opens it
 
 #### Scenario: A file with neither
@@ -87,12 +87,12 @@ When the vault program writes a file that exists, it SHALL write the list `passk
 
 #### Scenario: Each command that writes
 
-- **WHEN** `vault add`, `vault rm`, `vault passwd`, `vault recovery-key` and `vault recover` are run on a file with two passkeys, one of which has a field that the program does not know
+- **WHEN** `vault login add`, `vault login remove`, `vault key add --vault`, `vault key remove --vault`, `vault master change`, `vault master recovery-key` and `vault master recover` are run on a file with two passkeys, one of which has a field that the program does not know
 - **THEN** after each the file holds the two slots with the values that they had before, and each still opens to the key of the file
 
 #### Scenario: A file without passkeys
 
-- **WHEN** `vault add` is run on a file without the field `passkeys`
+- **WHEN** `vault login add` is run on a file without the field `passkeys`
 - **THEN** the file that it writes has no field `passkeys`
 
 ### Requirement: The extension keeps the passkeys of a file that it writes
@@ -125,7 +125,7 @@ For a file with a master password and without a passkey, the popup and the optio
 
 #### Scenario: A vault that is used without a step for a passkey
 
-- **WHEN** a vault from before the passkeys is unlocked, an entry is added in the popup and one with `vault add`, and the options page is opened and left
+- **WHEN** a vault from before the passkeys is unlocked, an entry is added in the popup and one with `vault login add`, and the options page is opened and left
 - **THEN** its file has the field `password` as it was and no field `passkeys`
 
 ### Requirement: The options page lists the passkeys of an open vault
@@ -202,7 +202,7 @@ When the passkey was made with PRF enabled, the options page SHALL take its outp
 
 #### Scenario: A file that changed during the ask
 
-- **WHEN** `vault add` writes an entry while the page waits for the passkey
+- **WHEN** `vault login add` writes an entry while the page waits for the passkey
 - **THEN** the file holds the entry and the slot
 
 ### Requirement: A passkey that cannot open the vault is not written
@@ -263,7 +263,7 @@ When the creation made a passkey and the options page does not write it into a f
 
 #### Scenario: A vault by a passkey alone that is not made
 
-- **WHEN** the person gives the passkey at `패스키로 금고 만들기` and presses `취소` at the recovery key, and in a second run `vault init` makes a file before `완료`
+- **WHEN** the person gives the passkey at `패스키로 금고 만들기` and presses `취소` at the recovery key, and in a second run `vault file init` makes a file before `완료`
 - **THEN** each time the page shows the sentence
 
 #### Scenario: No passkey was made
@@ -402,7 +402,7 @@ The extension SHALL keep the output of a passkey and each key that it derives fr
 
 #### Scenario: A file that changed while the question stood open
 
-- **WHEN** `vault add` writes an entry while the question of `지우기` stands open, and the question is then confirmed
+- **WHEN** `vault login add` writes an entry while the question of `지우기` stands open, and the question is then confirmed
 - **THEN** the file holds the entry and not the slot
 
 #### Scenario: `취소` and Escape
@@ -599,7 +599,7 @@ While there is no file of a vault, the options page SHALL show the button `패�
 #### Scenario: A vault by a passkey alone
 
 - **WHEN** the person does the same, says that the recovery key is kept and presses `완료`
-- **THEN** no file was there before `완료`, the file then has one passkey with the RP ID `passkeys.company.example`, a field `recovery`, no field `password` and no entry, the page shows `금고를 만들었어요. 도구 모음의 Chrome Vault 아이콘을 눌러 계정을 추가해 주세요`, the vault is open, and after a lock the passkey opens it, and the recovery key opens it in `vault list`
+- **THEN** no file was there before `완료`, the file then has one passkey with the RP ID `passkeys.company.example`, a field `recovery`, no field `password` and no entry, the page shows `금고를 만들었어요. 도구 모음의 Chrome Vault 아이콘을 눌러 계정을 추가해 주세요`, the vault is open, and after a lock the passkey opens it, and the recovery key opens it in `vault login list`
 
 #### Scenario: Two vaults of one person
 
@@ -618,59 +618,59 @@ While there is no file of a vault, the options page SHALL show the button `패�
 
 #### Scenario: A file that was made meanwhile
 
-- **WHEN** `vault init` makes a file while the recovery key is shown, and the person presses `완료`
-- **THEN** the file is the one of `vault init`, its vault is locked and `chrome.storage.session` has no `dek`, and the page shows `이미 금고가 있어서 새로 만들지 않았어요`, the heading `잠금 해제`, no recovery key and not `금고를 만들었어요`
+- **WHEN** `vault file init` makes a file while the recovery key is shown, and the person presses `완료`
+- **THEN** the file is the one of `vault file init`, its vault is locked and `chrome.storage.session` has no `dek`, and the page shows `이미 금고가 있어서 새로 만들지 않았어요`, the heading `잠금 해제`, no recovery key and not `금고를 만들었어요`
 
 ### Requirement: The vault program asks for the recovery key of a vault without a master password
 
-On a vault without a master password `vault add`, `vault list`, `vault rm`, `vault passwd` and `vault recovery-key` SHALL ask `복구 키 (입력은 화면에 보이지 않음): ` on the controlling terminal in place of the master password, up to three times, and SHALL ask for no master password to open it. After three keys that do not open the vault the command SHALL end with 1 and write nothing. On a vault with a master password each SHALL ask for the master password, also when the file has passkeys.
+On a vault without a master password `vault login add`, `vault login list`, `vault login remove`, `vault key add --vault`, `vault key list --vault`, `vault key remove --vault`, `vault master change` and `vault master recovery-key` SHALL ask `복구 키 (입력은 화면에 보이지 않음): ` on the controlling terminal in place of the master password, up to three times, and SHALL ask for no master password to open it. After three keys that do not open the vault the command SHALL end with 1 and write nothing. On a vault with a master password each SHALL ask for the master password, also when the file has passkeys.
 
 #### Scenario: The recovery key
 
-- **WHEN** a person runs `vault list` on a vault without a master password and types its recovery key in lower case, with spaces in place of the hyphens
-- **THEN** the terminal showed no prompt for a master password, and the command lists the titles of the entries and ends with 0
+- **WHEN** a person runs `vault login list` on a vault without a master password and types its recovery key in lower case, with spaces in place of the hyphens
+- **THEN** the terminal showed no prompt for a master password, and the command lists the titles of the logins and ends with 0
 
 #### Scenario: Each command
 
-- **WHEN** a person runs `vault add`, `vault list`, `vault rm`, `vault passwd` and `vault recovery-key` on a vault without a master password, and types the recovery key at the first prompt for a secret
+- **WHEN** a person runs `vault login add`, `vault login list`, `vault login remove`, `vault key add --vault`, `vault key list --vault`, `vault key remove --vault`, `vault master change` and `vault master recovery-key` on a vault without a master password, and types the recovery key at the first prompt for a secret
 - **THEN** that prompt reads `복구 키 (입력은 화면에 보이지 않음): ` each time, no prompt `마스터 비밀번호: ` is shown, and each command ends with 0
 
 #### Scenario: Three wrong keys
 
 - **WHEN** the person types a recovery key of another vault, a text that is no recovery key, and the master password that the vault had before
-- **THEN** `vault add` ends with 1, and the file has the bytes that it had before
+- **THEN** `vault login add` ends with 1, and the file has the bytes that it had before
 
 #### Scenario: A vault with both
 
-- **WHEN** `vault add`, `vault list`, `vault rm`, `vault passwd` and `vault recovery-key` are run on a vault with a master password and a passkey
+- **WHEN** `vault login add`, `vault login list`, `vault login remove`, `vault key add --vault`, `vault key list --vault`, `vault key remove --vault`, `vault master change` and `vault master recovery-key` are run on a vault with a master password and a passkey
 - **THEN** each asks `마스터 비밀번호: ` and for no recovery key, and the master password opens it
 
 #### Scenario: A new recovery key
 
-- **WHEN** a person runs `vault recovery-key` on a vault without a master password and types its recovery key
+- **WHEN** a person runs `vault master recovery-key` on a vault without a master password and types its recovery key
 - **THEN** the new recovery key opens the file, the old one does not, and the file has no field `password`
 
-### Requirement: `vault passwd` gives a vault without a master password one
+### Requirement: `vault master change` gives a vault without a master password one
 
-On a vault without a master password `vault passwd` SHALL, after the right recovery key, ask for a new master password twice, write the field `password` for it, keep the recovery key and the passkeys, and say `마스터 비밀번호를 만들었습니다.`.
+On a vault without a master password `vault master change` SHALL, after the right recovery key, ask for a new master password twice, write the field `password` for it, keep the recovery key and the passkeys, and say `마스터 비밀번호를 만들었습니다.`.
 
 #### Scenario: A master password again
 
-- **WHEN** a person runs `vault passwd` on a vault without a master password, types its recovery key and a new master password twice
+- **WHEN** a person runs `vault master change` on a vault without a master password, types its recovery key and a new master password twice
 - **THEN** the command says `마스터 비밀번호를 만들었습니다.` and ends with 0, and the new master password, the same recovery key and each passkey open the file
 
 ### Requirement: `vault-key` opens the keys of a vault without a master password on a Mac that is enrolled
 
-`vault-key` and the process that holds the keys SHALL read a file of a vault without the field `password`. A Mac that was enrolled with `vault-key enroll` or with `vault-key-code enroll` SHALL open the keys of its vault after a passkey was added and after the master password was taken out, without a new enrollment.
+`vault-key` and the process that holds the keys SHALL read a file of a vault without the field `password`. A Mac that was enrolled with `vault key enroll` or with `vault-key-code enroll` SHALL open the keys of its vault after a passkey was added and after the master password was taken out, without a new enrollment.
 
 #### Scenario: A vault with a passkey and its master password
 
-- **WHEN** a Mac is enrolled with `vault-key enroll` and another with `vault-key-code enroll`, a passkey is added to the vault of each, and `vault-key run` is started with the presence of the person on the first and `vault-key-code open` is run with a right code on the second
+- **WHEN** a Mac is enrolled with `vault key enroll` and another with `vault-key-code enroll`, a passkey is added to the vault of each, and `vault key run` is started with the presence of the person on the first and `vault-key-code open` is run with a right code on the second
 - **THEN** the keys are open on each
 
 #### Scenario: A run after the master password was taken out
 
-- **WHEN** a Mac is enrolled with the master password, a passkey is added, the master password is taken out, and `vault-key run` is started and the person gives their presence
+- **WHEN** a Mac is enrolled with the master password, a passkey is added, the master password is taken out, and `vault key run` is started and the person gives their presence
 - **THEN** the command of the run is started, and a request of it is sent on with the value of the key
 
 #### Scenario: A code after the master password was taken out
@@ -924,7 +924,7 @@ No sentence that the options page, the popup or the page of the account shows SH
 
 #### Scenario: An error of an update
 
-- **WHEN** the native host answers the options page with an error of an update that `vault update` prints in the terminal
+- **WHEN** the native host answers the options page with an error of an update that `vault update install` prints in the terminal
 - **THEN** the page shows that sentence with the words that the terminal prints
 
 ### Requirement: A device without a passkey domain offers no new passkey for the vault

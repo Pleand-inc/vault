@@ -33,8 +33,8 @@ import {
   stopListening,
   stopPairing,
 } from "chrome-vault/src/share-agent";
-import { createVault } from "chrome-vault/src/vault";
-import type { Vault } from "chrome-vault/src/vault";
+import { createVault, readEntries, writeEntries } from "chrome-vault/src/vault";
+import type { Entry, Vault } from "chrome-vault/src/vault";
 import { Lane, NativePort, storageArea } from "chrome-vault/test/fakes";
 import { kindOf, plain } from "code-checks/values/kind";
 import type { Kind } from "code-checks/values/kind";
@@ -301,6 +301,33 @@ test("보내기: 받는 기기의 공개키가 등록된 것과 다르면 지문
     sendTo(receiver.id, ["mail"]),
     /전에 연결한 기기와 달라요/,
   );
+});
+
+test("보내기: 고른 항목에 발급용 키가 있으면 함께 고른 로그인도 보내지 않고 거절한다", async () => {
+  const receiver = await identity();
+  const maker = {
+    id: "maker",
+    title: "records-maker",
+    url: "https://api.example.com/",
+    password: "value of the maker",
+    kind: "key",
+    scheme: "bearer",
+    level: "maker",
+  } satisfies Entry;
+  const withAMaker = await writeEntries(vault, dek, [
+    ...(await readEntries(vault, dek)),
+    maker,
+  ]);
+  const host = await useChrome(withAMaker, dek);
+  host.peers.push(peerOf(receiver.id, "받는 PC"));
+  await pairedWith([deviceOf(receiver, "받는 PC")]);
+
+  await assert.rejects(
+    sendTo(receiver.id, ["mail", maker.id]),
+    /발급용 키는 다른 기기로 보내지 않아요/u,
+  );
+
+  assert.deepEqual(host.requestsOf("share-connect"), []);
 });
 
 test("받기: 보낸 기기의 공개키가 등록된 것과 다르면 지문이 같아도 모르는 기기로 답한다", async () => {

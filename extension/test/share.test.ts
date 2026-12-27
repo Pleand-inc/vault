@@ -272,6 +272,7 @@ for (const [name, fields] of Object.entries({
     environment: "production",
     level: "asked",
   },
+  "등급 maker 가 있는 키": { ...keyWithNeither, level: "maker" },
   "환경도 등급도 없는 키": keyWithNeither,
   로그인: {},
 } satisfies Record<string, Partial<Entry>>))
@@ -345,6 +346,44 @@ test("비밀번호가 확실하지 않은 로그인을 보내면 받는 쪽은 �
     Object.keys(fieldsOfAChange).filter((name) => name in saved),
     [],
   );
+});
+
+test("새 키를 만드는 중인 키를 보내면 받는 쪽은 지금 키만 받고 키 자동 변경의 필드는 하나도 받지 않는다", async () => {
+  const at = "2026-12-22T09:10:11.012Z";
+  const key = {
+    ...ENTRY,
+    id: "id-of-the-sender",
+    ...keyWithNeither,
+    password: "present-key",
+    change: { issuer: "test-issuer", days: 30 },
+    passwordChangedAt: at,
+    changeFailure: { at, count: 1, why: "no-maker" },
+    keyBeingMade: {
+      issuer: "test-issuer",
+      name: "vault-20261222-0123456789abcdef",
+      since: at,
+      id: "1",
+      password: "being-made-key",
+    },
+    keysAtTheIssuer: [
+      { issuer: "test-issuer", password: "replaced-key", until: at },
+    ],
+  } satisfies Entry;
+
+  const saved = await savedOnTheOtherDevice(key);
+
+  assert.equal(saved.password, "present-key");
+  const text = JSON.stringify(saved);
+  for (const absent of [
+    "being-made-key",
+    "replaced-key",
+    "change",
+    "passwordChangedAt",
+    "changeFailure",
+    "keyBeingMade",
+    "keysAtTheIssuer",
+  ])
+    assert.equal(text.includes(absent), false, absent);
 });
 
 test("보내는 쪽의 id·시각은 가지 않고, 받는 쪽이 id·시각을 새로 매긴다", async () => {

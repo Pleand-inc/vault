@@ -1,17 +1,17 @@
 #![cfg(test)]
 
 use crate::support::{list_of, names_in, vault_with, World, MAIL, PASSWORD};
-use crate::terminal::{last_characters_of, CTRL_C, QUESTION_FOR_A_FOLDER};
+use crate::terminal::{last_characters_of, CTRL_C, PROMPT, QUESTION_FOR_A_FOLDER};
 use unicode_normalization::UnicodeNormalization;
 use vault_file::form::Vault;
 
 const LABEL: &str = "마스터 비밀번호 (10자 이상)";
 const TOO_SHORT: &str = "마스터 비밀번호는 10자 이상이어야 합니다.";
 const DIFFERENT: &str = "두 번 입력한 값이 다릅니다.";
-const MADE: &str = "금고를 만들었습니다. vault add <이름> 으로 항목을 추가하세요.\r\n";
+const MADE: &str = "금고를 만들었습니다. vault login add <이름> 으로 항목을 추가하세요.\r\n";
 
 pub fn make_a_vault(world: &World) -> String {
-    let mut terminal = world.runs(&["init"]);
+    let mut terminal = world.runs(&["file", "init"]);
     terminal.answer_twice(LABEL, PASSWORD);
     let key = terminal.note_the_new_recovery_key();
     terminal.expect(MADE);
@@ -22,7 +22,7 @@ pub fn make_a_vault(world: &World) -> String {
 #[test]
 fn a_new_vault_is_empty_and_opens_with_both_secrets() {
     let world = World::new();
-    let mut terminal = world.runs(&["init"]);
+    let mut terminal = world.runs(&["file", "init"]);
     terminal.answer_twice(LABEL, PASSWORD);
     let key = terminal.save_the_new_recovery_key_into("~/keys");
     terminal.expect(MADE);
@@ -34,12 +34,23 @@ fn a_new_vault_is_empty_and_opens_with_both_secrets() {
     )));
     assert!(screen.ends_with(MADE));
 
-    let mut terminal = world.runs(&["list"]);
-    terminal.unlock();
-    terminal.expect("저장된 항목이 없습니다. vault add <이름> 으로 추가하세요.\r\n");
-    terminal.ends_with(0);
+    for (list, said) in [
+        (
+            &["login", "list"][..],
+            "저장된 로그인이 없습니다. vault login add <이름> 으로 추가하세요.",
+        ),
+        (
+            &["key", "list", "--vault"],
+            "금고 파일에 저장된 키가 없습니다. vault key add <이름> --vault --scheme <방식> --url <주소> 로 추가하세요.",
+        ),
+    ] {
+        let mut terminal = world.runs(list);
+        terminal.unlock();
+        terminal.ends_with(0);
+        assert_eq!(terminal.screen(), format!("{PROMPT}\r\n{said}\r\n"));
+    }
 
-    let mut terminal = world.runs(&["recover"]);
+    let mut terminal = world.runs(&["master", "recover"]);
     terminal.answer("복구 키 (입력은 화면에 보이지 않음): ", &key);
     terminal.answer_twice("새 마스터 비밀번호", "another long secret");
     terminal.note_the_new_recovery_key();
@@ -49,7 +60,7 @@ fn a_new_vault_is_empty_and_opens_with_both_secrets() {
 #[test]
 fn no_vault_is_made_for_a_recovery_key_that_is_not_kept() {
     let world = World::new();
-    let mut terminal = world.runs(&["init"]);
+    let mut terminal = world.runs(&["file", "init"]);
     terminal.answer_twice(LABEL, PASSWORD);
     terminal.see_the_new_recovery_key();
     assert!(!world.vault_file().exists());
@@ -64,7 +75,7 @@ fn no_vault_is_made_for_a_recovery_key_that_is_not_kept() {
 fn a_vault_that_is_there_is_not_written_over() {
     let (world, _made) = World::with_a_vault_of(&list_of(&[MAIL]));
     let before = world.bytes();
-    let mut terminal = world.runs(&["init"]);
+    let mut terminal = world.runs(&["file", "init"]);
     terminal.ends_with(1);
     assert_eq!(
         terminal.screen(),
@@ -79,7 +90,7 @@ fn a_vault_that_is_there_is_not_written_over() {
 #[test]
 fn a_vault_that_came_meanwhile_is_not_written_over_and_the_file_of_the_key_goes() {
     let world = World::new();
-    let mut terminal = world.runs(&["init"]);
+    let mut terminal = world.runs(&["file", "init"]);
     terminal.answer_twice(LABEL, PASSWORD);
     terminal.see_the_new_recovery_key();
     let of_the_other_program: Vault = vault_with(&list_of(&[MAIL])).vault;
@@ -97,7 +108,7 @@ fn a_vault_that_came_meanwhile_is_not_written_over_and_the_file_of_the_key_goes(
 
 fn is_refused_and_then_taken(refused: &str, taken: &str) {
     let world = World::new();
-    let mut terminal = world.runs(&["init"]);
+    let mut terminal = world.runs(&["file", "init"]);
     let prompt = format!("{LABEL}: ");
     terminal.answer(&prompt, refused);
     terminal.expect(TOO_SHORT);
@@ -123,7 +134,7 @@ fn a_character_of_a_password_is_a_code_point() {
 #[test]
 fn two_passwords_that_differ_are_asked_for_again() {
     let world = World::new();
-    let mut terminal = world.runs(&["init"]);
+    let mut terminal = world.runs(&["file", "init"]);
     terminal.answer(&format!("{LABEL}: "), PASSWORD);
     terminal.answer(&format!("{LABEL} 확인: "), "correct horse batterz");
     terminal.expect(DIFFERENT);
@@ -137,7 +148,7 @@ fn two_passwords_that_differ_are_asked_for_again() {
 fn three_short_passwords_end_the_command() {
     let (world, _made) = World::with_a_vault_of(&list_of(&[MAIL]));
     let before = world.bytes();
-    let mut terminal = world.runs(&["passwd"]);
+    let mut terminal = world.runs(&["master", "change"]);
     terminal.unlock();
     for _ in 0..3 {
         terminal.answer("새 마스터 비밀번호: ", "nine char");
@@ -151,7 +162,7 @@ fn three_short_passwords_end_the_command() {
 #[test]
 fn a_folder_that_was_asked_for_three_times_is_not_asked_for_again() {
     let (world, _made) = World::with_a_vault_of(&list_of(&[MAIL]));
-    let mut terminal = world.runs(&["recovery-key"]);
+    let mut terminal = world.runs(&["master", "recovery-key"]);
     terminal.unlock();
     let key = terminal.see_the_new_recovery_key();
     terminal.type_line("");

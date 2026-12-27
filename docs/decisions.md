@@ -1,8 +1,8 @@
 # Decisions
 
-The entries below are about the code of the Chrome extension in `extension/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
+The entries below are about the code of the Chrome extension in `extension/`, in the section [Changes of keys](#changes-of-keys) also about the command that adds a key, in the section [Commands of a Mac](#commands-of-a-mac) also about the programs that keep the connection of the commands and the keys that a program adds, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
 
-Code of the extension and of the releases that has no entry here has no recorded reason beyond what its names, its tests and the specs in `specs/` say.
+Code of the extension, of the app and of the releases that has no entry here has no recorded reason beyond what its names, its tests and the specs in `specs/` say.
 
 ## Content scripts
 
@@ -41,7 +41,23 @@ At start, the script removes the `vault-inline-icon` and `vault-inline-menu` ele
 
 ### `src/background.ts` `inline-unlock` Pressing the icon while the vault is locked opens the toolbar popup to unlock
 
+On a Mac with connected commands the press asks another device for the login instead (`src/askings-of-the-tabs.ts`), and the popup opens only at an end after which the person has to unlock on that Mac.
+
 - Reason: the master password is not taken through an input inside a web page.
+- Reason for no popup after a refusal: it would ask for the same thing in another way.
+
+### `src/askings-of-the-tabs.ts` `askForTheLoginOf` An asking belongs to its tab and its origin
+
+A page of the origin that is loaded again, or another one with a sign-in form, goes on with the asking. It ends when the tab is closed, shows another origin, or has loaded a page without a sign-in form, and when the vault of the extension opens.
+
+- Reason: a site often loads its sign-in page again by itself, and the person would approve for nothing. A card for a page that nobody looks at would keep the runs of the Mac waiting for up to 10 minutes.
+- Reason for the vault that opens: the person has the login then, and an approval that comes later would write over what they filled.
+- The origin is that of the address that Chrome gives of the sender, and what a message says of it is not read.
+- Cost: a page that draws its sign-in form after it loaded counts as one without a form, and the person presses once more.
+
+### `src/autofill.ts` `fillCredentials` The injected code compares the whole origin before it reads the page
+
+- Reason: the tab may go to another page between the answer and the fill. With the name of the host alone, a page of another scheme or port would be filled.
 
 ## Popup
 
@@ -65,9 +81,9 @@ The saved password is not put into an input. The button `#btn-reveal` puts it in
 
 - Reason: the vault was replaced elsewhere by another vault, so the session key no longer matches it.
 
-### `popup/popup.ts` `enter`, `src/share-agent.ts` `markSeen` Opening the popup counts as having seen the received entries
+### `popup/popup.ts` `enter`, `src/number-on-the-icon.ts` `forgetTheEntriesNotSeen` Opening the popup counts as having seen the received entries
 
-`enter` sends `share-seen`, and `markSeen` clears the count of received entries on the toolbar icon. The list of devices comes from the service worker (`shareDevices`).
+`enter` sends `share-seen`, and `forgetTheEntriesNotSeen` clears the count of received entries on the toolbar icon. The list of devices comes from the service worker (`shareDevices`).
 
 - Reason: not recorded.
 
@@ -135,11 +151,30 @@ The vault is a file that the vault app keeps through native messaging, the same 
 
 - Reason: the master password is typed once a day.
 
-### `src/host.ts` The vault app only reads and writes the vault file
+### `src/host.ts` The vault app sees the vault file as ciphertext
 
-The app sees the vault file as ciphertext. The master password and the decryption are handled only inside the extension. The protocol is in `../vault/src/host.rs` and `../vault/src/host/`.
+The master password and the decryption are handled only inside the extension. The protocol is in `../vault/src/host.rs` and `../vault/src/host/`. The one login that the app carries in clear is one that a person approved on another device (`../vault/src/host/login_of_another_device.rs`).
 
 - Reason: not recorded.
+
+### `../vault/src/host/login_of_another_device.rs` A login that another device gave goes over the pipes alone
+
+It goes from `vault-key login ask` to the app and from the app to Chrome. No argument, file, event or line of the standard error holds it.
+
+- Reason: a pipe is read by no other program, while other programs read the arguments of a process.
+- Rejected: to seal the login for the extension. A key for it would have to come from the extension over the same pipes.
+
+### `src/asking-of-a-login.ts` `askTheHostForALogin` Each asking has a native port and an app of its own
+
+To disconnect the port withdraws the asking: the app ends, the standard input of its `vault-key` ends with it, and `vault-key` withdraws the approval.
+
+- Reason: a port tells the other side when nobody waits any more, also when Chrome or the extension ends, and a standard input ends after a SIGKILL of the app too. The port also keeps the service worker while the asking waits.
+- Rejected: `sendNativeMessage`, as for the other requests. Nothing would say that the person gave up, and no event would come.
+- Rejected: the port that receives from other devices. It is open while the vault is open, and this one is needed while it is locked.
+
+### `../vault/src/host.rs` The app answers its requests in their order, except an asking
+
+- Reason: an asking may take more than 10 minutes, and the answers to the other requests would wait for it.
 
 ## The server of a company
 
@@ -167,6 +202,13 @@ The step after `서버 찾기` shows the server and asks for the mail on one scr
 - Reason: the name comes from the server and proves nothing. The address is what the person can compare with the one that the company gave them.
 - Rejected: a screen of its own with a question about the server. It adds a press and shows nothing more, and nothing of the person leaves the device before `코드 받기` in either case.
 - Cost: a stranger whose address a person typed can show the name of the company and pass each request on to the real server. With the ticket of the person, and with the proof that the device sends after the person typed the connection key, the stranger can add a device to the account. That device has no key and opens no ciphertext, and it can write and delete entries of the account.
+
+### `src/server-settings.ts` `mailDomain`, `src/mail-addresses.ts` A server that takes any mail address leaves the domain of the mail out, and the page then checks the form of the address
+
+- Reason: a value that is there is a domain, and `*`, `null` or an empty text is a mistake of the server. The server answers a request for a code in the same way for each address, so only the page can tell a person of a typing mistake.
+- Rejected: `*` as the value. A page that shows the value would show `@* 메일로 코드를 보내요`.
+- Rejected: the check of the browser for a field of the type `email`. It takes `name@localhost`, and its message is in the language of the browser.
+- Cost: a vault up to the version 1.1.8 finds no server at such an address.
 
 ### `src/server.ts` `settingsAt`, `src/server-settings.ts` The settings of a server are taken as a whole or not at all, and name the address that was asked
 
@@ -234,6 +276,315 @@ The person names the server by the connection of the device, or at `패스키로
 - Reason: such a device cannot take the wrapping of the passkey away from the account. The passkey would be gone from the file and still connect a further device, and the person would think that it is gone.
 - Rejected: to take it out and tell the server later. The device would have to keep what it still has to tell.
 
+## Commands of a Mac
+
+### `src/server-of-asking-devices.ts` The commands of a Mac are an asking device, which is no device of the account
+
+An asking device has an id and two key pairs. It gets the key of its own questions and no key of the account, and the server lists it apart from the devices.
+
+- Reason: what an agent can start should hold as little as it needs. An asking device reads no entry, and ending it takes nothing else away. An extension of an earlier version reads the list of the devices and finds none there, so that it wraps no key of a company for one.
+- Rejected: to give `vault-key` a connection as a device has. It would hold the key of the account in a place where the commands of an agent run.
+
+### `src/account-keys.ts` `sealsOfAskingDevices` The seal of an asking device has a key of its own
+
+- Reason: with the key of the seals of devices, a server could show the seal of an asking device as that of a device, and the extension would trust an identity of commands with what a device gets.
+
+### `src/wrapping-for-a-public-key.ts`, `src/asking-device-keys.ts` `questionKeyWrappedFor` The key of the questions is wrapped as a key of a company is, under a name of its own
+
+The layout is that of `wrappedKey` in `../docs/requests-of-the-server.md`. The name `pleand-vault/approval/question-key/v1`, the person and the asking device are bound to it.
+
+- Reason: one name for two uses lets a wrapping of one be taken for the other. The server never sees these bytes, so that only this repository needs the name.
+
+### `src/asking-device-keys.ts` `keyOfTheQuestionsOf` The key of the questions is kept in no storage of the extension
+
+- Reason: the extension makes it from the key of the account in one step. A copy would stay after the asking device ended, and the Mac holds it wrapped alone.
+
+### `../vault-key-presence/main.swift` The two private keys of a Mac ask for no presence
+
+They are made in the Secure Enclave with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` and the flag `privateKeyUsage` alone. What was tried of it is in [platform-facts.md](platform-facts.md).
+
+- Reason: an agent asks while nobody sits at the Mac. The key of `vault key enroll` asks for a presence.
+- Cost: a program of the same user that has the handle of a key can use it.
+
+### `../vault-key/src/asking_a_device.rs` `Asker` A Mac asks its devices while its screen is not locked
+
+The Secure Enclave uses no key while the screen is locked, as [platform-facts.md](platform-facts.md) says. A run that needs a key of the connection then ends, and asks neither a device nor at the Mac.
+
+- Reason: a key that is used while the screen is locked has to live outside the Secure Enclave. A program with the rights of the user that reads it there takes it to another computer, asks in the name of the Mac from there, and opens what a person approves. The keys of the Secure Enclave leave the Mac in no way.
+- The run ends at once because nobody can answer the prompt of Touch ID at a locked screen, and an agent that gets the line at once can tell the person.
+- Rejected: software keys in the file of the connection. A copy of the file is the Mac, until a person ends the connection.
+- Rejected: software keys that are sealed for a key of the Secure Enclave, opened while the screen is not locked and held in the memory of a process. A program that reads that memory has the keys, and the Mac would use them in a state in which it refuses its own.
+- Rejected: to wait until the screen is unlocked. The run cannot know that a person comes.
+- Rejected: to read the lock of the screen from the session of the window server. A session over SSH has none, and the refusal of the Secure Enclave is what stops the run.
+- Cost: a person who wants an agent to get approvals while they are away leaves the screen unlocked, and the Mac open to whoever sits down at it. An approval that a person gives after the screen locked is lost.
+
+### `src/commands-of-the-mac.ts`, `../vault/src/host/commands_of_the_mac.rs` The host starts the `vault-key` in its own folder, and every value goes over the standard input and output
+
+- Reason: the extension reaches the Mac only through the host. `PATH` of the user could name a `vault-key` that keeps the connection for somebody else. Other programs read the arguments of a process, and a file on the way stays when a program is ended in between.
+- Cost: the signed update does not bring `vault-key`. The host counts one that is missing or of an earlier version as not installed, and the page offers no connection there and does not say why.
+
+### `../vault-key/src/connection.rs` One connection for a Mac, in a file of its own that is replaced as a whole
+
+The file stands beside `vault-key.json`. The handles of the keys that wait for a connection stand in a further file, and the connection in use stays until the new one was opened once.
+
+- Reason: a program that rewrote `vault-key.json` could lose what a person wrote there. A press that fails halfway leaves a Mac that worked as it was.
+
+### `../vault-key/src/asking.rs` `AskerOfARun` A run asks the devices in the place of a presence, and asks at the Mac only when no approval of it is known
+
+- Reason: two prompts for one run need one of them cancelled when the other is answered, which was not tried. A person who sits at the Mac answers in the extension there.
+- A first request without an answer is sent once more, with a new question. The server may have added the approval and only its answer was lost. The second then gets the id of that approval, and the run withdraws it.
+- After a 429 and after a 401 while it waits, the run ends and does not ask at the Mac: the person said no, or ended the connection, and a prompt would ask the same thing again.
+
+### `../vault-key/src/asking_a_device.rs` `turn_to_ask` The runs and the askings for a login of a Mac ask one after another, by a lock that the system frees
+
+- Reason: an agent starts commands side by side, and the server takes one waiting approval of a Mac. Runs of one key, and tabs of one site, then need one press. A run that is killed leaves no lock behind.
+- Rejected: one question that gathers the keys of several runs. The first one is sealed and may be on a screen when the second run starts.
+
+### `../vault-key/src/approvals.rs` `exchanged` The time of the server is taken as its difference to the clock of the Mac when the answer came
+
+- Reason: a Mac that slept between the signature and the sending gets a 401 although its clock is right. A difference to the time of the signature would put a right clock off by the length of the sleep.
+
+### `../vault-key/src/keys_of_a_device.rs` A key that a device gave is open for its own minutes, stands behind the key of the vault file, and does not make the keys open
+
+- Reason: a question for each run would teach the person to press without reading. The minutes are those of the question, which the person read, and count on the clock of the day, so that a Mac that slept does not hold the key for longer.
+- A key of the vault file that is open goes first, so that a program that hands the process a key of its own changes no run while the vault is open.
+- A process that holds such keys alone still asks for a presence for another key. Otherwise one given key would have each other name refused without a question.
+- Cost: whoever runs on that Mac as the user uses the key until its minutes end, as after a presence.
+
+### `../vault-key/src/asking_for_a_login.rs` `ask_for_the_login_of` An approval gives a locked extension one login, and the vault stays locked
+
+- Reason: a press gives what the card names and nothing else.
+- Rejected: an approval that opens the whole vault. It gives every entry for one press, and a copy of the key of the file would have to be left where the other devices can open it.
+- The Mac checks the address of the login against the page by the rule that fills (`../vault-key/src/address.rs`), because a device of an earlier or a changed version could send another one. One table of addresses, `../vault-key/tests/fixtures/addresses-of-logins-and-pages.json`, is read by the tests of both languages.
+- Only a Mac with connected commands asks. A locked extension holds nothing that signs, and a key that it could read while it is locked would be a key in a file.
+
+### `../vault-key/src/login_of_a_device.rs` `LoginsOfDevices` The process that holds the keys holds a login for its minutes
+
+A held login is no open key. It ends with its minutes, at `vault key lock`, at a `vault-key hold` that opens the keys, and with the connection through which it came.
+
+- Reason: that process holds what an approval gave already, with a lock and a record. A storage of the extension would outlive the window that asked.
+- The login is given only while the Mac holds the connection that asked for it. A Mac that another person connected would otherwise fill the login of the one before.
+- The minutes are 15, and `loginMinutes` changes them. The password stands in a page after each fill, so that it takes the shorter of the two times of a Mac, and a person who raises the time of an asked key does not raise that of a password with it.
+- Cost: a program with the rights of the user gets the login without a question during these minutes. The record has a line for each time.
+
+### `../vault-key/src/asking_for_a_login.rs` An asking for a login closes no key that somebody uses
+
+A process of an earlier `vault-key` cannot hold a login. The asking waits up to 10 seconds for one without open keys to end, and ends with `older-process` when it holds one or serves a run.
+
+- Reason: a press on a page would otherwise cut a run, and nothing would say so.
+- Cost: after an update of `vault-key` a person with open keys gets no login until the keys end or they run `vault key lock`.
+
+### `src/connected-macs.ts` `macHoldsAnotherAccount` A Mac of another account is connected after a question
+
+- Reason: the press takes the commands of the Mac away from the other account, whose person may be another one on the same Mac. After an end in the same account there is nothing to lose, and the page asks nothing.
+
+### `src/connected-macs.ts` `macsWhenThePageIsOpened` The page ends what its device added and its Mac does not hold
+
+- Reason: an answer that was lost, an end that the server did not take and a Mac that went to another account each leave an asking device that no Mac asks as, and that counts among the ten. Only the page of the device that added it knows both that device and what its Mac holds.
+- It is not done when the host does not say what the Mac holds: a `vault-key` that is being installed again would lose its connection.
+- Cost: when the storage of an extension is copied to a second Mac, the page on the second one ends the asking device of the first.
+
+### `src/connected-macs.ts` `sentencesOfTheMacsOf` The question before the end of a device says that the Macs that it connected end too
+
+- Reason: the server ends what the ended device had vouched for. A person who ends an old extension would otherwise learn from a failed command that its Mac went too. A list that could not be read leaves it open whether there is one, and the sentence says so.
+
+### `src/approvals.ts` `ApprovalsOfADevice` The background script asks for the approvals and seals the answers, and the popup only tells it what to do
+
+- Reason: the key that signs and the state of the connection are in one place, and a refusal of the server has to end the connection once.
+- The opened questions are kept in no storage, because they name the Mac and the program with its keys or the site, and would stay in clear after a lock. The popup holds the cards that it shows, with the login that the person picked, and `src/number-on-the-icon.ts` keeps the number alone.
+
+### `src/question-of-an-approval.ts` `question` A question of a login is told by its `kind`, and one of an unknown kind or with a further field is not confirmed
+
+- Reason: a question of a later kind would otherwise be shown as one for keys, with `승인`, and the card would say nothing of a field that it does not know. A question of a run has no `kind`, as `vault-key` wrote it before there was a second kind.
+- `page` is taken only as a browser writes an origin. The asking side takes it from the browser, so that every other text comes from somewhere else, and a path or a user name in it could hide the host.
+
+### `src/approvals.ts` `list`, `popup/approvals.ts` Asking for the approvals is no use of the vault, and a press on a card is one
+
+- Reason: a Mac that asks again and again could otherwise keep the vault of an unattended device open.
+
+### `src/contents-of-a-card.ts` `confirmedApproval` The level of a key on a card comes from the vault of the device, and a question of a Mac that is not confirmed shows nothing
+
+- Reason: the name of the Mac is sealed by a holder of the key of the account, and everything else in a question is what the asking Mac says of itself.
+
+### `src/approvals.ts` `prepare` A press reads the vault anew and sends nothing when the card would show another thing
+
+- Reason: a match can change the vault under a card. The press would then give one of two keys of one name or a login that the card shows otherwise, or send a reason that no longer holds. A value or a password that changed stops no press, because the card shows neither.
+
+### `src/logins-for-an-approval.ts` `loginsFittingIn` The logins of a card come from the vault of the approving device, by the rule that fills a form
+
+- Reason: a page that imitates a site fits no login of the person, whatever the person noticed on the card. `entryFillability` of `src/site.ts` serves `채우기`, the icon in a field and the card, so that an approval gives no login that the device itself would not fill.
+- A login without a password does not fit, although `채우기` fills its user name. An answer with an empty password signs nobody in, and the card would not say so.
+
+### `src/logins-for-an-approval.ts` `answerAboutALogin` An approval gives one login, and not the vault
+
+- Reason: a press gives what the card names and nothing else, so that a Mac that was taken over gets one login for its minutes.
+- Rejected: an approval that opens the whole vault. It gives every entry for one press, and a copy of the key of the file would have to be left where the other devices of the person can open it.
+- For a login whose change of the password was cut, the answer holds the present password, as `채우기` fills it. A row for each of the two would ask the person to choose between passwords that they cannot tell apart on the card.
+
+### `popup/logins-of-a-card.ts` `LoginsOfACard` With more than one login the person picks, and nothing is picked for them
+
+- Reason: a login that is picked beforehand is given by a press that was meant for another one.
+- The rows are kept and the one with the focus is not moved when the card is drawn again, because an element that is put in anew loses the focus of the keyboard.
+- The pick stands still from the press until the server answered, and once the server took an answer. An answer that may have arrived is sent again as it was, and beside `승인했어요` the picked login is read as the one that was given.
+
+### `src/keys-for-an-approval.ts` `answerAboutKeys`, `src/logins-for-an-approval.ts` `answerAboutALogin` A vault that cannot give what is asked for sends the reason, and not a refusal
+
+- Reason: a refusal keeps that Mac from asking for 10 minutes, for its commands and its Chrome, and the Mac would not learn why.
+- Rejected: to send the reason without a press. Another device of the person may hold the key or the login, when this one has not matched it yet, and the server takes one answer.
+
+### `popup/card-of-an-approval.ts` `answerThatMayHaveArrived` A press without an answer of the server can only be sent again as it was
+
+- Reason: the server may have taken an `승인` whose answer was lost. A `거절` after it would look as if the Mac had got nothing.
+- `src/server.ts` `WayWithALimit` ends a request after 10 seconds, so that a card does not wait for longer, and tells an answer 503 from no answer.
+
+### `popup/card-of-an-approval.ts` `takeNoPressForAMoment` The buttons of a card take no press in the first second, and no card takes the focus
+
+- Reason: a card appears where an entry of the list stood a moment before, and a person who types in the search field presses Enter. The list may also come back after the edit screen with the pointer where a card now stands.
+- The same holds after the logins of a card changed, because a login that a match brings can move another one under the pointer. When their count changed it holds for every card, because a card that grows or shrinks moves those below it.
+
+### `../vault-key/src/added_keys.rs` A key that a program adds is kept in a file beside the vault, sealed to a key of the Mac that asks no person
+
+The file is `added-keys.json` in the folder of the settings file. Each value is sealed with a one-use P-256 key, HKDF-SHA256 and AES-256-GCM to an enclave key of the kind that `vault-key-presence make-asking-keys` makes, and the act `open` of that program opens it.
+
+- Reason: adding an entry to the vault needs the key that opens every entry, and using one needs the vault opened by a person. A program that works for a person has neither at hand.
+- Rejected: wrapping the key of the vault for an enclave key that asks no person. Every entry, the logins and the keys of the level `asked` among them, would open for a program of the same user.
+- Rejected: a public key in the file of the vault to which an addition is sealed and which the next opening takes in. The key would wait for a person before its first use.
+- Rejected: a key in a file of the user. A backup or a copied disk would hold the key beside what it opens.
+- Rejected: an item of the keychain that `vault-key` alone may read. The programs are not signed with a stable identity, so macOS would ask at each new build.
+- Cost: a program of the same user can add a key, replace one and use one, and one that takes the handle of the enclave key from the file can ask the enclave to open a value. An added key is on one Mac.
+
+### `../vault-key/src/added_keys.rs` `Fields` The fields of a key are bound to its value
+
+The name, the environment, the scheme, the address, the identifier of the access key and the day of the end are the associated data of the sealing.
+
+- Reason: any program of the user can write the file. A changed address would send the requests of a run, with their bodies, to another host, and a changed end would keep a key alive.
+
+### `../vault-key/src/added_keys.rs` `AddedKeys` What an add does not read stays in the file
+
+A key of the file that is not of the form is no added key, and an add and a removal write it back as it is. A file that as a whole is not of the form stops an add and a removal, with its path. The file is written beside itself and put in its place.
+
+- Reason: nothing is dropped without a word, a file that a later `vault-key` wrote keeps what this one does not know, and an add that is cut off leaves each earlier key.
+
+### `../vault-key/src/added_keys.rs` `MOST_KEYS`, `Fields::has_ended_at` The file holds 256 keys, and a key may carry the day of its end
+
+After that day in UTC no request is sent on with the key, also for a run that goes on and for a standing address. The key leaves the file 30 days later, at the next add or removal, without a line of the record.
+
+- Reason: a key that was made for one task carries the day of its end, and the address of a database has none. The bound keeps a program that adds under new names from filling the file without anyone seeing it.
+- Rejected: an end for every key, a year ahead at the most. The key of a service that nothing changes yet would stop the work of a day on a set day.
+
+### `../vault-key/src/adding.rs` `Adder` An add opens what it sealed before it writes, and leaves its line of the record before the file
+
+- Reason: sealing needs the public half alone, so an add could write a key that this Mac never opens, with a file that came from another Mac or an enclave key that is gone. The program learns it at the add and not at a later run. The line comes first because the other order would let a key change without a line. It stays when the write of the file fails after it.
+- Rejected: making a new enclave key when the old one does not open. A failure that passes would then take every added key of the file away.
+- Cost: an add needs a screen that is not locked.
+
+### `../vault-key/src/adding.rs` `Adder::add_from` The value of an add comes from a standard input that is no terminal
+
+- Reason: a value that a person typed at a prompt of the shell would be shown as it is typed. A person types a key into the vault with `vault key add --vault`.
+
+### `../vault-key/src/choosing.rs`, `../vault-key/src/added_run.rs` `Runner` A run looks among the added keys first, and an added key asks no person, whatever its environment
+
+- Reason: a program that added a key uses it by its name, whether the vault is open or not. An order that depended on the open vault would give one command two keys at two times of a day. The key takes the place of an item of the keychain, which a program reads with no person.
+- Rejected: the key of the vault first while the vault is open.
+- Rejected: refusing an add whose name the vault holds. The add would have to open the vault.
+- Rejected: a level that asks a person for an added key of `production`. Nothing says who added the key, and the same program could keep the value in the keychain instead.
+- Cost: an added key hides a key of the vault with the same name and environment from a run. `vault key list` names the added keys, and `vault key remove` takes one out.
+
+### `../vault-key/src/added_run.rs` `Runner` Added keys are judged before a person is asked
+
+A run that will be refused for an added key, because it ended, does not open or was named in the wrong form, asks no presence and no device for its other keys.
+
+- Reason: a person is not asked for a run that cannot start.
+
+### `../vault-key/src/added_run.rs` `Runner` A run keeps the added key that it started with
+
+A run opens its added keys once, at its start. A run whose names are each an added key serves its requests in its own process, and a replacement, a removal, `vault key lock`, the end of the window of the vault and a lock of the screen do not reach it. A run that also names a key of the vault ends as that key has it.
+
+- Reason: none of them reaches a command that read its value from the keychain.
+- Rejected: a run that reads the file at each request. A removal would then stop a run, and so would a locked screen in the middle of a long command.
+
+### `../vault-key/src/added_run.rs` `Runner::run_of_a_value` The scheme `variable` gives the value to the command, in a form of its own
+
+The run with one variable puts the value into that variable of its command and listens at no port. A run that names a key in the form of the other scheme ends with 2.
+
+- Reason: the address of a database, a token of a tool and a value that is piped on are not carried by a request that `vault-key` could send. A command that expects an address would get a value in the other form, and one that expects a value would get an address of the Mac.
+- Rejected: a proxy for each protocol.
+- Rejected: writing the value to a file or to the standard input of the command. A variable is what the tools read, and a file would have to be removed again.
+- Cost: the value is in the environment of that command and of what it starts. The record names such a run with `added-as-a-value`, because it alone gives a value out of `vault-key`.
+
+## The app for iPhone
+
+### `../ios/` The app is a device of the account, and the server is asked nothing new
+
+- Reason: a phone has to open the question, find the key and seal the answer. That is what a device does, and each request for it exists. The list of the devices on a computer shows the phone, and ending it there shuts it out.
+- Rejected: a phone that only says yes, with the key given by another computer. Nothing would answer while every computer is locked, which is the case that the app is for.
+
+### `../ios/VaultCore/Sources/VaultCore/StepsOfAConnection.swift` The person types the key that the extension takes, and scans no code
+
+- Reason: the extension shows a one-time key of 16 characters already. A QR code needs a change of the extension, a camera and a permission.
+- Rejected: a passkey. It is tied to the domain of the server, which an app may use only after its identifier is registered at Apple.
+- Cost: an account without a device is not begun on the phone. The extension has the screens on which the person keeps the connection key.
+
+### `../ios/Vault/Phone/KeychainOfTheApp.swift`, `../ios/Vault/Phone/KeysOfTheEnclave.swift` The key of the account asks for the person, and the key for signatures does not
+
+- Reason: a signature alone gives ciphertexts, and what opens them is the key of the account. A key for signatures with a presence would tie each request to the answer of a person, also those every 5 seconds.
+- Rejected: `biometryCurrentSet`, which ends the item when a face is added. A person who is away from every computer would be shut out, and whoever knows the passcode can add a face in any case.
+- The key for signatures works after the first unlock of the iPhone, so that a press can be finished after the person locked the phone.
+
+### `../ios/Vault/Phone/QuestionOfThePhone.swift` The app asks for the person before it asks the keychain
+
+- Reason: the simulator gives an item that asks for a presence without a question. The question of `evaluatePolicy` is shown there, and its answer goes to the keychain, which checks it again on an iPhone.
+
+### `../ios/Vault/Screens/ScreenOfTheApp.swift` The person is asked once at an opening, and the app locks when it leaves the screen
+
+- Reason: each `승인` follows an answer to the question in the same stay. A question at each card would be answered by habit.
+- The app locks at `background` and not at `inactive`, because the question of the iPhone itself makes the scene `inactive`. A cover hides the screen while the scene is not `active`.
+- It locks after 5 minutes without a touch too, for a phone whose screen never turns off.
+
+### `../ios/VaultCore/Sources/VaultCore/Connection.swift`, `../ios/VaultCore/Sources/VaultCore/HeldEntries.swift` The app keeps its connection, and reads the entries at each opening
+
+- Reason: an approval needs the server in any case, so that a copy of the entries on the phone would help nothing. What is not kept is not taken from a lost phone or from a backup.
+- Cost: one request for each 40 entries at each opening.
+
+### `../ios/VaultCore/Sources/VaultCore/VaultApp.swift` A connection that ended is forgotten whole, and so is a keychain without a connection
+
+- Reason: a phone is ended from a computer because it was lost, and what it holds then belongs to whoever has it. The extension keeps the key of the account in that case.
+- iOS leaves the items of the keychain when an app is deleted. Without the file of the connection such an item serves nobody.
+
+### `../ios/VaultCore/Sources/VaultCore/Addition.swift` An answer whose reply was lost during the connection is not remembered
+
+- Reason: the person would need a new code of the mail to go on in any case, and the app would hold a key of the account for a device that it does not know.
+- Cost: an app that is closed in those seconds leaves a device in the list that nobody holds, which the person ends there.
+
+### `../ios/VaultCore/Sources/VaultCore/PressUnderWay.swift` A press is finished after the app left the screen, for 10 seconds at most
+
+- Reason: a person presses `승인` and puts the phone away. The press reads the entries before it sends the answer, so that an app that stops at the lock would send nothing.
+- After 10 seconds it sends nothing more, because an answer could leave after the person had pressed `거절`.
+
+### `../ios/VaultCore/Sources/VaultCore/WordsOfACard.swift` The card and its words are those of the extension
+
+- Reason: one approval stands on several devices at once.
+- What the app alone says stands at the lower edge of the screen, where it moves no card. A card that moves under a finger could take a press that was meant for another one.
+- Cost: of a name that the person and a company both use, the app gives the key of the person, and the extension gives none. The app holds no key of a company and cannot learn of the second one.
+
+### `../test-vectors/account.json` The extension and the app open one file of examples
+
+- Reason: two implementations of one format agree until one of them changes, and a test that seals and opens with the same code passes with any format. The file holds an example of each form that the extension made and one that the app made.
+
+### `../ios/VaultCore/` What needs no screen is a package of its own
+
+- Reason: a Swift package runs its tests on a Mac without a simulator, in seconds.
+- Both modules are isolated to the main actor, and each work starts in the modifier `task` of the screen that it ends with. No second place is left where a card can change.
+
+### `../ios/Vault.xcodeproj` The app runs on the newest iOS alone
+
+- Reason: not recorded.
+- Cost: an iPhone with an earlier iOS cannot install the app before it is updated.
+
+### `../ios/Vault.xcodeproj` `PRODUCT_BUNDLE_IDENTIFIER` The identifier of the app is a placeholder
+
+- Reason: an identifier cannot be changed once an app is registered at Apple. It is decided with the registration.
+
 ## Changes of passwords
 
 ### `src/match.ts`, `src/words-of-the-shops.ts` The words of the shops come from the server after each match, and a change begins only with the list of the same run
@@ -245,6 +596,159 @@ A login or a recipe that holds one of the words is left out on the device. The d
 - Rejected: to let the server decide for each login whether its password may be changed. The server would learn the names of the logins.
 - Rejected: to change passwords without words on a device that never was connected. The program cannot tell a person without customers from one who did not connect yet.
 - Cost: a device without a connection changes no password.
+
+## Changes of keys
+
+### `src/key-changes.ts` A device whose vault is open changes the keys, at an alarm of its own
+
+- Reason: the server holds no key that opens an entry, and a change on the server would take that from the account. The device that writes a password today writes a key in the same way.
+- Reason for the alarm: a change of a key needs no tab and no window and takes seconds, while a change of a password may take 15 minutes. On one alarm the keys would wait for the passwords.
+- Rejected: a change by `vault-key`. It runs on a Mac alone, reads the file and never writes it.
+- Cost: while no connected device has its vault open, no key is changed and no replaced key ended.
+
+### `src/choice-of-a-key-change.ts` A key is changed only when the person chose a period for it
+
+- Reason: the vault cannot see whether a program outside it holds a copy of the key. Such a program would be refused seven days after the change.
+- Rejected: to change each key that an issuer serves. The person would learn from a service that stopped which key was also in use elsewhere.
+
+### `src/keys-at-the-issuer.ts` The new key is made beside the old one, and the old one ends seven days later
+
+- Reason: a process holds a value for 24 hours at most, but a device reads the new value only after a match, and a match needs an open vault.
+- Rejected: 24 hours. It covers the process and not the device.
+- Rejected: to end the old key at once. Each open key would be refused.
+- Cost: a copied value works for up to seven days more.
+
+### `src/change-of-a-key.ts` What is about to be done is in the account before the issuer is asked
+
+The name of the new key is written and matched before the issuer is asked to make it, and its value before it is tried. The name is random and holds nothing of the entry, because everybody who sees the list of the issuer reads it.
+
+- Reason: the issuer gives the value once. When the answer is lost, the key stays valid at the issuer and nobody holds it, and its name leads back to it.
+- Rejected: to store the value only after the change ended. A cut change leaves a key at the issuer that nobody knows.
+- Cost: when the browser ends between the making of a key and the write of its value, nobody holds the value until a device ends the key 15 minutes later or at the next opening.
+
+### `src/keys-at-the-issuer.ts` `keysAtTheIssuer` One list holds the keys that the vault answers for, and a match joins the two lists
+
+The present key is the item whose value is that of the entry. The list is in none of the three parts of an entry.
+
+- Reason: a value that a person types makes the earlier item a replaced one by itself. A field with the identifier of the present key would then name a key that is no longer the present one.
+- Reason for the joining: one device ends a replaced key while another one changes the value. With the list in the part of the password both would have changed that part, and the entry would stand twice.
+- Rejected: `passwordKept`. A person can see the passwords in it, and they are forgotten after 30 days.
+
+### `src/end-of-a-key.ts` An end counts when the issuer refuses the value
+
+- Reason: the answer to an end says what the issuer means to do. A service may take some time for it, and an identifier of another account is answered as one that is not there.
+- Cost: a key that was made by hand, whose identifier the issuer does not tell, cannot be ended by the vault. The list says so.
+
+### `src/change-of-a-key.ts` A person has the last word on a running change
+
+A change is called off when the person turned it off, gave the key another value or made it a key of a shop after the change began. It then ends the key that it made and counts no failure.
+
+- Reason: a value that somebody just typed would otherwise be replaced within minutes and ended seven days later.
+
+### `src/fields-of-a-key-change.ts` `withAFailureOfAKey` A failure is tried again each day and stops nothing
+
+- Reason: three failures stop the change of a password so that a site does not lock the account. An issuer has nothing to lock, and an attempt that fails leaves the present key as it is.
+
+### `src/vault.ts` `isMaker`, `../vault/src/commands/adding_a_key.rs` The key that makes other keys is a key with the level `maker`
+
+- Reason: each program that was released takes a key with a level that it does not know as no key and hands it out to nobody, and the extension hides its value. An entry with a new `kind` would be a login for an earlier extension, which would show and fill it.
+- Reason for sending it to no paired device: an earlier version there leaves the level out and would make an open key of it.
+- Rejected: a field in the entry of each key that names its maker. The vault finds the maker by the place, the host and the account.
+- Cost: the vault does not change the maker. One that makes its own successor would be ended by an error in one step, and no key could be changed any more.
+
+### `src/questions-to-an-issuer.ts` The issuer says which maker fits
+
+- Reason: a person can hold makers for two accounts of one service. A key of the wrong account would replace one that works, and each request would reach other things.
+- Cost: what the new key may do beside its account is not compared. The module of a real service says how it gives the new key the reach of the present one.
+
+### `src/issuers.ts` An issuer is a module of the build
+
+- Reason: services differ in code and not in data: in how a key is asked for, how its account is told, and how a list is gone through. No entry and no server can add an address to which a maker is sent.
+- Rejected: a file of data for each service, as a recipe of a site is. The steps of a recipe are of a fixed set, and those of a service are not.
+
+## Uses of keys
+
+### `src/uses-of-a-key.ts` `uses`, `keysSeen` The record of the uses stands in the entry of the key
+
+- Reason: the lines are encrypted with the entry and matched with the account, so each device shows the same record, the members of a company see that of a key of the company, and the server learns nothing of it and needs no change.
+- Rejected: a store of its own on each device. A second computer would show another record.
+- Rejected: a table of its own at the server. It would need a new kind of ciphertext and a migration for a few lines a day.
+- Cost: a key that is used all day is written once an hour, and each write is a new version of the entry at the account. An extension of an earlier version counts the two fields to the other fields of the entry, so an entry whose note it changed while a newer device added to the record stays twice until each device has the new version.
+
+### `src/uses-of-a-key.ts` `afterAReading` One line stands for the uses of one key from one address on one day
+
+- Reason: a server that uses a key all day would fill the record with a line an hour, and what a person asks is on which days and from where.
+- Rejected: a line for each reading.
+- Rejected: a count of uses. The service tells the last use alone, so a count would be one of readings.
+- A line leaves 90 days after its last use, and the oldest leave above 100, while the newest line of each key stays. 90 days hold the time in which a key before is watched twice over, and 100 lines keep an entry far below the greatest size of its ciphertext.
+
+### `src/uses-each-hour.ts` `UsesEachHour` A device whose vault is open reads once an hour, and at an opening after that hour
+
+- Reason: the service tells one use, so a shorter time between two readings loses fewer addresses and a longer one writes the entry less often. An hour tells the hour in which a key was used.
+- Rejected: once a day. A second address on one day would be lost in most cases.
+- A vault that is opened for some minutes a day would miss each hour, so a reading that fell into a time with a locked vault is made at the opening.
+- The service worker begins no reading when it starts. Where an alarm is lost, at an update of the extension or a restart of the browser, the key of the file is gone too, and the opening that follows makes the alarm again.
+- Cost: a use between two readings that was not the last one is not in the record, and neither is one while the vault of every device was closed, but for the last.
+
+### `src/reading-of-uses.ts` `readTheUsesOn` The lists are read before the value is asked about
+
+A list names a key by its number and never by its value. The entry learns its number by one question with the value, and the digest of the value says afterwards which key it is.
+
+- Reason: the question is a use of the key. Asked first, it would hide the use before it, and a key that nobody used for a year would look used today.
+- Rejected: to let a person choose the key by its name. A wrong choice would show the uses of another key.
+- The digest and the time are written into the entry before the question is sent, so a question whose answer is lost, or that a lock cuts off, is still known as one of the vault and becomes no line.
+- A value that no list holds is asked about once a day. Asked each hour, its last use would always be that of the vault.
+- A connected device matches before it asks, so that a second device takes over what the first one learned and does not ask again.
+- Cost: a use within ten minutes of the question is taken for the question, because the clock of the device and that of the service can differ.
+
+### `src/requests-to-an-issuer.ts` `wayThatSendsWhile` A reading asks before each request whether the vault is still open
+
+- Reason: a reading of many keys goes on while the vault can lock, and a request that comes after the lock would send a value from a locked vault.
+- The reading takes the way from the module that asks an issuer and wraps none by itself, so the call of `fetch` to a service stands in one module, which `test/account-alone.test.ts` names.
+
+### `src/services-of-uses.ts` `makersOfTheUsesOf` A maker reads the lists
+
+- Reason: a key that is held to a project does not see its list, and a reading with the key itself would be its last use. A maker is given to no command and is sent to no paired device.
+- Rejected: a third level of a key that reads alone. Neon has no such key, so the level would promise what the key does not keep.
+- Cost: the maker is a personal key and reaches everything that its person can at the service, and whoever opens the vault has it. The uses of the maker itself are not shown, because the extension uses it each hour.
+
+### `src/uses-at-neon.ts` The extension asks with `GET` alone and changes nothing at the service
+
+- Reason: a key that the extension ended while a server still used it would stop that server. A person deletes a key at the service after the record showed it unused.
+- What the service tells is shown as text, and an address is made of names of lowercase letters, digits and hyphens alone, so a name with markup and an organization that leads to another address reach nothing.
+
+### `src/marks-of-uses.ts` `marksOfUses` Nobody is asked to delete a key without a reading that shows it unused
+
+The 35 days are counted to the last reading that told a last use of that key, and not to the present time. A reading that is two days old asks for nothing any more.
+
+- Reason: a vault that was closed for 35 days, a maker that was deleted and a service that is away all look like a key that nobody uses. A person who follows the sentence would stop a server.
+- 35 days cover a job that runs once a month.
+- The time of a reading is written once a day, so two days pass only when no reading of a day succeeded, and the key can be in use again since.
+
+### `src/marks-of-uses.ts` `timeAReadingTells`, `popup/uses.ts` A record that stopped says from when its content is
+
+- Reason: a maker that was ended at the service leaves a record that looks like a key that nobody uses.
+- Rejected: a mark on the row and a number on the icon. A vault that was closed for a week would carry it at each opening, until the first reading.
+
+### `src/marks-of-uses.ts` `timeTheKeyWasMade` A key of every service is marked 90 days after it was made
+
+- Reason: one length for each service needs no setting, and Google asks for a change at least each 90 days for the keys of its service accounts. A key of Neon that is older than its entry is told by its true age, from the time at which the service made it.
+- Rejected: a period that a person sets for each key. Nobody asked for one, and the mark can be left.
+
+### `src/marks-seen.ts`, `src/number-on-the-icon.ts` `showHowManyKeysGotAMark` The icon counts the marks that came since the list was last shown
+
+- Reason: a key that a person cannot change today would hold the number for good, and it would tell nothing any more. Received entries are counted in the same way. The marks stay on the rows.
+- The number of the approvals stands before that of the received entries, and that before the one of the keys: an approval ends after minutes, and a mark waits for days.
+- What was seen is kept as digests of the identifier of an entry and its mark, outside the file, because the number stays while the vault is locked.
+
+### `popup/uses.ts` `UsesInThePopup` A key is named by its entry and by its name at the service, and no part of its value is shown
+
+- Reason: the extension shows no value of a key anywhere, and a part of a value helps whoever sees the screen and not the person, who tells a key by its name.
+- The entry keeps the digest of a value and not the value before. The values are random and long, so a digest does not lead back to one, and it stands in the same ciphertext as the value.
+
+### `popup/popup.ts` `focusTheEditScreen`, `openTheRecordOf` The edit screen of a key with uses and the record open at their top
+
+- Reason: the uses stand above the fields of the form. The field that takes the focus is below the height of the popup then, and the browser would scroll to it and hide what the person opened the screen for.
 
 ## Autofill
 
@@ -342,6 +846,7 @@ While the vault is unlocked, one host port stays open (`share-listen`) and the i
 The loaded version comes from `chrome.runtime.getManifest()` and the installed version from reading `manifest.json` in the folder; when they differ, `checkForUpdate` calls `chrome.runtime.reload()`. It compares when the icon script of a page with a login field asks the status (`inline-status`, throttled to 10 seconds) and when the toolbar popup opens (`init` sends `update-check`, and the reload closes the popup too). Only an extension page may send `update-check` (`fromExtensionPage` in `src/background.ts`); the `sender.url` of a content script is the address of its page. When the app was installed while the browser was closed, the next start reads the new files as they are. The tests of `test/update.test.ts` hold the reload and the throttle, and `test/e2e/update.ts` waits `UPDATE_CHECK_INTERVAL_MS` before it opens a login page again.
 
 - Reason: the extension does not keep checking on a timer. Opening a login page is also a moment of use, and the check is spaced 10 seconds apart so that not every page checks.
+- It does not reload while a tab asks another device for a login, because the reload would end the asking.
 
 ### `src/background.ts` `injectIntoOpenTabs` Just after an install or a reload, the icon script is put into the tabs that are already open
 

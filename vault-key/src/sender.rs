@@ -4,13 +4,13 @@ use rustls::pki_types::{CertificateDer, InvalidDnsNameError, ServerName};
 use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
 use std::fmt;
 use std::io::{self, BufReader, Read, Write};
-use std::net::TcpStream;
+use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::num::ParseIntError;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SendError, TryRecvError};
 use std::thread;
 use std::time::Duration;
 
-const PORT_OF_HTTPS: u16 = 443;
+pub const PORT_OF_HTTPS: u16 = 443;
 const PAUSE_BETWEEN_LOOKS_AT_THE_STOP: Duration = Duration::from_millis(20);
 
 #[derive(Debug)]
@@ -84,6 +84,7 @@ pub struct Answer {
     pub body: Box<dyn Read + Send>,
 }
 
+#[derive(Clone)]
 pub struct Sender {
     config: ClientConfig,
 }
@@ -97,14 +98,23 @@ fn config_with(roots: RootCertStore) -> Result<ClientConfig, Failure> {
         .with_no_client_auth())
 }
 
-fn name_and_port_of(host: &str) -> Result<(String, u16), Failure> {
-    match host.split_once(':') {
-        Some((name, port)) => port
-            .parse()
-            .map(|port| (name.to_owned(), port))
-            .map_err(Failure::PortNotANumber),
-        None => Ok((host.to_owned(), PORT_OF_HTTPS)),
-    }
+fn name_and_port_of(host: &str) -> Result<(String, Option<u16>), Failure> {
+    let (name, port) = match host.rsplit_once(':') {
+        Some((name, port)) if !port.contains(']') => {
+            (name, Some(port.parse().map_err(Failure::PortNotANumber)?))
+        }
+        Some(_) | None => (host, None),
+    };
+    let without_brackets = name.trim_start_matches('[').trim_end_matches(']');
+    Ok((without_brackets.to_owned(), port))
+}
+
+pub fn addresses_of((host, port_of_the_scheme): (&str, u16)) -> Result<Vec<SocketAddr>, Failure> {
+    let (name, port) = name_and_port_of(host)?;
+    (name.as_str(), port.unwrap_or(port_of_the_scheme))
+        .to_socket_addrs()
+        .map(Iterator::collect)
+        .map_err(Failure::NotConnected)
 }
 
 fn is_told_to_stop(stop: &Receiver<()>) -> bool {
@@ -120,6 +130,7 @@ pub fn connection_to(
     connections: &mpsc::Sender<TcpStream>,
 ) -> Result<TcpStream, Failure> {
     let (name, port) = name_and_port_of(host)?;
+    let port = port.unwrap_or(PORT_OF_HTTPS);
     let (made, connection) = mpsc::channel();
     thread::Builder::new()
         .spawn(move || made.send(TcpStream::connect((name.as_str(), port))))
@@ -166,7 +177,7 @@ fn write_the_request(stream: &mut impl Write, outgoing: &Outgoing) -> Result<(),
 }
 
 fn answer_from(
-    mut reader: BufReader<StreamOwned<ClientConnection, TcpStream>>,
+    mut reader: BufReader<impl Read + Send + 'static>,
     method: &str,
 ) -> Result<Answer, http::Failure> {
     let mut head = read_head_of_an_answer(&mut reader)?;
@@ -189,6 +200,18 @@ fn answer_from(
         length,
         body,
     })
+}
+
+fn answer_on(
+    mut stream: impl Read + Write + Send + 'static,
+    outgoing: &Outgoing,
+) -> Result<Answer, Failure> {
+    write_the_request(&mut stream, outgoing).map_err(Failure::NotSent)?;
+    answer_from(BufReader::new(stream), &outgoing.method).map_err(Failure::NoAnswer)
+}
+
+pub fn send_in_the_clear(outgoing: &Outgoing, connection: TcpStream) -> Result<Answer, Failure> {
+    answer_on(connection, outgoing)
 }
 
 impl Sender {
@@ -214,8 +237,6 @@ impl Sender {
         let server = ServerName::try_from(name).map_err(Failure::NotAName)?;
         let session = ClientConnection::new(self.config.clone().into(), server)
             .map_err(Failure::NoSession)?;
-        let mut stream = StreamOwned::new(session, connection);
-        write_the_request(&mut stream, outgoing).map_err(Failure::NotSent)?;
-        answer_from(BufReader::new(stream), &outgoing.method).map_err(Failure::NoAnswer)
+        answer_on(StreamOwned::new(session, connection), outgoing)
     }
 }

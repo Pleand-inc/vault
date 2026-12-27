@@ -19,7 +19,7 @@ fn open_with_a_word_of_another_form_ends_with_2_shows_how_it_is_used_and_counts_
         let output = world.run(SECONDS_IN_THE_STEP_100, &words);
 
         assert_eq!(output.status.code(), Some(2), "{words:?}");
-        assert!(text_of(&output.stderr).contains("sudo vault-key-code open <6자리 코드>"));
+        assert!(text_of(&output.stderr).contains("vault otp open <6자리 코드>"));
     }
     assert_eq!(fs::read(world.places().enrollment_file).unwrap(), before);
 }

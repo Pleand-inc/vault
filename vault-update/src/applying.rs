@@ -62,10 +62,10 @@ impl fmt::Display for Failure {
         match self {
             Self::Key(cause) => cause.fmt(formatter),
             Self::NoAdministratorOfMacos => formatter.write_str(
-                "관리자 권한이 아닙니다. vault update 가 관리자 확인 창으로 이 단계를 띄웁니다 (테스트로 실행하려면 VAULT_BIN_DIR 와 VAULT_EXT_DIR 를 지정)",
+                "관리자 권한이 아닙니다. vault update install 이 관리자 확인 창으로 이 단계를 띄웁니다 (테스트로 실행하려면 VAULT_BIN_DIR 와 VAULT_EXT_DIR 를 지정)",
             ),
             Self::NoAdministratorOfWindows => formatter.write_str(
-                "관리자 권한으로 실행되지 않았습니다. vault update 가 UAC 창으로 이 단계를 띄웁니다",
+                "관리자 권한으로 실행되지 않았습니다. vault update install 이 UAC 창으로 이 단계를 띄웁니다",
             ),
             Self::AnotherPlatform => {
                 formatter.write_str("이 운영체제에서는 자동 업데이트를 지원하지 않습니다")

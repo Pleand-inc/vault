@@ -1,10 +1,13 @@
+use rustix::process::Pid;
+use serde::Serialize;
 use signal_hook::consts::{SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 use signal_hook::low_level::emulate_default_handler;
 use std::env;
+use std::ffi::OsString;
 use std::fmt;
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::os::unix::net::UnixListener;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -12,24 +15,37 @@ use std::process::{Command, ExitCode, Stdio};
 use std::sync::mpsc::{self, Receiver, SendError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
+use vault_key::added_keys;
+use vault_key::added_run::{self, Runner};
+use vault_key::adding::{self, lines_of_the_added_keys, Adder};
 use vault_key::agent;
-use vault_key::client::{self, News, Stand, State, Surroundings};
-use vault_key::command::{self, act_from, Act, USAGE};
+use vault_key::asking::{self, AskerOfARun};
+use vault_key::asking_a_device::{Asker, Fault};
+use vault_key::asking_for_a_login::EndOfAnAsking;
+use vault_key::client::{self, Stand, State, Surroundings};
+use vault_key::command::{act_from, Act, ActOnTheConnection, Misuse, USAGE};
+use vault_key::connection;
 use vault_key::enclave::HelperProgram;
 use vault_key::enroll;
 use vault_key::hold;
+use vault_key::news::News;
 use vault_key::open_files;
 use vault_key::parts::Parts;
 use vault_key::places::{self, places, Places};
-use vault_key::protocol::{AskedKeys, Names, Why};
+use vault_key::protocol::{Names, Why};
 use vault_key::record;
+use vault_key::request_for_a_login::{self, Received};
 use vault_key::sender::{self, Sender};
+use vault_key::signals::{self, Heard};
 use vault_key::standing;
 use vault_key::state::{
-    self, WORDS_OF_CLOSED_ASKED_KEYS, WORDS_OF_CLOSED_KEYS, WORDS_OF_KEYS_OF_AN_OLDER_PROCESS,
+    self, local_time_now, local_time_of, words_of_each_open_key, WORDS_OF_CLOSED_KEYS,
+    WORDS_OF_KEYS_OF_AN_OLDER_PROCESS,
 };
+use zeroize::Zeroizing;
 
 const NAME_OF_THE_HELPER: &str = "vault-key-presence";
+const NAME_OF_VAULT: &str = "vault";
 const STATUS_OF_A_FAILURE: u8 = 1;
 const STATUS_OF_A_MISUSE: u8 = 2;
 const STATUS_OF_CLOSED_KEYS: u8 = 3;
@@ -37,13 +53,16 @@ const TRIES_TO_HOLD_THE_SOCKET: u32 = 3;
 const PAUSE_BETWEEN_LOOKS_AT_THE_RELAY: Duration = Duration::from_millis(100);
 
 enum Failure {
-    Misuse(command::Failure),
+    Misuse(Misuse),
     NoHome,
     ItsOwnPathNotRead(io::Error),
     Places(places::Failure),
     Enroll(enroll::Failure),
     Client(client::Failure),
     EnrollmentAsked(client::Failure, PathBuf),
+    Asking(asking::Failure),
+    AddedRun(added_run::Failure),
+    Adding(adding::Failure),
     Agent(agent::Failure),
     Sender(sender::Failure),
     Hold(hold::Failure),
@@ -54,12 +73,16 @@ enum Failure {
     EndedByASignal(i32),
     Record(record::Failure),
     LinesNotPrinted(io::Error),
+    RequestNotRead(io::Error),
+    Connection(connection::Failure),
+    AnswerNotWrittenAsJson(serde_json::Error),
+    NoOriginOfAPage,
 }
 
 impl fmt::Display for Failure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Misuse(cause) => write!(formatter, "{cause}.\n\n{USAGE}"),
+            Self::Misuse(cause) => write!(formatter, "{cause}"),
             Self::NoHome => formatter.write_str("HOME 이 없어 설정 폴더를 찾지 못했습니다."),
             Self::ItsOwnPathNotRead(cause) => {
                 write!(formatter, "vault-key 의 위치를 읽지 못했습니다: {cause}.")
@@ -67,16 +90,19 @@ impl fmt::Display for Failure {
             Self::Places(cause) => write!(formatter, "{cause}."),
             Self::Enroll(cause) => write!(formatter, "등록하지 못했습니다. {cause}."),
             Self::Client(cause) => write!(formatter, "{cause}"),
-            Self::EnrollmentAsked(cause, program) => write!(
+            Self::Asking(cause) => write!(formatter, "{cause}"),
+            Self::AddedRun(cause) => write!(formatter, "{cause}"),
+            Self::Adding(cause) => write!(formatter, "{cause}."),
+            Self::EnrollmentAsked(cause, vault) => write!(
                 formatter,
-                "{cause}\n이 vault-key 의 경로는 {} 입니다. 그 경로로 실행하세요.",
-                program.display()
+                "{cause}\n이 vault 의 경로는 {} 입니다. 그 경로로 실행하세요.",
+                vault.display()
             ),
             Self::Agent(cause) => write!(formatter, "{cause}."),
             Self::Sender(cause) => write!(formatter, "{cause}."),
             Self::Hold(cause) => write!(formatter, "키를 열지 못했습니다. {cause}."),
             Self::KeysHeldByAnother => formatter.write_str(
-                "키를 열지 못했습니다. 다른 프로세스가 키를 쥐고 있습니다. vault-key lock 으로 닫은 뒤 다시 실행하세요.",
+                "키를 열지 못했습니다. 다른 프로세스가 키를 쥐고 있습니다. vault key lock 으로 닫은 뒤 다시 실행하세요.",
             ),
             Self::State(cause) => write!(formatter, "{cause}."),
             Self::Standing(cause) => write!(formatter, "고정 주소를 열지 않았습니다. {cause}."),
@@ -89,13 +115,30 @@ impl fmt::Display for Failure {
             Self::LinesNotPrinted(cause) => {
                 write!(formatter, "표준 출력에 쓰지 못했습니다: {cause}.")
             }
+            Self::RequestNotRead(cause) => {
+                write!(formatter, "표준 입력의 요청을 읽지 못했습니다: {cause}.")
+            }
+            Self::Connection(cause) => write!(formatter, "{cause}."),
+            Self::AnswerNotWrittenAsJson(cause) => {
+                write!(formatter, "답을 만들지 못했습니다: {cause}.")
+            }
+            Self::NoOriginOfAPage => formatter.write_str("요청의 형식이 아닙니다."),
         }
     }
 }
 
 fn status_of(failure: &Failure) -> u8 {
     match failure {
-        Failure::Misuse(_) | Failure::Enroll(enroll::Failure::NoTerminal(_)) => STATUS_OF_A_MISUSE,
+        Failure::Misuse(_)
+        | Failure::NoOriginOfAPage
+        | Failure::Enroll(enroll::Failure::NoTerminal(_)) => STATUS_OF_A_MISUSE,
+        Failure::Connection(cause) if cause.is_of_the_request() => STATUS_OF_A_MISUSE,
+        Failure::Adding(cause) if cause.is_a_misuse() => STATUS_OF_A_MISUSE,
+        Failure::AddedRun(added_run::Failure::Refused(refused))
+            if refused.is_of_the_form_of_the_run() =>
+        {
+            STATUS_OF_A_MISUSE
+        }
         Failure::NoHome
         | Failure::ItsOwnPathNotRead(_)
         | Failure::Places(_)
@@ -106,6 +149,9 @@ fn status_of(failure: &Failure) -> u8 {
         )
         | Failure::Client(_)
         | Failure::EnrollmentAsked(..)
+        | Failure::Asking(_)
+        | Failure::AddedRun(_)
+        | Failure::Adding(_)
         | Failure::Agent(_)
         | Failure::Sender(_)
         | Failure::Hold(_)
@@ -115,7 +161,10 @@ fn status_of(failure: &Failure) -> u8 {
         | Failure::SignalsNotHeard(_)
         | Failure::EndedByASignal(_)
         | Failure::Record(_)
-        | Failure::LinesNotPrinted(_) => STATUS_OF_A_FAILURE,
+        | Failure::LinesNotPrinted(_)
+        | Failure::RequestNotRead(_)
+        | Failure::Connection(_)
+        | Failure::AnswerNotWrittenAsJson(_) => STATUS_OF_A_FAILURE,
     }
 }
 
@@ -161,28 +210,6 @@ fn write_each_while_it_is_read(lines: Receiver<Line>) {
     }
 }
 
-fn text_of(news: &News) -> String {
-    match news {
-        News::KeysClosedByTheUpdate => {
-            String::from("vault-key 가 업데이트되어 열려 있던 키를 닫았습니다.")
-        }
-        News::EndNotRecorded { message } => {
-            format!("실행의 끝을 기록하지 못했습니다. {message}.")
-        }
-        News::Stands { address } => {
-            format!("고정 주소 {address} 에서 받습니다. Ctrl-C 로 끝냅니다.")
-        }
-        News::KeysClosed { cause: None } => String::from("키가 닫혔습니다. 다시 엽니다."),
-        News::KeysClosed { cause: Some(cause) } => {
-            format!("키가 닫혔습니다({cause}). 다시 엽니다.")
-        }
-        News::AskingAgain { failure, after } => {
-            format!("{failure}\n{}초 뒤에 다시 엽니다.", after.as_secs())
-        }
-        News::NotPassed { failure } => format!("{failure}."),
-    }
-}
-
 fn start_an_agent_that_is_waited_for(program: &Path) -> io::Result<()> {
     let mut agent = Command::new(program)
         .arg("agent")
@@ -201,11 +228,18 @@ impl Surroundings for SurroundingsOfThisMac {
     }
 
     fn tell(&self, news: &News) {
-        let text = text_of(news);
+        let text = news.to_string();
         let line = match news {
-            News::Stands { .. } => Line::OfTheOutput(text),
+            News::Stands { .. } | News::LoginWaitsForItsTurn | News::LoginWaitsForAnApproval => {
+                Line::OfTheOutput(text)
+            }
             News::KeysClosedByTheUpdate
             | News::EndNotRecorded { .. }
+            | News::WaitsForAnotherRun
+            | News::WaitsForAnApproval { .. }
+            | News::ServerNotReached
+            | News::ConnectionEnded
+            | News::RunNotRecorded { .. }
             | News::KeysClosed { .. }
             | News::AskingAgain { .. }
             | News::NotPassed { .. } => Line::OfTheErrors(text),
@@ -261,31 +295,6 @@ fn signal_of(first_signal: Option<FirstSignal>) -> Option<i32> {
     first_signal.and_then(|signal| signal.join().ok().flatten())
 }
 
-fn stand(names: Names, program: &Path) -> Result<u8, Failure> {
-    open_files::raise_the_limit();
-    let places = places_of_this_user()?;
-    let standing = standing::standing_in(&places.settings_file).map_err(Failure::Standing)?;
-    let order = Stand { names, standing };
-    let first_signal = first_signal_to_end().map_err(Failure::SignalsNotHeard)?;
-    let (failure, first_signal) = with_its_news_written(
-        |surroundings| {
-            let failure = client::stand(&places.socket, &order, &surroundings);
-            (failure, surroundings.first_signal)
-        },
-        program,
-        Some(first_signal),
-    );
-    let signal = if matches!(failure, client::Failure::ToldToEnd) {
-        signal_of(first_signal)
-    } else {
-        None
-    };
-    Err(signal.map_or_else(
-        || failure_of_a_run(failure, program),
-        Failure::EndedByASignal,
-    ))
-}
-
 fn parts_of(places: Places, program: &Path) -> Result<Parts, Failure> {
     Ok(Parts {
         places,
@@ -336,37 +345,32 @@ fn hold_the_keys(places: Places, program: &Path) -> Result<u8, Failure> {
         .map_err(Failure::Agent)
 }
 
-fn tell_the_state(socket: &Path) -> Result<u8, Failure> {
-    let (unix_time, asked_keys) = match client::state(socket).map_err(Failure::Client)? {
-        State::Closed => {
+fn tell_the_state(places: &Places) -> Result<u8, Failure> {
+    let state = client::state(&places.socket).map_err(Failure::Client)?;
+    let now = local_time_now().map_err(Failure::State)?;
+    let words = match state {
+        State::Closed | State::HeldForALoginAlone => {
             println!("{WORDS_OF_CLOSED_KEYS}");
             return Ok(STATUS_OF_CLOSED_KEYS);
         }
-        State::HeldByAnOlderProcess => {
+        State::HeldByAProcessThatTakesNoKeys(window)
+            if connection::of_the_commands(places)
+                .map_err(Failure::Connection)?
+                .is_none() =>
+        {
+            words_of_each_open_key((Some(&window), &[]), now, &local_time_of)
+        }
+        State::HeldByAnOlderProcess | State::HeldByAProcessThatTakesNoKeys(_) => {
             println!("{WORDS_OF_KEYS_OF_AN_OLDER_PROCESS}");
             return Ok(STATUS_OF_CLOSED_KEYS);
         }
         State::Open {
-            unix_time,
-            asked_keys,
-        } => (unix_time, asked_keys),
+            window,
+            keys_of_devices,
+        } => words_of_each_open_key((window.as_ref(), &keys_of_devices), now, &local_time_of),
     };
-    let until = state::local_time_of(unix_time).map_err(Failure::State)?;
-    let now = state::local_time_now().map_err(Failure::State)?;
-    println!(
-        "{}",
-        state::words_of_open_keys(until, now).map_err(Failure::State)?
-    );
-    match asked_keys {
-        None => {}
-        Some(AskedKeys::Closed) => println!("{WORDS_OF_CLOSED_ASKED_KEYS}"),
-        Some(AskedKeys::OpenUntil { unix_time }) => {
-            let until = state::local_time_of(unix_time).map_err(Failure::State)?;
-            println!(
-                "{}",
-                state::words_of_open_asked_keys(until, now).map_err(Failure::State)?
-            );
-        }
+    for line in words.map_err(Failure::State)? {
+        println!("{line}");
     }
     Ok(0)
 }
@@ -382,6 +386,42 @@ fn print_the_record(count: usize, record_file: &Path) -> Result<u8, Failure> {
         .map_err(Failure::LinesNotPrinted)
 }
 
+fn print_as_json(answer: &impl Serialize) -> Result<(), Failure> {
+    let text = serde_json::to_string(answer)
+        .map(Zeroizing::new)
+        .map_err(Failure::AnswerNotWrittenAsJson)?;
+    writeln!(io::stdout(), "{}", *text).map_err(Failure::LinesNotPrinted)
+}
+
+fn request_on_the_input() -> Result<Vec<u8>, Failure> {
+    let mut request = Vec::new();
+    io::stdin()
+        .read_to_end(&mut request)
+        .map_err(Failure::RequestNotRead)?;
+    Ok(request)
+}
+
+fn act_on_the_connection(act: &ActOnTheConnection, program: &Path) -> Result<u8, Failure> {
+    let places = places_of_this_user()?;
+    let helper = helper_beside(program);
+    match act {
+        ActOnTheConnection::Status => {
+            print_as_json(&connection::status(&places).map_err(Failure::Connection)?)?;
+        }
+        ActOnTheConnection::Keys => {
+            print_as_json(&connection::new_keys(&places, &helper).map_err(Failure::Connection)?)?;
+        }
+        ActOnTheConnection::Connect => {
+            connection::connect(&places, &helper, &request_on_the_input()?)
+                .map_err(Failure::Connection)?;
+        }
+        ActOnTheConnection::Forget => {
+            connection::forget(&places, &request_on_the_input()?).map_err(Failure::Connection)?;
+        }
+    }
+    Ok(0)
+}
+
 fn failure_of_a_run(failure: client::Failure, program: &Path) -> Failure {
     let asks_for_an_enrollment = matches!(
         &failure,
@@ -389,13 +429,157 @@ fn failure_of_a_run(failure: client::Failure, program: &Path) -> Failure {
             | client::Failure::Refused(Why::NotEnrolled | Why::PresenceStale)
     );
     if asks_for_an_enrollment {
-        Failure::EnrollmentAsked(failure, program.to_owned())
+        Failure::EnrollmentAsked(failure, program.with_file_name(NAME_OF_VAULT))
     } else {
         Failure::Client(failure)
     }
 }
 
-fn status_of_the_act(arguments: &[String]) -> Result<u8, Failure> {
+fn asker_of_this_mac(program: &Path) -> Result<Asker, Failure> {
+    Ok(Asker {
+        places: places_of_this_user()?,
+        helper: helper_beside(program),
+        sender: Sender::of_the_web().map_err(Failure::Sender)?,
+        clock: Box::new(SystemTime::now),
+    })
+}
+
+fn runner_of_this_mac(program: &Path) -> Result<Runner, Failure> {
+    Ok(Runner {
+        asker: AskerOfARun {
+            asker: asker_of_this_mac(program)?,
+            hear_signals: Box::new(signals::hear),
+        },
+        parts: parts_of(places_of_this_user()?, program)?,
+    })
+}
+
+fn failure_of_an_added_run(failure: added_run::Failure, program: &Path) -> Failure {
+    match failure {
+        added_run::Failure::Asking(asking::Failure::Client(failure)) => {
+            failure_of_a_run(failure, program)
+        }
+        added_run::Failure::Asking(
+            failure @ (asking::Failure::Ended(_) | asking::Failure::Fault(_)),
+        ) => Failure::Asking(failure),
+        failure @ (added_run::Failure::Refused(_)
+        | added_run::Failure::NoKeyBesideAddedKeys { .. }) => Failure::AddedRun(failure),
+    }
+}
+
+fn stand(names: Names, program: &Path) -> Result<u8, Failure> {
+    open_files::raise_the_limit();
+    let runner = runner_of_this_mac(program)?;
+    if let Some(refused) = runner.refused_for_the_form_of_a_standing_address(&names) {
+        return Err(failure_of_an_added_run(refused, program));
+    }
+    let standing =
+        standing::standing_in(&runner.parts.places.settings_file).map_err(Failure::Standing)?;
+    let order = Stand {
+        names,
+        standing,
+        added_keys: Vec::new(),
+    };
+    let first_signal = first_signal_to_end().map_err(Failure::SignalsNotHeard)?;
+    let (failure, first_signal) = with_its_news_written(
+        |surroundings| {
+            let failure = runner.stand(order, &surroundings);
+            (failure, surroundings.first_signal)
+        },
+        program,
+        Some(first_signal),
+    );
+    let was_told_to_end = matches!(
+        failure,
+        added_run::Failure::Asking(asking::Failure::Client(client::Failure::ToldToEnd))
+    );
+    let signal = if was_told_to_end {
+        signal_of(first_signal)
+    } else {
+        None
+    };
+    Err(signal.map_or_else(
+        || failure_of_an_added_run(failure, program),
+        Failure::EndedByASignal,
+    ))
+}
+
+fn first_word_of_the_command_line_of(process: Pid) -> Option<String> {
+    let line = fs::read(format!("/proc/{}/cmdline", process.as_raw_nonzero())).ok()?;
+    let word = line.split(|byte| *byte == 0).next()?;
+    String::from_utf8(word.to_vec())
+        .ok()
+        .filter(|word| !word.is_empty())
+}
+
+fn name_that_ps_gives_of(process: Pid) -> Option<String> {
+    let named = Command::new("/bin/ps")
+        .args(["-o", "comm=", "-p"])
+        .arg(process.as_raw_nonzero().to_string())
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    let name = String::from_utf8(named.stdout).ok()?;
+    Some(name.trim().to_owned()).filter(|name| !name.is_empty())
+}
+
+fn name_of_the_program_that_started_this_one() -> Option<String> {
+    let parent = rustix::process::getppid()?;
+    first_word_of_the_command_line_of(parent).or_else(|| name_that_ps_gives_of(parent))
+}
+
+fn adder_of_this_mac(program: &Path) -> Result<Adder, Failure> {
+    let places = places_of_this_user()?;
+    Ok(Adder {
+        file: places.added_keys_file,
+        record_file: places.record_file,
+        helper: helper_beside(program),
+        now: SystemTime::now(),
+        program: name_of_the_program_that_started_this_one(),
+    })
+}
+
+fn print_the_added_keys() -> Result<u8, Failure> {
+    let keys = added_keys::of_the_form_in(&places_of_this_user()?.added_keys_file);
+    for line in lines_of_the_added_keys(&keys, SystemTime::now()) {
+        writeln!(io::stdout(), "{line}").map_err(Failure::LinesNotPrinted)?;
+    }
+    Ok(0)
+}
+
+fn end_of_an_asking(page: &str, heard: Heard, program: &Path) -> EndOfAnAsking {
+    match asker_of_this_mac(program) {
+        Ok(asker) => with_its_news_written(
+            |surroundings| asker.ask_for_the_login_of(page, (&surroundings, heard)),
+            program,
+            None,
+        ),
+        Err(fault) => EndOfAnAsking::by_the_fault(&fault),
+    }
+}
+
+fn ask_for_a_login(program: &Path) -> Result<u8, Failure> {
+    let end = match request_for_a_login::receive(io::stdin()) {
+        Ok(Received::Page(page, heard)) => end_of_an_asking(&page, heard, program),
+        Ok(Received::NoOrigin) => return Err(Failure::NoOriginOfAPage),
+        Ok(Received::EndedBeforeALine) => return Ok(STATUS_OF_A_FAILURE),
+        Err(cause) => EndOfAnAsking::by_the_fault(&Fault::SignalsNotHeard(cause)),
+    };
+    for fault in &end.faults {
+        eprintln!("{fault}");
+    }
+    if let Some(last_line) = &end.last_line {
+        print_as_json(last_line)?;
+    }
+    Ok(if end.has_given_a_login() {
+        0
+    } else {
+        STATUS_OF_A_FAILURE
+    })
+}
+
+fn status_of_the_act(arguments: &[OsString]) -> Result<u8, Failure> {
     let act = act_from(arguments).map_err(Failure::Misuse)?;
     let program = env::current_exe()
         .and_then(fs::canonicalize)
@@ -412,18 +596,42 @@ fn status_of_the_act(arguments: &[String]) -> Result<u8, Failure> {
                 &|prompt| rpassword::prompt_password(prompt),
             )
             .map_err(Failure::Enroll)?;
-            println!("등록했습니다. 이제 vault-key run 이 Touch ID 나 Mac 비밀번호로 키를 엽니다.");
+            println!("등록했습니다. 이제 vault key run 이 Touch ID 나 Mac 비밀번호로 키를 엽니다.");
             Ok(0)
         }
         Act::Run(order) => {
-            let socket = places_of_this_user()?.socket;
+            let runner = runner_of_this_mac(&program)?;
             with_its_news_written(
-                |surroundings| client::run(&socket, &order, &surroundings),
+                |surroundings| runner.run(order, &surroundings),
                 &program,
                 None,
             )
-            .map_err(|failure| failure_of_a_run(failure, &program))
+            .map_err(|failure| failure_of_an_added_run(failure, &program))
         }
+        Act::RunOfAValue(order) => {
+            let runner = runner_of_this_mac(&program)?;
+            with_its_news_written(
+                |surroundings| runner.run_of_a_value(&order, &surroundings),
+                &program,
+                None,
+            )
+            .map_err(|failure| failure_of_an_added_run(failure, &program))
+        }
+        Act::Add(fields) => {
+            let line = adder_of_this_mac(&program)?
+                .add_from(&fields, &io::stdin())
+                .map_err(Failure::Adding)?;
+            println!("{line}");
+            Ok(0)
+        }
+        Act::Remove(named) => {
+            let line = adder_of_this_mac(&program)?
+                .remove(&named)
+                .map_err(Failure::Adding)?;
+            println!("{line}");
+            Ok(0)
+        }
+        Act::List => print_the_added_keys(),
         Act::Stand(names) => stand(names, &program),
         Act::Record { count } => print_the_record(count, &places_of_this_user()?.record_file),
         Act::Lock => {
@@ -433,12 +641,14 @@ fn status_of_the_act(arguments: &[String]) -> Result<u8, Failure> {
         }
         Act::Agent => serve_as_the_agent(places_of_this_user()?, &program),
         Act::Hold => hold_the_keys(places_of_this_user()?, &program),
-        Act::State => tell_the_state(&places_of_this_user()?.socket),
+        Act::State => tell_the_state(&places_of_this_user()?),
+        Act::AskingDevice(act) => act_on_the_connection(&act, &program),
+        Act::AskForALogin => ask_for_a_login(&program),
     }
 }
 
 fn main() -> ExitCode {
-    let arguments: Vec<String> = env::args().skip(1).collect();
+    let arguments: Vec<OsString> = env::args_os().skip(1).collect();
     match status_of_the_act(&arguments) {
         Ok(status) => ExitCode::from(status),
         Err(Failure::EndedByASignal(signal)) => match emulate_default_handler(signal) {

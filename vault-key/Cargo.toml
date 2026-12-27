@@ -16,7 +16,7 @@ rpassword = "7"
 rustix = { version = "1", default-features = false, features = ["std", "stdio", "process"] }
 rustls = "0.23"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["raw_value"] }
 sha2 = "0.11"
 signal-hook = { version = "0.4", default-features = false, features = ["iterator"] }
 time = { version = "0.3", features = ["formatting", "local-offset", "macros"] }
@@ -25,5 +25,6 @@ webpki-roots = "1"
 zeroize = { version = "1", features = ["serde"] }
 
 [dev-dependencies]
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
 pbkdf2 = "0.13"
 rcgen = "0.14"

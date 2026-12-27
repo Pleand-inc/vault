@@ -1,18 +1,28 @@
 #[cfg(target_os = "macos")]
 mod applying_updates;
 #[cfg(target_os = "macos")]
+mod askings_of_a_login;
+#[cfg(target_os = "macos")]
 mod changing_secrets;
 mod checking_for_updates;
+#[cfg(not(target_os = "macos"))]
+mod codes_on_another_system;
 mod command_lines;
 #[cfg(target_os = "macos")]
 mod commands_as_in_go;
 mod computer;
+#[cfg(unix)]
+mod computer_with_a_key_program;
+#[cfg(target_os = "macos")]
+mod connecting_the_commands;
 #[cfg(windows)]
 mod console_of_windows;
 mod downloading_updates;
 #[cfg(target_os = "macos")]
 mod entries_of_other_programs;
 mod folders_of_updates;
+#[cfg(target_os = "macos")]
+mod groups_of_commands;
 mod host_of_the_extension;
 mod host_process;
 #[cfg(target_os = "macos")]
@@ -21,6 +31,10 @@ mod hosts_as_in_go;
 mod installation;
 #[cfg(target_os = "macos")]
 mod installing_updates;
+#[cfg(unix)]
+mod key_commands;
+#[cfg(windows)]
+mod key_commands_on_windows;
 #[cfg(target_os = "macos")]
 mod keys;
 #[cfg(target_os = "macos")]
@@ -28,13 +42,21 @@ mod known_outcomes;
 #[cfg(target_os = "macos")]
 mod logins;
 #[cfg(target_os = "macos")]
+mod mac_with_codes;
+#[cfg(target_os = "macos")]
+mod mac_with_commands;
+#[cfg(target_os = "macos")]
 mod making_a_vault;
 #[cfg(target_os = "macos")]
 mod meanwhile;
 #[cfg(target_os = "macos")]
 mod new_recovery_keys;
 #[cfg(target_os = "macos")]
+mod old_words;
+#[cfg(target_os = "macos")]
 mod opening;
+#[cfg(target_os = "macos")]
+mod otp;
 mod place_of_the_file;
 mod registration;
 #[cfg(windows)]
@@ -52,6 +74,8 @@ mod token_of_updates;
 #[cfg(target_os = "macos")]
 mod typing;
 #[cfg(target_os = "macos")]
+mod unread_vault;
+#[cfg(target_os = "macos")]
 mod updates_as_in_go;
 #[cfg(target_os = "macos")]
 mod without_a_master_password;
@@ -59,3 +83,6 @@ mod without_a_master_password;
 mod without_a_terminal;
 #[cfg(target_os = "macos")]
 mod writing_the_file;
+#[cfg(unix)]
+#[path = "../../../vault-key/tests/scenarios/written_program.rs"]
+mod written_program;

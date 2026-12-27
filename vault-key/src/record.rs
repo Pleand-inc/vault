@@ -57,6 +57,10 @@ pub enum By {
     Code,
     Presence,
     Window,
+    Device,
+    Held,
+    Added,
+    AddedAsAValue,
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -82,6 +86,23 @@ pub enum Refusal {
     Trouble,
     KeysNotOpen,
     AskedKey,
+    DeviceRefused,
+    DeviceDidNotAnswer,
+    DeviceCannotGive,
+    AnswerNotOpened,
+    DeviceNotAsked,
+    ConnectionEnded,
+    Withdrawn,
+    ScreenLocked,
+    ServerNotReached,
+    NotConnected,
+    OlderProcess,
+    NotRecorded,
+    Failed,
+    AddedKeyEnded,
+    AddedKeyNotOpen,
+    FormNotOfTheScheme,
+    NoAddedKey,
 }
 
 impl From<&Why> for Refusal {
@@ -123,8 +144,35 @@ pub struct EndLine {
     pub status: Option<u8>,
 }
 
-#[must_use]
-pub fn keys_of_a_refusal(names: &Names) -> Vec<KeyOfALine> {
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(tag = "act", rename = "login")]
+pub struct LineOfALogin {
+    pub id: String,
+    pub time: String,
+    pub page: String,
+    pub by: Option<By>,
+    pub refused: Option<Refusal>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum ActOnAnAddedKey {
+    Add,
+    Remove,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct LineOfAnAddedKey {
+    pub id: String,
+    pub time: String,
+    pub act: ActOnAnAddedKey,
+    pub name: String,
+    pub environment: Option<String>,
+    pub scheme: String,
+    pub program: Option<String>,
+}
+
+fn keys_of_a_refusal(names: &Names) -> Vec<KeyOfALine> {
     [&names.name]
         .into_iter()
         .chain(&names.then)
@@ -142,6 +190,33 @@ pub fn utc_of(moment: SystemTime) -> Result<String, Failure> {
             "[year]-[month]-[day]T[hour]:[minute]:[second]Z"
         ))
         .map_err(Failure::TimeNotWritten)
+}
+
+#[must_use]
+pub fn file_name_of(program: &str) -> Option<String> {
+    Path::new(program)
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+}
+
+pub struct RunToRecord {
+    pub act: Act,
+    pub names: Names,
+    pub program: Option<String>,
+}
+
+impl RunToRecord {
+    pub fn line(&self, id: String, now: SystemTime) -> Result<FirstLine, Failure> {
+        Ok(FirstLine {
+            id,
+            time: utc_of(now)?,
+            act: self.act,
+            environment: self.names.environment.clone(),
+            keys: keys_of_a_refusal(&self.names),
+            refused: None,
+            program: self.program.as_deref().and_then(file_name_of),
+        })
+    }
 }
 
 impl FirstLine {
@@ -272,6 +347,14 @@ pub fn write_a_first_line(file: &Path, line: &FirstLine) -> Result<(), Failure> 
 }
 
 pub fn write_an_end(file: &Path, line: &EndLine) -> Result<(), Failure> {
+    write_unless(&|_last| false, file, line)
+}
+
+pub fn write_a_login(file: &Path, line: &LineOfALogin) -> Result<(), Failure> {
+    write_unless(&|_last| false, file, line)
+}
+
+pub fn write_of_an_added_key(file: &Path, line: &LineOfAnAddedKey) -> Result<(), Failure> {
     write_unless(&|_last| false, file, line)
 }
 

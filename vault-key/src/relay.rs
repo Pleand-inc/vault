@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 const STATUS_WITHOUT_A_RUN: u16 = 503;
 const SECONDS_BEFORE_SENDING_AGAIN: &str = "1";
 const TEXT_WITHOUT_A_RUN: &str =
-    "키가 닫혀 있습니다. vault-key stand 의 인증 창에서 인증하면 다시 받습니다.\n";
+    "키가 닫혀 있습니다. vault key stand 의 인증 창에서 인증하면 다시 받습니다.\n";
 const TEXT_OF_A_RUN_NOT_REACHED: &str =
     "키를 쥐는 프로세스에 닿지 못했습니다. 잠시 뒤에 다시 보내면 받습니다.\n";
 const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(5);

@@ -16,9 +16,9 @@ In the scenarios the server stands at `https://vault.company.example`, has the n
 
 ## Requirements
 
-### Requirement: The extension asks the server from the page of the account, from the options page for a passkey and for a match of the entries alone
+### Requirement: The extension asks the server from the page of the account, from the options page for a passkey, and for a match of the entries and the approvals alone
 
-The extension SHALL send a request to the server from the page of the account, from the options page for the settings of the server that a person names at `패스키로 금고 만들기` and for a passkey that a connected device adds, opens the vault with or takes out, as the spec `passkey-of-a-vault` gives the two, and from its background script for a match of the entries as the spec `entries-of-an-account` gives it, for the company matches that follow it as the spec `entries-of-a-company` gives them, for the words of the shops as the spec `passwords-that-the-vault-changes` gives them, and for the server of a connection without one, and from no other part of it. On a device that is not connected, no part but the page of the account SHALL send one, except the request for the settings at `패스키로 금고 만들기` and the one for the server of a connection without one.
+The extension SHALL send a request to the server from the page of the account, from the options page for the settings of the server that a person names at `패스키로 금고 만들기` and for a passkey that a connected device adds, opens the vault with or takes out, as the spec `passkey-of-a-vault` gives the two, and from its background script for a match of the entries as the spec `entries-of-an-account` gives it, for the company matches that follow it as the spec `entries-of-a-company` gives them, for the words of the shops as the spec `passwords-that-the-vault-changes` gives them, for the approvals and the asking devices as the spec `approvals-in-the-extension` gives them, and for the server of a connection without one, and from no other part of it. On a device that is not connected, no part but the page of the account SHALL send one, except the request for the settings at `패스키로 금고 만들기` and the one for the server of a connection without one.
 
 #### Scenario: A vault that a passkey makes
 
@@ -33,17 +33,27 @@ The extension SHALL send a request to the server from the page of the account, f
 #### Scenario: A connected device away from the page
 
 - **WHEN** a vault is unlocked with the master password, filled into a form, changed, shared with a paired device and locked, and the options page and the popup are opened, on a connected device whose page of the account is closed and whose person is in no company
-- **THEN** each request that went to the address of the server came from the background script, to `/api/entries`, to a path below it, to `/api/companies` or to `/api/words-of-the-shops`, and none came from the popup, from the options page or from a script of a web page
+- **THEN** each request that went to the address of the server came from the background script, to `/api/entries`, to a path below it, to `/api/companies`, to `/api/words-of-the-shops` or to `/api/approvals`, and none came from the popup, from the options page or from a script of a web page
+
+#### Scenario: An approval that is answered in the popup
+
+- **WHEN** two approvals wait, and the person opens the popup, presses `승인` at the one and ends the connection of the Mac at the other, on a connected device whose page of the account is closed
+- **THEN** the requests to `/api/approvals`, to `/api/asking-devices` and to a path below one of the two came from the background script, and none came from the popup
+
+#### Scenario: Connections without a server
+
+- **WHEN** in a build with the address of a server the vault is opened on a connected device whose connection holds no server, and on one whose connection without a server waits, each with its page of the account closed
+- **THEN** the first request of each is a `GET /api/settings` of the background script, and the second device sends no other
 
 #### Scenario: A member of a company away from the page
 
 - **WHEN** an entry of a company is added in the popup and matched, on a connected device that shares the entries of that company and whose page of the account is closed
-- **THEN** each request that went to the address of the server came from the background script, to `/api/entries`, to `/api/companies`, to a path below one of the two, to `/api/devices` or to `/api/words-of-the-shops`
+- **THEN** each request that went to the address of the server came from the background script, to `/api/entries`, to `/api/companies`, to a path below one of the two, to `/api/devices`, to `/api/words-of-the-shops` or to `/api/approvals`
 
 #### Scenario: A passkey on a connected device away from the page
 
 - **WHEN** a passkey is added, opens the vault and is taken out on a connected device whose page of the account is closed and whose person is in no company
-- **THEN** each request that went to the address of the server came from the options page, to `/api/keys` or to a path below it, or from the background script, to `/api/entries`, to a path below it, to `/api/companies` or to `/api/words-of-the-shops`
+- **THEN** each request that went to the address of the server came from the options page, to `/api/keys` or to a path below it, or from the background script, to `/api/entries`, to a path below it, to `/api/companies`, to `/api/words-of-the-shops` or to `/api/approvals`
 
 ### Requirement: The page asks nothing before its person asks on a device that is not connected
 
@@ -65,7 +75,7 @@ The extension SHALL write nothing to the file of the vault for a connection but 
 
 ### Requirement: The page asks the server for a code for an address of the company
 
-At the step of the address of a device that holds no connection, the page SHALL show one field with the label `회사 메일` and the description `@<domain> 메일로 코드를 보내요`, with the domain of the mail of the settings, and the button `코드 받기`. A send with an address of that domain, without regard to case and to spaces around it, SHALL send `POST /api/codes` with that address, and on the answer 202 SHALL show the step of the code. An address of another domain, or none, SHALL send nothing and show `@<domain> 메일을 입력해 주세요` at the field.
+At the step of the address of a device that holds no connection, when the settings of the server hold `mailDomain`, the page SHALL show one field with the label `회사 메일` and the description `@<domain> 메일로 코드를 보내요`, with that domain, and the button `코드 받기`. A send with an address of that domain, without regard to case and to spaces around it, SHALL send `POST /api/codes` with that address, and on the answer 202 SHALL show the step of the code. An address of another domain, or none, SHALL send nothing and show `@<domain> 메일을 입력해 주세요` at the field.
 
 #### Scenario: The step of the address
 
@@ -658,7 +668,7 @@ On a connected device the page SHALL show the heading `연결된 기기` and, fr
 
 ### Requirement: A person ends a device of the account after a confirmation
 
-Each row of the list SHALL have the button `연결 끊기`. Pressing it at another device SHALL ask `<name>의 연결을 끊을까요? 끊으면 되돌릴 수 없어요`, with the name under which the list shows the device, followed by the sentences that the spec `entries-of-a-company` gives for a device that a company needs, and the buttons `연결 끊기` and `취소`. Only the button `연결 끊기` of the question SHALL send `POST /api/devices/<identifier>/end`. After the answer 200 the page SHALL show the list again with `<name>의 연결을 끊었어요`, and after the answer 404 the list again without a sentence.
+Each row of the list SHALL have the button `연결 끊기`. Pressing it at another device SHALL ask `<name>의 연결을 끊을까요? 끊으면 되돌릴 수 없어요`, with the name under which the list shows the device, followed by the sentences that the spec `entries-of-a-company` gives for a device that a company needs, by the sentence that the spec `connection-of-the-commands` gives for a device that connected the commands of a Mac, and the buttons `연결 끊기` and `취소`. Only the button `연결 끊기` of the question SHALL send `POST /api/devices/<identifier>/end`. After the answer 200 the page SHALL show the list again with `<name>의 연결을 끊었어요`, and after the answer 404 the list again without a sentence.
 
 #### Scenario: Another device
 
@@ -685,9 +695,14 @@ Each row of the list SHALL have the button `연결 끊기`. Pressing it at anoth
 - **WHEN** D1, which the list names `사무실 PC`, is the only device of a company `플리앤드`, and the person presses `연결 끊기` at it on D2, which is not enrolled for the company
 - **THEN** the question reads `사무실 PC의 연결을 끊을까요? 끊으면 되돌릴 수 없어요`, then `플리앤드에서 승인하는 기기가 사무실 PC뿐이에요. 끊으면 새 기기를 정하고 모두 다시 승인을 받아야 해요`, and then `플리앤드의 항목을 여는 키가 사무실 PC에만 있어요. 끊으면 이 회사의 항목을 아무도 열 수 없어요`
 
+#### Scenario: A device that a company needs and that connected a Mac
+
+- **WHEN** D1, which the list names `사무실 PC`, is the only device of a company `플리앤드` and connected the commands of a Mac, and the person presses `연결 끊기` at it on D2, which is not enrolled for the company
+- **THEN** the question holds the two sentences on `플리앤드` and then, as its last sentence, `사무실 PC에서 연결한 Mac의 명령도 함께 끊겨요`
+
 ### Requirement: A device that ends itself forgets the account
 
-`연결 끊기` at this device SHALL ask `이 기기의 연결을 끊을까요? 다시 쓰려면 연결 키로 새로 연결해야 해요`, followed by the sentences that the spec `entries-of-a-company` gives for a device that a company needs, with the buttons `연결 끊기` and `취소`. On the confirmation the device SHALL record with its connection that its person ended it, and then send its own end. After the answer 200, and after an answer 401 to a request of a connection that holds that record, it SHALL remove the entries of each company, or keep them as entries of the person, as the spec `entries-of-a-company` says, then its connection, the server and the key of the account with it, and show the step of the server. On another answer it SHALL keep its connection, and SHALL send its own end again when the page is loaded.
+`연결 끊기` at this device SHALL ask `이 기기의 연결을 끊을까요? 다시 쓰려면 연결 키로 새로 연결해야 해요`, followed by the sentences that the spec `entries-of-a-company` gives for a device that a company needs and by the sentence that the spec `connection-of-the-commands` gives for a device that connected the commands of a Mac, with the buttons `연결 끊기` and `취소`. On the confirmation the device SHALL record with its connection that its person ended it, and then send its own end. After the answer 200, and after an answer 401 to a request of a connection that holds that record, it SHALL remove the entries of each company, or keep them as entries of the person, as the spec `entries-of-a-company` says, then its connection, the server and the key of the account with it, and show the step of the server. On another answer it SHALL keep its connection, and SHALL send its own end again when the page is loaded.
 
 #### Scenario: This device
 
@@ -703,6 +718,11 @@ Each row of the list SHALL have the button `연결 끊기`. Pressing it at anoth
 
 - **WHEN** D1 is the only device of a company `플리앤드`, its file holds an entry of the company that was sent and one of its person, and the person presses `연결 끊기` at D1 and confirms
 - **THEN** the question reads `이 기기의 연결을 끊을까요? 다시 쓰려면 연결 키로 새로 연결해야 해요`, then `플리앤드에서 승인하는 기기가 이 기기뿐이에요. 끊으면 새 기기를 정하고 모두 다시 승인을 받아야 해요`, and then `플리앤드의 항목을 여는 키가 이 기기에만 있어요. 끊으면 이 회사의 항목을 아무도 열 수 없어요`, and after the answer 200 the file was written without the entry of the company before the connection left the storage
+
+#### Scenario: This device in a company, with a Mac that it connected
+
+- **WHEN** D1 is the only device of a company `플리앤드` and connected the commands of a Mac, and the person presses `연결 끊기` at D1
+- **THEN** the question holds the two sentences on `플리앤드` and then, as its last sentence, `이 기기에서 연결한 Mac의 명령도 함께 끊겨요`
 
 #### Scenario: An end that the server did not take
 
@@ -1045,7 +1065,7 @@ A `GET /api/settings` SHALL carry no header and no value that names the person, 
 
 ### Requirement: The page takes the settings of a server as a whole or not at all
 
-The page SHALL go on from the step of the server only with an answer 200 that holds `address`, equal to the origin that was asked, `name`, a text of 1 to 64 characters without a space at its ends and without a control character, a format character or a separator of lines or paragraphs of Unicode, and `mailDomain` and `passkeyDomain`, each a domain name in lower case and no IP address. Neither domain has to belong to the host of the address. For each other answer, a redirect, which it SHALL not follow, and none among them, it SHALL keep the step and what was typed, and show `이 주소에서 회사 서버를 찾지 못했어요. 주소를 확인하거나 잠시 뒤에 다시 시도해 주세요` at the field.
+The page SHALL go on from the step of the server only with an answer 200 that holds `address`, equal to the origin that was asked, `name`, a text of 1 to 64 characters without a space at its ends and without a control character, a format character or a separator of lines or paragraphs of Unicode, and `passkeyDomain`, a domain name in lower case and no IP address, and that either holds a `mailDomain` which is such a domain name too, or holds none. Neither domain has to belong to the host of the address. For each other answer, a redirect, which it SHALL not follow, and none among them, it SHALL keep the step and what was typed, and show `이 주소에서 회사 서버를 찾지 못했어요. 주소를 확인하거나 잠시 뒤에 다시 시도해 주세요` at the field.
 
 #### Scenario: An address without a server of a vault
 
@@ -1057,10 +1077,15 @@ The page SHALL go on from the step of the server only with an answer 200 that ho
 - **WHEN** the answer holds a name of one character, one of 64, and the domains `mail.example` and `passkeys.other.example`, which are not those of the address
 - **THEN** each time the page shows the name with the address that was asked
 
+#### Scenario: Settings without a domain of the mail
+
+- **WHEN** the answer holds `address`, `name` and `passkeyDomain` that fit, and no `mailDomain`
+- **THEN** the page shows the name with the address that was asked
+
 #### Scenario: Settings that do not fit
 
-- **WHEN** the answer 200 lacks one of the four values, names another address than the one that was asked, holds an empty name, one of spaces, one of 65 characters, one with a line feed, one with U+202E or one with U+2028, or holds `Company.example`, `https://company.example` or `127.0.0.1` as one of the two domains
-- **THEN** each time the step stays with that message, and nothing of the answer is shown or kept
+- **WHEN** the answer 200 lacks `address`, `name` or `passkeyDomain`, names another address than the one that was asked, holds an empty name, one of spaces, one with a space at one end, one of 65 characters, one with a line feed, one with U+202E, one with U+2028, one with U+2029 or a number as the name, holds `Company.example`, `https://company.example` or `127.0.0.1` as one of the two domains, or holds `null`, an empty text or `*` as `mailDomain`
+- **THEN** each time the step stays with the typed text and that message, and nothing of the answer is shown or kept
 
 ### Requirement: The page shows what the person is about to connect to before it asks for the mail
 
@@ -1188,3 +1213,22 @@ On `이 서버에 연결` the page SHALL write the server into the connection wi
 
 - **WHEN** the person of that device presses `이 서버에 연결`
 - **THEN** the page asked for no code and no key and shows the list of the devices with `이 기기`, the connection holds the server and the identifiers, the keys and the address of the person as they were, and the device matches
+
+### Requirement: The page asks a server that names no domain of the mail for a code for any mail address
+
+At the step of the address of a device that holds no connection, when the settings of the server hold no `mailDomain`, the page SHALL show one field with the label `메일 주소` and the description `이 주소로 코드를 보내요`, and the button `코드 받기`. A send with a mail address of 254 characters or fewer, whatever its domain is, SHALL send `POST /api/codes` with that address in lower case and without the spaces around it, and on the answer 202 SHALL show the step of the code. A mail address is a name, one `@` and a domain that holds a dot, in characters of ASCII and without a space, and its name holds no two dots in a row. A send with another text or with nothing SHALL send nothing, keep what was typed and show `메일 주소를 확인해 주세요` at the field.
+
+#### Scenario: The step of the address at an open server
+
+- **WHEN** a person sends the address of a server whose settings hold no `mailDomain`, on a device that holds no connection
+- **THEN** the page shows the field with the label `메일 주소` and the description `이 주소로 코드를 보내요`, and the button `코드 받기`, and `회사 메일` stands nowhere on it
+
+#### Scenario: Addresses of two domains at an open server
+
+- **WHEN** a person of an open server types ` Lee@Other.example ` and presses `코드 받기`, and another one types an address of `company.example` of 254 characters and presses it
+- **THEN** one `POST /api/codes` holds `lee@other.example` and one the second address, and each page shows the step of the code for the address that was sent
+
+#### Scenario: A text that is no address at an open server
+
+- **WHEN** a person of an open server sends `other.example`, `lee other@other.example`, `lee@`, `@other.example`, `lee@@other.example`, `lee..kim@other.example`, `lee@other`, `이영희@other.example`, nothing, and an address of `other.example` of 255 characters
+- **THEN** no request went to the server, and each time the field keeps what was typed and shows the message `메일 주소를 확인해 주세요`

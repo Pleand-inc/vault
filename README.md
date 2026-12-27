@@ -1,18 +1,20 @@
 # vault
 
 각자의 컴퓨터에 두는 개인 비밀번호 금고다. 비밀번호와 API 키를 파일 하나에 암호화해 두고, Chrome 확장이 로그인 폼을 채운다.
-AI 코딩 에이전트가 같은 컴퓨터에서 셸을 실행하는 것을 전제로 만들어, 저장한 값을 꺼내는 명령이 없다. macOS 와 Windows 에서 돈다.
+AI 코딩 에이전트가 같은 컴퓨터에서 셸을 실행하는 것을 전제로 만들어, 사람이 승인하지 않은 값을 꺼내는 명령이 없다. macOS 와 Windows 에서 돈다.
 
 | 구성 | 위치 | 하는 일 |
 |---|---|---|
 | `vault` (Rust) | `vault/`, `vault-file/`, `vault-update/` | 금고 만들기, 항목 넣기·지우기, 비밀번호·복구 키 관리, 업데이트. Chrome 확장이 부르는 호스트이기도 하다 |
 | Chrome 확장 (TypeScript) | `extension/` | 로그인 폼 채우기, 항목 편집, 사이트의 패스키, 기기 사이에 보내기. [extension/README.md](extension/README.md) |
 | `vault-key` (Rust, Swift. macOS) | `vault-key/`, `vault-key-code/`, `vault-key-presence/` | 명령이 금고의 키를 값을 받지 않고 쓰게 하기 |
+| 아이폰 앱 (Swift) | `ios/` | 컴퓨터 앞에 없을 때 [내 Mac 이 청한 것을 승인하기](#아이폰에서-승인하기) |
 | `release` (Rust) | `vault-release/` | 업데이트에 서명하는 도구 |
 
 `vault` 와 확장은 **같은 금고 파일**을 쓴다. 확장은 파일을 직접 읽지 못하므로 Chrome 이 `vault` 를 native messaging 호스트로
 실행하고, 호스트가 암호문 파일을 넘겨준다(`vault/src/host.rs`). 호스트는 마스터 비밀번호를 받지 않고 복호화도 하지 않는다. 읽은 뒤
-그 사이 파일이 바뀌었으면 쓰기를 거부하고(지문 비교), 명령의 쓰기와는 파일 잠금으로 순서를 맞춘다.
+그 사이 파일이 바뀌었으면 쓰기를 거부하고(지문 비교), 명령의 쓰기와는 파일 잠금으로 순서를 맞춘다. 암호문이 아닌 채로 호스트를 지나는
+비밀번호는 [다른 기기에서 승인받은 로그인](#다른-기기의-로그인으로-채우기) 하나의 것뿐이다.
 
 프로그램은 이 저장소의 것 하나이고, 회사마다 다른 빌드가 없다. 회사에서 쓰는 사람은 설치한 뒤에
 [회사 서버의 주소를 넣어 연결한다](extension/README.md#회사-계정에-연결).
@@ -115,7 +117,7 @@ git pull; .\scripts\install.ps1   # 새 소스로 업데이트
   보호 및 보안** 의 **그래도 열기** 로 연다.
 - 설치 파일에 `vault-key` 는 들어 있지 않다.
 - 사용자 폴더(Windows 는 `HKCU`)에도 호스트 설정이 있으면 Chrome 은 그쪽을 먼저 본다.
-- `/usr/local/bin` 이 이미 있으면 macOS 설치 파일은 그 소유자를 바꾸지 않는다. 그 폴더가 root 소유가 아닌 맥에서는 `vault update` 가
+- `/usr/local/bin` 이 이미 있으면 macOS 설치 파일은 그 소유자를 바꾸지 않는다. 그 폴더가 root 소유가 아닌 맥에서는 `vault update install` 이
   설치를 거부하므로, 새 설치 파일로 업데이트한다.
 - 설치 파일에는 함께 든 라이브러리의 라이선스를 모은 `THIRD-PARTY-NOTICES.txt` 가 들어 있다.
 - macOS 설치 파일은 `scripts/macos/build-pkg.sh <arm64 폴더> <amd64 폴더> <출력 폴더>` 로 따로 만들 수도 있다. 두 폴더에는
@@ -123,17 +125,17 @@ git pull; .\scripts\install.ps1   # 새 소스로 업데이트
 
 ### 지우기
 
-금고 파일은 어느 경우에도 남는다. 위치는 지우기 전에 `vault where` 로 확인한다. `vault-key-code` 로 등록한 맥에서는
-[`forget`](#mac-앞에-없을-때-키-열기-vault-key-code-macos) 을 먼저 실행한다.
+금고 파일은 어느 경우에도 남는다. 위치는 지우기 전에 `vault file where` 로 확인한다. 인증 앱에 등록한 맥에서는
+[`vault otp forget`](#mac-앞에-없을-때-키-열기-vault-otp-macos) 을 먼저 실행한다.
 
 ```zsh
 # macOS
-vault disconnect-chrome
+vault chrome disconnect
 sudo rm -rf /usr/local/bin/vault /usr/local/bin/vault-key /usr/local/bin/vault-key-presence "/Library/Application Support/vault"
 sudo rm -f /Library/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json   # 설치 파일로 설치한 맥
 ```
 
-Windows 에서 설치 파일로 설치했으면 설정 → 앱 → vault → 제거다. `install.ps1` 로 설치했으면 `vault disconnect-chrome` 을 실행한 뒤
+Windows 에서 설치 파일로 설치했으면 설정 → 앱 → vault → 제거다. `install.ps1` 로 설치했으면 `vault chrome disconnect` 를 실행한 뒤
 `C:\Program Files\vault` 폴더를 지우고 사용자 PATH 에서 그 경로를 뺀다.
 
 ## 빌드가 받는 값
@@ -142,7 +144,7 @@ Windows 에서 설치 파일로 설치했으면 설정 → 앱 → vault → 제
 
 | 환경 변수 | 값 | 주지 않은 빌드 |
 |---|---|---|
-| `VAULT_UPDATE_SOURCE` | 새 버전을 읽을 곳. `https://…/` 폴더나 `github:소유자/저장소` | 새 버전을 찾지 않는다. `vault update-source <출처>` 로 나중에 정할 수 있다 |
+| `VAULT_UPDATE_SOURCE` | 새 버전을 읽을 곳. `https://…/` 폴더나 `github:소유자/저장소` | 새 버전을 찾지 않는다. `vault update source <출처>` 로 나중에 정할 수 있다 |
 | `VAULT_SERVER_ADDRESS` | 예전 버전으로 회사 계정에 연결한 기기를 옮길 때만 주는 [금고 서버](#금고-서버)의 주소. `https://vault.company.example` 같은 주소이거나 `http://127.0.0.1:<포트>`. 끝에 `/` 를 붙이지 않는다 | 옮기지 않는다. 그런 기기의 회사 계정 페이지가 주소를 한 번 묻는다 |
 
 - 예전 버전의 연결에는 서버의 주소가 없다. `VAULT_SERVER_ADDRESS` 를 준 빌드는 금고가 열려 있을 때 그 주소의 서버에 설정을 묻고, 받은
@@ -151,9 +153,9 @@ Windows 에서 설치 파일로 설치했으면 설정 → 앱 → vault → 제
 
 ## 금고 서버
 
-한 사람의 기기들이 인터넷을 거쳐 같은 항목을 갖게 하고, 금고를 여는 패스키를 만들고, 비밀번호를 스스로 바꾸는 데에는 서버가 있어야 한다.
+한 사람의 기기들이 인터넷을 거쳐 같은 항목을 갖게 하고, 금고를 여는 패스키를 만들고, 비밀번호와 키를 스스로 바꾸는 데에는 서버가 있어야 한다.
 서버는 운영하는 사람의 것이다. [docs/requests-of-the-server.md](docs/requests-of-the-server.md) 의 요청에 답하는 서버를 만들고, 쓸
-사람에게 그 주소를 알려 준다. 사람은 확장의 **회사 계정** 에 주소를 넣고, 확장은 그 서버에서 이름, 메일 도메인, 패스키의 도메인을 받는다.
+사람에게 그 주소를 알려 준다. 사람은 확장의 **회사 계정** 에 주소를 넣고, 확장은 그 서버에서 이름과 패스키의 도메인, 그리고 서버가 한 도메인의 메일만 받으면 그 도메인을 받는다.
 서버는 암호문과 감싼 키를 옮기기만 하고 아무것도 풀지 않는다. 기기를 연결하고 항목을 맞추는 방법은
 [extension/README.md](extension/README.md#회사-계정에-연결) 에 있다.
 
@@ -163,121 +165,232 @@ Windows 에서 설치 파일로 설치했으면 설정 → 앱 → vault → 제
 ## 사용
 
 ```zsh
-vault init                                  # 마스터 비밀번호 + 복구 키
-vault add work-mail --url mail.example.com  # 이메일·비밀번호는 프롬프트로 입력
-vault list                                  # 이름과 사이트, 키의 환경만 보여준다
-vault rm <이름>                             # 환경이 있는 키는 vault rm <이름> --environment <환경>
-vault passwd                                # 마스터 비밀번호 바꾸기
-vault recovery-key                          # 복구 키 새로 받기
-vault recover --key-file <복구 키 파일>      # 복구 키 파일로 마스터 비밀번호 재설정
-vault where                                 # 금고 파일 위치와 그 설정이 어디서 왔는지
-vault use ~/secure/vault.json               # 금고 위치를 설정 파일에 기록
-vault connect-chrome                        # Chrome 확장이 이 금고 파일을 쓰도록 등록
-vault version                               # 이 vault 의 버전
-vault update --check                        # 새 버전이 있는지만
-vault update                                # 받아서 서명 확인 → 관리자 확인 창 한 번 → 설치
-vault update-source                         # 업데이트 출처와 토큰이 있는지 (토큰의 값은 보여주지 않는다)
+vault file init                                 # 마스터 비밀번호 + 복구 키
+vault login add mail --url mail.example.com     # 이메일·비밀번호는 프롬프트로 입력
+vault login list                                # 로그인의 이름과 사이트만 보여준다
+vault login remove <이름>                       # 로그인 지우기
+vault key list --vault                          # 금고 파일에 있는 키의 이름, 환경, 주소만 보여준다
+vault key remove <이름> --vault                 # 환경이 있는 키는 --environment <환경> 을 붙인다
+vault master change                             # 마스터 비밀번호 바꾸기
+vault master recovery-key                       # 복구 키 새로 받기
+vault master recover --key-file <복구 키 파일>  # 복구 키 파일로 마스터 비밀번호 재설정
+vault file where                                # 금고 파일 위치와 그 설정이 어디서 왔는지
+vault file use ~/secure/vault.json              # 금고 위치를 설정 파일에 기록
+vault chrome connect                            # Chrome 확장이 이 금고 파일을 쓰도록 등록
+vault version                                   # 이 vault 의 버전
+vault update check                              # 새 버전이 있는지만
+vault update install                            # 받아서 서명 확인 → 관리자 확인 창 한 번 → 설치
+vault update source                             # 업데이트 출처와 토큰이 있는지 (토큰의 값은 보여주지 않는다)
 ```
 
 금고의 항목을 다루는 명령은 일반 터미널 창에서 실행한다. 터미널이 붙지 않은 곳(에디터의 작업 실행기, AI 도구의 셸 등)에서는
 거부된다(종료 코드 2).
 
-`vault connect-chrome` 은 지금 실행한 `vault` 를 호스트로 등록한다. 설치 스크립트가 한 번 실행하므로, `vault` 를 옮겼을 때 다시
-실행한다. 금고 파일을 지우는 명령은 없다. `vault where` 로 위치를 확인하고 직접 지운다.
+`vault chrome connect` 는 지금 실행한 `vault` 를 호스트로 등록한다. 설치 스크립트가 한 번 실행하므로, `vault` 를 옮겼을 때 다시
+실행한다. 금고 파일을 지우는 명령은 없다. `vault file where` 로 위치를 확인하고 직접 지운다.
 
-**마스터 비밀번호가 없는 금고**: 확장에서 마스터 비밀번호를 빼고 패스키만 남긴 금고에서는 `add`·`list`·`rm`·`passwd`·
-`recovery-key` 가 마스터 비밀번호 대신 복구 키를 묻는다. 터미널은 패스키를 묻지 않는다. `vault passwd` 는 이 금고에
-마스터 비밀번호를 만들고, 복구 키와 패스키는 그대로 둔다.
+**마스터 비밀번호가 없는 금고**: 확장에서 마스터 비밀번호를 빼고 패스키만 남긴 금고에서는 `vault login` 의 명령, `--vault` 를
+붙인 `vault key` 의 명령, `vault master change`, `vault master recovery-key` 가 마스터 비밀번호 대신 복구 키를 묻는다. 터미널은 패스키를 묻지 않는다.
+`vault master change` 는 이 금고에 마스터 비밀번호를 만들고, 복구 키와 패스키는 그대로 둔다.
 
-**패스키가 있는 로그인**: 확장이 서비스에 만든 패스키는 그 서비스의 로그인 항목에 들어 있다. `vault list` 는 패스키를 보여주지
-않는다. `vault rm` 은 패스키도 함께 지워진다고 말하고 묻고, `vault add <이름> --key` 는 그 로그인을 키로 바꾸지 않는다.
+**패스키가 있는 로그인**: 확장이 서비스에 만든 패스키는 그 서비스의 로그인 항목에 들어 있다. `vault login list` 는 패스키를
+보여주지 않는다. `vault login remove` 는 패스키도 함께 지워진다고 말하고 묻고, `vault key add <이름> --vault` 는 그 로그인을 키로 바꾸지 않는다.
 
-**복구 키 파일**: `init`·`recover`·`recovery-key` 는 복구 키를 보여준 뒤 저장할 폴더를 묻고(기본값은 지난번
-폴더, 처음에는 `~/Documents/vault-recovery`), 확인하면 그 폴더에 `vault-recovery-key-<시각>.txt`(0600)를
+**복구 키 파일**: `vault file init`·`vault master recover`·`vault master recovery-key` 는 복구 키를 보여준 뒤 저장할 폴더를
+묻고(기본값은 지난번 폴더, 처음에는 `~/Documents/vault-recovery`), 확인하면 그 폴더에 `vault-recovery-key-<시각>.txt`(0600)를
 쓴다. 같은 폴더에 AI 에이전트 접근 금지 안내문 `README.md` 를 함께 둔다. 사용자의 `README.md` 가 이미 있으면
 건드리지 않는다. `-` 를 입력하면 파일 없이 마지막 4글자 확인으로 넘어간다.
 
 금고 위치를 정하는 순서:
 
 1. 환경 변수 `VAULT_FILE`
-2. 설정 파일 `~/Library/Application Support/vault/config.json` (`vault use` 로 기록)
+2. 설정 파일 `~/Library/Application Support/vault/config.json` (`vault file use` 로 기록)
 3. 기본값 `~/Library/Application Support/vault/vault.json`
 
 Windows 는 2·3 이 `%AppData%\vault\config.json`, `%AppData%\vault\vault.json` 이다.
 
-Dock 에서 띄운 Chrome 은 `~/.zshrc` 를 읽지 않으므로 셸의 `VAULT_FILE` 을 모른다. 셸과 Chrome 이 같은 파일을 보게 하려면 `vault use` 로
+Dock 에서 띄운 Chrome 은 `~/.zshrc` 를 읽지 않으므로 셸의 `VAULT_FILE` 을 모른다. 셸과 Chrome 이 같은 파일을 보게 하려면 `vault file use` 로
 설정 파일에 적는다.
 
-### 명령이 쓰는 키 (`vault-key`, macOS)
+### 명령이 쓰는 키 (`vault key`, macOS)
 
 API 키처럼 명령이 서비스에 보내는 값은 금고에 **키**로 넣는다. 키는 값을 읽지 않고 쓰게 한다: 명령은 이 컴퓨터의
 주소와 그 실행만의 토큰을 받고, 값은 `vault-key` 가 서비스로 가는 요청에 붙인다.
 
+키를 쓰는 명령은 `vault key` 로 치고, `vault-key` 는 그 뒤에서 일하는 프로그램이며, `vault-key` 로 치던 예전 명령은 아무 일도 하지 않고
+새 명령을 말하며 종료 코드 2 로 끝난다.
+
 ```zsh
-vault add measuring-1 --key x-api-key --url https://api.anthropic.com/v1/   # 값은 프롬프트로 입력
-vault-key enroll                            # 이 Mac 을 금고에 등록 (마스터 비밀번호를 한 번 묻는다)
-vault-key run measuring-1 ANTHROPIC_BASE_URL ANTHROPIC_API_KEY -- claude -p "…"
-vault-key lock                              # 열린 키를 바로 닫는다
+vault key add measuring-1 --vault --scheme x-api-key --url https://api.anthropic.com/v1/   # 값은 프롬프트로 입력
+vault key enroll                            # 이 Mac 을 금고에 등록 (마스터 비밀번호를 한 번 묻는다)
+vault key run measuring-1 ANTHROPIC_BASE_URL ANTHROPIC_API_KEY -- claude -p "…"
+vault key lock                              # 열린 키를 바로 닫는다
 ```
 
-- `vault-key enroll` 은 마스터 비밀번호가 없는 금고에서는 복구 키를 묻는다. 등록한 뒤에 패스키를 넣거나 마스터 비밀번호를
+- `vault key enroll` 은 마스터 비밀번호가 없는 금고에서는 복구 키를 묻는다. 등록한 뒤에 패스키를 넣거나 마스터 비밀번호를
   빼도 다시 등록하지 않는다.
-- `--key` 의 방식은 값을 붙이는 자리다. `x-api-key` 는 `x-api-key` 헤더, `apikey-and-bearer` 는 `apikey` 헤더와
+- `--vault` 는 키가 금고 파일에 있다는 뜻이다. `--vault` 를 붙인 `vault key add`·`vault key list`·`vault key remove` 는 Windows 에서도 된다.
+  `--vault` 가 없으면 [프로그램이 넣는 키](#프로그램이-넣는-키-vault-key-add)를 다룬다.
+- `--scheme` 의 방식은 값을 붙이는 자리다. `x-api-key` 는 `x-api-key` 헤더, `apikey-and-bearer` 는 `apikey` 헤더와
   `authorization: Bearer …`(Supabase), `sigv4` 는 AWS Signature Version 4 서명(R2. 액세스 키 ID 를 함께 묻는다),
   `bearer` 는 `authorization: Bearer …` 하나다.
 - `--url` 은 `https://` 주소다. 명령의 요청은 이 주소의 호스트로만, 이 주소의 경로 아래로만 나간다.
-- `vault-key run <이름> <주소 변수> <토큰 변수> -- <명령>` 은 명령을 시작하면서 두 환경 변수에
+- `vault key run <이름> <주소 변수> <토큰 변수> -- <명령>` 은 명령을 시작하면서 두 환경 변수에
   `http://127.0.0.1:<포트>` 와 토큰을 넣는다. 명령은 서비스 주소와 키 자리에 그 둘을 쓴다. 끝나면 명령의 종료 코드로 끝난다.
-- `vault-key run <이름> --then <이름> … <주소 변수> <토큰 변수> -- <명령>` 은 키 여럿을 적은 차례로 쓴다. 한 실행의 키는
+- `vault key run <이름> --then <이름> … <주소 변수> <토큰 변수> -- <명령>` 은 키 여럿을 적은 차례로 쓴다. 한 실행의 키는
   주소와 방식이 같아야 한다. 요청은 처음에 첫 키로 나간다. 서비스가 429 로 답하면 같은 요청을 다음 키로 다시 보내고,
   그 뒤로는 429 를 받지 않은 키로 이어 간다. 명령은 그 요청에 모든 키가 429 를 받았을 때만 429 를 받는다.
-- 키가 닫혀 있을 때 `run` 을 시작하면 macOS 가 Touch ID 나 Mac 비밀번호를 묻는다. 한 번 인증하면 그때부터 8시간 동안
+- 키가 닫혀 있을 때 `run` 을 시작하면 macOS 가 Touch ID 나 Mac 비밀번호를 묻는다. 명령을 계정에 연결한 Mac 에서는 그 대신
+  [다른 기기에 승인을 청한다](#다른-기기에서-승인하기). 한 번 인증하면 그때부터 8시간 동안
   금고의 모든 키가 열려 있고, 그동안의 `run` 은 쓸 때마다 묻는 키([환경과 단계](#환경과-단계))가 아니면 묻지 않는다. 시간은 `~/Library/Application Support/vault/vault-key.json`
   의 `{"keyMinutes": 60}` 으로 바꾼다(1 에서 1440). 시간은 인증한 순간의 설정으로 정해지고, Mac 이 잠든 시간도 센다.
   인증 창에 답하지 않으면 `run` 은 창이 떠 있는 동안 기다린다.
-- 키가 열린 동안 금고에 넣거나 바꾼 키는 `vault-key lock` 뒤 다음 인증부터 쓰인다. 단계를 바꾼 것도 그때부터 따른다.
-- `vault-key lock` 은 열려 있던 연결도 끊는다. 그때 서비스로 이미 보내고 있던 요청은 되돌리지 않는다.
+- 키가 열린 동안 금고에 넣거나 바꾼 키는 `vault key lock` 뒤 다음 인증부터 쓰인다. 단계를 바꾼 것도 그때부터 따른다.
+- 금고가 키를 30일이나 90일마다 새 키로 바꾸게 할 수 있다. 전의 키는 이레 뒤에 끝나므로 열려 있던 키로 도는 명령은 멈추지 않는다.
+  켜는 방법과 한계는 [extension/README.md](extension/README.md#키-자동-변경) 에 있다.
+- `vault key lock` 은 열려 있던 연결도 끊는다. 그때 서비스로 이미 보내고 있던 요청은 되돌리지 않는다.
 - 요청 본문은 `content-length` 하나와 함께 보낸다. `sigv4` 키는 본문이 64 MiB 를 넘거나 `aws-chunked` 인 요청을 받지 않는다.
-- `vault-key state` 는 키가 열려 있는지와 언제까지인지 말한다. 코드로 연 키에 쓸 때마다 묻는 키가 있으면 그 키가 언제까지 열려 있는지도
-  말한다. 인증을 묻지 않고, 닫혀 있으면 종료 코드 3 으로 끝난다.
+- `vault key state` 는 키가 열려 있는지와 언제까지인지 말한다. 코드로 연 키에 쓸 때마다 묻는 키가 있으면 그 키가 언제까지 열려 있는지도
+  말한다. 다른 기기에서 승인받은 키는 키마다 언제까지인지 한 줄씩 말한다. 인증을 묻지 않고, 닫혀 있으면 종료 코드 3 으로 끝난다.
+
+#### 다른 기기에서 승인하기
+
+확장의 **회사 계정** 페이지에서 [이 Mac 의 명령을 연결](extension/README.md#회사-계정에-연결)해 두면, `run` 은 닫힌 키를 Touch ID 대신
+내 다른 기기의 확장에 청한다. 이 Mac 의 확장에서 승인해도 된다. 그 Mac 은 청한 키만 받고, 금고의 다른 키는 열리지 않는다.
+
+```text
+measuring-1의 승인을 기다립니다. 금고가 열린 기기에서 10분 안에 승인하세요.
+```
+
+- 승인한 키는 `keyMinutes`(쓸 때마다 묻는 키는 `askedMinutes`) 동안 열려 있고, 그동안은 다시 청하지 않는다. 시간은 청한 순간의 설정으로
+  정해진다. 그 기기의 금고에서 키를 바꿔도 이 Mac 은 시간이 끝나거나 `vault key lock` 을 할 때까지 받은 값을 쓴다.
+- 거절하거나, 10분 안에 답하지 않거나, 답한 기기의 금고에 그 키가 없으면 `run` 은 까닭을 말하고 종료 코드 1 로 끝난다. 승인은 한 시간에
+  30번까지, 거절한 뒤에는 10분이 지나야 청할 수 있다.
+- 함께 시작한 `run` 은 한 번에 하나씩 청한다. 같은 키를 쓰는 것들은 한 번의 승인으로 모두 시작한다. 앞의 것을 10분 기다려도 차례가 오지
+  않으면 종료 코드 1 로 끝난다.
+- 서버에 연결하지 못하거나 이 Mac 의 연결이 끊겼으면, 그렇다고 한 줄로 말하고 이 Mac 의 인증을 묻는다.
+- 이 Mac 의 화면이 잠겨 있으면 다른 기기에 청하지 못한다. 그때 청하려는 `run` 과 승인을 기다리다가 화면이 잠긴 `run` 은 그렇다고 말하고,
+  이 Mac 의 인증을 묻지 않고 종료 코드 1 로 끝난다. 연결은 그대로여서, 화면 잠금을 풀고 다시 실행하면 청한다. 열려 있는 키를 쓰는 `run` 은
+  화면이 잠겨 있어도 시작한다. 자리를 비운 동안에도 승인을 받게 하려면 화면을 잠그지 않고 둔다.
+- `vault key stand` 는 승인받은 키를 쓰지 않고, 언제나 이 Mac 의 인증을 묻는다.
+
+#### 아이폰에서 승인하기
+
+아이폰 앱은 컴퓨터의 확장과 같은, 계정의 기기 하나다. 열어 두면 기다리는 요청이 확장과 같은 카드로 나오고, `승인` 하면 Mac 의 명령이나
+Chrome 이 이어서 간다. **아직 App Store 에도 TestFlight 에도 없다.** 무료 Apple 계정으로 Xcode 에서 자기 아이폰에 넣으면 7일 동안 쓸 수 있다.
+
+- 처음 한 번 서버 주소, 메일 주소, 메일로 온 코드, 일회용 키로 연결한다. 일회용 키는 연결된 컴퓨터의 확장이 `다른 기기 연결하기` 에서 보여 준다.
+  보관해 둔 연결 키로도 된다.
+- 그다음부터는 Face ID, Touch ID, 아이폰 암호로 연다. 화면을 떠나거나 5분 동안 만지지 않으면 잠긴다. 암호가 없는 아이폰은 연결하지 않는다.
+- 아이폰에는 연결과 키만 남고 항목은 남지 않는다. 열 때마다 서버에서 읽고 잠기면 잊는다. 비밀번호와 키의 값은 화면에 나오지 않는다.
+- 알림은 없다. 요청이 온 것은 앱을 열어야 보인다. 회사 항목도 이 앱으로는 승인하지 못한다.
+- 잃어버린 아이폰은 컴퓨터 확장의 기기 목록에서 연결을 끊는다. 앱은 그 뒤 처음 열릴 때 가진 것을 모두 지운다.
+- 최신 iOS(지금은 27)에서만 돈다. 빌드하려면 Xcode 27 이 있어야 한다.
+
+```zsh
+swift test --package-path ios/VaultCore      # 화면 없이 도는 부분
+cd extension && npm ci && npm run test:phone  # 시뮬레이터에서 연결부터 승인까지
+```
+
+#### 다른 기기의 로그인으로 채우기
+
+명령을 연결한 Mac 의 확장은 금고가 잠겨 있어도, 로그인 폼의 아이콘을 누르면
+[그 사이트의 로그인을 다른 기기에 청한다](extension/README.md#잠긴-금고에서-다른-기기의-로그인으로-채우기). 확장이 부른 호스트가 같은 폴더의
+`vault-key` 를 시작해 청하고, 승인받은 로그인 하나의 아이디와 비밀번호를 확장에 넘긴다. 금고는 잠긴 채다.
+
+- 승인받은 로그인은 15분 동안 이 Mac 에서 키를 쥔 프로세스가 들고 있고, 그동안 같은 출처(스킴, 호스트, 포트)의 페이지는 승인 없이 채운다. 시간은
+  `vault-key.json` 의 `{"loginMinutes": 60}` 으로 바꾼다(1 에서 480). 청한 순간의 설정으로 정해지고, 카드에 나온 시간이다. 그 기기의 금고에서
+  비밀번호를 바꿔도 그동안은 받은 값으로 채운다.
+- `vault key lock`, 코드로 키를 여는 `vault otp open`, 로그인을 받은 연결의 끝은 들고 있던 로그인을 그 시간 전에 버린다. 다른 기기에서
+  끊은 연결은 이 Mac 이 다음에 서버에 물을 때 끝난다.
+- 들고 있는 로그인은 열린 키가 아니다. `run` 은 전처럼 키를 청하고, `vault key state` 는 키가 닫혀 있다고 말한다.
+- `run` 과 로그인을 청하는 일은 한 번에 하나씩 차례로 하고, 한 시간에 30번과 거절 뒤 10분의 한도를 함께 쓴다.
+- 업데이트하기 전의 `vault-key` 가 키를 열어 두고 있거나 `run` 을 돌리고 있으면 청하지 않는다. `vault key lock` 을 하면 청할 수 있다.
 
 #### 환경과 단계
 
 한 이름은 환경마다 값을 하나씩 가질 수 있다. 환경은 영어 소문자, 숫자, 하이픈으로 1자에서 32자까지다.
 
 ```zsh
-vault add records --key bearer --url https://api.example.com/ --environment production   # 쓸 때마다 묻는 키가 된다
-vault add records --key bearer --url https://staging.example.com/ --environment staging
-vault-key run records --in production RECORDS_URL RECORDS_TOKEN -- ./report.sh
+vault key add records --vault --scheme bearer --url https://api.example.com/ --environment production   # 쓸 때마다 묻는 키가 된다
+vault key add records --vault --scheme bearer --url https://staging.example.com/ --environment staging
+vault key run records --environment production RECORDS_URL RECORDS_TOKEN -- ./report.sh
 ```
 
-- `--in` 이 없는 `run` 과 `stand` 는 환경이 없는 키만 쓴다. `--in` 이 있으면 `--then` 의 이름까지 모두 그 환경의 키를 쓴다. 그 환경의 키가
-  없으면 다른 환경의 키를 대신 쓰지 않고, 있는 환경을 말하며 종료 코드 1 로 끝난다.
-- 단계는 둘이다. **쓸 때마다 묻는 키**(`--asked`)는 키가 열려 있어도 그 키의 인증을 따로 묻고, 다른 키(`--open`)는 묻지 않는다. 새로 넣는
+- `--environment` 가 없는 `run` 과 `stand` 는 환경이 없는 키만 쓴다. `--environment` 가 있으면 `--then` 의 이름까지 모두 그 환경의 키를 쓴다.
+  그 환경의 키가 없으면 다른 환경의 키를 대신 쓰지 않고, 있는 환경을 말하며 종료 코드 1 로 끝난다.
+- 단계는 셋이다. **쓸 때마다 묻는 키**(`--asked`)는 키가 열려 있어도 그 키의 인증을 따로 묻고, 묻지 않는 키(`--open`)는 묻지 않는다.
+  **발급용 키**(`--maker`)는 금고가 같은 서비스의 새 키를 만들 때만 쓰고, `run` 과 `stand` 와 승인에는 없는 이름이다. 새로 넣는
   `production` 키는 적지 않아도 묻는 키가 되고, 나머지는 묻지 않는 키가 된다. 있는 키를 바꿀 때 적지 않으면 단계가 그대로다.
 - 묻는 키를 한 번 승인하면 15분 동안 그 키의 `run` 은 다시 묻지 않는다. 시간은 `vault-key.json` 의 `{"askedMinutes": 60}` 으로 바꾼다(1 에서
   480). 승인이 끝나면 돌고 있던 `run` 의 다음 요청도 403 을 받는다. 키를 여는 인증이 이름을 댄 묻는 키는 그 인증으로 승인된다.
 - 묻는 키의 인증 창이 떠 있는 동안에는 다른 `run`, `lock`, `state` 가 기다린다.
-- `vault-key stand` 는 묻는 키를 받지 않는다.
+- `vault key stand` 는 묻는 키를 받지 않는다.
 
-#### 실행의 기록 (`vault-key record`)
+#### 프로그램이 넣는 키 (`vault key add`)
+
+에이전트 같은 프로그램이 일하다 받은 키는 사람 없이 넣고, 넣은 Mac 에서 사람 없이 쓴다. 넣은 키는 금고 파일이 아니라 그 옆의
+`~/Library/Application Support/vault/added-keys.json` 에 있고, 값은 이 Mac 의 Secure Enclave 키로 잠겨 있다.
+
+```zsh
+printf '%s' "$VALUE" | vault key add records --scheme bearer --url https://api.example.com/ --environment staging
+vault key run records --environment staging RECORDS_URL RECORDS_TOKEN -- ./report.sh
+printf '%s' "$VALUE" | vault key add database --scheme variable
+vault key run database DATABASE_URL -- ./migrate.sh
+vault key list                           # 넣은 키의 이름, 환경, 방식, 호스트, 넣은 날, 끝나는 날
+vault key remove records --environment staging
+```
+
+- `add` 는 값을 표준 입력으로만 받고, 끝의 줄바꿈 하나는 뗀다. 터미널에서 값을 치게 두지 않고 종료 코드 2 로 끝난다. 값은 8192바이트까지다.
+  아무것도 묻지 않고, 인증도 금고 파일도 쓰지 않는다.
+- 이름은 영어 소문자, 숫자, 하이픈으로 1자에서 64자까지다. 이름 뒤에 `--scheme`, `--url`, `--environment`, `--until`,
+  `--access-key-id`(`sigv4` 에만)를 아무 차례로 적는다.
+- 같은 이름과 환경으로 다시 넣으면 새 값이 전의 값을 대신한다. 한 Mac 에 256개까지 넣는다.
+- `run` 과 `stand` 는 이름을 넣은 키에서 먼저 찾는다. 이름이 모두 넣은 키이면 금고가 닫혀 있어도, 환경이 `production` 이어도 인증을 묻지
+  않는다. 같은 이름과 환경의 금고 키는 넣은 키에 가려진다. 쓸 때마다 사람에게 묻게 할 키는 사람이 `vault key add --vault` 로 금고에 넣는다.
+- `--scheme variable` 은 요청에 붙일 수 없는 값, 곧 DB 주소나 도구가 스스로 읽는 토큰을 위한 방식이다. `--url` 이 없고, `run` 에 변수 하나를
+  적으면 명령이 그 변수로 값을 받는다. `vault-key` 는 주소와 토큰을 주지 않고 포트도 열지 않는다. `--then` 과 `stand` 에는 쓰지 못한다.
+  방식에 맞지 않는 꼴의 `run` 은 맞는 꼴을 말하며 종료 코드 2 로 끝난다.
+- `--until 2027-06-30` 은 끝나는 날이다. 그날(UTC)까지 쓰이고, 다음 날부터는 돌고 있던 `run` 과 `stand` 의 요청도 403 을 받는다. 끝나고
+  30일이 지난 키는 다음 `add` 나 `remove` 때 파일에서 빠진다. 적지 않으면 끝이 없다.
+- 시작한 `run` 과 `stand` 는 시작할 때의 값을 끝까지 쓴다. 이름이 모두 넣은 키인 실행은 다시 넣기, `remove`, `vault key lock`, 화면 잠금에도
+  이어진다.
+- 화면이 잠겨 있으면 `add` 와, 넣은 키를 쓰는 `run` 과 `stand` 의 시작은 그렇다고 말하며 종료 코드 1 로 끝난다.
+- 넣은 키는 넣은 Mac 에서만 열린다. 파일을 다른 Mac 으로 옮기거나 파일에서 키의 이름, 환경, 방식, 주소, 액세스 키 ID, 끝나는 날을 고치면
+  열리지 않는다.
+
+#### 실행의 기록 (`vault key record`)
 
 `run` 과 `stand` 를 받아들이거나 거절할 때마다, 그리고 받아들인 것이 끝날 때 `~/Library/Application Support/vault/vault-key-record.jsonl`
-에 한 줄이 남는다. 언제, 어느 환경의 어느 키를, 무엇으로 열어(`code`, `presence`, `window`), 어느 프로그램에 주었는지와 보낸 요청의 수,
+에 한 줄이 남는다. 언제, 어느 환경의 어느 키를, 무엇으로 열어(`code`, `presence`, `window`, `device`), 어느 프로그램에 주었는지와 보낸 요청의 수,
 종료 코드가 있다. 키의 값, 토큰, 명령의 인자, 요청의 경로와 본문은 없다.
 
 ```zsh
-vault-key record              # 마지막 20줄
-vault-key record --last 100   # 1 에서 10000
+vault key record              # 마지막 20줄
+vault key record --last 100   # 1 에서 10000
 ```
 
 - 새 줄부터 10,000줄만 남긴다. 파일은 나만 읽을 수 있다(0600).
 - 기록할 수 없으면 키를 주지 않는다. `run` 과 `stand` 는 인증을 묻지 않고 기록 파일의 경로를 말하며 종료 코드 1 로 끝난다.
 - 끝난 줄만 쓰지 못하면 그렇다고 한 줄로 말하고, 종료 코드는 그대로다.
+- 다른 기기에서 키를 받지 못하고 끝난 `run` 도 한 줄을 남긴다. 까닭은 `refused` 에 있다: `device-refused`(거절), `device-did-not-answer`
+  (10분 안에 답이 없음), `device-cannot-give`(답한 기기가 줄 수 없음), `answer-not-opened`(답을 열 수 없음), `device-not-asked`(청하지
+  못함), `connection-ended`(연결이 끊김), `withdrawn`(기다리다 멈춤), `screen-locked`(이 Mac 의 화면이 잠김).
+- [로그인을 청할 때마다](#다른-기기의-로그인으로-채우기) `act` 가 `login` 인 한 줄이 남는다. `page` 는 청한 출처이고, `by` 는 다른 기기가 승인해
+  받았으면 `device`, 들고 있던 로그인을 내주었으면 `held`, 받지 못했으면 `null` 이다. 받지 못한 까닭은 `refused` 에 있다. 위의 것에
+  `not-connected`(연결이 없음), `server-not-reached`(서버에 닿지 않음), `minutes-out-of-range`(`loginMinutes` 가 범위 밖),
+  `older-process`(업데이트하기 전의 `vault-key` 가 돌고 있음), `failed`(그 밖)가 더 있다. 아이디와 비밀번호는 없다. 기록할 수 없으면
+  로그인을 주지 않는다.
+- [넣은 키](#프로그램이-넣는-키-vault-key-add)로 받아들인 `run` 과 `stand` 의 `by` 는 `added` 이고, 방식이 `variable` 이라 명령이 값을
+  받은 `run` 의 `by` 는 `added-as-a-value` 다. 넣은 키 때문에 거절된 까닭은 `added-key-ended`(끝나는 날이 지남), `added-key-not-open`(이
+  Mac 에서 열리지 않음), `screen-locked`, `form-not-of-the-scheme`(방식에 맞지 않는 꼴), `no-added-key`(변수 하나를 적은 이름이 넣은 키가
+  아님)다.
+- 넣은 키의 `add` 와 `remove` 는 파일을 바꾸기 전에 `act` 가 `add`, `remove` 인 한 줄을 남긴다. 이름, 환경, 방식, 그 명령을 시작한 프로그램이 있고
+  값은 없다. 기록할 수 없으면 넣지도 빼지도 않는다.
 
-#### 고정 주소 (`vault-key stand`)
+#### 고정 주소 (`vault key stand`)
 
-`vault-key run` 없이 시작한 프로그램도 같은 키를 쓰게 하려면 고정 주소를 띄워 둔다. `vault-key stand` 는 명령이 없는
+`vault key run` 없이 시작한 프로그램도 같은 키를 쓰게 하려면 고정 주소를 띄워 둔다. `vault key stand` 는 명령이 없는
 `run` 이다. 설정 파일에 적은 포트와 토큰으로 요청을 받고, 끝낼 때까지 떠 있다. 요청을 거절하고, 키의 값을 붙이고, 429 에 다음
 키로 넘기는 것은 `run` 과 같다.
 
@@ -295,10 +408,10 @@ vault-key record --last 100   # 1 에서 10000
 터미널에서 띄운다. 주소를 찍고, 토큰은 찍지 않는다. Ctrl-C 로 끝낸다.
 
 ```zsh
-vault-key stand measuring-1
+vault key stand measuring-1
 ```
 
-- 키가 닫히면(시간이 끝나거나 `vault-key lock`) `stand` 가 스스로 인증 창을 띄운다. 인증하면 같은 주소가 같은 토큰으로 다시
+- 키가 닫히면(시간이 끝나거나 `vault key lock`) `stand` 가 스스로 인증 창을 띄운다. 인증하면 같은 주소가 같은 토큰으로 다시
   받는다. 그때까지 온 요청은 서비스로 가지 않고 5초 안에 503 과 `retry-after` 를 받는다. 키가 닫힐 때 서비스의 답을 기다리던
   연결은 5초 안에 끊긴다. `stand` 는 끝날 때까지 포트를 쥐고 있어서, 그 사이에 다른 프로그램이 그 포트로 요청을 받지 못한다.
 - 키가 닫힌 뒤의 인증 창이 인증 없이 끝나면, 내가 취소했든 화면이 잠겨 macOS 가 닫았든, `stand` 는 끝나지 않고 창이 끝난 지
@@ -308,28 +421,30 @@ vault-key stand measuring-1
   띄운다. 로그인할 때 저절로 띄우는 길은 없다.
 - 고정 주소를 그만 쓰려면 그 프로그램의 설정에서 주소와 토큰을 지운다.
 
-### Mac 앞에 없을 때 키 열기 (`vault-key-code`, macOS)
+### Mac 앞에 없을 때 키 열기 (`vault otp`, macOS)
 
 Mac 앞에 없으면 Touch ID 도 Mac 비밀번호도 줄 수 없다. 한 번 Mac 을 인증 앱에 등록해 두면, 그 뒤로는 휴대폰 인증 앱의
 6자리 코드로 키를 연다. 코드는 한 번만 쓰이고 금고를 여는 값이 아니므로, 에이전트에게 불러 주어도 된다.
 
 ```zsh
-sudo "/Library/Application Support/vault/code/vault-key-code" enroll "$(vault where | head -1)"   # 한 번, 사람이 터미널에서
-sudo -n "/Library/Application Support/vault/code/vault-key-code" open 123456           # 코드로 키를 연다
-sudo "/Library/Application Support/vault/code/vault-key-code" forget                   # 등록을 지운다
+vault otp enroll        # 한 번, 사람이 터미널에서
+vault otp open 123456   # 코드로 키를 연다
+vault otp forget        # 등록을 지운다. 사람이 터미널에서
 ```
 
+- `vault otp` 는 `scripts/install.sh` 가 `/Library/Application Support/vault/code/` 에 설치한 `vault-key-code` 를 sudo 로 시작한다.
+  `sudo` 와 그 파일의 경로를 직접 쳐도 된다. `enroll` 과 `forget` 에서는 sudo 가 관리자 비밀번호를 묻는다.
 - `enroll` 은 마스터 비밀번호(없는 금고에서는 복구 키)를 묻고, 인증 앱이 읽을 QR 코드와 비밀값을 터미널에만 보여 준 뒤 첫 코드를 묻는다. 코드가 맞으면
   금고의 키와 비밀값을 root 만 읽는 파일에 두고, 등록한 사용자가 `open` 과 6자리 숫자만 비밀번호 없이 실행하게 하는 sudo 규칙을
   `/etc/sudoers.d/vault-key-code` 에 쓴다. 에이전트가 돌고 있지 않을 때 등록한다: QR 코드가 떠 있는 동안 터미널 화면을 읽는
   프로그램은 비밀값을 얻는다. 화면은 등록이 끝나면 지워진다.
 - `open` 은 지금, 바로 앞, 바로 뒤 30초의 코드를 받는다. 한 번 받은 코드와 그보다 앞선 코드는 다시 받지 않는다. 맞으면 열려
   있던 키를 닫고 새로 연다. 그때부터 인증했을 때와 같은 시간 동안 열려 있다. 쓸 때마다 묻는 키는 15분(`askedMinutes`)만 열려
-  있고, 그 뒤에는 새 코드로 다시 연다. `vault-key stand` 의 인증 창이 떠 있는 동안에는
+  있고, 그 뒤에는 새 코드로 다시 연다. `vault key stand` 의 인증 창이 떠 있는 동안에는
   그 창이 끝날 때까지 기다린다.
 - 틀린 코드는 등록 하나에 20번까지다. 맞는 코드를 넣어도 이 수는 줄지 않는다. 20번이 차면 어떤 코드도 받지 않고, 다시
   `enroll` 해야 한다. Mac 앞에서의 인증은 그와 상관없이 된다.
-- `forget` 은 등록 파일과 sudo 규칙을 지운다. 열려 있는 키는 닫지 않는다(`vault-key lock`).
+- `forget` 은 등록 파일과 sudo 규칙을 지운다. 열려 있는 키는 닫지 않는다(`vault key lock`).
 - SHA-1, 6자리, 30초 코드를 만드는 인증 앱이면 된다.
 
 ## AI 에이전트로부터 무엇을 막고 무엇을 못 막나
@@ -342,17 +457,20 @@ AI 코딩 에이전트는 사용자와 **같은 OS 권한**으로 셸을 실행�
 - 금고 파일의 항목은 전부 암호문이다. 항목 이름·사이트·이메일까지 암호화되어 있다.
 - 마스터 비밀번호와 복구 키는 제어 터미널로만 받는다. 명령 인자·환경 변수·표준 입력으로는
   받지 않는다. 에이전트 셸에는 터미널이 없어서 실행하자마자 거부된다(종료 코드 2).
-- 저장된 이메일·비밀번호를 출력하는 명령이 없다. `add` 로 수정할 때도 기존 값은 보여주지 않는다.
+- 이 컴퓨터의 금고에 저장된 이메일·비밀번호를 출력하는 명령이 없다. `vault login add` 로 수정할 때도 기존 값은 보여주지 않는다.
 - 확장은 저장된 비밀번호를 클립보드나 파일로 내보내지 않는다. 편집 화면에서 **보기**를 누르면 화면에 보여
   주고(선택되지 않는 글자), **숨기기**를 누르거나 화면을 떠나면 페이지에서 지운다. 그 밖에 값이 나가는 길은 로그인 폼 채우기, 켜 둔 비밀번호
-  자동 변경, 사람이 코드를 맞춰 연결해 둔 다른 기기로 보내기(받는 쪽 금고에 암호문으로 들어간다), 계정에 연결한 기기의 암호문 맞추기다.
+  자동 변경과 키 자동 변경, 사람이 코드를 맞춰 연결해 둔 다른 기기로 보내기(받는 쪽 금고에 암호문으로 들어간다), 계정에 연결한 기기의 암호문 맞추기다.
 - 프로그램과 확장은 관리자만 쓸 수 있는 곳에 설치되어 관리자 확인 없이 바꿔치기할 수 없다.
-- 확장이 부르는 호스트도 암호문만 다룬다. 다른 프로세스가 호스트를 직접 실행해도 금고의 내용을 얻지 못한다.
-- 키의 값을 내주는 명령이 없다. `vault-key run` 의 명령은 주소와 토큰만 받고, `vault-key` 가 찍는 말과 스스로 만드는
-  응답에는 키의 값, 금고의 키, 마스터 비밀번호, 복구 키가 없다. 확장은 키의 값을 보여 주지 않고 폼에 채우지 않는다.
-- 키가 닫혀 있으면 사람의 인증(Touch ID, Mac 비밀번호, 등록한 인증 앱의 코드) 없이는 열리지 않는다. Mac 앞에서의 인증은 물음에 "예" 라고
-  답하는 것이 아니라 금고의 키를 푸는 일 자체다.
-- `vault-key run` 의 주소는 그 실행의 토큰이 있는 요청만, 키의 주소 아래 경로로만 보낸다. 다른 호스트로 보내지 않고,
+- 확장이 부르는 호스트는 금고를 암호문으로만 다룬다. 다른 프로세스가 호스트를 직접 실행해도 금고의 내용을 얻지 못한다. 다른 기기에서 승인받은
+  로그인 하나의 아이디와 비밀번호는 `vault-key` 에서 호스트로, 호스트에서 Chrome 으로 파이프로만 가고, 명령 인자, 로그, 파일에는 없다.
+- 금고에 있는 키의 값을 내주는 명령이 없다. `vault key run` 의 명령은 주소와 토큰만 받고, `vault-key` 가 찍는 말과 스스로 만드는
+  응답에는 키의 값, 금고의 키, 마스터 비밀번호, 복구 키가 없다. 확장은 키의 값을 보여 주지 않고 폼에 채우지 않는다. 값을 받는 명령은
+  프로그램이 `--scheme variable` 로 [넣은 키](#프로그램이-넣는-키-vault-key-add)의 `run` 하나이고, 그 줄은 기록에 `added-as-a-value` 로 남는다.
+- 키가 닫혀 있으면 사람의 인증(Touch ID, Mac 비밀번호, 등록한 인증 앱의 코드)이나 다른 기기에서의 승인 없이는 열리지 않는다. Mac 앞에서의
+  인증은 물음에 "예" 라고 답하는 것이 아니라 금고의 키를 푸는 일 자체다. 다른 기기에서의 승인은 청한 키의 값만 그 Mac 에게 보내는 일이고,
+  서버는 청하는 글도 답도 읽지 못한다.
+- `vault key run` 의 주소는 그 실행의 토큰이 있는 요청만, 키의 주소 아래 경로로만 보낸다. 다른 호스트로 보내지 않고,
   리다이렉트를 따라가지 않으며, 환경 변수의 프록시와 인증서를 읽지 않는다.
 - 업데이트는 소스에 적힌 공개키의 짝으로 서명된 것만 설치한다. 관리자 권한 단계가 파일을 관리자 전용 폴더로 복사한 뒤 그 사본으로
   서명과 SHA-256 을 다시 확인하므로, 같은 권한의 프로그램이 받아 둔 파일을 바꿔치기하거나 스스로 서명한 묶음을 넘겨도
@@ -360,14 +478,15 @@ AI 코딩 에이전트는 사용자와 **같은 OS 권한**으로 셸을 실행�
 
 **못 막는 것**
 
-- PATH 앞쪽에 가짜 `vault` 나 `vault-key` 를 끼워 넣는 것. 가짜 `vault-key enroll` 은 마스터 비밀번호나 복구 키를 받는다.
+- PATH 앞쪽에 가짜 `vault` 나 `vault-key` 를 끼워 넣는 것. 가짜 `vault` 는 `vault key enroll` 에 치는 마스터 비밀번호나 복구 키를 받는다.
   `command -v vault` 가 `/usr/local/bin/vault` 인지, `command -v vault-key` 가 `/usr/local/bin/vault-key` 인지 확인한다
   (Windows: `Get-Command vault` 가 `C:\Program Files\vault\vault.exe` 인지). 등록하라고 알리는 `vault-key` 의 말에는
-  그 `vault-key` 파일의 경로가 있다.
+  그 `vault-key` 와 같은 폴더에 있는 `vault` 파일의 경로가 있다.
 - 설치 스크립트를 돌리기 전에 같은 권한의 프로그램이 이 저장소의 파일을 고치는 것. 관리자만 쓸 수 있는 곳에 설치되는
   프로그램은 그 파일로 빌드된다. 설치하기 전에 `git status` 와 `git log` 로 받은 그대로인지 확인한다.
 - 사용자 폴더의 호스트 설정(Windows 는 `HKCU` 레지스트리)을 고쳐 다른 실행 파일을 호스트로 등록하는 것.
-  그 실행 파일도 암호문과 확장이 보내는 암호문만 보지만, 옛 버전 파일을 돌려주는 식으로 방해할 수는 있다.
+  그 실행 파일도 금고는 암호문으로만 보지만, 옛 버전 파일을 돌려주는 식으로 방해할 수는 있고, 잠긴 금고의 아이콘을 눌러 다른 기기에서
+  승인받은 로그인은 그대로 본다.
 - 채워진 로그인 폼의 값은 그 페이지(개발자 도구, 페이지 스크립트)에서 읽을 수 있다. 모든 비밀번호 관리자가 같다.
 - 보기로 띄운 비밀번호는 숨길 때까지 화면에 있다. 그동안 화면이나 화면의 글자를 읽을 수 있는 프로그램은 그 값을 읽는다:
   macOS 는 화면 기록이나 손쉬운 사용 권한을 받은 프로그램, Windows 는 같은 사용자로 도는 모든 프로그램(화면 캡처와 UI
@@ -383,13 +502,16 @@ AI 코딩 에이전트는 사용자와 **같은 OS 권한**으로 셸을 실행�
 - 회사 서버의 주소를 잘못 넣는 것. 서버의 이름은 그 서버가 스스로 대는 것이라 증명하지 못한다. 화면에 나온 주소가 회사에서 받은
   주소와 같은지 견준다.
 - 관리자 확인 창 자체를 흉내 내는 것. 같은 권한의 프로그램도 암호 창·UAC 를 띄울 수 있고, 사용자가 무엇을 승인하는지
-  창만으로는 가리기 어렵다. 내가 `vault update` 나 팝업의 설치를 누른 직후가 아닌데 뜬 창은 거절한다.
+  창만으로는 가리기 어렵다. 내가 `vault update install` 이나 팝업의 설치를 누른 직후가 아닌데 뜬 창은 거절한다.
 - `vault-key` 의 인증 창을 같은 권한의 프로그램이 스스로 띄우는 것. 그 프로그램은 금고 옆의 인증 파일을 읽어 같은 창을
-  제 문구로 띄울 수 있고, 사람이 승인하면 금고의 키를, 그래서 모든 항목을 얻는다. 에이전트는 `vault-key run` 을 시작해
+  제 문구로 띄울 수 있고, 사람이 승인하면 금고의 키를, 그래서 모든 항목을 얻는다. 에이전트는 `vault key run` 을 시작해
   진짜 창도 언제든 띄울 수 있으므로, 승인한 창이 누가 띄운 것인지는 알 수 없다. 내가 시작한 일이 아닌데 뜬 창은 거절한다.
   창은 언제나 `vault-key-presence에서 다음 동작을 시도함:` 으로 시작하고, 그 뒤의 문구는 창을 띄운 프로그램이 정한다.
-  `vault-key run` 의 창은 `<키 이름> 키를 쓰려고 금고의 키를 엽니다` 와, 쓸 때마다 묻는 키의 `<키 이름> 키를 쓰는 것을 승인합니다`
+  `vault key run` 의 창은 `<키 이름> 키를 쓰려고 금고의 키를 엽니다` 와, 쓸 때마다 묻는 키의 `<키 이름> 키를 쓰는 것을 승인합니다`
   둘이다. 환경이 있는 키는 이름 뒤에 `(production)` 처럼 환경이 붙는다. 다른 문구가 붙은 창은 거절한다.
+- [프로그램이 넣은 키](#프로그램이-넣는-키-vault-key-add)를 같은 권한의 프로그램이 쓰고, 바꾸고, 새로 넣는 것. 넣은 키는 사람에게 묻지
+  않으므로 그 프로그램은 넣은 키로 요청을 보내고, `variable` 키의 값을 받고, 같은 이름의 키를 넣어 금고 키를 가릴 수 있다. 키체인에 둔
+  값을 같은 권한의 프로그램이 읽는 것과 같다. `vault key list` 와 `vault key record` 가 무엇이 들어 있고 누가 넣었는지 말한다.
 - `vault-key-code` 로 등록한 Mac 의 root 는 마스터 비밀번호 없이 금고를 연다. 등록 파일에 금고의 키가 있기 때문이다. 그 파일이
   담긴 디스크 사본을 가진 쪽도 같다.
 - 코드는 내가 준 것만 증명하고, 무엇에 쓰이는지는 증명하지 않는다. 에이전트는 아무 이유로나 코드를 청할 수 있고, 받은 코드로
@@ -397,9 +519,16 @@ AI 코딩 에이전트는 사용자와 **같은 OS 권한**으로 셸을 실행�
 - 인증 앱이 비밀값을 계정에 맞춰 두면 그 계정을 가진 쪽이 코드를 만든다. 그쪽도 이 Mac 에서 등록한 사용자로 명령을 실행해야
   키를 연다.
 - 키를 쥔 프로세스는 키를 찾으려고 금고의 모든 항목을 읽는다. 그 프로세스의 메모리를 읽을 수 있는 프로그램은 열린 키를 얻는다.
-- 에이전트는 읽지 못하는 키를 쓸 수는 있다. `vault-key run` 을 시작할 수 있으면 그 키로 할 수 있는 일(요금 쓰기, 호출,
+- 에이전트는 읽지 못하는 키를 쓸 수는 있다. `vault key run` 을 시작할 수 있으면 그 키로 할 수 있는 일(요금 쓰기, 호출,
   쓰기와 지우기)을 한다.
+- 키의 값을 복사해 간 쪽은 그 키가 서비스에서 끝날 때까지 쓴다. 자동 변경을 켠 키는 다음 변경에서 이레 뒤에 끝나고, 켜지 않은 키는 사람이
+  서비스에서 지울 때 끝난다.
+- 금고를 연 사람은 발급용 키도 갖는다. 그 키로 만든 새 키는 자동 변경이 끝내지 않으므로, 그때는 서비스에서 발급용 키와 모르는 키를 지운다.
 - 키 여럿을 `--then` 으로 이어 시작한 명령은 그 키를 하나하나 다 쓸 수 있다.
+- 다른 기기에 뜬 승인의 프로그램 이름은 청한 Mac 이 스스로 댄 것이다. 명령을 연결한 Mac 에서 내 사용자로 도는 프로그램은 어떤 키든 청할 수
+  있고, 승인한 키를 그 시간 동안 쓴다. 어떤 사이트의 로그인이든 청할 수도 있다. 승인하면 그 아이디와 비밀번호를 읽고, 그 시간 동안은 다시 묻지
+  않고 받는다. 받을 때마다 기록에 한 줄이 남는다. 내가 시작한 일이 아닌데 뜬 승인은 거절한다.
+- 명령을 연결한 Mac 에서 내 사용자로 도는 프로그램은 다른 `run` 이 청하지 못하게 막을 수 있다. 막힌 `run` 은 10분 뒤에 끝난다.
 - 실행의 기록은 내 사용자의 파일이다. 같은 권한의 프로그램이 고치거나 지울 수 있다.
 - 고정 주소의 토큰은 내 사용자가 읽는 설정 파일에 있다. 키가 열려 있는 동안 내 사용자로 도는 모든 프로그램이 그 주소로 요청을
   보내 그 키를 쓴다.
@@ -413,10 +542,10 @@ AI 코딩 에이전트는 사용자와 **같은 OS 권한**으로 셸을 실행�
 
 | 잃어버린 것 | 대응 |
 |---|---|
-| 마스터 비밀번호 | `vault recover` (복구 키 입력) 또는 `vault recover --key-file <복구 키 파일>`. 쓴 복구 키는 폐기되고 새 키가 나온다 |
-| 복구 키 | `vault recovery-key` 로 재발급 |
+| 마스터 비밀번호 | `vault master recover` (복구 키 입력) 또는 `vault master recover --key-file <복구 키 파일>`. 쓴 복구 키는 폐기되고 새 키가 나온다 |
+| 복구 키 | `vault master recovery-key` 로 재발급 |
 | 금고 파일 | 복사해 둔 사본 + 그때의 비밀번호 또는 복구 키 |
-| 마스터 비밀번호가 없는 금고의 패스키 | `vault passwd` (복구 키 입력)로 마스터 비밀번호를 만든다 |
+| 마스터 비밀번호가 없는 금고의 패스키 | `vault master change` (복구 키 입력)로 마스터 비밀번호를 만든다 |
 | 비밀번호, 패스키, 복구 키 모두 | 복구할 수 없다 (설계상) |
 
 ## 다른 기기로 항목 보내기
@@ -464,7 +593,7 @@ vault 호스트 ── UDP 47133 에서 발견 질의에 답함 ◀──── 
 
 [릴리스](https://github.com/Pleand-inc/vault/releases)의 설치 파일로 설치한 vault 는 이 저장소의 릴리스에서 새 버전을 찾는다. 계정도
 토큰도 필요 없다. `VAULT_UPDATE_SOURCE` 없이 소스에서 빌드한 vault 는 새 버전을 찾지 않으므로 `git pull` 뒤에 설치 스크립트를 다시
-실행한다. 그 vault 도 릴리스를 받게 하려면 `vault update-source github:Pleand-inc/vault` 를 실행한다.
+실행한다. 그 vault 도 릴리스를 받게 하려면 `vault update source github:Pleand-inc/vault` 를 실행한다.
 
 출처는 파일을 그대로 주는 곳이면 된다.
 
@@ -473,7 +602,7 @@ vault 호스트 ── UDP 47133 에서 발견 질의에 답함 ◀──── 
 | `https://…/` | 그 폴더에 `latest.json` 과, 그 안에 이름이 적힌 파일들. 다른 주소로 넘기는 응답은 따라가지 않는다 | 폴더가 Cloudflare Access 뒤에 있으면 서비스 토큰 `<클라이언트 ID>:<비밀>` |
 | `github:소유자/저장소` | 최신 릴리스에 같은 파일들 | 비공개 저장소이면 GitHub 의 읽기 토큰 |
 
-토큰은 `vault update-source --token` 으로 넣는다. 폴더의 토큰은 GitHub 로 보내지 않는다. 토큰 없이 읽는 GitHub 에는 한 네트워크
+토큰은 `vault update source --token` 으로 넣는다. 폴더의 토큰은 GitHub 로 보내지 않는다. 토큰 없이 읽는 GitHub 에는 한 네트워크
 주소에서 묻는 횟수의 한도가 있고, 넘으면 풀리는 시각을 알려 준다.
 
 `latest.json` 에는 버전, 플랫폼마다 파일의 이름·크기·SHA-256, 그 전체에 대한 Ed25519 서명이 있다. 파일은 플랫폼마다 하나로, macOS 는
@@ -538,7 +667,7 @@ GitHub 에서 [릴리스](#릴리스)의 워크플로로 내려면 1번만 하�
 
 ### 설치된 vault 가 하는 일
 
-- **확인**: 팝업을 열 때와 `vault update` 를 실행할 때 확인한다. 타이머는 없다. 팝업의 확인 결과는 `config.json` 옆 `update-check.json` 에
+- **확인**: 팝업을 열 때와 `vault update check` 나 `vault update install` 을 실행할 때 확인한다. 타이머는 없다. 팝업의 확인 결과는 `config.json` 옆 `update-check.json` 에
   6시간 두고, 실패한 확인은 1분만 둔다. 새 버전이 있으면 팝업 위쪽에 **설치** 버튼이 있는 띠가 뜬다. 설정 페이지의 **앱 업데이트** 카드는
   지금 버전, 출처, 마지막 확인 시각, 확인하지 못한 이유를 보여 준다.
 - **설치**: 사용자 권한으로 받아 서명과 크기, SHA-256 을 확인한 뒤 관리자 확인 창(macOS 암호 창, Windows UAC)을 한 번 띄운다. 관리자
@@ -558,7 +687,7 @@ GitHub 에서 [릴리스](#릴리스)의 워크플로로 내려면 1번만 하�
 - **파일 쓰기**: 다른 쪽이 열어 둔 파일은 바꿔치기할 수 없어서, 잠금 밖의 읽기와 겹치면 잠깐 기다려 다시 쓴다(`vault-file/src/write.rs`).
 - **콘솔**: 비밀번호는 붙어 있는 콘솔로만 받는다(`vault/src/console/of_windows.rs`). 콘솔이 없거나 콘솔 창이 없으면(자동화 도구가 숨겨서
   띄운 셸) 거부한다.
-- **파일 권한**: macOS 에서 `vault where` 가 내는 권한 경고(`chmod 600`)가 없다. Windows 에는 그 권한 비트가 없고, 기본값 위치인 사용자 프로필 폴더는 ACL 로 그
+- **파일 권한**: macOS 에서 `vault file where` 가 내는 권한 경고(`chmod 600`)가 없다. Windows 에는 그 권한 비트가 없고, 기본값 위치인 사용자 프로필 폴더는 ACL 로 그
   사용자와 관리자에게만 열려 있다.
 
 ## 테스트
@@ -569,10 +698,10 @@ git submodule update --init code-checks
 cargo test --locked                    # Rust 프로그램. 확장의 코드로 만든 금고도 열어 보므로 위의 npm ci 뒤에 실행한다
 ```
 
-`vault-key` 는 macOS 에서만 빌드되므로 Windows 에서는 `cargo test --locked -p vault-file -p vault-update -p vault-release -p vault` 로
+`vault-key` 와 `vault-key-code` 는 macOS 와 Linux 에서만 빌드되므로 Windows 에서는 `cargo test --locked -p vault-file -p vault-update -p vault-release -p vault` 로
 실행한다. 실제 Chrome 으로 하는 테스트는 [extension/README.md](extension/README.md#개발) 에 있다.
 
-GitHub Actions(`.github/workflows/ci.yml`)는 push 와 pull request 마다 macOS 와 Windows 에서 두 테스트를 돌리고, 설치 스크립트와 설치
+GitHub Actions(`.github/workflows/ci.yml`)는 push 와 pull request 마다 macOS 와 Windows 에서 두 테스트를 돌리고, Linux 에서 `vault` 와 두 키 프로그램의 테스트를 돌리고, 설치 스크립트와 설치
 파일을 만들어 실제로 설치해 본다. 설치 파일로 설치한 뒤에는 Chrome 이 호스트를 띄우는지도 본다. 비밀값은 쓰지 않는다. [릴리스](#릴리스)는 다른 워크플로가 한다. 관리자 확인 창에
 답하는 일과 Windows 콘솔에 비밀번호를 치는 일은 자동 테스트가 없다.
 

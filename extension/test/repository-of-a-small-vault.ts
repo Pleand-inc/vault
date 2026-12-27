@@ -17,7 +17,7 @@ fn main() {
     let words: Vec<String> = env::args().skip(1).collect();
     match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["version"] => println!("{}", env!("VAULT_BUILD_VERSION")),
-        ["connect-chrome", "--dir", folder] => {
+        ["chrome", "connect", "--dir", folder] => {
             fs::create_dir_all(folder).unwrap();
             fs::write(Path::new(folder).join("com.pleand.vault.json"), "{}").unwrap();
         }

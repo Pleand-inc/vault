@@ -14,7 +14,9 @@ const foldersOfCode = [
 ] as const;
 const moduleThatAsksTheServer = "src/server";
 const moduleWithTheFetchOfTheBuild = "src/this-device";
+const moduleThatAsksAnIssuer = "src/requests-to-an-issuer";
 const startOfAMatch = "src/matches";
+const approvalsOfThisDevice = "src/approvals-of-this-device";
 const passkeysOfTheAccount = "src/passkeys-of-the-account";
 const pageOfTheAccount = "account/account";
 const optionsPage = "options/options";
@@ -68,6 +70,7 @@ const reachedWithoutAskingTheServer = () =>
       .concat([
         ...reachedFrom(serviceWorker, [
           startOfAMatch,
+          approvalsOfThisDevice,
           moduleWithTheFetchOfTheBuild,
         ]),
       ]),
@@ -77,14 +80,17 @@ function reachedToAskTheServerAlone() {
   const elsewhere = reachedWithoutAskingTheServer();
   return [
     ...new Set(
-      [pageOfTheAccount, startOfAMatch, passkeysOfTheAccount].flatMap(
-        (start) => [...reachedFrom(start)],
-      ),
+      [
+        pageOfTheAccount,
+        startOfAMatch,
+        approvalsOfThisDevice,
+        passkeysOfTheAccount,
+      ].flatMap((start) => [...reachedFrom(start)]),
     ),
   ].filter((module) => !elsewhere.has(module));
 }
 
-test("of the files that the extension starts from, the page of the account, the options page and the background script alone reach the module that asks the server, the options page through the step of the server and the passkeys of the account and the background script through the start of a match alone", () => {
+test("of the files that the extension starts from, the page of the account, the options page and the background script alone reach the module that asks the server, the options page through the step of the server and the passkeys of the account and the background script through the start of a match and the approvals alone", () => {
   const starts = [
     serviceWorker,
     ...modules.filter((module) => !module.startsWith("src/")),
@@ -95,13 +101,13 @@ test("of the files that the extension starts from, the page of the account, the 
     [serviceWorker, optionsPage, pageOfTheAccount],
   );
   for (const [start, ways] of [
-    [serviceWorker, [startOfAMatch]],
+    [serviceWorker, [startOfAMatch, approvalsOfThisDevice]],
     [optionsPage, [passkeysOfTheAccount, stepOfTheServer]],
   ] satisfies [string, string[]][])
     assert.equal(reachedFrom(start, ways).has(moduleThatAsksTheServer), false);
 });
 
-test("neither the page of the account, nor the match, nor the passkeys of the account, nor a module that they alone reach records a use of the vault", () => {
+test("neither the page of the account, nor the match, nor the approvals, nor the passkeys of the account, nor a module that they alone reach records a use of the vault", () => {
   const alone = reachedToAskTheServerAlone();
 
   for (const module of [
@@ -111,6 +117,8 @@ test("neither the page of the account, nor the match, nor the passkeys of the ac
     pageOfTheAccount,
     startOfAMatch,
     "src/match",
+    approvalsOfThisDevice,
+    "src/approvals",
   ])
     assert.equal(alone.includes(module), true, module);
   assert.deepEqual(
@@ -133,13 +141,17 @@ test("no module of the changes of the passwords but the one that keeps the use o
   );
 });
 
-test("a call of fetch outside the module that asks the server and the module with the fetch of the build reads a file of the extension, and no file opens another kind of connection", () => {
+test("a call of fetch outside the module that asks the server, the module that asks an issuer and the module with the fetch of the build reads a file of the extension, and no file opens another kind of connection", () => {
   const callsThatLeave = /\bfetch\((?!chrome\.runtime\.getURL\()/u;
   const otherConnections = /XMLHttpRequest|WebSocket|sendBeacon|EventSource/u;
 
   assert.deepEqual(
     modules.filter((module) => callsThatLeave.test(textOf(module))).toSorted(),
-    [moduleThatAsksTheServer, moduleWithTheFetchOfTheBuild],
+    [
+      moduleThatAsksAnIssuer,
+      moduleThatAsksTheServer,
+      moduleWithTheFetchOfTheBuild,
+    ],
   );
   assert.deepEqual(
     modules.filter((module) => otherConnections.test(textOf(module))),

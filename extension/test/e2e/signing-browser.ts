@@ -197,7 +197,8 @@ export class SigningBrowser {
     execFileSync(
       this.program,
       [
-        "connect-chrome",
+        "chrome",
+        "connect",
         "--dir",
         path.join(this.profile, "NativeMessagingHosts"),
       ],

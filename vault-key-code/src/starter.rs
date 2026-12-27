@@ -33,7 +33,7 @@ impl fmt::Display for Failure {
             }
             Self::NotLocked(what_it_wrote) => write!(
                 formatter,
-                "열려 있던 키를 vault-key lock 으로 닫지 못했습니다: {what_it_wrote}"
+                "열려 있던 키를 vault key lock 으로 닫지 못했습니다: {what_it_wrote}"
             ),
             Self::LineNotRead(cause) => {
                 write!(formatter, "vault-key hold 의 답을 읽지 못했습니다: {cause}")
@@ -52,7 +52,7 @@ fn variable_of_the_vault_file(enrollment: &Enrollment) -> OsString {
     variable
 }
 
-fn as_the_user(programs: &Programs, enrollment: &Enrollment, act: &str) -> Command {
+fn as_the_user(programs: &Programs, enrollment: &Enrollment, words: &[&str]) -> Command {
     let mut command = Command::new(&programs.sudo);
     command
         .env_clear()
@@ -60,7 +60,7 @@ fn as_the_user(programs: &Programs, enrollment: &Enrollment, act: &str) -> Comma
         .arg(format!("#{}", enrollment.user))
         .arg(variable_of_the_vault_file(enrollment))
         .arg(&programs.vault_key)
-        .arg(act);
+        .args(words);
     command
 }
 
@@ -69,7 +69,7 @@ fn text_of(bytes: &[u8]) -> String {
 }
 
 fn lock(programs: &Programs, enrollment: &Enrollment) -> Result<(), Failure> {
-    let output = as_the_user(programs, enrollment, "lock")
+    let output = as_the_user(programs, enrollment, &["part", "lock"])
         .stdin(Stdio::null())
         .output()
         .map_err(Failure::SudoNotStarted)?;
@@ -114,7 +114,7 @@ fn what_it_wrote_when_it_ended(mut hold: Child) -> Failure {
 }
 
 fn hold(programs: &Programs, enrollment: &Enrollment) -> Result<(), Failure> {
-    let mut hold = as_the_user(programs, enrollment, "hold")
+    let mut hold = as_the_user(programs, enrollment, &["hold"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

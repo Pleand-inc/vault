@@ -1,7 +1,8 @@
 #![cfg(test)]
 
+use crate::secrets::answers_of_its_own;
 use crate::support::{
-    command_of_the_program_at, error_of, holding_with_its_line, key_entry, names_of, no_service,
+    command_of_the_part_at, error_of, holding_with_its_line, key_entry, names_of, no_service,
     order_of, parts_of_8_characters, program_whose_presence_marks_a_file, service, value_of, Home,
     Reply, Service, World, LINE_OF_OPEN_KEYS, PASSWORD, RECOVERY_KEY,
 };
@@ -129,6 +130,20 @@ fn what_an_enrollment_with_a_recovery_key_writes_holds_no_part_of_a_key() {
     }
 }
 
+#[test]
+fn no_answer_after_an_enrollment_with_a_recovery_key_holds_a_part_of_it() {
+    let world = world_without_a_master_password();
+    world.enroll_with(RECOVERY_KEY).unwrap();
+
+    let answers = answers_of_its_own(&world).to_lowercase();
+
+    for recovery_key in [RECOVERY_KEY.to_owned(), RECOVERY_KEY.replace('-', "")] {
+        for part in parts_of_8_characters(&recovery_key.to_lowercase()) {
+            assert!(!answers.contains(&part), "{part} in {answers}");
+        }
+    }
+}
+
 fn world_enrolled_with_the_master_password(service: &Service) -> World {
     World::with_keys(&[key_entry(
         "measuring-1",
@@ -181,7 +196,7 @@ fn the_key_that_a_code_gives_opens_a_vault_whose_master_password_was_taken_out()
     let marking = program_whose_presence_marks_a_file(&home);
 
     let (_holding, line) = holding_with_its_line(&home);
-    let run = command_of_the_program_at(
+    let run = command_of_the_part_at(
         &marking.program,
         &home,
         &["run", "measuring-1", "ADDRESS", "TOKEN", "--", "true"],

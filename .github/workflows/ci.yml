@@ -11,6 +11,7 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,6 +32,10 @@ jobs:
       - name: Test the crates that Windows builds
         if: runner.os == 'Windows'
         run: cargo test --locked --no-fail-fast -p vault-file -p vault-update -p vault-release -p vault
+      - name: Fail when the helper of the key program does not keep and open a key
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\vault-key-presence\main.test.ps1
       - name: Install the packages of code-checks
         if: runner.os == 'macOS'
         run: |
@@ -64,7 +69,7 @@ jobs:
           test -x "$RUNNER_TEMP/bin/vault"
           grep -q '"version_name"' "$RUNNER_TEMP/ext/manifest.json"
           test -f "$RUNNER_TEMP/hosts/com.pleand.vault.json"
-          "$RUNNER_TEMP/bin/vault" where
+          "$RUNNER_TEMP/bin/vault" file where
           test "$(stat -f %Lp "$RUNNER_TEMP/bin")" = 755
           for program in vault vault-key vault-key-presence; do
             test "$(stat -f %Lp "$RUNNER_TEMP/bin/$program")" = 755
@@ -116,11 +121,11 @@ jobs:
           if (-not (Test-Path $registration)) { throw "the registry names a file that is not there: $registration" }
           $inThePath = @([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' | Where-Object { $_ -eq $app })
           if ($inThePath.Count -ne 1) { throw "the PATH holds the folder $($inThePath.Count) times" }
-          & "$app\vault.exe" where
-          & "$app\vault.exe" list
-          if ($LASTEXITCODE -ne 2) { throw "vault list without a terminal ended with $LASTEXITCODE" }
-          & "$app\vault.exe" disconnect-chrome
-          if (Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.pleand.vault') { throw 'the registration stayed after disconnect-chrome' }
+          & "$app\vault.exe" file where
+          & "$app\vault.exe" login list
+          if ($LASTEXITCODE -ne 2) { throw "vault login list without a terminal ended with $LASTEXITCODE" }
+          & "$app\vault.exe" chrome disconnect
+          if (Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.pleand.vault') { throw 'the registration stayed after chrome disconnect' }
           exit 0
       - name: Install into Program Files with install.ps1
         if: runner.os == 'Windows'
@@ -144,6 +149,7 @@ jobs:
 
   vault-key:
     runs-on: macos-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -159,6 +165,11 @@ jobs:
       - run: cargo fmt --check
       - run: node code-checks/scripts/lint-rust.ts --manifest-path Cargo.toml
       - run: node code-checks/scripts/lint-swift.ts --sources vault-key-presence
+      - run: node code-checks/scripts/lint-swift.ts --app --sources ios
+      - run: node code-checks/scripts/find-comments.ts --root ios/Vault
+      - run: node code-checks/scripts/find-comments.ts --root ios/VaultCore/Sources
+      - run: node code-checks/scripts/find-comments.ts --root ios/VaultCore/Tests
+      - run: node code-checks/scripts/find-comments.ts --root ios/VaultUITests
       - run: node code-checks/scripts/find-comments.ts --root vault
       - run: node code-checks/scripts/find-comments.ts --root vault-file
       - run: node code-checks/scripts/find-comments.ts --root vault-key
@@ -172,8 +183,63 @@ jobs:
       - run: cargo build --release --locked --manifest-path spec-units/Cargo.toml
       - run: spec-units/target/release/spec-units check
 
+  key-programs-on-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked -p vault-key
+      - name: Test the program of the codes with a folder of temporary files that the runner alone can write
+        run: mkdir -m 700 "$HOME/temporary" && TMPDIR="$HOME/temporary" cargo test --locked -p vault-key-code
+      - run: cargo test --locked -p vault
+
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: extension/.node-version
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+        working-directory: extension
+      - run: swift test -Xswiftc -warnings-as-errors
+        working-directory: ios/VaultCore
+      - name: Fail when a person cannot connect the app and answer an approval
+        run: npm run test:phone
+        working-directory: extension
+
+  key-change:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: extension/.node-version
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci
+        working-directory: extension
+      - name: Install a Chrome that loads an extension from a folder
+        run: npx --no-install browsers install chrome@stable --path "$HOME/.cache/puppeteer"
+        working-directory: extension
+      - name: Fail when the built extension cannot change a key and end the one before
+        run: npm run test:change-of-a-key
+        working-directory: extension
+      - name: Fail when the built extension does not show where a key was used
+        run: npm run test:uses-of-keys
+        working-directory: extension
+
   installer:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -212,9 +278,9 @@ jobs:
           if ($inThePath.Count -ne 1) { throw "the PATH holds the folder $($inThePath.Count) times" }
           $built = (& "$app\vault.exe" version | Out-String).Trim()
           if ($built -ne $manifest.version) { throw "vault version prints $built, and the extension has $($manifest.version)" }
-          & "$app\vault.exe" where
-          & "$app\vault.exe" list
-          if ($LASTEXITCODE -ne 2) { throw "vault list without a terminal ended with $LASTEXITCODE" }
+          & "$app\vault.exe" file where
+          & "$app\vault.exe" login list
+          if ($LASTEXITCODE -ne 2) { throw "vault login list without a terminal ended with $LASTEXITCODE" }
           exit 0
       - name: Fail when vault.exe loads a library that is no part of Windows
         shell: pwsh
@@ -246,8 +312,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path (Split-Path $vault), "$app\update\1" | Out-Null
           Set-Content $vault 'the file of the vault'
           Set-Content "$app\update\1\setup.log" 'an earlier update'
-          & "$app\vault.exe" use $vault
-          if ($LASTEXITCODE -ne 0) { throw "vault use ended with $LASTEXITCODE" }
+          & "$app\vault.exe" file use $vault
+          if ($LASTEXITCODE -ne 0) { throw "vault file use ended with $LASTEXITCODE" }
           $kept = @(Get-ChildItem -Recurse -File "$env:APPDATA\vault") + (Get-Item $vault)
           $before = @($kept | Get-FileHash)
           Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
@@ -259,12 +325,13 @@ jobs:
           if (Compare-Object $before.Hash $after.Hash) { throw 'the removal changed the file or the configuration of the vault' }
           $installer = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
           if ($installer.ExitCode -ne 0) { throw "the installer ended with $($installer.ExitCode)" }
-          $where = & "$app\vault.exe" where | Out-String
-          if (-not $where.Contains($vault)) { throw "vault where after the second install: $where" }
+          $where = & "$app\vault.exe" file where | Out-String
+          if (-not $where.Contains($vault)) { throw "vault file where after the second install: $where" }
           exit 0
 
   bundle-macos:
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -314,9 +381,9 @@ jobs:
           for processor in arm64 x86_64; do
             test "$(arch "-$processor" /usr/local/bin/vault version)" = "$version"
           done
-          /usr/local/bin/vault where
+          /usr/local/bin/vault file where
           status=0
-          /usr/local/bin/vault list || status=$?
+          /usr/local/bin/vault login list || status=$?
           test "$status" = 2
       - run: npm ci
         working-directory: extension

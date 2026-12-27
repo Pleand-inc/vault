@@ -82,7 +82,7 @@ impl Change {
 
 pub struct Served {
     pub run: Run,
-    pub until: SystemTime,
+    pub until: Option<SystemTime>,
     pub approved_until: Option<SystemTime>,
     pub requests_sent_on: Sender<()>,
     pub changes_of_the_current: Sender<Change>,
@@ -105,13 +105,15 @@ pub fn is_told_to_stop(stop: &Receiver<()>) -> bool {
 }
 
 fn is_closed(served: &Served, parts: &Parts) -> bool {
-    (parts.clock)() >= served.until || is_told_to_stop(&served.stop)
+    has_passed(served.until, parts) || is_told_to_stop(&served.stop)
 }
 
 fn has_an_approval_that_ended(served: &Served, parts: &Parts) -> bool {
-    served
-        .approved_until
-        .is_some_and(|until| (parts.clock)() >= until)
+    has_passed(served.approved_until, parts)
+}
+
+fn has_passed(until: Option<SystemTime>, parts: &Parts) -> bool {
+    until.is_some_and(|until| (parts.clock)() >= until)
 }
 
 fn refuse(connection: &mut TcpStream, refusal: Refusal) -> Result<(), Failure> {

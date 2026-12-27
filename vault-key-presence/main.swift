@@ -6,17 +6,23 @@ enum Failure: Error {
   case theActIsNotNamed
   case theRequestIsNoJSON(any Error)
   case noKeyMayAskForPresence
+  case noKeyMayBeUsedWithoutPresence
   case theKeyWasNotMade(any Error)
   case theKeyIsNotOfThisMac(any Error)
   case thePeerIsNoKey(any Error)
   case thePersonCancelledThePrompt(any Error)
   case theKeyWasNotUsed(any Error)
+  case theScreenIsLocked(any Error)
+  case theCiphertextWasNotOpened(any Error)
   case theAnswerWasNotWritten(any Error)
 }
 
 enum Act: String {
   case make
   case agree
+  case makeAskingKeys = "make-asking-keys"
+  case sign
+  case open
 }
 
 struct MadeKey: Encodable {
@@ -32,6 +38,33 @@ struct Request: Decodable {
 
 struct Agreed: Encodable {
   let secret: Data
+}
+
+struct MadeAskingKeys: Encodable {
+  let encryption: MadeKey
+  let signature: MadeKey
+}
+
+struct RequestToSign: Decodable {
+  let key: Data
+  let text: Data
+}
+
+struct Signed: Encodable {
+  let signature: Data
+}
+
+struct RequestToOpen: Decodable {
+  let key: Data
+  let publicKeyOfThePeer: Data
+  let salt: Data
+  let info: Data
+  let sealed: Data
+  let associatedData: Data
+}
+
+struct Opened: Encodable {
+  let opened: Data
 }
 
 func act(namedBy arguments: [String]) throws(Failure) -> Act {
@@ -56,9 +89,29 @@ func madeKey() throws(Failure) -> MadeKey {
   }
 }
 
-func request(from input: Data) throws(Failure) -> Request {
+func madeAskingKeys() throws(Failure) -> MadeAskingKeys {
+  guard
+    let access = SecAccessControlCreateWithFlags(
+      nil, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, [.privateKeyUsage], nil)
+  else {
+    throw Failure.noKeyMayBeUsedWithoutPresence
+  }
   do {
-    return try JSONDecoder().decode(Request.self, from: input)
+    let encryption = try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: access)
+    let signature = try SecureEnclave.P256.Signing.PrivateKey(accessControl: access)
+    return MadeAskingKeys(
+      encryption: MadeKey(
+        key: encryption.dataRepresentation, publicKey: encryption.publicKey.x963Representation),
+      signature: MadeKey(
+        key: signature.dataRepresentation, publicKey: signature.publicKey.x963Representation))
+  } catch {
+    throw Failure.theKeyWasNotMade(error)
+  }
+}
+
+func request<Asked: Decodable>(_ kind: Asked.Type, from input: Data) throws(Failure) -> Asked {
+  do {
+    return try JSONDecoder().decode(kind, from: input)
   } catch {
     throw Failure.theRequestIsNoJSON(error)
   }
@@ -75,9 +128,9 @@ func key(of request: Request) throws(Failure) -> SecureEnclave.P256.KeyAgreement
   }
 }
 
-func peer(of request: Request) throws(Failure) -> P256.KeyAgreement.PublicKey {
+func peer(from publicKey: Data) throws(Failure) -> P256.KeyAgreement.PublicKey {
   do {
-    return try P256.KeyAgreement.PublicKey(x963Representation: request.publicKeyOfThePeer)
+    return try P256.KeyAgreement.PublicKey(x963Representation: publicKey)
   } catch {
     throw Failure.thePeerIsNoKey(error)
   }
@@ -101,7 +154,7 @@ func isACancelOfThePrompt(_ failure: NSError) -> Bool {
 
 func secret(for request: Request) throws(Failure) -> Data {
   let own = try key(of: request)
-  let other = try peer(of: request)
+  let other = try peer(from: request.publicKeyOfThePeer)
   do {
     let shared = try own.sharedSecretFromKeyAgreement(with: other)
     let derived = shared.hkdfDerivedSymmetricKey(
@@ -112,6 +165,61 @@ func secret(for request: Request) throws(Failure) -> Data {
       throw Failure.thePersonCancelledThePrompt(error)
     }
     throw Failure.theKeyWasNotUsed(error)
+  }
+}
+
+func isARefusalOfALockedMac(_ failure: NSError) -> Bool {
+  if failure.domain == NSOSStatusErrorDomain && failure.code == Int(errSecInteractionNotAllowed) {
+    return true
+  }
+  guard let cause = failure.userInfo[NSUnderlyingErrorKey] as? NSError else {
+    return false
+  }
+  return isARefusalOfALockedMac(cause)
+}
+
+func lockedScreen(in error: any Error, orElse failure: Failure) -> Failure {
+  isARefusalOfALockedMac(error as NSError) ? .theScreenIsLocked(error) : failure
+}
+
+func signature(for request: RequestToSign) throws(Failure) -> Data {
+  let key: SecureEnclave.P256.Signing.PrivateKey
+  do {
+    key = try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: request.key)
+  } catch {
+    throw lockedScreen(in: error, orElse: .theKeyIsNotOfThisMac(error))
+  }
+  do {
+    return try key.signature(for: request.text).rawRepresentation
+  } catch {
+    throw lockedScreen(in: error, orElse: .theKeyWasNotUsed(error))
+  }
+}
+
+func keyOfTheCiphertext(for request: RequestToOpen) throws(Failure) -> SymmetricKey {
+  let own: SecureEnclave.P256.KeyAgreement.PrivateKey
+  do {
+    own = try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: request.key)
+  } catch {
+    throw lockedScreen(in: error, orElse: .theKeyIsNotOfThisMac(error))
+  }
+  let other = try peer(from: request.publicKeyOfThePeer)
+  do {
+    return try own.sharedSecretFromKeyAgreement(with: other).hkdfDerivedSymmetricKey(
+      using: SHA256.self, salt: request.salt, sharedInfo: request.info, outputByteCount: 32)
+  } catch {
+    throw lockedScreen(in: error, orElse: .theKeyWasNotUsed(error))
+  }
+}
+
+func opened(_ request: RequestToOpen) throws(Failure) -> Data {
+  let key = try keyOfTheCiphertext(for: request)
+  do {
+    return try AES.GCM.open(
+      AES.GCM.SealedBox(combined: request.sealed), using: key,
+      authenticating: request.associatedData)
+  } catch {
+    throw Failure.theCiphertextWasNotOpened(error)
   }
 }
 
@@ -128,19 +236,31 @@ func answer(to arguments: [String]) throws(Failure) -> String {
   case .make:
     return try text(of: madeKey())
   case .agree:
-    let asked = try request(from: FileHandle.standardInput.readDataToEndOfFile())
+    let asked = try request(Request.self, from: FileHandle.standardInput.readDataToEndOfFile())
     return try text(of: Agreed(secret: secret(for: asked)))
+  case .makeAskingKeys:
+    return try text(of: madeAskingKeys())
+  case .sign:
+    let asked = try request(
+      RequestToSign.self, from: FileHandle.standardInput.readDataToEndOfFile())
+    return try text(of: Signed(signature: signature(for: asked)))
+  case .open:
+    let asked = try request(
+      RequestToOpen.self, from: FileHandle.standardInput.readDataToEndOfFile())
+    return try text(of: Opened(opened: opened(asked)))
   }
 }
 
 func message(of failure: Failure) -> String {
   switch failure {
   case .theActIsNotNamed:
-    return "usage: vault-key-presence make | agree"
+    return "usage: vault-key-presence make | agree | make-asking-keys | sign | open"
   case .theRequestIsNoJSON(let cause):
-    return "the request is not the JSON of a key, a public key and a reason: \(cause)"
+    return "the request is not the JSON that the act takes: \(cause)"
   case .noKeyMayAskForPresence:
     return "this Mac gives no key that asks for the presence of a person"
+  case .noKeyMayBeUsedWithoutPresence:
+    return "this Mac gives no key that is used without the presence of a person"
   case .theKeyWasNotMade(let cause):
     return "the Secure Enclave made no key: \(cause)"
   case .theKeyIsNotOfThisMac(let cause):
@@ -151,6 +271,10 @@ func message(of failure: Failure) -> String {
     return "the prompt was cancelled: \(cause)"
   case .theKeyWasNotUsed(let cause):
     return "the key was not used: \(cause)"
+  case .theScreenIsLocked(let cause):
+    return "the key was not used, because the screen of this Mac is locked: \(cause)"
+  case .theCiphertextWasNotOpened(let cause):
+    return "the ciphertext does not open with the key: \(cause)"
   case .theAnswerWasNotWritten(let cause):
     return "the answer was not written as JSON: \(cause)"
   }
@@ -160,11 +284,15 @@ func status(of failure: Failure) -> Int32 {
   switch failure {
   case .theActIsNotNamed, .theRequestIsNoJSON, .thePeerIsNoKey:
     return 2
-  case .noKeyMayAskForPresence, .theKeyWasNotMade, .theKeyIsNotOfThisMac, .theKeyWasNotUsed,
-    .theAnswerWasNotWritten:
+  case .noKeyMayAskForPresence, .noKeyMayBeUsedWithoutPresence, .theKeyWasNotMade,
+    .theKeyIsNotOfThisMac, .theKeyWasNotUsed, .theAnswerWasNotWritten:
     return 1
   case .thePersonCancelledThePrompt:
     return 3
+  case .theCiphertextWasNotOpened:
+    return 4
+  case .theScreenIsLocked:
+    return 5
   }
 }
 

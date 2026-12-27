@@ -11,6 +11,7 @@ import {
   serverOfTheTests,
 } from "chrome-vault/test/fake-server";
 import { NativePort } from "chrome-vault/test/fakes";
+import type { MacOfTheTests } from "chrome-vault/test/mac-of-the-tests";
 import { twoDevices } from "chrome-vault/test/match-devices";
 import { plain } from "code-checks/values/kind";
 
@@ -51,6 +52,12 @@ class BuildOfTheExtension {
 
 export const build = new BuildOfTheExtension();
 
+class ComputerOfThePage {
+  mac: MacOfTheTests | null = null;
+}
+
+export const computer = new ComputerOfThePage();
+
 const alarmListeners = new Array<(alarm: { name: string }) => void>();
 const changeListeners = new Array<(changes: Changes, area: string) => void>();
 const messageListeners = new Array<
@@ -58,6 +65,12 @@ const messageListeners = new Array<
 >();
 export const alarmsMade = new Array<[string, unknown]>();
 export const alarmsCleared = new Array<string>();
+
+class IconOfTheExtension {
+  text = "";
+}
+
+export const icon = new IconOfTheExtension();
 export const tabsClosed = new Array<Tab>();
 
 async function answerOfTheNetwork(request: Request) {
@@ -101,6 +114,12 @@ Object.assign(globalThis, {
         return true;
       },
     },
+    action: {
+      async setBadgeBackgroundColor() {},
+      async setBadgeText({ text }: { text: string }) {
+        icon.text = text;
+      },
+    },
     idle: { onStateChanged: { addListener() {} } },
     tabs: {
       onCreated: { addListener() {} },
@@ -120,6 +139,10 @@ Object.assign(globalThis, {
         addListener: messageListeners.push.bind(messageListeners),
       },
       async sendNativeMessage(_: string, message: HostRequest) {
+        if (message.type.startsWith("asking-device-"))
+          return computer.mac === null
+            ? { ok: false, error: "unknown-type" }
+            : computer.mac.send(message);
         if (message.type === "write") {
           device.vault = message.vault;
           device.writes += 1;
@@ -136,9 +159,15 @@ Object.assign(globalThis, {
   },
 });
 
+export const { APPROVALS_ALARM } =
+  await import("chrome-vault/src/approvals-of-this-device");
 export const { MATCH_ALARM } = await import("chrome-vault/src/matches");
 export const { CHANGE_ALARM } =
   await import("chrome-vault/src/password-changes");
+export const { KEY_CHANGE_ALARM } =
+  await import("chrome-vault/src/key-changes");
+export const { USES_ALARM } =
+  await import("chrome-vault/src/uses-of-this-device");
 await import("chrome-vault/src/background");
 
 export const moment = () =>
@@ -151,7 +180,11 @@ export async function linesAfter(start: () => void) {
     network.servers.map((server) => [server, server.asked.length]),
   );
   start();
-  for (let waited = 0; waited < 20; waited += 1) await moment();
+  for (let quiet = 0; quiet < 20; quiet += 1) {
+    const asked = network.asked.length;
+    await moment();
+    if (network.asked.length > asked) quiet = 0;
+  }
   return network.servers.flatMap((server) =>
     linesOf(server.asked.slice(before.get(server))),
   );

@@ -17,7 +17,7 @@ fn vault_with_mail() -> (World, NewVault) {
 #[test]
 fn another_password_opens_the_vault_in_the_place_of_the_first() {
     let (world, made) = vault_with_mail();
-    let mut terminal = world.runs(&["passwd"]);
+    let mut terminal = world.runs(&["master", "change"]);
     terminal.unlock();
     terminal.answer_twice(NEW, NEW_PASSWORD);
     terminal.expect("마스터 비밀번호를 바꿨습니다. 이 파일의 옛 사본(백업)은 옛 비밀번호로 계속 열리니 지우세요.\r\n");
@@ -31,7 +31,7 @@ fn another_password_opens_the_vault_in_the_place_of_the_first() {
 #[test]
 fn a_recovery_key_that_is_typed_gives_two_new_secrets_and_ends_the_old_ones() {
     let (world, made) = vault_with_mail();
-    let mut terminal = world.runs(&["recover"]);
+    let mut terminal = world.runs(&["master", "recover"]);
     terminal.answer(PROMPT_FOR_A_KEY, &made.recovery_key);
     terminal.answer_twice(NEW, NEW_PASSWORD);
     let new_key = terminal.save_the_new_recovery_key_into("~/keys");
@@ -52,7 +52,7 @@ fn three_wrong_recovery_keys_end_the_command() {
     let (world, _made) = vault_with_mail();
     let before = world.bytes();
     let of_another_vault = vault_with("[]").recovery_key;
-    let mut terminal = world.runs(&["recover"]);
+    let mut terminal = world.runs(&["master", "recover"]);
     terminal.answer(PROMPT_FOR_A_KEY, &of_another_vault);
     terminal.expect("복구 키가 올바르지 않습니다.\r\n");
     terminal.answer(PROMPT_FOR_A_KEY, "no recovery key");
@@ -66,7 +66,7 @@ fn three_wrong_recovery_keys_end_the_command() {
 #[test]
 fn a_text_of_another_length_or_with_another_letter_is_no_recovery_key() {
     let (world, _made) = vault_with_mail();
-    let mut terminal = world.runs(&["recover"]);
+    let mut terminal = world.runs(&["master", "recover"]);
     for typed in ["0".repeat(31), "0".repeat(33)] {
         terminal.answer(PROMPT_FOR_A_KEY, &typed);
         terminal.expect(&format!("{NO_KEY}.\r\n"));
@@ -79,7 +79,7 @@ fn a_text_of_another_length_or_with_another_letter_is_no_recovery_key() {
 #[test]
 fn a_new_recovery_key_that_is_not_kept_leaves_the_old_secrets() {
     let (world, made) = vault_with_mail();
-    let mut terminal = world.runs(&["recover"]);
+    let mut terminal = world.runs(&["master", "recover"]);
     terminal.answer(PROMPT_FOR_A_KEY, &made.recovery_key);
     terminal.answer_twice(NEW, NEW_PASSWORD);
     terminal.see_the_new_recovery_key();
@@ -92,7 +92,7 @@ fn a_new_recovery_key_that_is_not_kept_leaves_the_old_secrets() {
 #[test]
 fn another_recovery_key_opens_the_vault_in_the_place_of_the_first() {
     let (world, made) = vault_with_mail();
-    let mut terminal = world.runs(&["recovery-key"]);
+    let mut terminal = world.runs(&["master", "recovery-key"]);
     terminal.unlock();
     let new_key = terminal.save_the_new_recovery_key_into("~/keys");
     terminal.expect("복구 키를 새로 발급했습니다.\r\n");
@@ -102,9 +102,65 @@ fn another_recovery_key_opens_the_vault_in_the_place_of_the_first() {
     assert!(!world.opens_with_the_recovery_key(&made.recovery_key));
 }
 
+#[test]
+fn a_word_too_many_and_an_option_of_another_command_count_for_nothing_at_each_command_that_asks() {
+    type Answers = fn(&mut Terminal, &str);
+    let commands: [(&[&str], Answers, &str); 4] = [
+        (
+            &["login", "remove", "Mail", "extra", "--dir", "D"],
+            |terminal, _key| {
+                terminal.unlock();
+                terminal.answer("\"Mail\" 항목을 지울까요? (y/N) ", "y");
+            },
+            "지웠습니다: Mail\r\n",
+        ),
+        (
+            &["master", "change", "extra", "--url", "x"],
+            |terminal, _key| {
+                terminal.unlock();
+                terminal.answer_twice(NEW, NEW_PASSWORD);
+            },
+            "마스터 비밀번호를 바꿨습니다.",
+        ),
+        (
+            &["master", "recover", "extra", "--url", "x"],
+            |terminal, key| {
+                terminal.answer(PROMPT_FOR_A_KEY, key);
+                terminal.answer_twice(NEW, NEW_PASSWORD);
+                terminal.note_the_new_recovery_key();
+            },
+            "새 마스터 비밀번호와 새 복구 키를 적용했습니다.\r\n",
+        ),
+        (
+            &["master", "recovery-key", "extra", "--url", "x"],
+            |terminal, _key| {
+                terminal.unlock();
+                terminal.note_the_new_recovery_key();
+            },
+            "복구 키를 새로 발급했습니다.\r\n",
+        ),
+    ];
+    for (line, answer, told) in commands {
+        let (world, made) = vault_with_mail();
+        let before = world.bytes();
+        let mut terminal = world.runs(line);
+        answer(&mut terminal, &made.recovery_key);
+        terminal.expect(told);
+        terminal.ends_with(0);
+        assert!(before != world.bytes(), "{line:?}");
+    }
+
+    let world = World::new();
+    let mut terminal = world.runs(&["file", "init", "extra", "--url", "x"]);
+    terminal.answer_twice("마스터 비밀번호 (10자 이상)", PASSWORD);
+    terminal.note_the_new_recovery_key();
+    terminal.ends_with(0);
+    assert!(world.opens_with_the_password(PASSWORD));
+}
+
 fn recovers_with_the_file(world: &World, name: &str, text: &str) -> Terminal {
     fs::write(world.folder.join(name), text).unwrap();
-    world.runs(&["recover", "--key-file", name])
+    world.runs(&["master", "recover", "--key-file", name])
 }
 
 fn goes_on(terminal: &mut Terminal, name: &str) {
@@ -123,7 +179,7 @@ fn is_refused(terminal: &mut Terminal, sentence: &str) {
 #[test]
 fn a_recovery_key_is_read_from_the_file_that_a_command_wrote() {
     let world = World::new();
-    let mut terminal = world.runs(&["init"]);
+    let mut terminal = world.runs(&["file", "init"]);
     terminal.answer_twice("마스터 비밀번호 (10자 이상)", PASSWORD);
     terminal.save_the_new_recovery_key_into("~/keys");
     terminal.expect("저장했습니다: ");
@@ -132,7 +188,7 @@ fn a_recovery_key_is_read_from_the_file_that_a_command_wrote() {
     let file = screen.lines().next().unwrap();
     terminal.ends_with(0);
 
-    let mut terminal = world.runs(&["recover", "--key-file", file]);
+    let mut terminal = world.runs(&["master", "recover", "--key-file", file]);
     goes_on(&mut terminal, file);
 }
 
@@ -185,7 +241,7 @@ fn a_file_that_opens_nothing_is_named() {
         );
     }
     is_refused(
-        &mut world.runs(&["recover", "--key-file", "absent.txt"]),
+        &mut world.runs(&["master", "recover", "--key-file", "absent.txt"]),
         "복구 키 파일을 읽을 수 없습니다: absent.txt",
     );
     assert!(before == world.bytes());

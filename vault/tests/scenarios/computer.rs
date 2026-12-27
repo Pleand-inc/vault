@@ -21,7 +21,8 @@ use vault_update::manifest::{platform_of_this_program, Asset, Manifest};
 pub const VARIABLE_OF_THE_BUILD: &str = "VAULT_BUILD_OF_A_TEST";
 pub const LATEST_JSON: &str = "/latest.json";
 const NAME_OF_THE_PROGRAM: &str = "vault_of_the_tests";
-const VARIABLES_OF_AN_UPDATE: [&str; 11] = [
+const VARIABLES_OF_AN_UPDATE: [&str; 12] = [
+    "XDG_CACHE_HOME",
     "VAULT_UPDATE_TOKEN",
     "VAULT_BIN_DIR",
     "VAULT_EXT_DIR",
@@ -216,8 +217,10 @@ impl Computer {
         let home = self.world.home();
         let caches = if cfg!(windows) {
             home.join("LocalAppData")
-        } else {
+        } else if cfg!(target_os = "macos") {
             home.join("Library").join("Caches")
+        } else {
+            home.join(".cache")
         };
         caches.join("vault").join("update")
     }
@@ -227,7 +230,7 @@ impl Computer {
     }
 
     pub fn set_the_source(&self, server: &Server) {
-        let said = self.said(&["update-source", &server.address()]);
+        let said = self.said(&["update", "source", &server.address()]);
         assert_eq!((said.status, said.error.as_str()), (0, ""));
     }
 }

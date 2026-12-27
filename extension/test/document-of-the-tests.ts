@@ -8,7 +8,7 @@ const partOfAPage =
 
 const attributeOfAPart = /(?<name>[a-z-]+)(?:="(?<value>[^"]*)")?/gu;
 
-const tagsWithoutAnEnd = ["meta", "link", "input"];
+const tagsWithoutAnEnd = ["meta", "link", "input", "img"];
 
 const nameInADataset = (attribute: string) =>
   attribute
@@ -40,6 +40,15 @@ class ElementOfTheTests extends EventTarget {
 
   set className(names: string) {
     this.setAttribute("class", names);
+  }
+
+  get hidden() {
+    return this.hasAttribute("hidden");
+  }
+
+  set hidden(isHidden: boolean) {
+    if (isHidden) this.setAttribute("hidden", "");
+    else this.removeAttribute("hidden");
   }
 
   get textOfItsOwn() {
@@ -119,6 +128,8 @@ class ElementOfTheTests extends EventTarget {
   }
 
   remove() {
+    if (documentOfTheTests.focused?.upwards.includes(this))
+      documentOfTheTests.focused = null;
     if (this.parent !== null)
       this.parent.nodes = this.parent.nodes.filter((node) => node !== this);
     this.parent = null;
@@ -166,6 +177,25 @@ class ElementOfTheTests extends EventTarget {
 
 class InputOfTheTests extends ElementOfTheTests {
   checked = false;
+
+  override click() {
+    if (this.getAttribute("type") !== "radio") {
+      super.click();
+      return;
+    }
+    const isTaken = this.dispatchEvent(
+      new Event("click", { cancelable: true }),
+    );
+    if (!isTaken || this.checked) return;
+    for (const each of documentOfTheTests.querySelectorAll("input"))
+      if (
+        each instanceof InputOfTheTests &&
+        each.getAttribute("name") === this.getAttribute("name")
+      )
+        each.checked = false;
+    this.checked = true;
+    this.dispatchEvent(new Event("change"));
+  }
 }
 
 class DialogOfTheTests extends ElementOfTheTests {
@@ -281,6 +311,17 @@ export const textsIn = (selector: string) =>
     .querySelectorAll(selector)
     .flatMap((element) => element.within)
     .map((element) => element.textOfItsOwn)
+    .filter((text) => text !== "");
+
+const isShown = (element: ElementOfTheTests) =>
+  !element.upwards.some(({ hidden }) => hidden);
+
+export const shownWithin = (element: object) =>
+  element instanceof ElementOfTheTests ? element.within.filter(isShown) : [];
+
+export const textsShownWithin = (element: object) =>
+  shownWithin(element)
+    .map((each) => each.textOfItsOwn)
     .filter((text) => text !== "");
 
 export function field(name: string) {

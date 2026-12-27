@@ -34,7 +34,7 @@ function isANameOfAServer(text: string) {
 export const settingsOfTheServer = z.object({
   address: z.string().refine(isAnAddressOfAServer),
   name: z.string().refine(isANameOfAServer),
-  mailDomain: z.string().regex(domainName),
+  mailDomain: z.string().regex(domainName).optional(),
   passkeyDomain: z.string().regex(domainName),
 });
 

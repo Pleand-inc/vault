@@ -5,7 +5,7 @@ use crate::computer::{Computer, LATEST_JSON};
 use crate::servers::{port_at_which_nothing_listens, Answer, Proxy, Request, Server};
 use crate::support::said_by;
 
-const CHECK: &[&str] = &["update", "--check"];
+const CHECK: &[&str] = &["update", "check"];
 const TOKEN: &str = "name:secret-of-the-token";
 
 fn token_in(request: &Request) -> Option<String> {
@@ -56,7 +56,7 @@ fn the_source_of_a_person_is_asked_and_the_default_one_is_not() {
     assert_eq!(of_the_person.paths(), [LATEST_JSON]);
     assert_eq!(of_the_build.paths(), [""; 0]);
 
-    assert_eq!(computer.said(&["update-source", "default"]).status, 0);
+    assert_eq!(computer.said(&["update", "source", "default"]).status, 0);
     check_with(&computer, &[]);
     assert_eq!(of_the_person.paths(), [""; 0]);
     assert_eq!(of_the_build.paths(), [LATEST_JSON]);
@@ -112,7 +112,7 @@ fn a_redirect_of_a_folder_is_not_followed() {
     );
 
     server.now_answers(release.answers_with(Answer::that_sends_to(&to)));
-    let said = computer.said(&["update", "--yes"]);
+    let said = computer.said(&["update", "install", "--yes"]);
     assert_eq!(said.status, 1);
     assert!(said.error.contains(&to), "{said:?}");
     assert_eq!(computer.downloads().len(), 0);
@@ -139,7 +139,7 @@ fn the_error_of_a_folder_says_what_a_person_can_do() {
     let server = Server::that_answers(|_| Answer::of(404));
     let mut computer = Computer::with_the_source(&server);
     let folder = server.address();
-    let refused = format!("업데이트 저장소({folder})가 접근을 막았습니다. 인증 토큰이 없거나 틀렸거나 만료되었습니다. 설치 파일로 새 버전을 한 번 설치하거나, 관리자에게 받은 토큰을 넣으세요: vault update-source --token");
+    let refused = format!("업데이트 저장소({folder})가 접근을 막았습니다. 인증 토큰이 없거나 틀렸거나 만료되었습니다. 설치 파일로 새 버전을 한 번 설치하거나, 관리자에게 받은 토큰을 넣으세요: vault update source --token");
     for (answer, sentence) in [
         (Answer::of(401), refused.clone()),
         (Answer::of(403), refused.clone()),

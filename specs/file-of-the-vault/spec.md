@@ -36,46 +36,46 @@ In the scenarios V is a file of a vault that the program made, and `known.json` 
 
 #### Scenario: Each source
 
-- **WHEN** `vault where` is run without a configuration file, with one that names `~/safe/vault.json`, and with that one and `VAULT_FILE` set to another path
+- **WHEN** `vault file where` is run without a configuration file, with one that names `~/safe/vault.json`, and with that one and `VAULT_FILE` set to another path
 - **THEN** it prints the path in the configuration folder with `설정: 기본값`, the path in the home folder with `설정: 설정 파일 <the path of the configuration file>`, and the path of the variable with `설정: VAULT_FILE 환경변수`
 
 #### Scenario: An empty variable
 
-- **WHEN** `vault where` is run with `VAULT_FILE` set to an empty text, without a configuration file, and with one that names `~/safe/vault.json`
+- **WHEN** `vault file where` is run with `VAULT_FILE` set to an empty text, without a configuration file, and with one that names `~/safe/vault.json`
 - **THEN** it prints the path in the configuration folder with `설정: 기본값`, and the path in the home folder with `설정: 설정 파일 <the path of the configuration file>`
 
 #### Scenario: A configuration file that cannot be read
 
-- **WHEN** the configuration file holds `{`, and `vault where` is run
+- **WHEN** the configuration file holds `{`, and `vault file where` is run
 - **THEN** it says `설정 파일을 읽을 수 없습니다` with the path of that file, ends with 1, and names no file of a vault
 
-### Requirement: `vault where` says how the file stands
+### Requirement: `vault file where` says how the file stands
 
-`vault where` SHALL say after the path whether there is no file, a vault, or a file that it cannot read, and on macOS warn when another user may read the vault. It SHALL end with 0 in each of these cases and ask nothing.
+`vault file where` SHALL say after the path whether there is no file, a vault, or a file that it cannot read, and on macOS warn when another user may read the vault. It SHALL end with 0 in each of these cases and ask nothing.
 
 #### Scenario: Each state
 
-- **WHEN** `vault where` is run without a file, with V, with V after `chmod 644`, and with a file that holds `{}`
-- **THEN** it says `상태: 없음 (vault init 으로 만드세요)`, `상태: 금고 있음`, the same with a line that names `chmod 600`, and `상태: 읽을 수 없음` with the reason, and ends with 0 each time
+- **WHEN** `vault file where` is run without a file, with V, with V after `chmod 644`, and with a file that holds `{}`
+- **THEN** it says `상태: 없음 (vault file init 으로 만드세요)`, `상태: 금고 있음`, the same with a line that names `chmod 600`, and `상태: 읽을 수 없음` with the reason, and ends with 0 each time
 
 #### Scenario: Nobody to ask
 
-- **WHEN** `vault where` is run with V, without a controlling terminal, and with a standard input that stays open and into which nobody writes
+- **WHEN** `vault file where` is run with V, without a controlling terminal, and with a standard input that stays open and into which nobody writes
 - **THEN** it prints the path and `상태: 금고 있음` and ends with 0 at once
 
-### Requirement: `vault use` names the file of the vault
+### Requirement: `vault file use` names the file of the vault
 
-`vault use <path>` SHALL write the absolute form of the path as `vaultFile` into the configuration file and keep the other settings of that file. It SHALL need no file at that path. Without exactly one path it SHALL end with 64.
+`vault file use <path>` SHALL write the absolute form of the path as `vaultFile` into the configuration file and keep the other settings of that file. It SHALL need no file at that path. Without exactly one path it SHALL end with 64.
 
 #### Scenario: A path
 
-- **WHEN** a person runs `vault use safe/vault.json` in a folder that holds no `safe`, with a configuration file that names a source of the updates, and then `vault where`
-- **THEN** `vault use` ends with 0, the configuration file names the absolute path in that folder and the same source, and `vault where` prints that path with `상태: 없음 (vault init 으로 만드세요)`
+- **WHEN** a person runs `vault file use safe/vault.json` in a folder that holds no `safe`, with a configuration file that names a source of the updates, and then `vault file where`
+- **THEN** `vault file use` ends with 0, the configuration file names the absolute path in that folder and the same source, and `vault file where` prints that path with `상태: 없음 (vault file init 으로 만드세요)`
 
 #### Scenario: No path and two paths
 
-- **WHEN** a person runs `vault use` and `vault use a b`
-- **THEN** each says `vault: 사용법: vault use <금고 파일 경로>` and ends with 64, and no configuration file is written
+- **WHEN** a person runs `vault file use` and `vault file use a b`
+- **THEN** each says `vault: 사용법: vault file use <금고 파일 경로>` and ends with 64, and no configuration file is written
 
 ### Requirement: Each program opens the file that another one wrote
 
@@ -135,7 +135,7 @@ The program SHALL write the file as JSON with an indent of two spaces and a line
 
 #### Scenario: A file with each field
 
-- **WHEN** `vault passwd` is run on a file with a master password, `connectedAt` and a passkey, whose fields stand in another order
+- **WHEN** `vault master change` is run on a file with a master password, `connectedAt` and a passkey, whose fields stand in another order
 - **THEN** the file has the fields `format`, `version`, `id`, `createdAt`, `updatedAt`, `connectedAt`, `password`, `recovery`, `passkeys` and `data` in this order
 
 ### Requirement: A write of a command keeps no field that the program does not know
@@ -144,7 +144,7 @@ A command that writes the file SHALL write the fields of the purpose of this spe
 
 #### Scenario: A field beside the known ones
 
-- **WHEN** `vault add` adds an entry to a file with a field `later` beside those of the purpose
+- **WHEN** `vault login add` adds an entry to a file with a field `later` beside those of the purpose
 - **THEN** the file has the new entry and no field `later`
 
 ### Requirement: Each write encrypts anew
@@ -158,7 +158,7 @@ For each write the program SHALL take a new `iv` for each value that it encrypts
 
 #### Scenario: The wrapped keys
 
-- **WHEN** `vault init` makes V, then `vault passwd` and then `vault recovery-key` is run on it
+- **WHEN** `vault file init` makes V, then `vault master change` and then `vault master recovery-key` is run on it
 - **THEN** the three `iv` of the new file differ from each other, the second write gives `password.wrapped` alone a new `iv`, the third `recovery.wrapped` alone, and the values that a write does not change have the `iv` and the `ct` that they had
 
 ### Requirement: A master password that is set gets a salt of its own
@@ -167,7 +167,7 @@ A master password that the program sets SHALL have a new `salt` and 600,000 `ite
 
 #### Scenario: The same master password twice
 
-- **WHEN** `vault passwd` is run twice on V with the same new master password
+- **WHEN** `vault master change` is run twice on V with the same new master password
 - **THEN** `salt` and `wrapped` of `password` differ after the two, `iterations` is 600000 each time, and the password opens the file each time
 
 ### Requirement: The program refuses a file of another form
@@ -181,7 +181,7 @@ The program SHALL refuse, and leave as it is, a file that is no JSON object of a
 
 #### Scenario: A later version
 
-- **WHEN** `vault list` is run on a file whose `version` is 2
+- **WHEN** `vault login list` is run on a file whose `version` is 2
 - **THEN** it says `지원하지 않는 금고 버전입니다` with 2, asks for no secret and ends with 1
 
 ### Requirement: The program tells a changed file from a wrong secret
@@ -190,7 +190,7 @@ When the secret opens the key of the file and `data` does not open under it, the
 
 #### Scenario: One byte of the entries
 
-- **WHEN** one byte of `ct` of `data` of V is changed, and `vault list` is run with the right master password
+- **WHEN** one byte of `ct` of `data` of V is changed, and `vault login list` is run with the right master password
 - **THEN** it says that sentence and ends with 1, and the file stays
 
 ### Requirement: The program refuses entries that are no list of entries
@@ -199,8 +199,8 @@ When `data` opens under the key of the file and is no JSON list of objects, the 
 
 #### Scenario: Data of another form
 
-- **WHEN** `vault list` and `vault add New` are run with the right master password on files whose `data` decrypts to `{}`, to `null` and to `[1]`
-- **THEN** each says `vault: 금고 데이터 구조가 올바르지 않습니다` and ends with 1, `vault add` asks for no email, and the files stay
+- **WHEN** `vault login list` and `vault login add New` are run with the right master password on files whose `data` decrypts to `{}`, to `null` and to `[1]`
+- **THEN** each says `vault: 금고 데이터 구조가 올바르지 않습니다` and ends with 1, `vault login add` asks for no email, and the files stay
 
 ### Requirement: An encrypted value opens in its own place alone
 
@@ -231,12 +231,12 @@ A login that the program adds SHALL hold `id`, a random UUID of version 4, `titl
 
 #### Scenario: A new entry
 
-- **WHEN** `vault add New` adds a login without an address
+- **WHEN** `vault login add New` adds a login without an address
 - **THEN** the entry has these eight fields and no other one, and `url` and `notes` are empty texts
 
 #### Scenario: The identifier and the times
 
-- **WHEN** `vault add One` and `vault add Two` each add a login
+- **WHEN** `vault login add One` and `vault login add Two` each add a login
 - **THEN** each `id` has the form `xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx` in lower-case hexadecimal, with `8`, `9`, `a` or `b` for `y`, the two differ, and `createdAt` and `updatedAt` of an entry are one time of the form `2026-12-24T01:02:03.004Z`
 
 ### Requirement: A write is whole or not made
@@ -255,7 +255,7 @@ The program SHALL write the file into a new file of the same folder and put that
 
 #### Scenario: A replacement that is refused
 
-- **WHEN** `vault add New` writes V on macOS while `chflags uchg` keeps the file from being replaced, in a folder in which the user may make files
+- **WHEN** `vault login add New` writes V on macOS while `chflags uchg` keeps the file from being replaced, in a folder in which the user may make files
 - **THEN** the command ends with 1, the file has the bytes that it had, and the folder holds no new file but that of the lock
 
 ### Requirement: The file of the vault belongs to its user alone
@@ -321,7 +321,7 @@ After the program wrote the file of a recovery key, the configuration file SHALL
 
 #### Scenario: A configuration that cannot be written
 
-- **WHEN** `vault recovery-key` is run with `VAULT_FILE` naming V in another folder, the user may write nothing in the configuration folder, and the key is saved into `keys` of the home folder
+- **WHEN** `vault master recovery-key` is run with `VAULT_FILE` naming V in another folder, the user may write nothing in the configuration folder, and the key is saved into `keys` of the home folder
 - **THEN** the terminal says `저장했습니다: <the path of the file>` and nothing of the configuration, asks for no folder again, the command ends with 0, and the new key opens V
 
 ### Requirement: The folder of the recovery keys tells an agent to stay out

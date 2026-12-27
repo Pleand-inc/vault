@@ -1,8 +1,10 @@
+import { CardsOfTheApprovals } from "chrome-vault/popup/approvals";
 import {
   concealTheShownPassword,
   rowOfAPassword,
   showAtAPress,
 } from "chrome-vault/popup/password-rows";
+import { UsesInThePopup } from "chrome-vault/popup/uses";
 import {
   bannerText,
   lastApply,
@@ -11,6 +13,7 @@ import {
 } from "chrome-vault/src/app-update";
 import { fillCredentials } from "chrome-vault/src/autofill";
 import type { FillReason } from "chrome-vault/src/autofill";
+import { periodOfTheKeyChange } from "chrome-vault/src/choice-of-a-key-change";
 import { connectedDeviceOf } from "chrome-vault/src/connection";
 import type { OpenVault } from "chrome-vault/src/connection";
 import type { Bytes } from "chrome-vault/src/crypto";
@@ -20,7 +23,9 @@ import {
   entryAddress,
   entrySubtitle,
   forTheEntryInUse,
+  inTheOrderOfTheList,
   listControls,
+  nameInTheList,
   periodOfTheChange,
   saveEntry,
   withTheUnsurePasswordSettled,
@@ -36,6 +41,10 @@ import {
   standOfThePassword,
 } from "chrome-vault/src/fields-of-a-change";
 import { HostUnavailableError } from "chrome-vault/src/host";
+import { issuersOfADevice } from "chrome-vault/src/keys-to-change";
+import type { IssuersOfADevice } from "chrome-vault/src/keys-to-change";
+import { messageThatTheMarksWereSeen } from "chrome-vault/src/marks-seen";
+import { approvalsReachedBy } from "chrome-vault/src/messages-of-the-approvals";
 import { entriesInUse, withoutTheEntry } from "chrome-vault/src/moves";
 import { passkeyIn } from "chrome-vault/src/passkey-of-a-service";
 import {
@@ -75,7 +84,7 @@ import {
   unlockSession,
   updateVault,
 } from "chrome-vault/src/store";
-import { storageOf } from "chrome-vault/src/this-device";
+import { issuersOfThisDevice, storageOf } from "chrome-vault/src/this-device";
 import {
   $,
   h,
@@ -89,6 +98,8 @@ import {
 } from "chrome-vault/src/ui";
 import {
   hasMasterPassword,
+  isKey,
+  isMaker,
   readEntries,
   unlockWithPassword,
   usablePasskeysOf,
@@ -97,9 +108,11 @@ import {
 import type { Entry, Vault } from "chrome-vault/src/vault";
 import {
   askWhichPasswordIsTaken,
+  descriptionOfThePasswordChange,
   howTheChangeStands,
   keptPassword,
   keptUntil,
+  labelOfThePasswordChange,
   newPassword,
   savedPassword,
   theNewPasswordIsUsed,
@@ -109,11 +122,21 @@ import {
   whenNeitherIsTaken,
 } from "chrome-vault/src/words-of-a-change";
 import {
+  descriptionOfTheKeyChange,
+  howTheChangeOfAKeyStands,
+  labelOfTheKeyChange,
+  whatIsLeftOfAKey,
+} from "chrome-vault/src/words-of-a-key-change";
+import {
   deleteTheEntry,
   labelOfThePasskey,
   thePasskeyGoesWithTheEntry,
 } from "chrome-vault/src/words-of-a-passkey";
 import { wordsOfTheShopsOn } from "chrome-vault/src/words-of-the-shops";
+import {
+  backFromTheRecord,
+  theRecordOfUses,
+} from "chrome-vault/src/words-of-uses";
 import { plain } from "code-checks/values/kind";
 
 class PopupState {
@@ -122,9 +145,11 @@ class PopupState {
   companies: CompanyOnThisDevice[] = [];
   activeTabAtOpening: chrome.tabs.Tab | undefined;
   editingId: string | null = null;
+  idOfTheRecord: string | null = null;
   connectedDevices: DeviceSummary[] = [];
   idsPickedToSend: Set<string> | null = null;
   recipes: RecipesOfADevice | null = null;
+  issuers: IssuersOfADevice | null = null;
   isConnected = false;
   periodAtOpening = "off";
 }
@@ -136,8 +161,28 @@ const theVaultChangedBeforeTheDeletion =
 
 const state = new PopupState();
 const question = questionOfThePage();
+const approvals = new CardsOfTheApprovals({
+  place: $("#approvals"),
+  background: approvalsReachedBy((message) =>
+    chrome.runtime.sendMessage(message),
+  ),
+  question,
+  use: () => void touch(),
+});
 
-const SCREENS = ["connect", "empty", "locked", "list", "edit"] as const;
+const uses = new UsesInThePopup({
+  held: () => state.issuers,
+  now: () => new Date(),
+});
+
+const SCREENS = [
+  "connect",
+  "empty",
+  "locked",
+  "list",
+  "edit",
+  "record",
+] as const;
 type Screen = (typeof SCREENS)[number];
 
 const input = (selector: string) => requiredElement(HTMLInputElement, selector);
@@ -150,10 +195,13 @@ const textArea = (selector: string) =>
 
 function show(name: Screen) {
   for (const s of SCREENS) $(`#screen-${s}`).hidden = s !== name;
-  $("#btn-lock").hidden = name !== "list" && name !== "edit";
+  $("#btn-lock").hidden =
+    name !== "list" && name !== "edit" && name !== "record";
+  $("#btn-record").hidden = name !== "list" || !uses.holdsAKey();
   $("#edit-unsure").replaceChildren();
   $("#edit-kept").replaceChildren();
   concealTheShownPassword();
+  if (name === "list") approvals.takeNoPressForAMoment();
 }
 
 function openOptions(hash = "") {
@@ -220,6 +268,7 @@ function showLocked(message = "") {
   state.entries = [];
   state.idsPickedToSend = null;
   question.close();
+  approvals.close();
   show("locked");
   showMessage($("#unlock-msg"), message, "warn");
   focusTheFirstWayToOpen();
@@ -232,6 +281,7 @@ async function enter(dek: Bytes) {
     const vault = await vaultOfTheFile();
     if (!vault) throw new Error("금고 파일이 없어요");
     state.entries = entriesInUse(await readEntries(vault, dek));
+    await uses.take(state.entries);
     const holder = {
       kind: "open",
       keyOfTheFile: dek,
@@ -239,7 +289,9 @@ async function enter(dek: Bytes) {
       storage: storageOf(chrome.storage.local),
     } satisfies OpenVault;
     state.companies = await companiesOnThisDevice(holder);
-    state.recipes = recipesOfADevice(await wordsOfTheShopsOn(holder), built);
+    const words = await wordsOfTheShopsOn(holder);
+    state.recipes = recipesOfADevice(words, built);
+    state.issuers = issuersOfADevice(words, issuersOfThisDevice);
     state.isConnected = (await connectedDeviceOf(holder)) !== null;
   } catch {
     await lock();
@@ -248,10 +300,14 @@ async function enter(dek: Bytes) {
   }
   await touch();
   shareCall({ type: "share-seen" }).catch(() => undefined);
+  chrome.runtime
+    .sendMessage(messageThatTheMarksWereSeen)
+    .catch(() => undefined);
   state.connectedDevices = await shareDevices().catch(() => []);
   renderList();
   show("list");
   input("#search").focus();
+  approvals.open();
 }
 
 async function mutate(change: (entries: Entry[]) => Entry[]) {
@@ -271,6 +327,7 @@ async function mutate(change: (entries: Entry[]) => Entry[]) {
     return isChanged ? writeEntries(vault, dek, next) : vault;
   });
   state.entries = entriesInUse(next);
+  await uses.take(state.entries);
   await touch();
   return isChanged;
 }
@@ -299,7 +356,7 @@ $("#form-unlock").addEventListener("submit", async (event) => {
 const FILL_ERRORS = {
   "no-password-field": "이 페이지에서 비밀번호 입력란을 찾지 못했어요",
   "no-fields": "이 페이지에서 아이디와 비밀번호 입력란을 찾지 못했어요",
-  "host-changed": "페이지 주소가 바뀌었어요. 팝업을 다시 열어 주세요",
+  "origin-changed": "페이지 주소가 바뀌었어요. 팝업을 다시 열어 주세요",
 } satisfies Record<FillReason, string>;
 
 function renderSiteBar() {
@@ -322,9 +379,7 @@ interface Row {
   fit: Fillability;
 }
 
-const entryName = (e: Entry) => e.title || siteLabel(e.url);
-const byTitle = (a: Row, b: Row) =>
-  entryName(a.e).localeCompare(entryName(b.e), "ko");
+const byTitle = (a: Row, b: Row) => inTheOrderOfTheList(a.e, b.e);
 
 function renderList() {
   renderSiteBar();
@@ -336,8 +391,10 @@ function renderList() {
       v?.toLowerCase().includes(query),
     );
 
+  const canBeShown = (e: Entry) => !state.idsPickedToSend || !isMaker(e);
+
   const rows = state.entries
-    .filter(matchesQuery)
+    .filter((e) => canBeShown(e) && matchesQuery(e))
     .map((e) => ({ e, fit: entryFillability(e, pageUrl()) }) satisfies Row);
   const here = rows.filter((r) => r.fit === "ok").toSorted(byTitle);
   const rest = rows.filter((r) => r.fit !== "ok").toSorted(byTitle);
@@ -385,6 +442,11 @@ function entryRow({ e, fit }: Row) {
     typeof e.receivedFrom === "string" && e.receivedFrom ? e.receivedFrom : "";
   const picked = state.idsPickedToSend;
   const marks = marksOfTheRow(e, state.companies, new Date());
+  const marksToChange = uses.marksToChangeOnTheRowOf(e, [
+    marks.password,
+    marks.keyToEnd,
+    marks.passkeyToChange,
+  ]);
   return h(
     "div",
     { class: fit === "ok" ? "entry match" : "entry", dataset: { id: e.id } },
@@ -392,7 +454,7 @@ function entryRow({ e, fit }: Row) {
       h("input", {
         type: "checkbox",
         class: "pick",
-        "aria-label": `${e.title || siteLabel(e.url)} 선택` as const,
+        "aria-label": `${nameInTheList(e)} 선택` as const,
         checked: picked.has(e.id),
         onchange: (ev: Event) => {
           if (isCheckedBox(ev.target)) picked.add(e.id);
@@ -416,11 +478,7 @@ function entryRow({ e, fit }: Row) {
           renderList();
         },
       },
-      h(
-        "div",
-        { class: "entry-title" },
-        e.title || siteLabel(e.url) || "(이름 없음)",
-      ),
+      h("div", { class: "entry-title" }, nameInTheList(e) || "(이름 없음)"),
       h(
         "div",
         { class: "entry-sub" },
@@ -432,16 +490,17 @@ function entryRow({ e, fit }: Row) {
             `← ${from}`,
           ),
       ),
-      Object.values(marks).some((mark) => mark !== null) &&
+      (marks.company !== null ||
+        marks.passkey !== null ||
+        marksToChange.length > 0) &&
         h(
           "div",
           { class: "entry-marks" },
           [marks.company, marks.passkey].map(
             (mark) => mark !== null && h("span", {}, mark),
           ),
-          [marks.password, marks.passkeyToChange].map(
-            (mark) =>
-              mark !== null && h("span", { class: "mark-to-change" }, mark),
+          marksToChange.map((mark) =>
+            h("span", { class: "mark-to-change" }, mark),
           ),
         ),
     ),
@@ -492,7 +551,7 @@ async function fill(entry: Entry, password: string) {
     const [injection] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: fillCredentials,
-      args: [new URL(tab.url).hostname, entry.username ?? "", password],
+      args: [new URL(tab.url).origin, entry.username ?? "", password],
     });
     const result = injection?.result;
     if (result?.ok) {
@@ -699,14 +758,40 @@ const renderTheKeptPasswords = (entry: Entry | null, now: Date) =>
       ),
   );
 
+const changeOfALogin = (login: Entry, now: Date) => ({
+  period: periodOfTheChange(login, state.recipes),
+  label: labelOfThePasswordChange,
+  description: descriptionOfThePasswordChange,
+  stand: howTheChangeStands(login, state, now),
+  left: null,
+});
+
+const changeOfAKey = (key: Entry, now: Date) => ({
+  period: periodOfTheKeyChange(key, state),
+  label: labelOfTheKeyChange,
+  description: descriptionOfTheKeyChange,
+  stand: howTheChangeOfAKeyStands(key, state, now),
+  left: whatIsLeftOfAKey(key),
+});
+
+function changeOf(entry: Entry, now: Date) {
+  return isKey(entry) ? changeOfAKey(entry, now) : changeOfALogin(entry, now);
+}
+
 function renderTheChange(entry: Entry | null, now: Date) {
-  const period = entry && periodOfTheChange(entry, state.recipes);
+  const change = entry && changeOf(entry, now);
+  const period = change?.period ?? null;
   $("#edit-change-field").hidden = period === null;
+  $("#edit-change-label").textContent = change?.label ?? "";
+  $("#edit-change-hint").textContent = change?.description ?? "";
   state.periodAtOpening = String(period ?? "off");
   choice("#edit-change").value = state.periodAtOpening;
-  const stand = entry && howTheChangeStands(entry, state, now);
+  const stand = change?.stand ?? null;
   $("#edit-change-state").hidden = stand === null;
   $("#edit-change-state").textContent = stand;
+  const left = change?.left ?? null;
+  $("#edit-key-left").hidden = left === null;
+  $("#edit-key-left-text").textContent = left;
 }
 
 function periodChosen() {
@@ -738,7 +823,19 @@ function renderThePasskey(entry: Entry | null, now: Date) {
 function focusTheEditScreen(entry: Entry | null) {
   const firstOfTheUnsure =
     $("#edit-unsure").querySelector<HTMLButtonElement>("button");
-  (firstOfTheUnsure ?? input(entry ? "#edit-username" : "#edit-name")).focus();
+  const startsWithTheUses = $("#edit-uses").hasChildNodes();
+  if (startsWithTheUses) window.scrollTo(0, 0);
+  (firstOfTheUnsure ?? input(entry ? "#edit-username" : "#edit-name")).focus({
+    preventScroll: startsWithTheUses,
+  });
+}
+
+function renderTheUsesOf(entry: Entry | null) {
+  $("#edit-uses").replaceChildren(
+    ...(entry === null ? [] : uses.onTheEditScreenOf(entry)),
+  );
+  $("#btn-record-of-the-key").hidden =
+    entry === null || !uses.hasALineOf(entry);
 }
 
 function openEdit(entry: Entry | null) {
@@ -762,6 +859,7 @@ function openEdit(entry: Entry | null) {
     ? !editControls(entry).includes("edit-username")
     : false;
   renderTheUnsurePassword(entry, now);
+  renderTheUsesOf(entry);
   renderTheKeptPasswords(entry, now);
   renderTheChange(entry, now);
   $("#edit-saved").hidden =
@@ -774,7 +872,7 @@ function openEdit(entry: Entry | null) {
   }
   textArea("#edit-notes").value = entry?.notes ?? "";
   renderThePasskey(entry, now);
-  $("#btn-share").hidden = !entry;
+  $("#btn-share").hidden = !entry || isMaker(entry);
   $("#share-panel").hidden = true;
   showMessage($("#edit-msg"), "");
   focusTheEditScreen(entry);
@@ -794,6 +892,34 @@ showAtAPress({
 
 $("#edit-place-label").textContent = labelOfThePlace;
 $("#edit-place-hint").textContent = descriptionOfThePlace;
+
+const entryWith = (identifier: string | null) =>
+  state.entries.find(({ id }) => id === identifier) ?? null;
+
+function openTheRecordOf(entry: Entry | null) {
+  state.idOfTheRecord = entry?.id ?? null;
+  show("record");
+  $("#record").replaceChildren(...uses.onTheRecordOf(entry));
+  window.scrollTo(0, 0);
+}
+
+$("#btn-record").textContent = theRecordOfUses;
+$("#btn-record-of-the-key").textContent = theRecordOfUses;
+$("#record-title").textContent = theRecordOfUses;
+$("#btn-record-back").textContent = backFromTheRecord;
+$("#btn-record").addEventListener("click", () => openTheRecordOf(null));
+$("#btn-record-of-the-key").addEventListener("click", () =>
+  openTheRecordOf(entryWith(state.editingId)),
+);
+$("#btn-record-back").addEventListener("click", () => {
+  const entry = entryWith(state.idOfTheRecord);
+  if (entry !== null) {
+    openEdit(entry);
+    return;
+  }
+  show("list");
+  renderList();
+});
 
 $("#btn-add").addEventListener("click", () => openEdit(null));
 $("#btn-cancel").addEventListener("click", () => {
@@ -834,7 +960,11 @@ $("#form-edit").addEventListener("submit", async (event) => {
     notes: textArea("#edit-notes").value,
     password,
     company: choice("#edit-place").value || null,
-    change: { chosen: periodChosen(), recipes: state.recipes },
+    change: {
+      chosen: periodChosen(),
+      recipes: state.recipes,
+      issuers: state.issuers,
+    },
   } satisfies FormWithAPlace;
   const saved = (entries: Entry[]) => saveEntry(entries, id, form);
   const isSaved = await busy(button("#btn-save"), "저장 중…", () =>

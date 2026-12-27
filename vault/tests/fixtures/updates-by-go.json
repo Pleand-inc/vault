@@ -1,7 +1,7 @@
 {
   "a check and a download": [
     [
-      "[\"update\", \"--check\"]",
+      "[\"update\", \"check\"]",
       "0",
       "현재 버전: 1.1.7",
       "최신 버전: 1.1.9 (업데이트 있음)",
@@ -11,18 +11,18 @@
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\"]",
+      "[\"update\", \"install\"]",
       "2",
       "현재 버전: 1.1.7",
       "최신 버전: 1.1.9 (업데이트 있음)",
       "출처: https://<server>/",
       "확인: <time>",
       "",
-      "vault: 터미널이 없어 설치 여부를 물을 수 없습니다. 묻지 않고 설치하려면: vault update --yes",
+      "vault: 터미널이 없어 설치 여부를 물을 수 없습니다. 묻지 않고 설치하려면: vault update install --yes",
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--yes\"]",
+      "[\"update\", \"install\", \"--yes\"]",
       "1",
       "현재 버전: 1.1.7",
       "최신 버전: 1.1.9 (업데이트 있음)",
@@ -39,7 +39,7 @@
       "GET /vault-1.1.9-<platform>.of-a-test.exe HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--check\"]",
+      "[\"update\", \"check\"]",
       "0",
       "현재 버전: 1.1.7",
       "최신 버전: 1.1.7",
@@ -49,18 +49,7 @@
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\"]",
-      "0",
-      "현재 버전: 1.1.7",
-      "최신 버전: 1.1.7",
-      "출처: https://<server>/",
-      "확인: <time>",
-      "이미 최신 버전입니다.",
-      "",
-      "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
-    ],
-    [
-      "[\"update\", \"--yes\"]",
+      "[\"update\", \"install\"]",
       "0",
       "현재 버전: 1.1.7",
       "최신 버전: 1.1.7",
@@ -71,7 +60,18 @@
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--check\"]",
+      "[\"update\", \"install\", \"--yes\"]",
+      "0",
+      "현재 버전: 1.1.7",
+      "최신 버전: 1.1.7",
+      "출처: https://<server>/",
+      "확인: <time>",
+      "이미 최신 버전입니다.",
+      "",
+      "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
+    ],
+    [
+      "[\"update\", \"check\"]",
       "0",
       "현재 버전: 1.1.7",
       "최신 버전: 1.0.45",
@@ -81,7 +81,7 @@
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\"]",
+      "[\"update\", \"install\"]",
       "0",
       "현재 버전: 1.1.7",
       "최신 버전: 1.0.45",
@@ -92,7 +92,7 @@
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--yes\"]",
+      "[\"update\", \"install\", \"--yes\"]",
       "0",
       "현재 버전: 1.1.7",
       "최신 버전: 1.0.45",
@@ -103,7 +103,7 @@
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--check\"]",
+      "[\"update\", \"check\"]",
       "1",
       "현재 버전: 1.1.7",
       "최신 버전: (모름)",
@@ -114,7 +114,7 @@
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--check\"]",
+      "[\"update\", \"check\"]",
       "1",
       "현재 버전: 1.1.7",
       "최신 버전: (모름)",
@@ -125,7 +125,7 @@
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--check\"]",
+      "[\"update\", \"check\"]",
       "1",
       "현재 버전: 1.1.7",
       "최신 버전: (모름)",
@@ -136,29 +136,29 @@
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--check\"]",
+      "[\"update\", \"check\"]",
       "1",
       "현재 버전: 1.1.7",
       "최신 버전: (모름)",
       "출처: https://<server>/",
       "확인: <time>",
-      "오류: 업데이트 저장소(https://<server>/)가 접근을 막았습니다. 인증 토큰이 없거나 틀렸거나 만료되었습니다. 설치 파일로 새 버전을 한 번 설치하거나, 관리자에게 받은 토큰을 넣으세요: vault update-source --token",
+      "오류: 업데이트 저장소(https://<server>/)가 접근을 막았습니다. 인증 토큰이 없거나 틀렸거나 만료되었습니다. 설치 파일로 새 버전을 한 번 설치하거나, 관리자에게 받은 토큰을 넣으세요: vault update source --token",
       "",
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--check\"]",
+      "[\"update\", \"check\"]",
       "1",
       "현재 버전: 1.1.7",
       "최신 버전: (모름)",
       "출처: https://<server>/",
       "확인: <time>",
-      "오류: 업데이트 저장소(https://<server>/)가 접근을 막았습니다. 인증 토큰이 없거나 틀렸거나 만료되었습니다. 설치 파일로 새 버전을 한 번 설치하거나, 관리자에게 받은 토큰을 넣으세요: vault update-source --token",
+      "오류: 업데이트 저장소(https://<server>/)가 접근을 막았습니다. 인증 토큰이 없거나 틀렸거나 만료되었습니다. 설치 파일로 새 버전을 한 번 설치하거나, 관리자에게 받은 토큰을 넣으세요: vault update source --token",
       "",
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--check\"]",
+      "[\"update\", \"check\"]",
       "1",
       "현재 버전: 1.1.7",
       "최신 버전: (모름)",
@@ -169,7 +169,7 @@
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--check\"]",
+      "[\"update\", \"check\"]",
       "1",
       "현재 버전: 1.1.7",
       "최신 버전: (모름)",
@@ -180,7 +180,7 @@
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--check\"]",
+      "[\"update\", \"check\"]",
       "1",
       "현재 버전: 1.1.7",
       "최신 버전: (모름)",
@@ -191,18 +191,18 @@
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--check\"]",
+      "[\"update\", \"check\"]",
       "1",
       "현재 버전: 1.1.7",
       "최신 버전: (모름)",
       "출처: https://<server>/",
       "확인: <time>",
-      "오류: 업데이트 저장소(https://<server>/)가 접근을 막았습니다. 인증 토큰이 없거나 틀렸거나 만료되었습니다. 설치 파일로 새 버전을 한 번 설치하거나, 관리자에게 받은 토큰을 넣으세요: vault update-source --token",
+      "오류: 업데이트 저장소(https://<server>/)가 접근을 막았습니다. 인증 토큰이 없거나 틀렸거나 만료되었습니다. 설치 파일로 새 버전을 한 번 설치하거나, 관리자에게 받은 토큰을 넣으세요: vault update source --token",
       "",
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--check\"]",
+      "[\"update\", \"check\"]",
       "1",
       "현재 버전: 1.1.7",
       "최신 버전: (모름)",
@@ -213,7 +213,7 @@
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--yes\"]",
+      "[\"update\", \"install\", \"--yes\"]",
       "1",
       "현재 버전: 1.1.7",
       "최신 버전: 1.1.9 (업데이트 있음)",
@@ -227,7 +227,7 @@
       "GET /latest.json HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--yes\"]",
+      "[\"update\", \"install\", \"--yes\"]",
       "1",
       "현재 버전: 1.1.7",
       "최신 버전: 1.1.9 (업데이트 있음)",
@@ -242,7 +242,7 @@
       "GET /vault-1.1.9-<platform>.of-a-test.exe HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--yes\"]",
+      "[\"update\", \"install\", \"--yes\"]",
       "1",
       "현재 버전: 1.1.7",
       "최신 버전: 1.1.9 (업데이트 있음)",
@@ -257,7 +257,7 @@
       "GET /vault-1.1.9-<platform>.of-a-test.exe HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--yes\"]",
+      "[\"update\", \"install\", \"--yes\"]",
       "1",
       "현재 버전: 1.1.7",
       "최신 버전: 1.1.9 (업데이트 있음)",
@@ -272,7 +272,7 @@
       "GET /vault-1.1.9-<platform>.of-a-test.exe HTTP/1.1 [\"user-agent: vault/1.1.7\", \"cf-access-client-id: build\", \"cf-access-client-secret: 1\"]"
     ],
     [
-      "[\"update\", \"--yes\"]",
+      "[\"update\", \"install\", \"--yes\"]",
       "1",
       "현재 버전: 1.1.7",
       "최신 버전: 1.1.9 (업데이트 있음)",
@@ -330,7 +330,7 @@
       "최신 버전: (모름)",
       "출처: github:example/vault",
       "확인: <time>",
-      "오류: GitHub 토큰이 올바르지 않거나 만료되었습니다. vault update-source --token 으로 다시 넣으세요",
+      "오류: GitHub 토큰이 올바르지 않거나 만료되었습니다. vault update source --token 으로 다시 넣으세요",
       "",
       "GET /repos/example/vault/releases/latest HTTP/1.1 [\"user-agent: vault/1.1.7\", \"accept: application/vnd.github+json\", \"x-github-api-version: 2022-11-28\"]"
     ],
@@ -340,7 +340,7 @@
       "최신 버전: (모름)",
       "출처: github:example/vault",
       "확인: <time>",
-      "오류: GitHub 토큰이 올바르지 않거나 만료되었습니다. vault update-source --token 으로 다시 넣으세요",
+      "오류: GitHub 토큰이 올바르지 않거나 만료되었습니다. vault update source --token 으로 다시 넣으세요",
       "",
       "GET /repos/example/vault/releases/latest HTTP/1.1 [\"user-agent: vault/1.1.7\", \"accept: application/vnd.github+json\", \"authorization: Bearer token-of-a-person\", \"x-github-api-version: 2022-11-28\"]"
     ],
@@ -350,7 +350,7 @@
       "최신 버전: (모름)",
       "출처: github:example/vault",
       "확인: <time>",
-      "오류: GitHub API 사용 한도를 넘었습니다 (15:00 에 풀림). 토큰을 넣으면 한도가 늘어납니다: vault update-source --token",
+      "오류: GitHub API 사용 한도를 넘었습니다 (15:00 에 풀림). 토큰을 넣으면 한도가 늘어납니다: vault update source --token",
       "",
       "GET /repos/example/vault/releases/latest HTTP/1.1 [\"user-agent: vault/1.1.7\", \"accept: application/vnd.github+json\", \"x-github-api-version: 2022-11-28\"]"
     ],
@@ -390,7 +390,7 @@
       "최신 버전: (모름)",
       "출처: github:example/vault",
       "확인: <time>",
-      "오류: github:example/vault 의 릴리스를 찾지 못했습니다. 비공개 저장소라면 읽기 토큰이 필요합니다: vault update-source --token",
+      "오류: github:example/vault 의 릴리스를 찾지 못했습니다. 비공개 저장소라면 읽기 토큰이 필요합니다: vault update source --token",
       "",
       "GET /repos/example/vault/releases/latest HTTP/1.1 [\"user-agent: vault/1.1.7\", \"accept: application/vnd.github+json\", \"x-github-api-version: 2022-11-28\"]"
     ],
@@ -447,18 +447,18 @@
   ],
   "a source that is set and shown": [
     [
-      "[\"update-source\"]",
+      "[\"update\", \"source\"]",
       "0",
       "업데이트 출처: https://<server>/ (기본값)",
-      "토큰: 없음 (출처가 막혀 있으면 vault update-source --token)",
+      "토큰: 없음 (출처가 막혀 있으면 vault update source --token)",
       "",
       ""
     ],
     [
-      "[\"update-source\", \"https://updates.example.com/vault\"]",
+      "[\"update\", \"source\", \"https://updates.example.com/vault\"]",
       "0",
       "업데이트 출처: https://updates.example.com/vault/ (설정 파일 <folder>/home/Library/Application Support/vault/config.json)",
-      "토큰: 없음 (출처가 막혀 있으면 vault update-source --token)",
+      "토큰: 없음 (출처가 막혀 있으면 vault update source --token)",
       "",
       "",
       "{",
@@ -466,10 +466,10 @@
       "}"
     ],
     [
-      "[\"update-source\", \"github:example/vault\"]",
+      "[\"update\", \"source\", \"github:example/vault\"]",
       "0",
       "업데이트 출처: github:example/vault (설정 파일 <folder>/home/Library/Application Support/vault/config.json)",
-      "토큰: 없음 (출처가 막혀 있으면 vault update-source --token)",
+      "토큰: 없음 (출처가 막혀 있으면 vault update source --token)",
       "",
       "",
       "{",
@@ -477,33 +477,33 @@
       "}"
     ],
     [
-      "[\"update-source\", \"github:example\"]",
+      "[\"update\", \"source\", \"github:example\"]",
       "64",
       "",
       "vault: github 출처는 github:소유자/저장소 꼴이어야 합니다: \"github:example\"",
       ""
     ],
     [
-      "[\"update-source\", \"http://updates.example.com/\"]",
+      "[\"update\", \"source\", \"http://updates.example.com/\"]",
       "64",
       "",
       "vault: 업데이트 출처는 github:소유자/저장소 또는 https://…/ 꼴이어야 합니다: \"http://updates.example.com/\"",
       ""
     ],
     [
-      "[\"update-source\", \"default\"]",
+      "[\"update\", \"source\", \"default\"]",
       "0",
       "업데이트 출처: https://<server>/ (기본값)",
-      "토큰: 없음 (출처가 막혀 있으면 vault update-source --token)",
+      "토큰: 없음 (출처가 막혀 있으면 vault update source --token)",
       "",
       "",
       "{}"
     ],
     [
-      "[\"update-source\", \"https://<server>/\"]",
+      "[\"update\", \"source\", \"https://<server>/\"]",
       "0",
       "업데이트 출처: https://<server>/ (설정 파일 <folder>/home/Library/Application Support/vault/config.json)",
-      "토큰: 없음 (출처가 막혀 있으면 vault update-source --token)",
+      "토큰: 없음 (출처가 막혀 있으면 vault update source --token)",
       "",
       "",
       "{",
@@ -511,14 +511,14 @@
       "}"
     ],
     [
-      "[\"update-source\", \"--token\"]",
+      "[\"update\", \"source\", \"--token\"]",
       "2",
       "",
       "vault: 토큰은 터미널에서만 입력받습니다 (명령 인자·표준입력으로 받지 않습니다).",
       ""
     ],
     [
-      "[\"update-source\", \"https://updates.example.com/\", \"--token\"]",
+      "[\"update\", \"source\", \"https://updates.example.com/\", \"--token\"]",
       "2",
       "",
       "vault: 토큰은 터미널에서만 입력받습니다 (명령 인자·표준입력으로 받지 않습니다).",
@@ -528,7 +528,7 @@
       "}"
     ],
     [
-      "[\"update-source\"]",
+      "[\"update\", \"source\"]",
       "0",
       "업데이트 출처: github:a/b (설정 파일 <folder>/home/Library/Application Support/vault/config.json)",
       "토큰: 있음 (설정 파일 <folder>/home/Library/Application Support/vault/config.json)",
@@ -537,7 +537,7 @@
       "{\"vaultFile\":\"~/v.json\",\"updateSource\":\"github:a/b\",\"updateToken\":\"t:1\"}"
     ],
     [
-      "[\"update-source\", \"default\"]",
+      "[\"update\", \"source\", \"default\"]",
       "0",
       "업데이트 출처: https://<server>/ (기본값)",
       "토큰: 있음 (설정 파일 <folder>/home/Library/Application Support/vault/config.json)",
@@ -727,19 +727,19 @@
       "[\"update\", \"--apply\", \"a\"]",
       "64",
       "",
-      "vault: 사용법: vault update --apply <파일> <latest.json>  (vault update 가 관리자 권한으로 실행합니다)"
+      "vault: 사용법: vault update --apply <파일> <latest.json>  (vault update install 이 관리자 권한으로 실행합니다)"
     ],
     [
       "[\"update\", \"--apply\", \"a\", \"b\"]",
       "1",
       "",
-      "vault: 관리자 권한이 아닙니다. vault update 가 관리자 확인 창으로 이 단계를 띄웁니다 (테스트로 실행하려면 VAULT_BIN_DIR 와 VAULT_EXT_DIR 를 지정)"
+      "vault: 관리자 권한이 아닙니다. vault update install 이 관리자 확인 창으로 이 단계를 띄웁니다 (테스트로 실행하려면 VAULT_BIN_DIR 와 VAULT_EXT_DIR 를 지정)"
     ],
     [
       "[\"update\", \"--apply\", \"a\", \"b\", \"c\"]",
       "64",
       "",
-      "vault: 사용법: vault update --apply <파일> <latest.json>  (vault update 가 관리자 권한으로 실행합니다)"
+      "vault: 사용법: vault update --apply <파일> <latest.json>  (vault update install 이 관리자 권한으로 실행합니다)"
     ]
   ],
   "the two messages of an update": [

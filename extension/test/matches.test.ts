@@ -24,6 +24,7 @@ import {
 import { addressOfTheTests } from "chrome-vault/test/account-pages";
 import {
   CHANGE_ALARM,
+  KEY_CHANGE_ALARM,
   MATCH_ALARM,
   addressOfTheExtension,
   alarmsCleared,
@@ -66,6 +67,13 @@ test("the background script asks for a change of the passwords each ten minutes"
   assert.deepEqual(
     alarmsMade.filter(([name]) => name === CHANGE_ALARM),
     [[CHANGE_ALARM, { periodInMinutes: 10 }]],
+  );
+});
+
+test("the background script asks for a change of the keys each ten minutes", () => {
+  assert.deepEqual(
+    alarmsMade.filter(([name]) => name === KEY_CHANGE_ALARM),
+    [[KEY_CHANGE_ALARM, { periodInMinutes: 10 }]],
   );
 });
 
@@ -136,11 +144,12 @@ for (const [name, start] of [
   test(`${name} starts a match`, async () => {
     unlock();
 
-    assert.deepEqual(await requestsAfter(start), [
-      "/api/entries",
-      "/api/companies",
-      "/api/words-of-the-shops",
-    ]);
+    const asked = await requestsAfter(start);
+
+    assert.deepEqual(
+      asked.filter((path) => path !== "/api/approvals"),
+      ["/api/entries", "/api/companies", "/api/words-of-the-shops"],
+    );
   });
 
 for (const [name, start] of [

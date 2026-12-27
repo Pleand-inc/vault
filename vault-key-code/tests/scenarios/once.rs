@@ -20,7 +20,7 @@ fn the_same_code_a_second_time_ends_with_1_says_it_was_used_and_is_counted() {
     assert_eq!(
         world.started(),
         [
-            format!("lock {}", world.vault_file.display()),
+            format!("part lock {}", world.vault_file.display()),
             format!("hold {}", world.vault_file.display()),
         ]
     );

@@ -196,7 +196,7 @@ fn a_user_installs_into_no_place_of_the_system() {
     assert_eq!((said.status, said.output.as_str()), (1, ""));
     assert_eq!(
         said.error,
-        "vault: 관리자 권한이 아닙니다. vault update 가 관리자 확인 창으로 이 단계를 띄웁니다 (테스트로 실행하려면 VAULT_BIN_DIR 와 VAULT_EXT_DIR 를 지정)\n"
+        "vault: 관리자 권한이 아닙니다. vault update install 이 관리자 확인 창으로 이 단계를 띄웁니다 (테스트로 실행하려면 VAULT_BIN_DIR 와 VAULT_EXT_DIR 를 지정)\n"
     );
     assert_eq!(installation.copies().len(), 0);
     installation.assert_that_nothing_was_installed();

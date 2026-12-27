@@ -11,12 +11,12 @@ States what the program `vault` does when a person runs it in a terminal: how it
 | 0 | the command did its work |
 | 1 | the command could not do its work |
 | 2 | the command asks a person something, and there is no controlling terminal |
-| 64 | the command or an option is unknown, an option lacks its value, or the arguments of `use`, `update` or `update-source` are not those that it takes |
+| 64 | the command or an option is unknown or an old one, an option lacks its value, a word after a group is no act of it, `key add --vault` has no `--scheme`, or the arguments of `file use`, `update check`, `update install` or `update source` are not those that they take |
 | 130 | the person cancelled |
 
-A command of the vault is one of `init`, `add`, `list`, `rm`, `passwd`, `recover` and `recovery-key`. Each of them asks a person something and speaks on the controlling terminal, which is `/dev/tty` on macOS and the console on Windows. The other commands are `help`, `version`, `where`, `use`, `connect-chrome`, `disconnect-chrome`, `update` and `update-source`: they write on the standard output. A message on the standard error starts with `vault: `.
+A command of the vault is one of `file init`, `login add`, `login list`, `login remove`, `key add --vault`, `key list --vault`, `key remove --vault`, `master change`, `master recover` and `master recovery-key`. Each of them asks a person something and speaks on the controlling terminal, which is `/dev/tty` on macOS and the console on Windows. The other commands are `help`, `version`, `file where`, `file use`, `chrome connect`, `chrome disconnect`, `update check`, `update install` and `update source`: they write on the standard output. A message on the standard error starts with `vault: `.
 
-The secret of a vault is its master password, or its recovery key when it has no master password. The key `K` of a scenario is a recovery key of the form `XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`. The place and the form of the file of the vault and of the file of a recovery key are those of the spec `file-of-the-vault`. The spec `keys-for-commands` states what `vault add`, `vault list` and `vault rm` do for a key, `passkey-of-a-vault` what the commands do for a vault without a master password, `passkeys-of-services` what they do for a login with a passkey, `entries-of-a-company` and `passwords-that-the-vault-changes` which fields of an entry they keep, `host-of-the-extension` what `vault connect-chrome` writes, and `signed-updates` and `source-of-an-update` what `vault update` and `vault update-source` do.
+The secret of a vault is its master password, or its recovery key when it has no master password. The key `K` of a scenario is a recovery key of the form `XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`. The place and the form of the file of the vault and of the file of a recovery key are those of the spec `file-of-the-vault`. The spec `keys-for-commands` states what `vault key add --vault`, `vault key list --vault` and `vault key remove --vault` do, `passkey-of-a-vault` what the commands do for a vault without a master password, `passkeys-of-services` what they do for a login with a passkey, `entries-of-a-company` and `passwords-that-the-vault-changes` which fields of an entry they keep, `host-of-the-extension` what `vault chrome connect` writes, and `signed-updates` and `source-of-an-update` what `vault update check`, `vault update install` and `vault update source` do.
 
 In the scenarios V is a vault with the master password `correct horse battery` that holds a login `Mail` with the address `https://mail.example.com`, the user name `alice@example.com` and the password `old-secret-1`, where a scenario does not say otherwise. "The file stays" means that the file of the vault has the bytes that it had before.
 
@@ -24,21 +24,61 @@ In the scenarios V is a vault with the master password `correct horse battery` t
 
 ### Requirement: `vault` prints its help
 
-`vault` SHALL print the list of its commands with their options on the standard output and end with 0 for no command, for `help`, and for a command of the vault or a command that it does not know that is given `--help` or `-h`. It SHALL ask nothing then.
+`vault` SHALL print the list of its commands with their options on the standard output and end with 0 for no command, for `help`, and for a command that it does not know that is given `--help` or `-h`. For a group of commands without an act, and for a group with `--help` or `-h`, it SHALL print the lines of that group alone and end with 0. For the group `otp` that holds with or without an act and whatever other words follow. For the groups `file`, `login`, `master`, `chrome` and `update` it holds with or without an act and wherever `--help` or `-h` stands on the command line, before the group too, other than for `vault update` with an old option, which the requirement of the old words takes, and for a command line with `--key` or with an option that `vault` does not know, which their requirements take. For the group `key` it holds for `--help` or `-h` before `key`, as the first word after `key`, as the first word after an act of the group, and wherever it stands after `add`, `list` or `remove` when `--vault` stands there too: any other one is a word of the act, and is handed on with the others. It SHALL ask nothing then, send no request, and open neither the terminal nor the file of the vault.
 
 #### Scenario: Each way to the help
 
-- **WHEN** `vault`, `vault help`, `vault add --help`, `vault list -h` and `vault show --help` are run without a controlling terminal
-- **THEN** each prints on the standard output a line for each command of the table of the help, `init`, `add`, `list`, `rm`, `passwd`, `recover`, `recovery-key`, `where`, `use`, `connect-chrome`, `disconnect-chrome`, `version`, `update` and `update-source`, writes nothing on the standard error, and ends with 0
+- **WHEN** `vault`, `vault help`, `vault show --help` and `vault show -h` are run without a controlling terminal
+- **THEN** each prints on the standard output a line for `version`, a line for each of `login add`, `login list` and `login remove`, a line for each of `file init`, `file where`, `file use`, `master change`, `master recover`, `master recovery-key`, `chrome connect`, `chrome disconnect`, `update check`, `update install` and `update source`, a line for each of `otp enroll`, `otp open` and `otp forget`, and a line for each of `key add`, `key list`, `key remove`, `key run`, `key stand`, `key record`, `key state`, `key lock` and `key enroll`, and a line for each of `key add`, `key list` and `key remove` with `--vault`, prints no line that starts with an old word of a command, writes nothing on the standard error, and ends with 0
 
 #### Scenario: The options in the help
 
 - **WHEN** `vault help` is run
-- **THEN** it names `--url`, `--key`, `--environment`, `--asked` and `--open` at `add`, `--environment` at `rm`, `--key-file` at `recover`, `--dir` at `connect-chrome`, `--check` and `--yes` at `update`, and `--token` at `update-source`
+- **THEN** it names `--url` at `login add`, `--scheme`, `--url`, `--environment`, `--asked`, `--open` and `--maker` at `key add` with `--vault`, `--environment` at `key remove` with `--vault`, `--key-file` at `master recover`, `--dir` at `chrome connect` and at `chrome disconnect`, `--yes` at `update install`, `--token` at `update source`, `--scheme`, `--url`, `--environment`, `--until` and `--access-key-id` at `key add` without `--vault`, `--environment` at `key remove` without `--vault`, `--environment` and `--then` at `key run` and at `key stand`, and `--last` at `key record`
+
+#### Scenario: A group without an act
+
+- **WHEN** `vault otp`, `vault otp --help`, `vault otp -h`, `vault otp --help enroll`, `vault otp enroll --help`, `vault otp open -h`, `vault otp forget now --help` and `vault otp show --help` are run without a controlling terminal
+- **THEN** each prints on the standard output the lines of the help for `otp enroll`, `otp open` and `otp forget` and no line of another command, writes nothing on the standard error, and ends with 0
+
+#### Scenario: The group of the keys
+
+- **WHEN** `vault key`, `vault key --help`, `vault key -h`, `vault key run --help` and `vault key lock -h` are run without a controlling terminal, on a computer without the file of `vault-key`
+- **THEN** each prints on the standard output the lines of the help for the nine commands of `key` and for the three with `--vault` and no line of another command, writes nothing on the standard error, and ends with 0
+
+#### Scenario: A `--help` among the words of an act
+
+- **WHEN** `vault key run records ADDRESS TOKEN -- curl --help`, `vault key remove records --help` and `vault key remove records -h` are run
+- **THEN** `vault` prints no help, and `vault-key` is started and gets that word as its last word
+
+#### Scenario: Each of the four groups
+
+- **WHEN** `vault file`, `vault file --help`, `vault file --help extra`, `vault file use /tmp/other.vault -h`, `vault file show --help`, `vault --help file`, `vault master`, `vault master --help`, `vault master change --help`, `vault --help master`, `vault chrome`, `vault chrome -h`, `vault -h chrome`, `vault chrome connect --dir D --help`, `vault update`, `vault update --help`, `vault --help update` and `vault update install --yes --help` are run without a controlling terminal, where `VAULT_FILE` names a named pipe into which nobody writes and the source of an update counts its requests
+- **THEN** each prints on the standard output the lines of the help for the commands of its group, with the lines that go on under a command, and no line of another group, writes nothing on the standard error, ends with 0 at once, the settings file and the folder D are as they were, and no request was sent
+
+#### Scenario: A help opens nothing
+
+- **WHEN** `vault help`, `vault login remove --help`, `vault otp` and `vault key --help` are run on macOS without a controlling terminal, where `VAULT_FILE` names a named pipe into which nobody writes and the source of an update counts its requests
+- **THEN** each ends with 0 at once, and no request was sent
+
+#### Scenario: The group of the logins
+
+- **WHEN** `vault login`, `vault login --help`, `vault login add Bank --help`, `vault login list -h`, `vault --help login remove Mail` and `vault login show --help` are run on macOS without a controlling terminal, where `VAULT_FILE` names a named pipe into which nobody writes
+- **THEN** each prints on the standard output the lines of the help for `login add`, `login list` and `login remove` and no line of another command, writes nothing on the standard error, and ends with 0 at once
+
+#### Scenario: A word of the help beside `--vault`
+
+- **WHEN** `vault key add records --vault --help`, `vault key list --vault -h`, `vault key remove records --help --vault` and `vault --help key remove records --vault` are run on macOS without a controlling terminal, with a file `vault-key` beside `vault`, where `VAULT_FILE` names a named pipe into which nobody writes
+- **THEN** each prints on the standard output the lines of the help for the group `key` and no line of another group, writes nothing on the standard error, and ends with 0 at once, and `vault-key` is not started
+
+#### Scenario: A word of the help beside an option that `vault` does not know
+
+- **WHEN** `vault login --bogus --help` is run
+- **THEN** it says `vault: 알 수 없는 옵션: --bogus` on the standard error, writes no line of the help, and ends with 64
 
 ### Requirement: `vault` refuses a command line that it does not know
 
-For a command that it does not know without `--help` and `-h`, an option that it does not know and an option without its value, `vault` SHALL name what is wrong on the standard error, end with 64, and open neither the terminal nor the file of the vault.
+For a command that it does not know without `--help` and `-h`, an option that it does not know and an option without its value, `vault` SHALL name what is wrong on the standard error, end with 64, and open neither the terminal nor the file of the vault. `--vault` SHALL be an option that it knows among the words after the act of `key add`, `key list` and `key remove` alone. Among the words after `otp` and after another act of `key` it is a word of that command.
 
 #### Scenario: An unknown command
 
@@ -47,32 +87,52 @@ For a command that it does not know without `--help` and `-h`, an option that it
 
 #### Scenario: An unknown option
 
-- **WHEN** `vault add Mail --password old` is run
+- **WHEN** `vault login add Mail --password old` is run
 - **THEN** it says `vault: 알 수 없는 옵션: --password` on the standard error, writes nothing on the standard output, and ends with 64
 
 #### Scenario: An option without its value
 
-- **WHEN** a command line ends with `--url`, `--key`, `--environment`, `--dir` or `--key-file`
+- **WHEN** a command line ends with `--url`, `--scheme`, `--environment`, `--dir` or `--key-file`
 - **THEN** `vault` names that option on the standard error as one that needs a value and ends with 64
 
 #### Scenario: Neither the terminal nor the file is opened
 
-- **WHEN** `vault show Mail`, `vault add Mail --password old` and `vault add Mail --url` are run on macOS without a controlling terminal, and `VAULT_FILE` names a named pipe into which nobody writes
+- **WHEN** `vault show Mail`, `vault login add Mail --password old` and `vault login add Mail --url` are run on macOS without a controlling terminal, and `VAULT_FILE` names a named pipe into which nobody writes
 - **THEN** each ends with 64 at once, and none says that it needs a terminal
+
+#### Scenario: `--vault` at a command that does not take it
+
+- **WHEN** `vault login list --vault`, `vault login add Mail --vault`, `vault master change --vault`, `vault file where --vault` and `vault --vault key list` are run on macOS without a controlling terminal, with a file `vault-key` beside `vault`, where `VAULT_FILE` names a named pipe into which nobody writes
+- **THEN** each says `vault: 알 수 없는 옵션: --vault` on the standard error, writes nothing on the standard output, and ends with 64 at once, and `vault-key` is not started
 
 ### Requirement: A word or an option that a command does not use counts for nothing
 
-A command of the vault, `where`, `connect-chrome`, `disconnect-chrome` and `version` SHALL do their work as without it when they are given a word more than they use, or an option that only another command uses. `vault update` SHALL end with 64 for a word, as `vault use` and `vault update-source` do for one too many.
+A command of the vault, `file where`, `chrome connect`, `chrome disconnect` and `version` SHALL do their work as without it when they are given a word more than they use, or an option that only another command uses, other than `--vault`, which they do not know, and an option of a key at `vault login add` and `vault login remove`, which the requirement on those options refuses. `vault update check` and `vault update install` SHALL do so for such an option, `--yes` at `update check` among them, and SHALL end with 64 and their form for a word, as `vault file use` and `vault update source` do for one too many.
 
 #### Scenario: A word and an option too many
 
-- **WHEN** a person runs `vault add Bank extra` and `vault list extra --url x` on V
-- **THEN** the first adds one login `Bank`, the second shows the entries, and each ends with 0
+- **WHEN** a person runs `vault login add Bank extra` and `vault login list extra --url x` on V
+- **THEN** the first adds one login `Bank`, the second shows the logins, and each ends with 0
 
 #### Scenario: A word at the update
 
-- **WHEN** `vault update extra` is run
-- **THEN** it says `vault: 사용법: vault update [--check] [--yes]` on the standard error, sends no request and ends with 64
+- **WHEN** `vault update check extra`, `vault update install extra`, `vault file use /tmp/a.vault /tmp/b.vault` and `vault update source github:example/vault extra` are run
+- **THEN** they say on the standard error `vault: 사용법: vault update check`, `vault: 사용법: vault update install [--yes]`, `vault: 사용법: vault file use <금고 파일 경로>` and a line that starts with `vault: 사용법: vault update source `, each sends no request, changes no file and ends with 64
+
+#### Scenario: An option of another command at the update
+
+- **WHEN** `vault update check --yes --dir D` and `vault update install --yes --url x` are run, where the source of an update has no newer version
+- **THEN** the first prints and ends as `vault update check` does and the second as `vault update install --yes` does, and the folder D is as it was
+
+#### Scenario: A word too many at a command that takes none
+
+- **WHEN** `vault file where extra --url x`, `vault chrome connect extra --url x --dir D`, `vault chrome disconnect extra --url x --dir D` and `vault version extra --url x` are run
+- **THEN** each does what it does without `extra` and `--url x` and ends as without them
+
+#### Scenario: A word too many at a command that asks
+
+- **WHEN** a person runs `vault login remove Mail extra --dir D`, `vault master change extra --url x`, `vault master recover extra --url x` and `vault master recovery-key extra --url x` on V, and `vault file init extra --url x` where there is no file of a vault
+- **THEN** each asks what it asks without those words, does what it does without them and ends with 0
 
 ### Requirement: An option of an entry takes its value in two forms
 
@@ -80,17 +140,17 @@ A command of the vault, `where`, `connect-chrome`, `disconnect-chrome` and `vers
 
 #### Scenario: Both forms of an option
 
-- **WHEN** a person runs `vault add One --url one.example.com` and `vault add Two --url=two.example.com` on V
+- **WHEN** a person runs `vault login add One --url one.example.com` and `vault login add Two --url=two.example.com` on V
 - **THEN** the entries hold the addresses `https://one.example.com` and `https://two.example.com`
 
 #### Scenario: Both forms at a key
 
-- **WHEN** a person runs `vault add One --key bearer --environment staging --url https://api.example.com/v1/` and `vault add Two --key=bearer --environment=staging --url=https://api.example.com/v1/` on V
+- **WHEN** a person runs `vault key add One --vault --scheme bearer --environment staging --url https://api.example.com/v1/` and `vault key add Two --vault --scheme=bearer --environment=staging --url=https://api.example.com/v1/` on V
 - **THEN** both entries are keys with the scheme `bearer`, the environment `staging` and that address
 
 #### Scenario: The second form at a folder and at a file
 
-- **WHEN** `vault connect-chrome --dir=hosts` and `vault recover --key-file=key.txt` are run
+- **WHEN** `vault chrome connect --dir=hosts` and `vault master recover --key-file=key.txt` are run
 - **THEN** they say `vault: 알 수 없는 옵션: --dir=hosts` and `vault: 알 수 없는 옵션: --key-file=key.txt`, each ends with 64, and no registration is written
 
 ### Requirement: A command of the vault runs in a controlling terminal alone
@@ -99,17 +159,17 @@ A command of the vault SHALL ask and answer on the controlling terminal, whereve
 
 #### Scenario: A pipe
 
-- **WHEN** `vault list` is run on V without a controlling terminal, its standard input is an open file with the master password, and another program reads on from the same open file afterwards
+- **WHEN** `vault login list` is run on V without a controlling terminal, its standard input is an open file with the master password, and another program reads on from the same open file afterwards
 - **THEN** `vault` says that sentence on the standard error, writes nothing on the standard output and ends with 2, and the other program reads the whole password
 
 #### Scenario: A terminal with a pipe
 
-- **WHEN** `vault list` is run on V in a terminal, its standard input is a file with another text, its standard output goes to a file, and the person types the master password in the terminal
+- **WHEN** `vault login list` is run on V in a terminal, its standard input is a file with another text, its standard output goes to a file, and the person types the master password in the terminal
 - **THEN** the terminal shows `Mail`, and the file of the standard output is empty
 
 #### Scenario: A console without a window
 
-- **WHEN** a program on Windows starts `vault list` with a console of its own that has no window
+- **WHEN** a program on Windows starts `vault login list` with a console of its own that has no window
 - **THEN** `vault` ends with 2 and does not wait for a key
 
 ### Requirement: What is typed for a secret is not shown
@@ -136,8 +196,8 @@ At a prompt for a secret `vault` SHALL leave the escape character of a key out a
 
 #### Scenario: An arrow in a new master password
 
-- **WHEN** a person types `correct horse battery` and the arrow to the left at both prompts of `vault init`, and saves the recovery key
-- **THEN** `vault list` opens the file for `correct horse battery[D`, and not for `correct horse battery`
+- **WHEN** a person types `correct horse battery` and the arrow to the left at both prompts of `vault file init`, and saves the recovery key
+- **THEN** `vault login list` opens the file for `correct horse battery[D`, and not for `correct horse battery`
 
 ### Requirement: A person cancels a command
 
@@ -145,22 +205,22 @@ Ctrl-C and Ctrl-D at a prompt for a secret, Ctrl-C at another prompt, the end of
 
 #### Scenario: A prompt for a secret
 
-- **WHEN** a person presses Ctrl-C, and in another run Ctrl-D, at the prompt for the master password of `vault passwd`
+- **WHEN** a person presses Ctrl-C, and in another run Ctrl-D, at the prompt for the master password of `vault master change`
 - **THEN** each ends with 130 after `취소했습니다.`, the terminal echoes what is typed next, and the file stays
 
 #### Scenario: A prompt that shows what is typed
 
-- **WHEN** a person runs `vault add New` on V and presses Ctrl-C, and in another run closes the input, at the prompt for the email
+- **WHEN** a person runs `vault login add New` on V and presses Ctrl-C, and in another run closes the input, at the prompt for the email
 - **THEN** each ends with 130 after `취소했습니다.`, and the file stays
 
 #### Scenario: A signal from another program
 
-- **WHEN** `vault passwd` waits at a prompt for a secret on macOS, and another program sends it SIGINT, in another run SIGTERM, and in a third SIGHUP
+- **WHEN** `vault master change` waits at a prompt for a secret on macOS, and another program sends it SIGINT, in another run SIGTERM, and in a third SIGHUP
 - **THEN** each ends with 130 after `취소했습니다.`, the terminal echoes what is typed next, and the file stays
 
 #### Scenario: The input ends at a prompt for a secret
 
-- **WHEN** a person has typed the new master password in full at the prompt of `vault passwd` that asks for it again, and the terminal is closed before Enter
+- **WHEN** a person has typed the new master password in full at the prompt of `vault master change` that asks for it again, and the terminal is closed before Enter
 - **THEN** the command ends with 130, and the file stays
 
 ### Requirement: A question is answered with yes by a few words alone
@@ -169,7 +229,7 @@ Ctrl-C and Ctrl-D at a prompt for a secret, Ctrl-C at another prompt, the end of
 
 #### Scenario: Words for yes
 
-- **WHEN** a person runs `vault rm Mail` on V five times, each time on a fresh copy, and answers ` Y `, `yes`, `예`, `네` and `ㅇ`
+- **WHEN** a person runs `vault login remove Mail` on V five times, each time on a fresh copy, and answers ` Y `, `yes`, `예`, `네` and `ㅇ`
 - **THEN** each takes the entry out
 
 #### Scenario: Another answer
@@ -183,7 +243,7 @@ A command that opens a vault with a master password SHALL ask `마스터 비밀�
 
 #### Scenario: The third one is right
 
-- **WHEN** a person types two wrong passwords and then the right one at `vault list` on V
+- **WHEN** a person types two wrong passwords and then the right one at `vault login list` on V
 - **THEN** the terminal shows `비밀번호가 올바르지 않습니다.` twice and then `Mail`, and the command ends with 0
 
 #### Scenario: Three wrong ones
@@ -193,39 +253,39 @@ A command that opens a vault with a master password SHALL ask `마스터 비밀�
 
 ### Requirement: A command without a vault names the way to one
 
-`add`, `list`, `rm`, `passwd`, `recover` and `recovery-key` SHALL ask for no secret where there is no file of a vault, name the place of the file and `vault init`, and end with 1.
+`login add`, `login list`, `login remove`, `key add --vault`, `key list --vault`, `key remove --vault`, `master change`, `master recover` and `master recovery-key` SHALL ask for no secret where there is no file of a vault, name the place of the file and `vault file init`, and end with 1.
 
 #### Scenario: No file
 
-- **WHEN** each of the six commands is run in a terminal where there is no file of a vault
-- **THEN** each says `vault: 금고가 없습니다: <the place of the file>` and `먼저 vault init 을 실행하세요.`, asks for no secret, and ends with 1
+- **WHEN** each of the nine commands is run in a terminal where there is no file of a vault
+- **THEN** each says `vault: 금고가 없습니다: <the place of the file>` and `먼저 vault file init 을 실행하세요.`, asks for no secret, and ends with 1
 
-### Requirement: `vault init` makes a vault
+### Requirement: `vault file init` makes a vault
 
-`vault init` SHALL name the place of the file, ask for a new master password, give the recovery key, and then write a vault without an entry that both open, and say `금고를 만들었습니다. vault add <이름> 으로 항목을 추가하세요.`.
+`vault file init` SHALL name the place of the file, ask for a new master password, give the recovery key, and then write a vault without an entry that both open, and say `금고를 만들었습니다. vault login add <이름> 으로 항목을 추가하세요.`.
 
 #### Scenario: A new vault
 
-- **WHEN** a person runs `vault init`, types `correct horse battery` twice and saves the recovery key
-- **THEN** the terminal shows `새 금고를 만듭니다: <the place of the file>` before the first prompt and `금고를 만들었습니다. vault add <이름> 으로 항목을 추가하세요.` at the end, the command ends with 0, `vault list` opens the file with that password and says `저장된 항목이 없습니다. vault add <이름> 으로 추가하세요.`, and `vault recover` opens it with that recovery key
+- **WHEN** a person runs `vault file init`, types `correct horse battery` twice and saves the recovery key
+- **THEN** the terminal shows `새 금고를 만듭니다: <the place of the file>` before the first prompt and `금고를 만들었습니다. vault login add <이름> 으로 항목을 추가하세요.` at the end, the command ends with 0, `vault login list` opens the file with that password and says `저장된 로그인이 없습니다. vault login add <이름> 으로 추가하세요.`, and `vault master recover` opens it with that recovery key
 
 #### Scenario: A recovery key that is not kept
 
-- **WHEN** `vault init` shows the recovery key, and the person then presses Ctrl-C
+- **WHEN** `vault file init` shows the recovery key, and the person then presses Ctrl-C
 - **THEN** there was no file of a vault while the key was shown, the command ends with 130, and there is none afterwards
 
-### Requirement: `vault init` writes over no vault
+### Requirement: `vault file init` writes over no vault
 
-`vault init` SHALL end with 1 and leave a file that is there as it is, also a file that came while it asked. The file of the recovery key that it wrote SHALL be gone then.
+`vault file init` SHALL end with 1 and leave a file that is there as it is, also a file that came while it asked. The file of the recovery key that it wrote SHALL be gone then.
 
 #### Scenario: A vault that is there
 
-- **WHEN** `vault init` is run where V is
+- **WHEN** `vault file init` is run where V is
 - **THEN** it says `vault: 이미 금고가 있습니다: <the place of the file>`, asks nothing, ends with 1, and the file stays
 
 #### Scenario: A vault that came meanwhile
 
-- **WHEN** another program writes a vault to the place of the file while `vault init` shows the recovery key, and the person then saves the key into a folder
+- **WHEN** another program writes a vault to the place of the file while `vault file init` shows the recovery key, and the person then saves the key into a folder
 - **THEN** the command says `vault: 그 사이 다른 곳에서 금고가 만들어졌습니다.` and ends with 1, the file is that of the other program, and the folder holds no file of a recovery key
 
 ### Requirement: A new master password has ten characters and is typed twice
@@ -234,12 +294,12 @@ A command that takes a new master password SHALL say `마스터 비밀번호는 
 
 #### Scenario: Ten characters
 
-- **WHEN** a person types a password of nine Hangul characters, and then one of ten, twice, at `vault init`
+- **WHEN** a person types a password of nine Hangul characters, and then one of ten, twice, at `vault file init`
 - **THEN** the first is refused with that sentence, and the second is taken
 
 #### Scenario: Code points
 
-- **WHEN** a person types nine times `😀`, which is one code point and two units of UTF-16, and then `한글금고` in the form NFD, which is 11 code points and four characters on the screen, twice, at `vault init`
+- **WHEN** a person types nine times `😀`, which is one code point and two units of UTF-16, and then `한글금고` in the form NFD, which is 11 code points and four characters on the screen, twice, at `vault file init`
 - **THEN** the first is refused with that sentence, and the second is taken
 
 #### Scenario: Two that differ
@@ -249,36 +309,36 @@ A command that takes a new master password SHALL say `마스터 비밀번호는 
 
 #### Scenario: Three attempts
 
-- **WHEN** a person types a password of nine characters three times at `vault passwd` on V
+- **WHEN** a person types a password of nine characters three times at `vault master change` on V
 - **THEN** the command says `vault: 마스터 비밀번호 설정을 그만둡니다.` and ends with 1, and the file stays
 
 ### Requirement: A new recovery key is shown on a screen that leaves no trace
 
-`init`, `recover` and `recovery-key` SHALL show the new recovery key on the alternate screen of the terminal until the person presses Enter, and SHALL then clear that screen and go back to the one before. They SHALL clear it and go back likewise when Ctrl-C, Ctrl-D, or one of the signals SIGINT, SIGTERM and SIGHUP, ends the command on that screen, and SHALL then not ask for a folder. A signal at another moment SHALL clear no screen. They SHALL write the key on no other screen and on no output.
+`file init`, `master recover` and `master recovery-key` SHALL show the new recovery key on the alternate screen of the terminal until the person presses Enter, and SHALL then clear that screen and go back to the one before. They SHALL clear it and go back likewise when Ctrl-C, Ctrl-D, or one of the signals SIGINT, SIGTERM and SIGHUP, ends the command on that screen, and SHALL then not ask for a folder. A signal at another moment SHALL clear no screen. They SHALL write the key on no other screen and on no output.
 
 #### Scenario: The key and the screen after it
 
-- **WHEN** a person runs `vault init`, and on V `vault recover` and `vault recovery-key`, each with its standard output and its standard error in a file, reads the new key, presses Enter and saves it into a folder
+- **WHEN** a person runs `vault file init`, and on V `vault master recover` and `vault master recovery-key`, each with its standard output and its standard error in a file, reads the new key, presses Enter and saves it into a folder
 - **THEN** each time the key was between the sequences that open and close the alternate screen, the closing one came after one that clears it, and what the terminal shows afterwards and the two files hold no group of the key
 
 #### Scenario: Ctrl-C on that screen
 
-- **WHEN** the person presses `x` and then Ctrl-C on that screen of `vault recovery-key`
+- **WHEN** the person presses `x` and then Ctrl-C on that screen of `vault master recovery-key`
 - **THEN** the terminal stays on that screen at the `x`, clears it and goes back to the screen before at Ctrl-C, and shows no question for a folder, the command ends with 130, and the file stays
 
 #### Scenario: Ctrl-D on that screen
 
-- **WHEN** the person presses `x` and then Ctrl-D on that screen of `vault recovery-key`
+- **WHEN** the person presses `x` and then Ctrl-D on that screen of `vault master recovery-key`
 - **THEN** the terminal stays on that screen at the `x`, clears it and goes back to the screen before at Ctrl-D, and shows no question for a folder, the command ends with 130, and the file stays
 
 #### Scenario: A signal on that screen
 
-- **WHEN** another program sends SIGINT to `vault recovery-key`, SIGTERM to `vault recover` and SIGHUP to `vault init` while the new key is on that screen
-- **THEN** each time the terminal clears that screen and goes back to the one before, then shows `취소했습니다.` and echoes what is typed next, neither a group of the key nor a question for a folder comes after the way back, the command ends with 130, and the file is as it was, or is not there for `vault init`
+- **WHEN** another program sends SIGINT to `vault master recovery-key`, SIGTERM to `vault master recover` and SIGHUP to `vault file init` while the new key is on that screen
+- **THEN** each time the terminal clears that screen and goes back to the one before, then shows `취소했습니다.` and echoes what is typed next, neither a group of the key nor a question for a folder comes after the way back, the command ends with 130, and the file is as it was, or is not there for `vault file init`
 
 #### Scenario: A signal before that screen and after it
 
-- **WHEN** another program sends `vault recovery-key` SIGHUP at the prompt for the master password, and in another run SIGINT at the question for the folder, after the person pressed Enter on that screen
+- **WHEN** another program sends `vault master recovery-key` SIGHUP at the prompt for the master password, and in another run SIGINT at the question for the folder, after the person pressed Enter on that screen
 - **THEN** the first terminal gets no sequence that clears a screen or closes the alternate one, the second gets none after that question, and each command ends with 130
 
 ### Requirement: A new recovery key is saved into a folder
@@ -311,31 +371,31 @@ When the person answers `-` at the question for the folder, and after three answ
 
 #### Scenario: The right characters
 
-- **WHEN** a person answers `-` at `vault init` and types the last four characters of the key in lower case
+- **WHEN** a person answers `-` at `vault file init` and types the last four characters of the key in lower case
 - **THEN** the vault is made, and no folder holds a file of the recovery key
 
 #### Scenario: Three folders that saved nothing
 
-- **WHEN** a person names a folder at `vault recovery-key` on V and answers `n`, three times, and then types the last four characters of the key
+- **WHEN** a person names a folder at `vault master recovery-key` on V and answers `n`, three times, and then types the last four characters of the key
 - **THEN** the command asks for no fourth folder and ends with 0, no folder holds a file of the recovery key, and the new key opens V
 
 #### Scenario: Three wrong answers
 
-- **WHEN** a person answers `-` at `vault recovery-key` on V and types `0000` three times, where the key ends with other characters
+- **WHEN** a person answers `-` at `vault master recovery-key` on V and types `0000` three times, where the key ends with other characters
 - **THEN** the key was shown again after each, the command ends with 130, and the file stays
 
-### Requirement: `vault add` adds a login
+### Requirement: `vault login add` adds a login
 
-`vault add <name>` without `--key` SHALL ask for the email, which it shows, and for the password twice, and SHALL add a login with that name when no entry has it. An empty email SHALL be taken as no user name. It SHALL ask up to three times for a password when one is empty or its two entries differ. Without a name it SHALL ask for no password and end with 1.
+`vault login add <name>` SHALL ask for the email, which it shows, and for the password twice, and SHALL add a login with that name when no entry has it. An empty email SHALL be taken as no user name. It SHALL ask up to three times for a password when one is empty or its two entries differ. Without a name it SHALL ask for no password and end with 1.
 
 #### Scenario: A new login
 
-- **WHEN** a person runs `vault add Bank` on V, and types the master password, an email and a password twice
+- **WHEN** a person runs `vault login add Bank` on V, and types the master password, an email and a password twice
 - **THEN** the terminal shows the email behind `이메일: ` and an end of the line alone behind each prompt for the password, the command says `저장했습니다: Bank` and ends with 0, and the vault holds a login `Bank` with that email, that password and no address
 
 #### Scenario: A login without an email
 
-- **WHEN** a person runs `vault add Bank` on V, presses Enter at the email and types a password twice
+- **WHEN** a person runs `vault login add Bank` on V, presses Enter at the email and types a password twice
 - **THEN** the command asks for the email once and ends with 0, and the vault holds a login `Bank` with an empty user name and that password
 
 #### Scenario: Two passwords that differ and an empty one
@@ -350,12 +410,12 @@ When the person answers `-` at the question for the folder, and after three answ
 
 #### Scenario: No name
 
-- **WHEN** a person runs `vault add` without a name
-- **THEN** it says `vault: 이름을 주세요: vault add <이름>`, asks for no password and ends with 1
+- **WHEN** a person runs `vault login add` without a name
+- **THEN** it says `vault: 이름을 주세요: vault login add <이름>`, asks for no password and ends with 1
 
-### Requirement: `vault add` keeps the origin of an address alone
+### Requirement: `vault login add` keeps the origin of an address alone
 
-With `--url` and without `--key` the login SHALL hold the scheme, the host and the port of the address alone, in lower case, with `https` where no scheme was given and without a port that the scheme implies.
+With `--url` the login SHALL hold the scheme, the host and the port of the address alone, in lower case, with `https` where no scheme was given and without a port that the scheme implies.
 
 #### Scenario: An address with a path
 
@@ -367,13 +427,13 @@ With `--url` and without `--key` the login SHALL hold the scheme, the host and t
 - **WHEN** logins are added with `--url http://localhost:3000/a`, `--url https://a.example.com:443` and `--url ' '`
 - **THEN** their addresses are `http://localhost:3000`, `https://a.example.com` and empty
 
-### Requirement: `vault add` refuses an address that no login can hold
+### Requirement: `vault login add` refuses an address that no login can hold
 
-For an address that cannot be read, that has another scheme than `http` and `https`, whose host has a character outside ASCII, and whose host has no dot and is none of `localhost`, `127.0.0.1` and `::1`, `vault add` without `--key` SHALL name the address, ask for no password and end with 1. It SHALL save a login for each of these three hosts, `::1` as `[::1]`.
+For an address that cannot be read, that has another scheme than `http` and `https`, whose host has a character outside ASCII, and whose host has no dot and is none of `localhost`, `127.0.0.1` and `::1`, `vault login add` SHALL name the address, ask for no password and end with 1. It SHALL save a login for each of these three hosts, `::1` as `[::1]`.
 
 #### Scenario: Each such address
 
-- **WHEN** `vault add New` is run with `--url ftp://example.com`, `--url https://금고.example`, `--url intranet` and `--url 'https://exa mple.com'`
+- **WHEN** `vault login add New` is run with `--url ftp://example.com`, `--url https://금고.example`, `--url intranet` and `--url 'https://exa mple.com'`
 - **THEN** each names the address, asks for no password and ends with 1, and the file stays
 
 #### Scenario: The computer itself
@@ -381,18 +441,18 @@ For an address that cannot be read, that has another scheme than `http` and `htt
 - **WHEN** logins are added with `--url http://localhost`, `--url http://127.0.0.1:8080` and `--url 'http://[::1]:3000'`
 - **THEN** each is saved, with the addresses `http://localhost`, `http://127.0.0.1:8080` and `http://[::1]:3000`
 
-### Requirement: `vault add` changes a login that has the name
+### Requirement: `vault login add` changes a login that has the name
 
-When a login has the name, in either case, `vault add` SHALL ask `"Mail" 항목이 이미 있습니다. 수정할까요? (y/N) ` with the name as the entry has it, and on a yes ask for an email and a password that Enter leaves as they are, and say `수정했습니다: ` with the name as it was typed. It SHALL keep the name as the entry has it, and the address without `--url`. It SHALL show neither the email nor the password that the login has.
+When a login has the name, in either case, `vault login add` SHALL ask `"Mail" 항목이 이미 있습니다. 수정할까요? (y/N) ` with the name as the entry has it, and on a yes ask for an email and a password that Enter leaves as they are, and say `수정했습니다: ` with the name as it was typed. It SHALL keep the name as the entry has it, and the address without `--url`. It SHALL show neither the email nor the password that the login has.
 
 #### Scenario: Another password
 
-- **WHEN** a person runs `vault add mail` on V, confirms, presses Enter at the email and types another password twice
+- **WHEN** a person runs `vault login add mail` on V, confirms, presses Enter at the email and types another password twice
 - **THEN** the terminal shows `"Mail" 항목이 이미 있습니다. 수정할까요? (y/N) ` and at the end `수정했습니다: mail`, the login `Mail` holds the email and the address that it had and the new password, no other entry was added, and the terminal showed neither `alice@example.com` nor `old-secret-1`
 
 #### Scenario: Another email and another address
 
-- **WHEN** a person runs `vault add Mail --url post.example.com` on V, confirms, types another email and presses Enter at the password
+- **WHEN** a person runs `vault login add Mail --url post.example.com` on V, confirms, types another email and presses Enter at the password
 - **THEN** the login holds the new email, the address `https://post.example.com` and the password that it had
 
 #### Scenario: No confirmation
@@ -402,116 +462,131 @@ When a login has the name, in either case, `vault add` SHALL ask `"Mail" 항목�
 
 ### Requirement: A command writes its change onto the file as it is then
 
-`add`, `rm`, `passwd`, `recover` and `recovery-key` SHALL read the file again when the person has answered, and write their change into what it holds then. When it then holds another vault, and when it is gone, they SHALL say on the standard error why they stop, end with 1 and write no vault, and the file of a recovery key that they wrote SHALL be gone. When it holds the entry no more that the person confirmed to change with `add`, `add` SHALL say so on the standard error, end with 1 and leave the file as it is, whatever the person typed. When that entry is a key by then and `add` was given no `--key`, `add` SHALL say what it says for the name of a key, end with 1 and leave the file as it is.
+`login add`, `login remove`, `key add --vault`, `key remove --vault`, `master change`, `master recover` and `master recovery-key` SHALL read the file again when the person has answered, and write their change into what it holds then. When it then holds another vault, and when it is gone, they SHALL say on the standard error why they stop, end with 1 and write no vault, and the file of a recovery key that they wrote SHALL be gone. When it holds the entry no more that the person confirmed to change with `login add` or `key add --vault`, the command SHALL say so on the standard error, end with 1 and leave the file as it is, whatever the person typed. When the login that the person confirmed to change with `login add` is a key by then, `login add` SHALL say what it says for the name of a key, end with 1 and leave the file as it is.
 
 #### Scenario: An entry that came meanwhile
 
-- **WHEN** `vault add New` waits for the password, the extension saves a login `Shop`, and the person then types the password
+- **WHEN** `vault login add New` waits for the password, the extension saves a login `Shop`, and the person then types the password
 - **THEN** the vault holds `Mail`, `Shop` and `New`
 
 #### Scenario: A master password while an entry came
 
-- **WHEN** `vault passwd` waits for the new master password, the extension saves a login `Shop`, and the person then types the new one twice
+- **WHEN** `vault master change` waits for the new master password, the extension saves a login `Shop`, and the person then types the new one twice
 - **THEN** the new master password opens the vault, and it holds `Mail` and `Shop`
 
 #### Scenario: A removal while an entry came
 
-- **WHEN** `vault rm Mail` waits for the answer to its question, the extension saves a login `Shop`, and the person then answers `y`
-- **THEN** the vault holds `Shop` alone
+- **WHEN** `vault login remove Mail` on V, and in another run `vault key remove records --vault` on a vault that holds the key `records` alone, waits for the answer to its question, the extension saves a login `Shop`, and the person then answers `y`
+- **THEN** each time the vault holds `Shop` alone
 
 #### Scenario: A recovery key while an entry came
 
-- **WHEN** `vault recover`, and in another run `vault recovery-key`, waits at the screen of the new recovery key, the extension saves a login `Shop`, and the person then saves the key into a folder
+- **WHEN** `vault master recover`, and in another run `vault master recovery-key`, waits at the screen of the new recovery key, the extension saves a login `Shop`, and the person then saves the key into a folder
 - **THEN** the new recovery key opens the vault each time, and it holds `Mail` and `Shop`
 
 #### Scenario: Another vault
 
-- **WHEN** `vault recovery-key` waits at its screen, another vault is put in the place of the file, and the person then saves the key into a folder
+- **WHEN** `vault master recovery-key` waits at its screen, another vault is put in the place of the file, and the person then saves the key into a folder
 - **THEN** the command says `vault: 그 사이 금고 파일이 다른 금고로 바뀌었습니다. 다시 실행하세요.` and ends with 1, the file is that other vault, and the folder holds no file of a recovery key
 
 #### Scenario: Another vault at each other command
 
-- **WHEN** `vault add New`, `vault rm Mail`, `vault passwd` and `vault recover` each wait for the last answer of the person, another vault is put in the place of the file, and the person then gives that answer
+- **WHEN** `vault login add New`, `vault login remove Mail`, `vault master change` and `vault master recover` each wait for the last answer of the person, another vault is put in the place of the file, and the person then gives that answer
 - **THEN** the first two say `vault: 금고 데이터를 복호화할 수 없습니다. 데이터가 손상되었을 수 있습니다`, the last two `vault: 그 사이 금고 파일이 다른 금고로 바뀌었습니다. 다시 실행하세요.`, each ends with 1, the file is that other vault, and no folder holds a file of the new recovery key
 
 #### Scenario: A file that went
 
-- **WHEN** `vault add New`, `vault rm Mail`, `vault passwd`, `vault recover` and `vault recovery-key` each wait for the last answer of the person, the file of the vault is deleted, and the person then gives that answer
-- **THEN** each says `vault: 금고가 없습니다: <the place of the file>` and `먼저 vault init 을 실행하세요.` and ends with 1, there is no file of a vault, and no folder holds a file of the new recovery key
+- **WHEN** `vault login add New`, `vault login remove Mail`, `vault master change`, `vault master recover` and `vault master recovery-key` each wait for the last answer of the person, the file of the vault is deleted, and the person then gives that answer
+- **THEN** each says `vault: 금고가 없습니다: <the place of the file>` and `먼저 vault file init 을 실행하세요.` and ends with 1, there is no file of a vault, and no folder holds a file of the new recovery key
 
 #### Scenario: A login that went
 
-- **WHEN** a person runs `vault add Mail` on V, confirms the change, the extension takes `Mail` out and saves a login `Shop`, and the person then presses Enter at the email and at the password, in another run types another email and presses Enter at the password, and in a third types another email and another password
+- **WHEN** a person runs `vault login add Mail` on V, confirms the change, the extension takes `Mail` out and saves a login `Shop`, and the person then presses Enter at the email and at the password, in another run types another email and presses Enter at the password, and in a third types another email and another password
 - **THEN** each time the command says `vault: 그 사이 "Mail" 항목이 없어졌습니다. 다시 실행하세요.` and ends with 1, and the file has the bytes that the extension wrote
 
 #### Scenario: A login that went before it became a key
 
-- **WHEN** a person runs `vault add Mail --key bearer --url https://api.example.com/` on V, confirms the change, the extension takes `Mail` out and saves a login `Shop`, and the person then types a value twice
+- **WHEN** a person runs `vault key add Mail --vault --scheme bearer --url https://api.example.com/` on V, confirms the change, the extension takes `Mail` out and saves a login `Shop`, and the person then types a value twice
 - **THEN** the command says `vault: 그 사이 "Mail" 항목이 없어졌습니다. 다시 실행하세요.` and ends with 1, and the file has the bytes that the extension wrote
 
 #### Scenario: A login that became a key
 
-- **WHEN** a person runs `vault add Mail` on V, confirms the change, another program makes `Mail` a key with the scheme `bearer`, and the person then types another email and another password
-- **THEN** the command says `vault: "Mail" 은 키입니다. 값을 바꾸려면 --key bearer --url <주소> 를 함께 주세요.` and ends with 1, and the file has the bytes that the other program wrote
+- **WHEN** a person runs `vault login add Mail` on V, confirms the change, another program makes `Mail` a key with the scheme `bearer`, and the person then types another email and another password
+- **THEN** the command says on the standard error that `Mail` is a key and names `vault key add Mail --vault --scheme bearer`, and ends with 1, and the file has the bytes that the other program wrote
 
 #### Scenario: A key that went
 
-- **WHEN** a vault holds the key `records` of the environment `staging` that asks for each use, a person runs `vault add records --key bearer --url https://api.example.com/ --environment staging` and confirms the change, the extension takes the key out, and the person then types a value twice
+- **WHEN** a vault holds the key `records` of the environment `staging` that asks for each use, a person runs `vault key add records --vault --scheme bearer --url https://api.example.com/ --environment staging` and confirms the change, the extension takes the key out, and the person then types a value twice
 - **THEN** the command says `vault: 그 사이 "records" (staging) 항목이 없어졌습니다. 다시 실행하세요.` and ends with 1, and the file has the bytes that the extension wrote
 
-### Requirement: `vault list` prints the names of the entries in order
+### Requirement: `vault login list` prints the names of the logins in order
 
-`vault list` SHALL print each entry on a line of its own, in the order of the names without regard to case, a login with its name and with the host and the port of its address, and then the count of the entries. It SHALL print no email, no password and no note. The scheme of the address SHALL stand before the host when it is not `https`.
+`vault login list` SHALL print each login on a line of its own, in the order of the names without regard to case, with its name and with the host and the port of its address, and then the count of the logins. It SHALL print no key, which is here each entry with `kind: key` whatever its address and its scheme, no email, no password and no note. For a vault without a login it SHALL say `저장된 로그인이 없습니다. vault login add <이름> 으로 추가하세요.`, print no count and end with 0. The scheme of the address SHALL stand before the host when it is not `https`.
 
 #### Scenario: Three logins
 
-- **WHEN** a person runs `vault list` on a vault that holds the logins `beta` for `https://b.example.com`, `Alpha` for `http://localhost:3000` and `gamma` without an address, each with an email, a password and a note
-- **THEN** the terminal shows the lines `Alpha  ·  http://localhost:3000`, `beta  ·  b.example.com` and `gamma` in this order, then an empty line and `3개`, and no email, no password and no note
+- **WHEN** a person runs `vault login list` on a vault that holds the logins `beta` for `https://b.example.com`, `Alpha` for `http://localhost:3000` and `gamma` without an address, each with an email, a password and a note, and the key `records`
+- **THEN** the terminal shows the lines `Alpha  ·  http://localhost:3000`, `beta  ·  b.example.com` and `gamma` in this order, then an empty line and `3개`, no email, no password and no note, and no line of the key
 
 #### Scenario: A port at `https`
 
-- **WHEN** a person runs `vault list` on a vault with a login `beta` for `https://b.example.com:8443`
+- **WHEN** a person runs `vault login list` on a vault with a login `beta` for `https://b.example.com:8443`
 - **THEN** the terminal shows the line `beta  ·  b.example.com:8443`
 
-### Requirement: `vault rm` takes an entry out
+#### Scenario: A list of the logins of an empty vault
 
-`vault rm <name>` SHALL find a login by its name in either case, ask `"Mail" 항목을 지울까요? (y/N) ` with the name as the entry has it, and on a yes take the entry out and say `지웠습니다: Mail`.
+- **WHEN** a person runs `vault login list` on a vault without an entry
+- **THEN** the terminal shows `저장된 로그인이 없습니다. vault login add <이름> 으로 추가하세요.` and no count, and the command ends with 0
+
+#### Scenario: A list of the logins of a vault with keys alone
+
+- **WHEN** a person runs `vault login list` on a vault that holds the key `records` and no login
+- **THEN** the terminal shows `저장된 로그인이 없습니다. vault login add <이름> 으로 추가하세요.`, no line of the key and no count, and the command ends with 0
+
+### Requirement: `vault login remove` takes a login out
+
+`vault login remove <name>` SHALL find a login by its name in either case, ask `"Mail" 항목을 지울까요? (y/N) ` with the name as the entry has it, and on a yes take the login out and say `지웠습니다: Mail`.
 
 #### Scenario: An entry
 
-- **WHEN** a person runs `vault rm MAIL` on V and confirms
+- **WHEN** a person runs `vault login remove MAIL` on V and confirms
 - **THEN** the command asks `"Mail" 항목을 지울까요? (y/N) `, says `지웠습니다: Mail` and ends with 0, and the vault holds no entry
 
-### Requirement: `vault rm` names the entries that are like a name that no entry has
+### Requirement: `vault login remove` names the logins that are like a name that no entry has
 
-`vault rm` SHALL end with 1 for a name that no entry has, and name each entry whose name holds that text, in either case. Without a name it SHALL say so and end with 1.
+`vault login remove` SHALL end with 1 for a name that no entry has, and name each login whose name holds that text, and no key, in either case. Without a name it SHALL say so and end with 1.
 
 #### Scenario: A part of a name
 
-- **WHEN** a person runs `vault rm mai` on V
+- **WHEN** a person runs `vault login remove mai` on a vault that holds the login `Mail` and the key `mail-sender`
 - **THEN** the terminal shows `비슷한 항목: Mail`, the command says `vault: "mai" 항목이 없습니다.` and ends with 1, and the file stays
 
 #### Scenario: A name that nothing holds, and none
 
-- **WHEN** a person runs `vault rm Bank` and `vault rm` on V
+- **WHEN** a person runs `vault login remove Bank` and `vault login remove` on V
 - **THEN** the first says `vault: "Bank" 항목이 없습니다.` and names no other entry, the second says `vault: 항목 이름을 주세요.`, and each ends with 1
 
-### Requirement: `vault passwd` puts another master password in the place of the first
+#### Scenario: A part of two names
 
-`vault passwd` SHALL ask for the master password and for the new one, and write the new one into the file. The recovery key and the entries SHALL stay. It SHALL say that a copy of the file from before opens with the old one.
+- **WHEN** a person runs `vault login remove mai` on a vault that holds the logins `Mail` and `Mailing list`, listed in this order in the file
+- **THEN** the terminal shows `비슷한 항목: Mail, Mailing list`, the command says `vault: "mai" 항목이 없습니다.` and ends with 1, and the file stays
+
+### Requirement: `vault master change` puts another master password in the place of the first
+
+`vault master change` SHALL ask for the master password and for the new one, and write the new one into the file. The recovery key and the entries SHALL stay. It SHALL say that a copy of the file from before opens with the old one.
 
 #### Scenario: Another master password
 
-- **WHEN** a person runs `vault passwd` on V, types the master password and then `another long secret` twice
+- **WHEN** a person runs `vault master change` on V, types the master password and then `another long secret` twice
 - **THEN** the command says `마스터 비밀번호를 바꿨습니다. 이 파일의 옛 사본(백업)은 옛 비밀번호로 계속 열리니 지우세요.` and ends with 0, the new password and the recovery key open the file, the old password does not, and the vault holds `Mail`
 
-### Requirement: `vault recover` gives a vault another master password for its recovery key
+### Requirement: `vault master recover` gives a vault another master password for its recovery key
 
-`vault recover` SHALL ask for the recovery key without showing it, up to three times, then for a new master password, and then give a new recovery key. The file SHALL then open with the two new ones and with neither of the old ones.
+`vault master recover` SHALL ask for the recovery key without showing it, up to three times, then for a new master password, and then give a new recovery key. The file SHALL then open with the two new ones and with neither of the old ones.
 
 #### Scenario: The recovery key is typed
 
-- **WHEN** a person runs `vault recover` on V, types the recovery key, a new master password twice, and saves the new recovery key
+- **WHEN** a person runs `vault master recover` on V, types the recovery key, a new master password twice, and saves the new recovery key
 - **THEN** the terminal shows an end of the line alone behind the prompt for the recovery key, the command says `새 마스터 비밀번호와 새 복구 키를 적용했습니다.` and ends with 0, the new password and the new recovery key open the file, and the old password and the old recovery key do not
 
 #### Scenario: Wrong recovery keys
@@ -524,23 +599,23 @@ When a login has the name, in either case, `vault add` SHALL ask `"Mail" 항목�
 - **WHEN** the person presses Ctrl-C on the screen of the new recovery key
 - **THEN** the command ends with 130, and the old password and the old recovery key open the file
 
-### Requirement: `vault recover` reads the recovery key from a file
+### Requirement: `vault master recover` reads the recovery key from a file
 
-With `--key-file <path>` `vault recover` SHALL take the first recovery key that the file holds, in either case, and ask for none. A recovery key of a file is 8 groups of 4 letters or digits with a hyphen between them, with `O` read as `0` and `I` and `L` as `1`; a key that is written without its hyphens is none. When the file cannot be read, holds no recovery key, or holds one that does not open the vault, the command SHALL name the file, ask for no master password and end with 1.
+With `--key-file <path>` `vault master recover` SHALL take the first recovery key that the file holds, in either case, and ask for none. A recovery key of a file is 8 groups of 4 letters or digits with a hyphen between them, with `O` read as `0` and `I` and `L` as `1`; a key that is written without its hyphens is none. When the file cannot be read, holds no recovery key, or holds one that does not open the vault, the command SHALL name the file, ask for no master password and end with 1.
 
 #### Scenario: The file of a recovery key
 
-- **WHEN** a person runs `vault recover --key-file` with the file that `vault init` wrote, and with a file that holds K in lower case alone, each on a vault that the key opens
+- **WHEN** a person runs `vault master recover --key-file` with the file that `vault file init` wrote, and with a file that holds K in lower case alone, each on a vault that the key opens
 - **THEN** each says `복구 키 파일을 확인했습니다: <the path>`, asks for no recovery key and goes on with the new master password
 
 #### Scenario: Two keys in one file
 
-- **WHEN** a person runs `vault recover --key-file` with a file that holds the key of the vault and below it the key of another vault, and with a file that holds the two the other way round
+- **WHEN** a person runs `vault master recover --key-file` with a file that holds the key of the vault and below it the key of another vault, and with a file that holds the two the other way round
 - **THEN** the first goes on with the new master password, and the second names the path, asks for no master password and ends with 1
 
 #### Scenario: The key in another writing
 
-- **WHEN** a person runs `vault recover --key-file key.txt` where the key of the vault has a `0` and the file holds it with `O` in the places of `0`, and where the file holds the key without its hyphens
+- **WHEN** a person runs `vault master recover --key-file key.txt` where the key of the vault has a `0` and the file holds it with `O` in the places of `0`, and where the file holds the key without its hyphens
 - **THEN** the first goes on with the new master password, and the second says `vault: key.txt 에서 복구 키(XXXX-XXXX-… 8묶음)를 찾지 못했습니다.`, asks for no key and no master password, and ends with 1
 
 #### Scenario: Files that open nothing
@@ -548,13 +623,13 @@ With `--key-file <path>` `vault recover` SHALL take the first recovery key that 
 - **WHEN** the path names no file, a file with the text `hello`, and a file with the recovery key of another vault
 - **THEN** each command names the path, asks for no master password and ends with 1, and the file stays
 
-### Requirement: `vault recovery-key` puts another recovery key in the place of the first
+### Requirement: `vault master recovery-key` puts another recovery key in the place of the first
 
-`vault recovery-key` SHALL ask for the secret of the vault and give a new recovery key. The file SHALL then open with the new one and with the same master password, and not with the old one.
+`vault master recovery-key` SHALL ask for the secret of the vault and give a new recovery key. The file SHALL then open with the new one and with the same master password, and not with the old one.
 
 #### Scenario: Another recovery key
 
-- **WHEN** a person runs `vault recovery-key` on V, types the master password and saves the new key
+- **WHEN** a person runs `vault master recovery-key` on V, types the master password and saves the new key
 - **THEN** the command says `복구 키를 새로 발급했습니다.` and ends with 0, the new recovery key and the master password open the file, and the old recovery key does not
 
 ### Requirement: `vault version` prints the version of the build
@@ -572,5 +647,151 @@ For a file of the vault that has another form, for a configuration file that can
 
 #### Scenario: Three such files
 
-- **WHEN** `vault list` is run where the file of the vault holds `{}`, where the configuration file holds `{`, and where the user may not read the file of the vault
+- **WHEN** `vault login list` is run where the file of the vault holds `{}`, where the configuration file holds `{`, and where the user may not read the file of the vault
 - **THEN** each says one such sentence on the standard error and nothing on the standard output, asks for no password, ends with 1, and the files stay
+
+### Requirement: A group of `vault` reads an act after its name
+
+`vault` SHALL read `file`, `login`, `master`, `chrome` and `update` as groups of commands: `file` with the acts `init`, `where` and `use`, `login` with `add`, `list` and `remove`, `master` with `change`, `recover` and `recovery-key`, `chrome` with `connect` and `disconnect`, and `update` with `check`, `install` and `source`. The group is the first word of the command line that is no option and no value of an option, and the act is the next such word: an option stands before the group, between the group and the act, and after the act, as it stood before and after a command. `vault <group> <act>` SHALL do, with the words and the options of the command line, what the requirements say of that command. For a word after the group that is no act of it, on a command line with neither `--help` nor `-h`, `vault` SHALL write on the standard error the line `vault: 알 수 없는 명령 "<group> <word>".` and after it the lines of the help of that group, write nothing on the standard output, end with 64, send no request, and open neither the terminal nor the file of the vault. `vault update` with `--apply`, which a program starts, and with `--check` or `--yes` and no act, which are old words, has no such word: the first does what the spec `signed-updates` says of it, and the others what the requirement of the old words says.
+
+#### Scenario: Each act is read
+
+- **WHEN** `vault file init`, `vault file where`, `vault file use /tmp/other.vault`, `vault login add Bank`, `vault login list`, `vault login remove Mail`, `vault master change`, `vault master recover`, `vault master recovery-key`, `vault chrome connect --dir D`, `vault chrome disconnect --dir D`, `vault update check`, `vault update install --yes` and `vault update source` are run without a controlling terminal, where the source of an update has no newer version
+- **THEN** none ends with 64, none writes `알 수 없는 명령` or a line of the help, the seven that ask a person say that they need a terminal and end with 2, and each of the others does what its requirement says of it
+
+#### Scenario: An option before the group and before the act
+
+- **WHEN** `vault --dir D chrome connect` and `vault chrome --dir D disconnect` are run
+- **THEN** the first writes the registration into the folder D, the second takes it away from there, and each ends with 0
+
+#### Scenario: A word that is no act
+
+- **WHEN** `vault file show`, `vault login rm`, `vault login show Mail`, `vault master passwd`, `vault chrome connect-chrome`, `vault update now`, `vault update --dir D now` and `vault master ''` are run on macOS without a controlling terminal, where `VAULT_FILE` names a named pipe into which nobody writes and the source of an update counts its requests
+- **THEN** each ends with 64 at once, writes nothing on the standard output, writes on the standard error the line that names its group and that word and then the lines of the help of that group and of no other, and no request was sent
+
+#### Scenario: An act of another group
+
+- **WHEN** `vault file change`, `vault login init`, `vault master init` and `vault chrome check` are run
+- **THEN** each ends with 64 and the lines of the group that was named, and does nothing of the command of the other group
+
+#### Scenario: The word that a program starts an update with
+
+- **WHEN** `vault update --apply` runs with one file
+- **THEN** it ends as the spec `signed-updates` says of one file, and writes no line of the help of the group
+
+### Requirement: An old word of `vault` ends with the command that took its place
+
+An old word is `init`, `where`, `use`, `passwd`, `recover`, `recovery-key`, `connect-chrome`, `disconnect-chrome`, `update-source`, `add`, `list` or `rm` as the first word of the command line that is no option and no value of an option. `vault` with an old word, whatever words and options stand before and after it, a word of the help among them, SHALL do none of the work of that word: it opens neither the terminal nor the file of the vault and changes no file. It SHALL write on the standard error `vault: ` and the one line of the table, write nothing on the standard output, and end with 64. `vault update` SHALL end so, and send no request, with `--check` on its command line, with or without an act and a word of the help, and with `--yes` and no act. With both and no act it SHALL write the line of `--check`.
+
+| The old word | The line |
+| --- | --- |
+| `vault init` | `vault init 은 vault file init 으로 바뀌었습니다` |
+| `vault where` | `vault where 는 vault file where 로 바뀌었습니다` |
+| `vault use` | `vault use 는 vault file use 로 바뀌었습니다` |
+| `vault passwd` | `vault passwd 는 vault master change 로 바뀌었습니다` |
+| `vault recover` | `vault recover 는 vault master recover 로 바뀌었습니다` |
+| `vault recovery-key` | `vault recovery-key 는 vault master recovery-key 로 바뀌었습니다` |
+| `vault connect-chrome` | `vault connect-chrome 은 vault chrome connect 로 바뀌었습니다` |
+| `vault disconnect-chrome` | `vault disconnect-chrome 은 vault chrome disconnect 로 바뀌었습니다` |
+| `vault update-source` | `vault update-source 는 vault update source 로 바뀌었습니다` |
+| `vault add` | `vault add 는 vault login add 와 vault key add --vault 로 바뀌었습니다` |
+| `vault list` | `vault list 는 vault login list 와 vault key list --vault 로 바뀌었습니다` |
+| `vault rm` | `vault rm 은 vault login remove 와 vault key remove --vault 로 바뀌었습니다` |
+| `vault update --check` | `vault update --check 는 vault update check 로 바뀌었습니다` |
+| `vault update --yes` | `vault update --yes 는 vault update install --yes 로 바뀌었습니다` |
+
+#### Scenario: Each old word
+
+- **WHEN** each of the twelve old words is run alone, with `--help` after it, with `-h` after it and with the word `x` after it, on macOS without a controlling terminal, where `VAULT_FILE` names a named pipe into which nobody writes
+- **THEN** each ends with 64 at once, writes nothing on the standard output, and writes on the standard error `vault: ` and the line of its word and no other line
+
+#### Scenario: The old options of the update
+
+- **WHEN** `vault update --check`, `vault update --check --yes`, `vault update --yes --check`, `vault update --check --help`, `vault update install --check` and `vault update --yes` are run on macOS without a controlling terminal, where `VAULT_FILE` names a named pipe into which nobody writes and the source of an update counts its requests
+- **THEN** the first five write the line of `vault update --check` and the last the line of `vault update --yes` on the standard error and no other line, each writes nothing on the standard output and ends with 64 at once, and no request was sent
+
+#### Scenario: An old word that wrote a setting
+
+- **WHEN** `vault use /tmp/other.vault`, `vault connect-chrome --dir D`, `vault --dir D connect-chrome`, `vault disconnect-chrome --dir D` and `vault update-source github:example/vault` are run, where the folder D holds a registration
+- **THEN** each ends with 64 and the line of its word, and the settings file, the folder D and the configuration file of the source are as they were
+
+#### Scenario: A recovery by the old word
+
+- **WHEN** a person runs `vault recover --key-file F` in a terminal on V, with a file F that holds the recovery key of V
+- **THEN** it ends with 64 and the line of `vault recover`, the terminal shows no question, and the file stays
+
+#### Scenario: An old word of an entry
+
+- **WHEN** a person runs `vault add Bank`, `vault add records --key bearer --url https://api.example.com/`, `vault list --vault`, `vault rm Mail`, `vault --help add` and `vault add Mail --password x` in a terminal on V
+- **THEN** each ends with 64, writes on the standard error `vault: ` and the line of its word and no other line, the terminal shows no question, and the file stays
+
+### Requirement: What a program of the vault tells a person to type is a command of a group
+
+Where a message of a program of the repository, a text of the extension or of a script of the install, a saved recovery key file, `README.md` or `extension/README.md` names one of the fourteen commands of `file`, `login`, `master`, `chrome` and `update`, it SHALL name it as `vault <group> <act>`. None of them SHALL hold `vault` followed by one of the twelve old words, or `vault update` followed by another word than `check`, `install`, `source` or `--apply`, other than where `vault` reads the old words and writes their lines. The two documents SHALL hold no text between backticks that starts with one of the old words other than `add` and `list`, which are acts of `login` and of `key` too. A script of the install, a script of a release and a job of the checks that start one of those commands SHALL start it by its group and its act. The extension SHALL tell that a source needs a token from the message of the host that names `vault update source --token`.
+
+#### Scenario: The texts of the repository
+
+- **WHEN** the folder `src` of each crate of the repository, the sources of the extension, the scripts of the install and of a release, the workflows and the two documents are read
+- **THEN** none holds `vault init`, `vault where`, `vault use`, `vault passwd`, `vault recover`, `vault recovery-key`, `vault connect-chrome`, `vault disconnect-chrome`, `vault update-source` or `vault` before the word `add`, `list` or `rm`, and none holds `vault update` before another word than `check`, `install`, `source` or `--apply`, other than the file of `vault` that reads the old words; the two documents hold no text between backticks that starts with `init`, `where`, `use`, `passwd`, `recover`, `recovery-key`, `connect-chrome`, `disconnect-chrome`, `update-source` or `rm`; and no script of the install or of a release and no job of a workflow starts `vault` with an old word
+
+#### Scenario: A message that names a command
+
+- **WHEN** `vault login add Mail` is run where there is no file of a vault, `vault update install` is run without a controlling terminal, and `vault file init` saves a recovery key file
+- **THEN** the first names `vault file init`, the second `vault update install --yes`, and the file `vault master recover --key-file`
+
+#### Scenario: The extension and the token of a source
+
+- **WHEN** the host answers the extension with the error of an access that was refused, which names `vault update source --token`, and in another run with an error that names no token
+- **THEN** the extension says after the first that the source needs a token, and not after the second
+
+### Requirement: A login takes no option of a key
+
+`vault login add` and `vault login remove` with `--scheme`, `--environment`, `--asked`, `--open` or `--maker` SHALL ask for nothing, change nothing and end with 1. The message of the first SHALL name `vault key add --vault`, and that of the second `vault key remove <name> --vault` with the name that was given, and with `--environment <word>` when one was given.
+
+#### Scenario: Each option of a key at the add
+
+- **WHEN** a person runs `vault login add work-mail` on V with `--scheme bearer --url https://api.example.com/`, with `--environment staging`, with `--asked`, with `--open` and with `--maker`
+- **THEN** each ends with 1 and names `vault key add --vault` on the standard error, the terminal shows no question, and the file stays
+
+#### Scenario: Each option of a key at the removal
+
+- **WHEN** a person runs `vault login remove Mail` on V with `--environment staging`, with `--scheme bearer`, with `--asked`, with `--open` and with `--maker`
+- **THEN** each ends with 1, the first names `vault key remove Mail --vault --environment staging` on the standard error and the others `vault key remove Mail --vault` without an environment, the terminal shows no question, and the file stays
+
+### Requirement: The old option `--key` ends with the option that took its place
+
+`vault` with `--key`, with a value after it, as `--key=<value>` or as the last word of the command line, SHALL write on the standard error the one line `vault: --key 는 --scheme 으로 바뀌었습니다`, whatever else stands on the command line, a word of the help among it. It SHALL write nothing on the standard output, end with 64, and open neither the terminal nor the file of the vault. An old word on the same command line ends with the line of that word. The words after `otp`, and those after an act of `key` on a command line without `--vault` after the act, are no words that this requirement reads.
+
+#### Scenario: The old option at each kind of command
+
+- **WHEN** `vault login add Mail --key bearer`, `vault login add Mail --key bearer --help`, `vault key add records --vault --key bearer --url https://api.example.com/`, `vault key remove records --vault --key bearer`, `vault file where --key bearer`, `vault --key bearer key list`, `vault login add Mail --bogus --key bearer` and `vault login show --key bearer` are run on macOS without a controlling terminal, with a file `vault-key` beside `vault`, where `VAULT_FILE` names a named pipe into which nobody writes
+- **THEN** each writes on the standard error `vault: --key 는 --scheme 으로 바뀌었습니다` and no other line, writes nothing on the standard output, and ends with 64 at once, and `vault-key` is not started
+
+#### Scenario: The old option in one word and as the last word
+
+- **WHEN** `vault login add Mail --key=bearer`, `vault key add records --vault --key=bearer`, `vault login add Mail --key` and `vault key add records --vault --key` are run on macOS without a controlling terminal, where `VAULT_FILE` names a named pipe into which nobody writes
+- **THEN** each writes that line on the standard error and no other line, writes nothing on the standard output, and ends with 64 at once
+
+#### Scenario: The old option after an act of `otp`
+
+- **WHEN** `vault otp enroll --key x` is run
+- **THEN** it ends with 64 and writes the three forms on the standard error, as the spec `keys-by-a-code` says of an option after `enroll`, and no line on `--scheme`
+
+### Requirement: `vault login remove` refuses a name that keys alone have
+
+For a name that a key has and no login, in either case, `vault login remove` SHALL ask for no confirmation, change nothing and end with 1, and its message SHALL name `vault key remove <name> --vault` and each environment that the keys of that name have.
+
+#### Scenario: A name that keys alone have
+
+- **WHEN** a person runs `vault login remove records` on a vault that holds the key `records` for `production`, for `staging` and without an environment, and no login of that name
+- **THEN** the command asks for no confirmation and ends with 1, its message names `vault key remove records --vault`, `production` and `staging`, and the file stays
+
+#### Scenario: The name of a key in another case
+
+- **WHEN** a person runs `vault login remove RECORDS` on a vault that holds the key `records` and no login of that name
+- **THEN** the command asks for no confirmation and ends with 1, its message names `vault key remove` and `--vault`, and the file stays
+
+#### Scenario: A login and a key of one name
+
+- **WHEN** a person runs `vault login remove records` on a vault that holds a login `Records` with a passkey and a key `records` without an environment, and confirms
+- **THEN** the command ends with 0, the vault holds the login no more, and the key is as it was

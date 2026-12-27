@@ -78,7 +78,7 @@ fn a_mac_without_a_presence_file_is_told_to_enroll_and_is_asked_no_presence() {
     let why = why_of(world.ask(&open("measuring-1")));
 
     assert_eq!(why, Why::NotEnrolled);
-    assert!(why.to_string().contains("vault-key enroll"));
+    assert!(why.to_string().contains("vault key enroll"));
     assert_eq!(world.prompts(), Vec::<String>::new());
 }
 
@@ -103,7 +103,7 @@ fn a_presence_file_that_does_not_open_the_vault_is_told_to_enroll_again() {
     let why = why_of(world.ask(&open("measuring-1")));
 
     assert_eq!(why, Why::PresenceStale);
-    assert!(why.to_string().contains("vault-key enroll"));
+    assert!(why.to_string().contains("vault key enroll"));
 }
 
 #[test]
@@ -221,7 +221,7 @@ fn a_key_that_was_added_after_the_presence_is_not_among_the_open_keys() {
         }
     );
     assert!(message.contains("열린 키 가운데 없습니다"), "{message}");
-    assert!(message.contains("vault-key lock"), "{message}");
+    assert!(message.contains("vault key lock"), "{message}");
 }
 
 #[test]
@@ -362,7 +362,7 @@ fn the_state_is_the_end_of_the_window_and_then_closed_without_a_presence() {
 }
 
 #[test]
-fn the_process_does_not_know_a_request_other_than_the_five() {
+fn the_process_does_not_know_a_request_other_than_the_eight() {
     let world = World::with_keys(&two_keys());
     world.start_agent(no_service());
     let mut connection = world.connect();
@@ -422,7 +422,7 @@ fn an_ask_that_arrives_in_two_parts_gets_one_answer() {
 #[test]
 fn an_ask_of_64_kib_is_answered_and_one_byte_more_ends_the_connection_without_an_answer() {
     let world = World::with_keys(&two_keys());
-    world.start_agent(no_service());
+    let agent = world.start_agent(no_service());
     let most = 64 * 1024;
     let mut within = world.connect();
     let mut over = world.connect();
@@ -434,6 +434,7 @@ fn an_ask_of_64_kib_is_answered_and_one_byte_more_ends_the_connection_without_an
 
     assert_eq!(answered, Answer::Unknown);
     assert_eq!(answer_read_on(&mut over), "");
+    agent.join().unwrap();
     assert!(fs::read_to_string(world.folder.join("log"))
         .unwrap()
         .contains("프로그램의 요청이 너무 깁니다"));

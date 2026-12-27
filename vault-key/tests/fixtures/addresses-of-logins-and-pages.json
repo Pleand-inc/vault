@@ -1,0 +1,42 @@
+{
+  "fit": [
+    ["https://shop.example.com", "https://shop.example.com"],
+    ["https://shop.example.com", "https://www.shop.example.com"],
+    ["https://shop.example.com/account?next=1#top", "https://pay.www.shop.example.com"],
+    ["https://shop.example.com?next=1", "https://shop.example.com"],
+    ["https://shop.example.com#top", "https://shop.example.com"],
+    ["https://shop.example.com\\account", "https://shop.example.com"],
+    ["HTTPS://Shop.Example.com/", "https://shop.example.com"],
+    [" https://shop.example.com ", "https://shop.example.com"],
+    ["https://shop.example.com:443", "https://shop.example.com"],
+    ["https://shop.example.com:/", "https://shop.example.com"],
+    ["https://shop.example.com:08443", "https://shop.example.com:8443"],
+    ["https://person:word@shop.example.com", "https://shop.example.com"],
+    ["https://192.0.2.7/", "https://192.0.2.7"],
+    ["https://[2001:DB8:0::7]:8443", "https://[2001:db8::7]:8443"],
+    ["http://localhost:3000/login", "http://localhost:3000"],
+    ["http://127.0.0.1:80", "http://127.0.0.1"],
+    ["http://[::1]:3000", "http://[::1]:3000"]
+  ],
+  "doNotFit": [
+    ["https://bank.example.com", "https://shop.example.com"],
+    ["https://www.shop.example.com", "https://shop.example.com"],
+    ["https://op.example.com", "https://shop.example.com"],
+    ["https://shop.example.com", "https://shop.example.com.bank.example"],
+    ["https://shop.example.com:8443", "https://shop.example.com"],
+    ["https://shop.example.com", "https://shop.example.com:8443"],
+    ["http://shop.example.com", "https://shop.example.com"],
+    ["http://shop.example.com:443", "https://shop.example.com"],
+    ["https://localhost:3000", "http://localhost:3000"],
+    ["https://shop.example.com@bank.example.com", "https://shop.example.com"],
+    ["https://bank.example.com\\@shop.example.com", "https://shop.example.com"],
+    ["https://bank.example.com/@shop.example.com", "https://shop.example.com"],
+    ["ftp://shop.example.com", "https://shop.example.com"],
+    ["shop.example.com", "https://shop.example.com"],
+    ["https://shop.example.com:port", "https://shop.example.com"],
+    ["https://shop.example.com:65979", "https://shop.example.com"],
+    ["https://shop example.com", "https://example.com"],
+    ["https://", "https://shop.example.com"],
+    ["", "https://shop.example.com"]
+  ]
+}

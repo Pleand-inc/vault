@@ -45,6 +45,7 @@ const namesOfAnotherImplementation = {
   seal: "pleand-vault/account/seal/v1",
   description: "pleand-vault/account/description/v1",
   entries: "pleand-vault/account/entries/v1",
+  askingSeal: "pleand-vault/account/asking-seal/v1",
 } as const satisfies Record<DerivedKey, string>;
 
 const derivedByNode = (key: Bytes, name: string) =>
@@ -52,7 +53,13 @@ const derivedByNode = (key: Bytes, name: string) =>
 
 test("each derived value of a known key is what HKDF-SHA256 of Node gives for its name, and no two are equal", async () => {
   const values = new Array<string>();
-  for (const name of ["proof", "seal", "description", "entries"] as const) {
+  for (const name of [
+    "proof",
+    "seal",
+    "description",
+    "entries",
+    "askingSeal",
+  ] as const) {
     const derived = await derivedFrom(knownKey, name);
     assert.deepEqual(
       derived,
@@ -60,7 +67,7 @@ test("each derived value of a known key is what HKDF-SHA256 of Node gives for it
     );
     values.push(base64UrlOf(derived));
   }
-  assert.equal(new Set(values).size, 4);
+  assert.equal(new Set(values).size, 5);
 });
 
 test("the key of a new account has 32 bytes and differs from the next one", () => {

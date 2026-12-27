@@ -607,10 +607,11 @@ for (const [name, secondsAhead] of [
       "GET /api/devices",
       "GET /api/devices",
       "GET /api/keys",
+      "GET /api/asking-devices",
     ]);
     assert.deepEqual(
       fake.asked.slice(from).map((asked) => asked.headers.get("vault-time")),
-      [String(Number(seconds) + secondsAhead), seconds, seconds],
+      [String(Number(seconds) + secondsAhead), seconds, seconds, seconds],
     );
   });
 
@@ -787,6 +788,7 @@ test("the end of a device that is gone reads the list again and shows no sentenc
     "POST /api/devices/gone/end",
     "GET /api/devices",
     "GET /api/keys",
+    "GET /api/asking-devices",
   ]);
   assert.equal(ended.sentence, null);
   assert.equal(ended.message, null);
@@ -850,6 +852,7 @@ test("a page that is loaded while the server still does not take the end shows t
     kind: "devices",
     device: row.id,
     rows: [],
+    macs: { kind: "unread" },
     keyIsNotKept: false,
     sentence: null,
     message: { at: "step", text: messages.away },
@@ -947,6 +950,7 @@ test("a list that the server does not answer is shown as it was, with the senten
     kind: "devices",
     device: list.device,
     rows: [],
+    macs: { kind: "unread" },
     keyIsNotKept: false,
     sentence: null,
     message: { at: "step", text: messages.away },

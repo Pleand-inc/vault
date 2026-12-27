@@ -6,8 +6,10 @@ import {
   keptCompaniesOf,
   keyOfTheNewestGenerationIn,
 } from "chrome-vault/src/kept-companies";
+import { hasAKeyThatWasNotEnded } from "chrome-vault/src/keys-at-the-issuer";
 import { passkeyIn } from "chrome-vault/src/passkey-of-a-service";
 import type { Entry } from "chrome-vault/src/vault";
+import { endTheKeyYouUsedBefore } from "chrome-vault/src/words-of-a-key-change";
 import { labelOfThePasskey } from "chrome-vault/src/words-of-a-passkey";
 
 export const labelOfThePlace = "보관할 곳";
@@ -88,6 +90,7 @@ export const marksOfTheRow = (
   company: companyIn(entry, companies),
   passkey: passkeyIn(entry) === null ? null : labelOfThePasskey,
   password: markOfThePassword(entry, now),
+  keyToEnd: hasAKeyThatWasNotEnded(entry) ? endTheKeyYouUsedBefore : null,
   passkeyToChange:
     entry.passkeyToChangeSince === undefined ? null : changeThePasskey,
 });

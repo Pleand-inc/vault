@@ -71,6 +71,114 @@ body {
   flex: 1;
 }
 
+.approval {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+
+.approval p {
+  margin: 0;
+}
+
+.approval-who {
+  font-weight: 600;
+}
+
+.approval-request {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.approval-site {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.approval-time {
+  flex: none;
+}
+
+.approval-length {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.approval-logins {
+  margin-top: 8px;
+}
+
+.approval-login {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.approval-login input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.approval-login input[aria-disabled="true"] {
+  opacity: 0.5;
+}
+
+.approval-login:has(input[aria-disabled="false"]) {
+  cursor: pointer;
+}
+
+.approval-login-names {
+  flex: 1;
+  min-width: 0;
+}
+
+.approval-keys {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.approval-key,
+.approval-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.approval-key span,
+.approval-marks {
+  color: var(--muted);
+}
+
+.approval-marks {
+  font-size: 12px;
+}
+
+.approval-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.approval-end {
+  margin-left: auto;
+  font-size: 12px;
+}
+
 .group-label {
   font-size: 11px;
   font-weight: 700;
@@ -188,6 +296,85 @@ body {
 
 .unsure-choices .btn {
   flex: 1 1 auto;
+}
+
+.of-the-key {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+
+.of-the-key dt {
+  color: var(--muted);
+}
+
+.of-the-key dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.unsure .of-the-key + .of-the-key {
+  margin-top: 10px;
+}
+
+#edit-uses:not(:empty) {
+  margin-bottom: 12px;
+}
+
+#edit-uses > .of-the-key + .hint {
+  margin-top: 8px;
+}
+
+.to-the-record {
+  margin-bottom: 16px;
+}
+
+.head-of-the-record {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.head-of-the-record h2 {
+  margin: 0;
+}
+
+.use {
+  display: grid;
+  gap: 2px;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.use:last-child {
+  border-bottom: 0;
+}
+
+.use-of {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.use-of strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.use-of span {
+  margin-left: auto;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.use small {
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .entry-actions {

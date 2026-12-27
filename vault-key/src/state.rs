@@ -1,3 +1,5 @@
+use crate::keys::label_of;
+use crate::protocol::{AskedKeys, OpenKeyOfADevice, Window};
 use std::fmt;
 use std::num::TryFromIntError;
 use time::error::{ComponentRange, Format, IndeterminateOffset};
@@ -68,4 +70,39 @@ pub fn words_of_open_asked_keys(
 ) -> Result<String, Failure> {
     let end = time_of_the_day(until, now)?;
     Ok(format!("쓸 때마다 묻는 키는 {end} 까지 열려 있습니다."))
+}
+
+fn words_of_an_open_key_of_a_device(
+    label: &str,
+    until: OffsetDateTime,
+    now: OffsetDateTime,
+) -> Result<String, Failure> {
+    let end = time_of_the_day(until, now)?;
+    Ok(format!("{label} 키가 {end} 까지 열려 있습니다."))
+}
+
+pub fn words_of_each_open_key(
+    (window, keys_of_devices): (Option<&Window>, &[OpenKeyOfADevice]),
+    now: OffsetDateTime,
+    time_of: &dyn Fn(u64) -> Result<OffsetDateTime, Failure>,
+) -> Result<Vec<String>, Failure> {
+    let of_the_window = window.map(|window| words_of_open_keys(time_of(window.unix_time)?, now));
+    let of_the_asked_keys =
+        window
+            .and_then(|window| window.asked_keys.as_ref())
+            .map(|asked_keys| match asked_keys {
+                AskedKeys::Closed => Ok(String::from(WORDS_OF_CLOSED_ASKED_KEYS)),
+                AskedKeys::OpenUntil { unix_time } => {
+                    words_of_open_asked_keys(time_of(*unix_time)?, now)
+                }
+            });
+    let of_the_devices = keys_of_devices.iter().map(|key| {
+        let label = label_of(&key.name, key.environment.as_deref());
+        words_of_an_open_key_of_a_device(&label, time_of(key.unix_time)?, now)
+    });
+    of_the_window
+        .into_iter()
+        .chain(of_the_asked_keys)
+        .chain(of_the_devices)
+        .collect()
 }

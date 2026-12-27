@@ -10,8 +10,9 @@ use crate::starting_to_stand::{has_no_listener, home_with_a_standing};
 use crate::support::{
     answer_to_a_line, command_of_the_program_at, entries_of, error_of, holding_by_the_program_at,
     input_of, key_entry, key_entry_in, line_of_the_key, program_whose_presence_is_given, send,
-    service, write_a_program, GivingProgram, Home, Recorded, Reply, World, LINE_OF_OPEN_KEYS,
+    service, GivingProgram, Home, Recorded, Reply, World, LINE_OF_OPEN_KEYS,
 };
+use crate::written_program::write_a_program;
 use std::fs;
 use std::io::BufReader;
 use std::os::unix::net::UnixStream;

@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use crate::support::{
-    code_of, set_immutable, text_of, World, SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
+    code_of, set_mode, text_of, World, SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
 };
 
 #[test]
@@ -59,11 +59,10 @@ fn forget_ends_with_1_when_the_enrollment_file_cannot_be_deleted_after_the_rule_
         world.enroll_at(SECONDS_IN_THE_STEP_100).status.code(),
         Some(0)
     );
-    set_immutable(&world.places().enrollment_file, true);
+    set_mode(&world.places().enrollment_folder, 0o500);
 
     let output = world.run(SECONDS_IN_THE_STEP_100, &["forget"]);
 
-    set_immutable(&world.places().enrollment_file, false);
     assert_eq!(output.status.code(), Some(1));
     assert!(text_of(&output.stderr).contains("등록 파일을 지우지 못했습니다"));
     assert!(!world.rule_file().exists());

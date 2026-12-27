@@ -9,11 +9,12 @@ use crate::connected_mac::presence_of_the_tests;
 use crate::server_of_the_tests::{Kept, StateOfAnApproval};
 use crate::support::{
     command_of_the_program_at, error_of, holding_by_the_program_at, text_of_the_answer_to, when,
-    write_a_program,
 };
+use crate::written_program::write_a_program;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
+use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -64,10 +65,6 @@ impl AskingOfTheProgram {
         self.input = None;
     }
 
-    fn arguments_and_variables(&self) -> String {
-        arguments_and_variables_of(&self.child.id().to_string())
-    }
-
     fn ended(mut self) -> EndedAsking {
         let mut rest = String::new();
         self.output.read_to_string(&mut rest).unwrap();
@@ -94,7 +91,17 @@ impl AskingOfTheProgram {
     }
 }
 
-fn arguments_and_variables_of(process: &str) -> String {
+fn arguments_and_variables_in_proc_of(process: &str) -> String {
+    let of_the_process = Path::new("/proc").join(process);
+    ["cmdline", "environ"]
+        .map(|part| {
+            let words = fs::read(of_the_process.join(part)).unwrap();
+            String::from_utf8_lossy(&words).replace('\0', " ")
+        })
+        .concat()
+}
+
+fn arguments_and_variables_that_ps_gives_of(process: &str) -> String {
     let output = Command::new("ps")
         .args(["-E", "-ww", "-o", "command=", "-p", process])
         .output()
@@ -102,17 +109,31 @@ fn arguments_and_variables_of(process: &str) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
-fn arguments_and_variables_of_the_process_of(mac: &Mac) -> String {
-    let output = Command::new("pgrep")
-        .args(["-f", &mac.program.display().to_string()])
-        .output()
-        .unwrap();
-    let found = String::from_utf8(output.stdout).unwrap();
-    assert_eq!(found.lines().count(), 1);
-    arguments_and_variables_of(found.trim())
-}
-
 impl Mac {
+    fn arguments_and_variables_of(&self, process: &str) -> String {
+        let text = if cfg!(target_os = "linux") {
+            arguments_and_variables_in_proc_of(process)
+        } else {
+            arguments_and_variables_that_ps_gives_of(process)
+        };
+        let program = self.program.display().to_string();
+        let home = format!("HOME={}", self.home.folder.display());
+        let is_of_the_program = text.split(' ').next().unwrap().ends_with(&program);
+        assert!(is_of_the_program, "no arguments of {program}");
+        assert!(text.contains(&home), "no variables of {program}");
+        text
+    }
+
+    fn arguments_and_variables_of_the_process_that_holds_the_keys(&self) -> String {
+        let output = Command::new("pgrep")
+            .args(["-f", &self.program.display().to_string()])
+            .output()
+            .unwrap();
+        let found = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(found.lines().count(), 1);
+        self.arguments_and_variables_of(found.trim())
+    }
+
     fn command_that_asks_for_a_login(&self) -> Command {
         let mut command = command_of_the_program_at(&self.program, &self.home, &["login", "ask"]);
         command
@@ -354,12 +375,18 @@ fn an_asking_asks_for_the_state_every_2_seconds_and_removes_its_answer_once() {
     mac.server.until_an_approval_of(&[PAGE]);
 
     thread::sleep(Duration::from_secs(60));
+    let questions_before_the_answer = mac.server.count_of("GET");
     mac.answer_at(PAGE, answer_with_the_login_at(PAGE));
 
     assert_eq!(asking.ended().status, Some(0));
-    let counts = ["POST", "GET", "DELETE"].map(|method| mac.server.count_of(method));
-    assert_eq!([counts[0], counts[2]], [1, 1]);
-    assert!((28..=31).contains(&counts[1]), "{counts:?}");
+    assert_eq!(
+        ["POST", "DELETE"].map(|method| mac.server.count_of(method)),
+        [1, 1]
+    );
+    assert!(
+        (28..=31).contains(&questions_before_the_answer),
+        "{questions_before_the_answer}"
+    );
     let statuses = mac.server.with(|kept| {
         let statuses = kept.received.iter().filter_map(|received| received.status);
         statuses.collect::<Vec<_>>()
@@ -445,7 +472,7 @@ fn neither_a_file_nor_an_argument_nor_another_output_holds_a_part_of_a_login() {
     let mut texts = Vec::new();
     let of_another_site = mac.asks_for_the_login_of(PAGE);
     mac.server.until_an_approval_of(&[PAGE]);
-    texts.push(of_another_site.arguments_and_variables());
+    texts.push(mac.arguments_and_variables_of(&of_another_site.child.id().to_string()));
     mac.answer_at(PAGE, answer_with_the_login_at("https://bank.example.com"));
     let ended = of_another_site.ended();
     texts.extend(ended.lines);
@@ -458,7 +485,7 @@ fn neither_a_file_nor_an_argument_nor_another_output_holds_a_part_of_a_login() {
         texts.extend(before_it.iter().cloned());
         texts.push(ended.errors);
     }
-    texts.push(arguments_and_variables_of_the_process_of(&mac));
+    texts.push(mac.arguments_and_variables_of_the_process_that_holds_the_keys());
     for act in ["state", "record"] {
         let output = mac.output_of(&[act]);
         texts.push(String::from_utf8_lossy(&output.stdout).into_owned());

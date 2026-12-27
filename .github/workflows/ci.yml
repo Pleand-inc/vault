@@ -183,6 +183,15 @@ jobs:
       - run: cargo build --release --locked --manifest-path spec-units/Cargo.toml
       - run: spec-units/target/release/spec-units check
 
+  key-programs-on-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked -p vault-key
+      - name: Test the program of the codes with a folder of temporary files that the runner alone can write
+        run: mkdir -m 700 "$HOME/temporary" && TMPDIR="$HOME/temporary" cargo test --locked -p vault-key-code
+
   iphone:
     runs-on: xcode-27
     timeout-minutes: 30

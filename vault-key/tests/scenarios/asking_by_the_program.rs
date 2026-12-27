@@ -7,8 +7,8 @@ use crate::run_that_asks::{
 };
 use crate::server_of_the_tests::{Kept, ServerOfTheTests, StateOfAnApproval};
 use crate::support::{
-    answer_to_a_line, command_of_the_program_at, entries_of, error_of, parts_of_8_characters,
-    service, when, Home, Reply,
+    answer_to_a_line, command_of_the_program_at, copy_a_program, copy_of_vault_key_in, entries_of,
+    error_of, parts_of_8_characters, service, when, Home, Reply,
 };
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine;
@@ -91,13 +91,11 @@ impl Mac {
         let home = Home::with_a_vault();
         home.world
             .write_vault(&entries_of(&vault_of_the_mac(AN_ADDRESS)));
-        let program = home.folder.join("vault-key");
-        fs::copy(env!("CARGO_BIN_EXE_vault-key"), &program).unwrap();
-        fs::copy(
-            presence_of_the_tests(),
-            home.folder.join("vault-key-presence"),
-        )
-        .unwrap();
+        let program = copy_of_vault_key_in(&home.folder);
+        copy_a_program(
+            &presence_of_the_tests(),
+            &home.folder.join("vault-key-presence"),
+        );
         let server = ServerOfTheTests::with_the_clock(SystemTime::now);
         connect_the_commands(&home.connection_file(), &server.address());
         Self {

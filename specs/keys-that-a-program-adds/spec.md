@@ -382,7 +382,7 @@ After the day of `--until` in UTC, a run and a standing address that name the ke
 
 ### Requirement: An add and a removal leave a line in the record
 
-An add and a removal SHALL each append one line to the record file of the spec `keys-for-commands` before they write the file of the added keys: a JSON object with an `id` of 16 hexadecimal digits, the `time`, the `act` `add` or `remove`, the `name`, the `environment` or null, the `scheme`, and the `program` that started the command or null. The line SHALL hold no value. A command whose line cannot be written SHALL end with 1 and change nothing. The line says that the command was to write: it stays when the write of the file fails after it.
+An add and a removal SHALL each append one line to the record file of the spec `keys-for-commands` before they write the file of the added keys: a JSON object with an `id` of 16 hexadecimal digits, the `time`, the `act` `add` or `remove`, the `name`, the `environment` or null, the `scheme`, and the `program` that started the command or null. The `program` SHALL be the file name of the first word of the command line of the process that started the command, in its whole length, on macOS and on Linux, and null where the system gives no such word. The line SHALL hold no value. A command whose line cannot be written SHALL end with 1 and change nothing. The line says that the command was to write: it stays when the write of the file fails after it.
 
 #### Scenario: The lines of an add and a removal
 
@@ -398,6 +398,16 @@ An add and a removal SHALL each append one line to the record file of the spec `
 
 - **WHEN** the file of the added keys is kept from being replaced, and a key is added
 - **THEN** the command ends with 1, and the record holds the line of the add
+
+#### Scenario: A program with a long name
+
+- **WHEN** a key is added and removed by a program whose file name has more than 15 characters, on macOS and on Linux
+- **THEN** each of the two lines names the program by that whole file name
+
+#### Scenario: A starter under a name of its own
+
+- **WHEN** a key is added by a process whose command line starts with a name that is not the name of its file, on macOS and on Linux
+- **THEN** the line names the program by that first word
 
 ### Requirement: A refused run of an added key leaves a line with the word of its refusal
 

@@ -8,7 +8,7 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use std::fs;
 use time::macros::datetime;
-use vault_key::added_keys::Fields;
+use vault_key::added_keys::{self, Fields};
 use vault_key::adding::Failure;
 use vault_key::escapes::hex_of;
 use vault_key::record::{ActOnAnAddedKey, LineOfAnAddedKey};
@@ -238,10 +238,17 @@ fn a_write_that_fails_leaves_the_old_file_and_its_keys() {
     let removed = mac.remove("third", None).unwrap_err();
 
     for failure in [added, removed] {
-        assert!(matches!(failure, Failure::File { .. }));
+        assert!(matches!(
+            failure,
+            Failure::File {
+                cause: added_keys::Failure::NotWritten(_),
+                ..
+            }
+        ));
         assert!(!failure.is_a_misuse());
     }
     assert_eq!(mac.text_of_the_file(), before);
+    mac.let_the_file_be_replaced();
     let (status, _told) = mac.run_of_a_value(&order_of_a_value(
         names_of(&["third"]),
         "VALUE",

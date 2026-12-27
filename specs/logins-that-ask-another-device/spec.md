@@ -413,7 +413,7 @@ What the spec `runs-that-ask-another-device` says of these SHALL hold for an ask
 #### Scenario: Requests of one asking
 
 - **WHEN** an asking waits 60 seconds and is then given
-- **THEN** the server of the connection got one `POST`, 28 to 31 `GET` and one `DELETE`, each with A in `vault-device` and a signature that holds under `signaturePublicKey` of A
+- **THEN** the server of the connection got one `POST`, 28 to 31 `GET` in those 60 seconds and one `DELETE`, each with A in `vault-device` and a signature that holds under `signaturePublicKey` of A
 
 #### Scenario: An approval that waits for as long as it is asked for
 

@@ -61,3 +61,4 @@ mod telling_the_state;
 mod vault_on_disk;
 mod vaults_without_a_master_password;
 mod waiting_for_a_device;
+mod written_program;

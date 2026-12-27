@@ -16,7 +16,7 @@ const FORM_OF_A_RUN_OF_A_SERVICE: &str = "<주소 변수> <토큰 변수> -- <�
 const TENTHS_OF_A_SECOND_FOR_A_RUN: u32 = 200;
 const NOTES_THE_NAMES_OF_ITS_VARIABLES: &str = r#"env | cut -d= -f1 | sort > "$NAMES""#;
 const NOTES_THE_PORTS_AT_WHICH_ITS_PARENT_LISTENS: &str =
-    r#"/usr/sbin/lsof -a -p "$PPID" -iTCP -sTCP:LISTEN -n -P > "$PORTS" 2>/dev/null"#;
+    r#"lsof -a -p "$PPID" -iTCP -sTCP:LISTEN -n -P > "$PORTS" 2>/dev/null"#;
 
 fn add(mac: &ProgramOnAMac, arguments: &[&str], value: &str) {
     let output = mac.add(arguments, value);

@@ -4,6 +4,7 @@ use crate::folder_of_a_test;
 use crate::vault_on_disk::{
     RECOVERY_KEY_OF_THE_VAULT_THAT_GO_WROTE, VAULT_THAT_GO_WROTE_WITHOUT_A_MASTER_PASSWORD,
 };
+use crate::written_program::write_a_program;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde::Deserialize;
@@ -65,11 +66,6 @@ pub fn eve() -> UserOfSudo {
     }
 }
 
-fn write_a_program(path: &Path, text: &str) {
-    fs::write(path, text).unwrap();
-    fs::set_permissions(path, Permissions::from_mode(0o755)).unwrap();
-}
-
 pub fn code_of(secret: &[u8], step: u64) -> String {
     code_of_the_step(secret, step).unwrap()
 }
@@ -88,16 +84,6 @@ pub fn mode_of(path: &Path) -> u32 {
 
 pub fn set_mode(path: &Path, mode: u32) {
     fs::set_permissions(path, Permissions::from_mode(mode)).unwrap();
-}
-
-pub fn set_immutable(path: &Path, immutable: bool) {
-    let flag = if immutable { "uchg" } else { "nouchg" };
-    assert!(Command::new("/usr/bin/chflags")
-        .arg(flag)
-        .arg(path)
-        .status()
-        .unwrap()
-        .success());
 }
 
 pub fn key_of_the_vault_in(path: &str) -> [u8; 32] {
@@ -223,7 +209,7 @@ impl World {
             code_folder,
             rule_folder,
         };
-        write_a_program(&world.program, "#!/bin/sh\nexit 0\n");
+        write_a_program(&world.program, "exit 0");
         world.write_the_stand_ins();
         fs::copy(FIXTURE_OF_THE_VAULT, &world.vault_file).unwrap();
         world
@@ -247,19 +233,17 @@ impl World {
         write_a_program(
             &self.folder.join("sudo"),
             &format!(
-                "#!/bin/sh\n\
-                 {{ printf 'args:'; printf ' %s' \"$@\"; printf '\\n'; /usr/bin/env | /usr/bin/sed 's/^/env: /'; }} >> '{log}'\n\
+                "{{ printf 'args:'; printf ' %s' \"$@\"; printf '\\n'; /usr/bin/env | /usr/bin/sed 's/^/env: /'; }} >> '{log}'\n\
                  [ \"$1\" = -n ] && [ \"$2\" = -H ] && [ \"$3\" = -u ] || exit 64\n\
                  shift 4\n\
-                 exec /usr/bin/env \"$@\"\n",
+                 exec /usr/bin/env \"$@\"",
                 log = self.at("sudo.log"),
             ),
         );
         write_a_program(
             &self.vault_key,
             &format!(
-                "#!/bin/sh\n\
-                 {{ printf 'act: %s\\n' \"$*\"; /usr/bin/env | /usr/bin/sed 's/^/env: /'; }} >> '{log}'\n\
+                "{{ printf 'act: %s\\n' \"$*\"; /usr/bin/env | /usr/bin/sed 's/^/env: /'; }} >> '{log}'\n\
                  printf '%s %s\\n' \"$1\" \"$VAULT_FILE\" >> '{started}'\n\
                  if [ \"$1\" = hold ]; then\n\
                  IFS= read -r key\n\
@@ -268,7 +252,7 @@ impl World {
                  echo $$ > '{pid}'\n\
                  echo '키를 열었습니다'\n\
                  exec /bin/sleep \"$(/bin/cat '{seconds}' 2>/dev/null || echo 0)\"\n\
-                 fi\n",
+                 fi",
                 log = self.at("vault-key.log"),
                 started = self.at("started"),
                 key = self.at("key-given-to-hold"),
@@ -280,10 +264,9 @@ impl World {
         write_a_program(
             &self.folder.join("visudo"),
             &format!(
-                "#!/bin/sh\n\
-                 printf '%s\\n' \"$*\" >> '{arguments}'\n\
+                "printf '%s\\n' \"$*\" >> '{arguments}'\n\
                  /bin/cat > '{text}'\n\
-                 exit \"$(/bin/cat '{status}' 2>/dev/null || echo 0)\"\n",
+                 exit \"$(/bin/cat '{status}' 2>/dev/null || echo 0)\"",
                 arguments = self.at("visudo.args"),
                 text = self.at("text-checked-by-visudo"),
                 status = self.at("status-of-visudo"),

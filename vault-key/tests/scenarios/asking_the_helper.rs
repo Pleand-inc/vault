@@ -2,11 +2,11 @@
 
 use crate::connected_mac::{asking_device, ScreenOfAMac};
 use crate::support::World;
+use crate::written_program::write_a_program;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use p256::{PublicKey, SecretKey};
-use std::fs::{self, Permissions};
-use std::os::unix::fs::PermissionsExt;
+use std::fs;
 use std::path::PathBuf;
 use vault_key::asking_keys::{AskingKey, Ciphertext};
 use vault_key::enclave::{
@@ -20,8 +20,7 @@ const PUBLIC_KEY_OF_ITS_PEER: &str =
 const SECRET_THAT_CRYPTOKIT_DERIVES_FROM_THE_TWO: &str =
     "xGi/ba2m6PuKitoMfhB7DMkbP6Cw3M+cBBbIcOfmwqA=";
 
-const HELPER: &str = r#"#!/bin/sh
-here=$(dirname "$0")
+const HELPER: &str = r#"here=$(dirname "$0")
 case "$1" in
   make)
     printf '{"key":"aGFuZGxl","publicKey":"cHVibGlj"}'
@@ -40,8 +39,7 @@ case "$1" in
       exit "$(cat "$here/status")"
     fi
     ;;
-esac
-"#;
+esac"#;
 
 struct Helper {
     world: World,
@@ -51,8 +49,7 @@ struct Helper {
 fn helper() -> Helper {
     let world = World::new();
     let program = world.folder.join("helper");
-    fs::write(&program, HELPER).unwrap();
-    fs::set_permissions(&program, Permissions::from_mode(0o700)).unwrap();
+    write_a_program(&program, HELPER);
     Helper {
         world,
         program: HelperProgram { program },

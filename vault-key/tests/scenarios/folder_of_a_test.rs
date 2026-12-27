@@ -21,12 +21,10 @@ pub fn new_folder_in(parent: &Path, start_of_its_name: &str) -> PathBuf {
 }
 
 fn remove_what_a_test_locked(folder: &Path) -> io::Result<()> {
-    for (program, change) in [("/bin/chmod", "u+rwX"), ("/usr/bin/chflags", "nouchg")] {
-        Command::new(program)
-            .args(["-R", change])
-            .arg(folder)
-            .status()?;
-    }
+    Command::new("chmod")
+        .args(["-R", "u+rwX"])
+        .arg(folder)
+        .status()?;
     fs::remove_dir_all(folder)
 }
 
@@ -40,16 +38,13 @@ pub fn remove(folder: &Path) {
 }
 
 fn lock_a_file_and_a_folder_in(folder: &Path) {
-    let locked = folder.join("locked");
-    fs::create_dir(&locked).unwrap();
-    fs::write(locked.join("file"), "").unwrap();
-    let chflags = Command::new("/usr/bin/chflags")
-        .arg("uchg")
-        .arg(locked.join("file"))
-        .status()
-        .unwrap();
-    assert!(chflags.success());
-    fs::set_permissions(locked, Permissions::from_mode(0o000)).unwrap();
+    let folder_that_keeps_its_file = folder.join("keeps-its-file");
+    fs::create_dir(&folder_that_keeps_its_file).unwrap();
+    fs::write(folder_that_keeps_its_file.join("file"), "").unwrap();
+    fs::set_permissions(folder_that_keeps_its_file, Permissions::from_mode(0o500)).unwrap();
+    let closed = folder.join("closed");
+    fs::create_dir(&closed).unwrap();
+    fs::set_permissions(closed, Permissions::from_mode(0o000)).unwrap();
 }
 
 #[test]
@@ -64,6 +59,9 @@ fn a_test_that_fails_leaves_no_folder_also_with_a_file_and_a_folder_that_it_lock
     })
     .join();
 
-    assert!(failed.is_err());
+    assert_eq!(
+        failed.unwrap_err().downcast_ref::<&str>(),
+        Some(&"a failure that this test makes")
+    );
     assert!(!folder.recv().unwrap().exists());
 }

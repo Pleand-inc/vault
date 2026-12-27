@@ -2,15 +2,15 @@
 
 use crate::support::{
     command_of_the_program_at, command_of_vault_key, error_of, holding_with_its_line, input_of,
-    key_entry, line_of_the_key, no_service, program_whose_presence_marks_a_file, vault_key,
-    Holding, Home, World, LINE_OF_OPEN_KEYS,
+    key_entry, line_of_the_key, no_service, program_whose_presence_marks_a_file,
+    script_at_a_terminal, vault_key, Holding, Home, World, LINE_OF_OPEN_KEYS,
 };
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use std::fs;
 use std::io::{Read, Seek};
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
+use std::process::{Output, Stdio};
 use std::sync::mpsc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -130,16 +130,18 @@ fn hold_in_a_terminal(home: &Home, redirection_of_the_input: &str) -> InATermina
     let error = home.folder.join("error");
     let left = home.folder.join("left");
     let script = format!(
-        r#""$0" hold {redirection_of_the_input} 2> "$1"; echo $? > "$2"; read a; read b; echo "$a$b" > "$3""#
+        r#"'{program}' hold {redirection_of_the_input} 2> '{error}'
+echo $? > '{status}'
+read a
+read b
+echo "$a$b" > '{left}'"#,
+        program = env!("CARGO_BIN_EXE_vault-key"),
+        error = error.display(),
+        status = status.display(),
+        left = left.display()
     );
-    let mut terminal = Command::new("script")
-        .args(["-q", "/dev/null", "sh", "-c", &script])
-        .arg(env!("CARGO_BIN_EXE_vault-key"))
-        .args([&error, &status, &left])
-        .env("HOME", &home.folder)
-        .env("VAULT_FILE", home.world.places().vault_file)
+    let mut terminal = script_at_a_terminal(home, &script)
         .stdin(input_of(home, &line_of_the_key(home)))
-        .stdout(Stdio::piped())
         .spawn()
         .unwrap();
     let deadline = Instant::now() + TIME_TO_END;

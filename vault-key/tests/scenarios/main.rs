@@ -17,6 +17,7 @@ mod connecting;
 mod ending_an_asking_for_a_login;
 mod ending_an_older_process;
 mod enrolling;
+mod enrolling_by_the_program;
 mod entries_of_other_programs;
 mod finding_places;
 mod fitting_a_page;

@@ -234,13 +234,13 @@ impl fmt::Display for Why {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotEnrolled => formatter.write_str(
-                "이 Mac 은 이 금고에 등록되지 않았습니다. 터미널에서 vault-key enroll 을 실행하세요.",
+                "이 Mac 은 이 금고에 등록되지 않았습니다. 터미널에서 vault key enroll 을 실행하세요.",
             ),
             Self::PresenceRefused => formatter.write_str(
                 "키를 열지 못했습니다. 인증이 취소됐습니다. 다시 실행해 인증하세요.",
             ),
             Self::PresenceStale => formatter.write_str(
-                "인증 파일로 금고가 열리지 않습니다. 터미널에서 vault-key enroll 을 다시 실행하세요.",
+                "인증 파일로 금고가 열리지 않습니다. 터미널에서 vault key enroll 을 다시 실행하세요.",
             ),
             Self::WindowOutOfRange { message } | Self::NotRecorded { message } => {
                 write!(formatter, "{message}.")

@@ -243,7 +243,7 @@ fn the_vault_key_beside_the_file_that_the_links_lead_to_is_started() {
 }
 
 #[test]
-fn a_word_that_is_no_act_is_answered_with_the_forms_of_the_eight_commands() {
+fn a_word_that_is_no_act_is_answered_with_the_forms_of_the_nine_commands() {
     let computer = ComputerWithAKeyProgram::new();
     for words in [
         &["show"][..],

@@ -9,7 +9,7 @@ use std::io::Seek;
 use std::os::unix::ffi::OsStrExt;
 use std::{ffi::OsStr, process::Output};
 
-const FORMS_OF_VAULT_KEY: [&str; 8] = [
+const FORMS_OF_VAULT_KEY: [&str; 9] = [
     "  vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>]",
     "  vault key list\n",
     "  vault key remove <이름> [--environment <환경>]\n",
@@ -18,8 +18,9 @@ const FORMS_OF_VAULT_KEY: [&str; 8] = [
     "  vault key record [--last <줄 수>]\n",
     "  vault key state\n",
     "  vault key lock\n",
+    "  vault key enroll\n",
 ];
-const OLD_COMMANDS_AND_OPTIONS: [&str; 10] = [
+const OLD_COMMANDS_AND_OPTIONS: [&str; 11] = [
     "vault-key add",
     "vault-key added",
     "vault-key remove",
@@ -28,6 +29,7 @@ const OLD_COMMANDS_AND_OPTIONS: [&str; 10] = [
     "vault-key record",
     "vault-key state",
     "vault-key lock",
+    "vault-key enroll",
     "--key",
     "--in",
 ];
@@ -77,7 +79,7 @@ fn each_act_behind_the_part_does_its_work() {
 #[test]
 fn a_word_behind_the_part_that_is_no_act_ends_with_2_and_the_forms_and_opens_nothing() {
     let mac = program_on_a_mac();
-    let words: [&[&str]; 5] = [&[], &["hold"], &["agent"], &["enroll"], &["added"]];
+    let words: [&[&str]; 4] = [&[], &["hold"], &["agent"], &["added"]];
 
     for word in words {
         let mut key = input_of(&mac.home, &line_of_the_key(&mac.home));

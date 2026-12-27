@@ -25,8 +25,8 @@ const COMMANDS_OF_THE_HELP: [&str; 14] = [
 ];
 
 const ACTS_OF_THE_CODES: [&str; 3] = ["enroll", "open", "forget"];
-pub const ACTS_ON_THE_KEYS: [&str; 8] = [
-    "add", "list", "remove", "run", "stand", "record", "state", "lock",
+pub const ACTS_ON_THE_KEYS: [&str; 9] = [
+    "add", "list", "remove", "run", "stand", "record", "state", "lock", "enroll",
 ];
 const COMMAND_OF_VAULT_KEY: &str = include_str!("../../../vault-key/src/command.rs");
 const START_OF_THE_FORMS: &str = "pub const FORMS_OF_VAULT_KEY: &str = \"\\";

@@ -25,10 +25,6 @@ const LINES_OF_A_RECORD_WITHOUT_A_COUNT: usize = 20;
 pub const USAGE: &str = "\
 vault-key: 명령이 금고의 키를 값을 받지 않고 쓰게 합니다
 
-  vault-key enroll
-      이 Mac 을 금고에 등록합니다. 터미널에서 마스터 비밀번호를 한 번 묻습니다.
-      마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.
-
 키를 쓰는 명령은 vault key 로 칩니다. vault key --help 로 볼 수 있습니다.
 ";
 
@@ -62,6 +58,9 @@ vault key: 명령이 금고의 키를 값을 받지 않고 쓰게 합니다
       키가 열려 있는지, 언제 닫히는지 알려 줍니다. 인증을 묻지 않습니다.
   vault key lock
       열린 키를 바로 닫습니다.
+  vault key enroll
+      이 Mac 을 금고에 등록합니다. 터미널에서 마스터 비밀번호를 한 번 묻습니다.
+      마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.
 ";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -526,7 +525,6 @@ fn act_on_a_login_from(arguments: &[String]) -> Result<Act, Failure> {
 
 fn act_of_vault_key_from(act: &str, rest: &[String]) -> Result<Act, Failure> {
     match act {
-        "enroll" => act_without_words(Act::Enroll, act, rest),
         "agent" => act_without_words(Act::Agent, act, rest),
         "hold" => act_without_words(Act::Hold, act, rest),
         "asking-device" => act_on_the_connection_from(rest),
@@ -561,6 +559,9 @@ fn act_on_keys_from(arguments: &[String]) -> Result<Act, Misuse> {
             act_without_words(Act::State, word, rest).map_err(Misuse::OfAnActOnKeys)
         }
         ActOnKeys::Lock => act_without_words(Act::Lock, word, rest).map_err(Misuse::OfAnActOnKeys),
+        ActOnKeys::Enroll => {
+            act_without_words(Act::Enroll, word, rest).map_err(Misuse::OfAnActOnKeys)
+        }
     }
 }
 

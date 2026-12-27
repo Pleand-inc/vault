@@ -4,7 +4,7 @@ use crate::support::{
     command_of_the_part_at, command_of_vault_key, error_of, holding_with_its_line, input_of,
     key_entry, line_of_the_key, no_service, output_of_the_part,
     program_whose_presence_marks_a_file, script_at_a_terminal, Holding, Home, World,
-    LINE_OF_OPEN_KEYS,
+    LINE_OF_OPEN_KEYS, LINE_OF_THE_COMMANDS_OF_KEYS,
 };
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -295,7 +295,7 @@ fn a_hold_with_a_word_after_it_ends_with_2_shows_how_it_is_used_and_reads_nothin
 
     assert_eq!(held.status.code(), Some(2));
     assert!(error_of(&held).contains("hold 뒤에는 아무것도 적지 않습니다"));
-    assert!(error_of(&held).contains("vault-key enroll"));
+    assert!(error_of(&held).contains(LINE_OF_THE_COMMANDS_OF_KEYS));
     assert_eq!(input.stream_position().unwrap(), 0);
     assert!(!home.has_a_process_that_holds_the_keys());
 }

@@ -303,7 +303,7 @@ The layout is that of `wrappedKey` in `../docs/requests-of-the-server.md`. The n
 
 They are made in the Secure Enclave with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` and the flag `privateKeyUsage` alone. What was tried of it is in [platform-facts.md](platform-facts.md).
 
-- Reason: an agent asks while nobody sits at the Mac. The key of `vault-key enroll` asks for a presence.
+- Reason: an agent asks while nobody sits at the Mac. The key of `vault key enroll` asks for a presence.
 - Cost: a program of the same user that has the handle of a key can use it.
 
 ### `../vault-key/src/asking_a_device.rs` `Asker` A Mac asks its devices while its screen is not locked

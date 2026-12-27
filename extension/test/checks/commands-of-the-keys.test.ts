@@ -20,7 +20,7 @@ const foldersOfTexts = [
 const documents = ["README.md", "extension/README.md"];
 
 const oldCommand =
-  /vault-key (?:add|added|remove|run|stand|record|state|lock)(?![\w-])/u;
+  /vault-key (?:add|added|remove|run|stand|record|state|lock|enroll)(?![\w-])/u;
 
 const oldOptionOfACommand = /vault key.*--in[ =<`]|vault key [^`]*--key[ =<]/u;
 

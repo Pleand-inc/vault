@@ -54,7 +54,7 @@ A run that finds no enrollment tells the person the path of the program to start
 - A person can type `vault-key part enroll`.
 - On Linux under WSL, `vault key enroll` asks for the master password and then ends with 1, because the helper there makes no key that asks for a presence. `vault-key enroll` did the same, and this unit changes nothing of what the enrollment does.
 - Where no file `vault` is beside `vault-key`, the message still gives that path.
-- One who puts a program named `vault` or `vault-key` earlier on the `PATH` gets the master password or the recovery key that a person types at `vault key enroll`, as before for `vault-key enroll`. The README says so.
+- One who puts a program named `vault` earlier on the `PATH` gets the master password or the recovery key that a person types at `vault key enroll`, as one named `vault-key` did for `vault-key enroll`. A program named `vault-key` there gets nothing: `vault` starts the file `vault-key` beside its own file alone. The README says so.
 
 ## Risks / Trade-offs
 

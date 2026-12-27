@@ -165,8 +165,8 @@ fn enroll_without_one_vault_file_ends_with_2_shows_how_it_is_used_and_asks_for_n
         let output = world.run(SECONDS_IN_THE_STEP_100, &words);
 
         assert_eq!(output.status.code(), Some(2), "{words:?}");
-        assert!(text_of(&output.stderr).contains("enroll 뒤에는 금고 파일 하나만 적습니다"));
-        assert!(text_of(&output.stderr).contains("sudo vault-key-code enroll <금고 파일>"));
+        assert!(text_of(&output.stderr).contains("enroll 뒤에 금고 파일 하나를 받습니다"));
+        assert!(text_of(&output.stderr).contains("vault otp enroll"));
     }
     assert!(!world.terminal_was_opened());
 }

@@ -107,7 +107,11 @@ echo
 echo "설치했습니다."
 echo "  CLI:  $BIN_DIR/vault"
 echo "  키:   $BIN_DIR/vault-key"
-echo "  코드: $CODE_DIR/vault-key-code"
+if [ -z "${VAULT_CODE_DIR:-}" ]; then
+  echo "  코드: $BIN_DIR/vault otp"
+else
+  echo "  코드: $CODE_DIR/vault-key-code"
+fi
 echo "  확장: $EXT_DIR ($VERSION_NAME)"
 found=$(command -v vault || true)
 if [ "$found" != "$BIN_DIR/vault" ]; then

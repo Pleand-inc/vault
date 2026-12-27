@@ -95,4 +95,8 @@ fn the_help_needs_no_terminal() {
             "{line:?}"
         );
     }
+    assert_eq!(
+        said_by(&mut without_a_terminal(&world, &["otp"])),
+        said_by(&mut world.command(&["otp"]))
+    );
 }

@@ -5,6 +5,7 @@ mod console;
 mod host;
 mod on_the_terminal;
 mod other_screen;
+mod otp;
 mod place_of_the_file;
 mod registration;
 mod secret_line;
@@ -20,6 +21,7 @@ mod updating;
 use command_line::{act_of, Act, CommandOfTheVault};
 use host::{Host, Network};
 use on_the_terminal::until_the_end_or_a_signal;
+pub use otp::ProgramsOfTheCodes;
 use source_of_updates::SourceOfUpdates;
 use std::env;
 use std::ffi::OsString;
@@ -30,6 +32,7 @@ use updating::Updating;
 use vault_update::build::Build;
 
 const HELP: &str = include_str!("help.txt");
+const START_OF_A_LINE_OF_THE_CODES: &str = "  vault otp ";
 const STATUS_OF_A_FAILURE: u8 = 1;
 const STATUS_WITHOUT_A_TERMINAL: u8 = 2;
 const STATUS_OF_A_MISUSE: u8 = 64;
@@ -45,6 +48,7 @@ pub enum Failure {
     Command(commands::Failure),
     Update(updating::Failure),
     SourceOfUpdates(source_of_updates::Failure),
+    Otp(otp::Failure),
     NotPrinted(io::Error),
 }
 
@@ -59,6 +63,7 @@ impl fmt::Display for Failure {
             Self::Command(cause) => cause.fmt(formatter),
             Self::Update(cause) => cause.fmt(formatter),
             Self::SourceOfUpdates(cause) => cause.fmt(formatter),
+            Self::Otp(cause) => cause.fmt(formatter),
             Self::NotPrinted(cause) => {
                 write!(formatter, "표준 출력에 쓰지 못했습니다 ({cause})")
             }
@@ -78,6 +83,7 @@ impl Failure {
                     source_of_updates::Failure::NotAsked(on_the_terminal::Failure::Interrupted)
                         | source_of_updates::Failure::NoToken(terminal::Failure::Cancelled)
                 )
+                | Self::Otp(otp::Failure::Ended { .. })
         )
     }
 
@@ -96,6 +102,7 @@ impl Failure {
                 | Self::SourceOfUpdates(source_of_updates::Failure::NotAsked(
                     on_the_terminal::Failure::NoTerminal(_)
                 ))
+                | Self::Otp(otp::Failure::NoTerminal(_))
         )
     }
 
@@ -108,7 +115,11 @@ impl Failure {
 
     #[must_use]
     pub fn status(&self) -> u8 {
-        if self.is_of_a_misuse() {
+        if let Self::Otp(otp::Failure::Ended { status } | otp::Failure::NotEnrolled { status }) =
+            self
+        {
+            *status
+        } else if self.is_of_a_misuse() {
             STATUS_OF_A_MISUSE
         } else if self.is_of_no_terminal() {
             STATUS_WITHOUT_A_TERMINAL
@@ -138,6 +149,13 @@ fn print(text: &str) -> Result<(), Failure> {
         .map_err(Failure::NotPrinted)
 }
 
+fn help_of_the_codes() -> String {
+    HELP.lines()
+        .filter(|line| line.starts_with(START_OF_A_LINE_OF_THE_CODES))
+        .flat_map(|line| [line, "\n"])
+        .collect()
+}
+
 fn updating(build: Build) -> Updating<io::Stdout> {
     Updating {
         surroundings: surroundings(),
@@ -146,9 +164,10 @@ fn updating(build: Build) -> Updating<io::Stdout> {
     }
 }
 
-fn do_the_act(act: Act, build: Build) -> Result<(), Failure> {
+fn do_the_act(act: Act, build: Build, programs: &ProgramsOfTheCodes) -> Result<(), Failure> {
     match act {
         Act::PrintTheHelp => print(HELP),
+        Act::PrintTheHelpOfTheCodes => print(&help_of_the_codes()),
         Act::PrintTheVersion => print(&format!("{}\n", build.version)),
         Act::TellWhereTheFileIs => place_of_the_file::told(&surroundings())
             .map_err(Failure::PlaceOfTheFile)
@@ -176,12 +195,15 @@ fn do_the_act(act: Act, build: Build) -> Result<(), Failure> {
         .change_and_tell(&change)
         .map_err(Failure::SourceOfUpdates),
         Act::OnTheVault(command) => run_on_the_vault(command),
+        Act::OnTheCodes(command) => {
+            otp::run(&command, programs, &surroundings()).map_err(Failure::Otp)
+        }
     }
 }
 
-fn do_what_a_person_wrote(build: Build) -> Result<(), Failure> {
+fn do_what_a_person_wrote(build: Build, programs: &ProgramsOfTheCodes) -> Result<(), Failure> {
     let act = act_of(env::args_os().skip(1)).map_err(Failure::Misuse)?;
-    do_the_act(act, build)
+    do_the_act(act, build, programs)
 }
 
 fn serve_as_a_host(origin: OsString, build: Build) -> Result<(), Failure> {
@@ -193,12 +215,12 @@ fn serve_as_a_host(origin: OsString, build: Build) -> Result<(), Failure> {
     host::serve_the_caller(origin, host).map_err(Failure::Host)
 }
 
-pub fn run(build: Build) -> Result<(), Failure> {
+pub fn run(build: Build, programs: &ProgramsOfTheCodes) -> Result<(), Failure> {
     let origin = env::args_os()
         .nth(1)
         .filter(|argument| host::is_an_origin(argument));
     match origin {
         Some(origin) => serve_as_a_host(origin, build),
-        None => do_what_a_person_wrote(build),
+        None => do_what_a_person_wrote(build, programs),
     }
 }

@@ -216,7 +216,7 @@ When the first `POST /api/approvals` of a run gets no answer, the run SHALL send
 #### Scenario: A Mac where no presence can be asked
 
 - **WHEN** no presence file holds the id of the vault in use, and a run of `first` is started on M without a network
-- **THEN** the run wrote that line and ends with 1 with the message that names `vault-key enroll`
+- **THEN** the run wrote that line and ends with 1 with the message that names `vault key enroll`
 
 ### Requirement: A run that may not ask yet ends
 

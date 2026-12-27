@@ -254,23 +254,23 @@ When the extension sends an entry to another device, the entry that the other de
 - **WHEN** the extension sends a key with the environment `production` and `level: asked`, and a key with neither, to another device
 - **THEN** the first entry that the other device saves has the environment `production` and `level: asked`, and the second has neither
 
-### Requirement: `vault-key enroll` wraps the key of the vault for the presence of a person
+### Requirement: `vault key enroll` wraps the key of the vault for the presence of a person
 
-`vault-key enroll` reads the master password, or for a vault without a master password its recovery key with the prompt `복구 키: `, from the controlling terminal alone. With the right one it wraps the key of the vault so that it is unwrapped only with the presence of a person, and writes the result into the presence file, readable by its owner alone, with the id of the vault. The presence file is beside the vault file, and its path is the path of the vault file with `.presence` after it.
+`vault key enroll` reads the master password, or for a vault without a master password its recovery key with the prompt `복구 키: `, from the controlling terminal alone. With the right one it wraps the key of the vault so that it is unwrapped only with the presence of a person, and writes the result into the presence file, readable by its owner alone, with the id of the vault. The presence file is beside the vault file, and its path is the path of the vault file with `.presence` after it.
 
 #### Scenario: The right password
 
-- **WHEN** a person runs `vault-key enroll` in a terminal and types the master password of the vault
+- **WHEN** a person runs `vault key enroll` in a terminal and types the master password of the vault
 - **THEN** the command ends with 0, the presence file exists with the mode 0600 and holds the id of the vault, and a run after it opens the keys after presence was given and not before
 
 #### Scenario: The recovery key of a vault without a master password
 
-- **WHEN** a person runs `vault-key enroll` in a terminal on a vault with a passkey and no master password, and types its recovery key in lower case with spaces in place of the hyphens
+- **WHEN** a person runs `vault key enroll` in a terminal on a vault with a passkey and no master password, and types its recovery key in lower case with spaces in place of the hyphens
 - **THEN** the terminal showed `복구 키: ` and no prompt for a master password, the command ends with 0, the presence file holds the id of the vault, and a run after it opens the keys after presence was given and not before
 
 #### Scenario: A wrong password
 
-- **WHEN** a person runs `vault-key enroll` in a terminal and types a password that does not open the vault
+- **WHEN** a person runs `vault key enroll` in a terminal and types a password that does not open the vault
 - **THEN** the command ends with 1, and no presence file is written or changed
 
 #### Scenario: A wrong recovery key
@@ -280,22 +280,22 @@ When the extension sends an entry to another device, the entry that the other de
 
 #### Scenario: No terminal
 
-- **WHEN** `vault-key enroll` is started without a controlling terminal, with a password on its standard input
+- **WHEN** `vault key enroll` is started without a controlling terminal, with a password on its standard input, and again on a vault without a master password with its recovery key on its standard input
 - **THEN** the command ends with 2 and reads nothing from its standard input
 
 #### Scenario: A password as an argument
 
-- **WHEN** `vault-key enroll` is run with a word after `enroll`
+- **WHEN** `vault key enroll` is run with a word after `enroll`
 - **THEN** the command ends with 2, shows how it is used, and writes no presence file
 
 #### Scenario: A Mac that was enrolled before
 
-- **WHEN** a person runs `vault-key enroll` where a presence file exists, and types the right password
+- **WHEN** a person runs `vault key enroll` where a presence file exists, and types the right password
 - **THEN** the presence file holds a newly wrapped key, and a run opens the keys with it
 
 ### Requirement: The presence is asked by the program beside `vault-key`
 
-`vault-key` makes and uses the key that asks for presence through one program, `vault-key-presence` in the folder that holds the file of `vault-key` itself, which is the folder of that file and not of a link to it. It starts no program of that name from another folder. When that program ends with 3 the person cancelled the prompt, and with another status than 0 the keys are not opened. A message of `vault-key` that tells a person to run `vault-key enroll` gives the path of the file of `vault-key`.
+`vault-key` makes and uses the key that asks for presence through one program, `vault-key-presence` in the folder that holds the file of `vault-key` itself, which is the folder of that file and not of a link to it. It starts no program of that name from another folder. When that program ends with 3 the person cancelled the prompt, and with another status than 0 the keys are not opened. A message of `vault-key` that tells a person to run `vault key enroll` gives the path of the file `vault` in the folder that holds the file of `vault-key`, as the command to run: `이 vault 의 경로는 <path> 입니다. 그 경로로 실행하세요.`
 
 #### Scenario: The key is made
 
@@ -349,12 +349,12 @@ When a run that asks at the Mac is started, one of its names is no added key of 
 #### Scenario: The Mac is not enrolled
 
 - **WHEN** a run is started and no presence file holds the id of the vault in use
-- **THEN** the run ends with 1 without asking for presence, its message names `vault-key enroll` and the path of the file of `vault-key`, and the command is not started
+- **THEN** the run ends with 1 without asking for presence, its message names `vault key enroll` and the path of the file `vault` beside the file of `vault-key`, and the command is not started
 
 #### Scenario: The presence file does not open the vault
 
 - **WHEN** a run is started, the person gives their presence, and the key that the presence file unwraps does not open the vault file
-- **THEN** the run ends with 1, its message names `vault-key enroll`, and the command is not started
+- **THEN** the run ends with 1, its message names `vault key enroll`, and the command is not started
 
 #### Scenario: A run that asks for an environment
 
@@ -724,12 +724,12 @@ No command of `vault-key` prints the value of a key, the key of the vault, the m
 
 #### Scenario: The output of the commands
 
-- **WHEN** a person runs `vault-key enroll` and types the master password, a run of a key is started and ends, and `vault key lock` is run
+- **WHEN** a person runs `vault key enroll` and types the master password, a run of a key is started and ends, and `vault key lock` is run
 - **THEN** the output of the three commands holds no part of 8 characters or more of the master password, of the key of the vault in base64 or in hexadecimal, or of the value of the key
 
 #### Scenario: The output of an enrollment with a recovery key
 
-- **WHEN** a person runs `vault-key enroll` on a vault without a master password with a wrong recovery key, and then with the right one
+- **WHEN** a person runs `vault key enroll` on a vault without a master password with a wrong recovery key, and then with the right one
 - **THEN** the output of the two commands holds no part of 8 characters or more of either key, with its hyphens and without them, or of the key of the vault in base64 or in hexadecimal
 
 #### Scenario: The answers that `vault-key` makes
@@ -739,7 +739,7 @@ No command of `vault-key` prints the value of a key, the key of the vault, the m
 
 #### Scenario: The answers on a Mac that a recovery key enrolled
 
-- **WHEN** a person ran `vault-key enroll` on a vault without a master password with its recovery key, the command of a run sends one request of each kind that is refused, and a program sends the process which holds the keys each request that it answers and one that it does not know
+- **WHEN** a person ran `vault key enroll` on a vault without a master password with its recovery key, the command of a run sends one request of each kind that is refused, and a program sends the process which holds the keys each request that it answers and one that it does not know
 - **THEN** no answer holds a part of 8 characters or more of the recovery key, with its hyphens and without them
 
 ### Requirement: The process that holds the keys answers eight requests alone
@@ -1552,7 +1552,7 @@ When the keys are open and the person refuses the prompt for an asked key, no pr
 #### Scenario: No presence can be given
 
 - **WHEN** the keys are open, a run of an asked key without an approval is started where the presence file was taken away, and another where the key that the presence file unwraps does not open the vault file
-- **THEN** each run ends with 1, its message names `vault-key enroll`, its command is not started, the first asks for no presence and names the path of the file of `vault-key` too, and a run of a key that is not asked starts its command without a presence
+- **THEN** each run ends with 1, its message names `vault key enroll`, its command is not started, the first asks for no presence and names the path of the file `vault` beside the file of `vault-key` too, and a run of a key that is not asked starts its command without a presence
 
 #### Scenario: The program that asks for the presence fails
 
@@ -1690,12 +1690,12 @@ When an asked key is among the keys that `vault key stand` names, it ends with 1
 
 ### Requirement: A run on a Mac without a presence file says to give a new code when it ended an older process
 
-When `vault key run` or `vault key stand` ended a process from before the environments and the levels, and no presence file holds the id of the vault in use, no presence can be asked. It ends with 1, and its message says to open the keys with a new code of the authenticator app, beside what it says of `vault-key enroll`.
+When `vault key run` or `vault key stand` ended a process from before the environments and the levels, and no presence file holds the id of the vault in use, no presence can be asked. It ends with 1, and its message says to open the keys with a new code of the authenticator app, beside what it says of `vault key enroll`.
 
 #### Scenario: A code opened the keys and no presence can be asked
 
 - **WHEN** a process from before the environments and the levels, which `vault-key hold` started, holds the keys, no presence file holds the id of the vault in use, and a run is started, and in another case `vault key stand first`
-- **THEN** each ends with 1 without asking for presence, its message says that the keys were closed because `vault-key` was updated and to give a new code, and names `vault-key enroll`, no command is started, nothing listens at the port of the standing address, and the process has ended
+- **THEN** each ends with 1 without asking for presence, its message says that the keys were closed because `vault-key` was updated and to give a new code, and names `vault key enroll`, no command is started, nothing listens at the port of the standing address, and the process has ended
 
 #### Scenario: A new code after the update
 
@@ -2070,7 +2070,7 @@ The popup SHALL offer no way to send a maker to a paired device: the edit screen
 
 ### Requirement: `vault key` hands its words to `vault-key` and takes its place
 
-On macOS and on Linux, `vault key <act>`, for the acts `add`, `list`, `remove`, `run`, `stand`, `record`, `state` and `lock`, SHALL replace itself by the file `vault-key` of the folder that holds the file of the program `vault`, after each link to that file was followed. It SHALL give it the words `part`, the act, and each word that follows the act as it was given, byte for byte and in their order. It SHALL read none of the words that follow the act, other than a first one that asks for the help, and SHALL write nothing and read nothing of its streams. `vault-key` then is the process that `vault` was, with its parent, its environment, its working folder, its terminal and its streams, and what started `vault` gets the status or the signal that `vault-key` ends with.
+On macOS and on Linux, `vault key <act>`, for the acts `add`, `list`, `remove`, `run`, `stand`, `record`, `state`, `lock` and `enroll`, SHALL replace itself by the file `vault-key` of the folder that holds the file of the program `vault`, after each link to that file was followed. It SHALL give it the words `part`, the act, and each word that follows the act as it was given, byte for byte and in their order. It SHALL read none of the words that follow the act, other than a first one that asks for the help, and SHALL write nothing and read nothing of its streams. `vault-key` then is the process that `vault` was, with its parent, its environment, its working folder, its terminal and its streams, and what started `vault` gets the status or the signal that `vault-key` ends with.
 
 #### Scenario: The words of a run
 
@@ -2084,7 +2084,7 @@ On macOS and on Linux, `vault key <act>`, for the acts `add`, `list`, `remove`, 
 
 #### Scenario: Each act
 
-- **WHEN** `vault key add`, `vault key list`, `vault key remove`, `vault key run`, `vault key stand`, `vault key record`, `vault key state` and `vault key lock` are run, each with the word `x` after it
+- **WHEN** `vault key add`, `vault key list`, `vault key remove`, `vault key run`, `vault key stand`, `vault key record`, `vault key state`, `vault key lock` and `vault key enroll` are run, each with the word `x` after it
 - **THEN** `vault-key` is started each time with `part`, that act and `x`
 
 #### Scenario: A word of the help that is not the first
@@ -2129,12 +2129,12 @@ On macOS and on Linux, `vault key <act>`, for the acts `add`, `list`, `remove`, 
 
 ### Requirement: `vault key` refuses a word that is no act
 
-`vault key` with a first word that is none of the eight acts, and neither `--help` nor `-h`, SHALL write the forms of the eight commands on the standard error, end with 64 and start nothing, whatever words follow, a word of the help among them.
+`vault key` with a first word that is none of the nine acts, and neither `--help` nor `-h`, SHALL write the forms of the nine commands on the standard error, end with 64 and start nothing, whatever words follow, a word of the help among them.
 
 #### Scenario: A word that is no act
 
 - **WHEN** `vault key show`, `vault key added`, `vault key Run`, `vault key ''`, `vault key show records` and `vault key show --help` are run
-- **THEN** each writes the forms of the eight commands on the standard error and nothing on the standard output, ends with 64, and `vault-key` is not started
+- **THEN** each writes the forms of the nine commands on the standard error and nothing on the standard output, ends with 64, and `vault-key` is not started
 
 ### Requirement: `vault key` is of macOS and of Linux
 
@@ -2142,7 +2142,7 @@ On Windows, `vault key <act>` SHALL write `vault key 는 macOS 와 Linux 에서 
 
 #### Scenario: Windows
 
-- **WHEN** each of the eight acts is run as `vault key <act> records` on Windows, with a file `vault-key.exe` beside `vault`
+- **WHEN** each of the nine acts is run as `vault key <act> records` on Windows, with a file `vault-key.exe` beside `vault`
 - **THEN** each writes on the standard error that the command is of macOS and of Linux and names WSL, writes nothing on the standard output, ends with 1, and that file is not started
 
 #### Scenario: The help on Windows
@@ -2156,7 +2156,7 @@ Where the folder of `vault` holds no file `vault-key`, or a link of that name wh
 
 #### Scenario: No file on macOS
 
-- **WHEN** each of the eight acts is run as `vault key <act> records` on macOS and no file `vault-key` is beside `vault`
+- **WHEN** each of the nine acts is run as `vault key <act> records` on macOS and no file `vault-key` is beside `vault`
 - **THEN** each ends with 1, writes nothing on the standard output, and its message on the standard error says `vault-key 가 설치되어 있지 않습니다.` and names `scripts/install.sh`
 
 #### Scenario: No file on Linux
@@ -2180,7 +2180,7 @@ Where more than one refusal of `vault key` holds, it gives the first of these: t
 
 ### Requirement: `vault-key part` does the act that `vault key` names
 
-`vault-key part <act>` with the words that follow SHALL do, for each of the eight acts, what the requirements say of `vault key <act>` with those words. `vault-key part` with no word after it, or with a word that is none of the eight acts, SHALL do nothing, write the forms of `vault key` on the standard error and end with 2.
+`vault-key part <act>` with the words that follow SHALL do, for each of the nine acts, what the requirements say of `vault key <act>` with those words. `vault-key part` with no word after it, or with a word that is none of the nine acts, SHALL do nothing, write the forms of `vault key` on the standard error and end with 2.
 
 #### Scenario: Each act behind `part`
 
@@ -2189,8 +2189,13 @@ Where more than one refusal of `vault key` holds, it gives the first of these: t
 
 #### Scenario: A word that is no act behind `part`
 
-- **WHEN** `vault-key part`, `vault-key part hold`, `vault-key part agent`, `vault-key part enroll` and `vault-key part added` are run
+- **WHEN** `vault-key part`, `vault-key part hold`, `vault-key part agent` and `vault-key part added` are run
 - **THEN** each ends with 2, writes the forms of `vault key` on the standard error, and starts and opens nothing
+
+#### Scenario: The enrollment behind `part`
+
+- **WHEN** `vault-key part enroll` is run in a terminal and the master password of the vault is typed, and `vault-key part enroll x` is run
+- **THEN** the first ends with 0 and the presence file holds the id of the vault, and the second ends with 2 and writes no presence file
 
 ### Requirement: `vault-key` takes no word that is no UTF-8
 
@@ -2208,7 +2213,7 @@ Where more than one refusal of `vault key` holds, it gives the first of these: t
 
 ### Requirement: An old word of `vault-key` ends with the command of `vault key`
 
-`vault-key` with the first word `add`, `added`, `remove`, `run`, `stand`, `record`, `state` or `lock`, whatever words follow, an old option among them, SHALL do none of the work of that word: it reads nothing of its standard input and no file of the vault, of the settings or of the added keys, writes no file, starts no process and asks for no presence. It SHALL write on the standard error the one line `vault-key <word> 는 vault key <act> 로 바뀌었습니다`, with `list` as the act for `added` and the word itself for each other, write nothing on the standard output, and end with 2.
+`vault-key` with the first word `add`, `added`, `remove`, `run`, `stand`, `record`, `state`, `lock` or `enroll`, whatever words follow, an old option among them, SHALL do none of the work of that word: it reads nothing of its standard input or of the terminal and no file of the vault, of the settings or of the added keys, writes no file, starts no process and asks for no presence. It SHALL write on the standard error the one line `vault-key <word> 는 vault key <act> 로 바뀌었습니다`, with `list` as the act for `added` and the word itself for each other, write nothing on the standard output, and end with 2.
 
 #### Scenario: Each old word
 
@@ -2234,6 +2239,16 @@ Where more than one refusal of `vault key` holds, it gives the first of these: t
 
 - **WHEN** the keys are open, an added key `records` is there and the settings file holds a port and a token, and `vault-key remove records`, `vault-key lock` and `vault-key stand records` are run
 - **THEN** each ends with 2 at once, `vault key list` still names `records`, `vault key state` ends with 0, and nothing listens at the port
+
+#### Scenario: The old word of the enrollment
+
+- **WHEN** `vault-key enroll`, `vault-key enroll x` and `vault-key enroll --help` are run in a terminal on a computer with a vault and a presence file, and a line is typed
+- **THEN** each ends with 2 before the line is typed, the terminal shows no prompt, each writes on the standard error the one line `vault-key enroll 는 vault key enroll 로 바뀌었습니다` and nothing on the standard output, the program that asks for a presence is not started, and the presence file is as it was
+
+#### Scenario: The old word of the enrollment without a vault
+
+- **WHEN** `vault-key enroll` is run in a terminal on a computer that has no file of a vault
+- **THEN** it ends with 2 and writes that one line, and no line about the file of the vault
 
 ### Requirement: An old option of an act ends with the new option
 
@@ -2264,18 +2279,18 @@ Where the words of `add`, `remove`, `run` or `stand`, before a word `--`, hold `
 - **WHEN** an added key `signer` of the scheme `variable` is there and `vault key run signer VALUE -- sh -c 'echo "$1" "$2"' sh --in --key` is run
 - **THEN** the command prints `--in --key`, and the run ends with 0
 
-### Requirement: The help of `vault-key` names `vault key` for the eight acts
+### Requirement: The help of `vault-key` names `vault key`
 
-`vault-key help`, `vault-key --help` and `vault-key -h` SHALL print a text that holds the line `키를 쓰는 명령은 vault key 로 칩니다. vault key --help 로 볼 수 있습니다.` The text SHALL hold a form for `vault-key enroll`, and SHALL hold no form for `part`, for `agent`, for `hold` or for one of the eight old words.
+`vault-key help`, `vault-key --help` and `vault-key -h` SHALL print a text that holds the line `키를 쓰는 명령은 vault key 로 칩니다. vault key --help 로 볼 수 있습니다.` The text SHALL hold no form of a command of `vault-key`: none for `part`, for `agent`, for `hold`, for `asking-device`, for `login` or for one of the nine old words.
 
 #### Scenario: The help
 
 - **WHEN** `vault-key help`, `vault-key --help` and `vault-key -h` are run
-- **THEN** each ends with 0 and prints that line and `vault-key enroll`, and prints none of `vault-key part`, `vault-key agent`, `vault-key hold`, `vault-key run`, `vault-key stand`, `vault-key add`, `vault-key added`, `vault-key remove`, `vault-key record`, `vault-key state` and `vault-key lock`
+- **THEN** each ends with 0 and prints that line, and prints none of `vault-key part`, `vault-key agent`, `vault-key hold`, `vault-key asking-device`, `vault-key login`, `vault-key enroll`, `vault-key run`, `vault-key stand`, `vault-key add`, `vault-key added`, `vault-key remove`, `vault-key record`, `vault-key state` and `vault-key lock`
 
 ### Requirement: What a program of the vault tells a person to type for a key is a command of `vault key`
 
-Where a message of `vault`, of `vault-key`, of `vault-key-code`, of the extension or of a script of the install, or `README.md` or `extension/README.md`, names a command for one of the eight acts, it SHALL name it as `vault key <act>`, with `--environment` for the environment and `--scheme` for the scheme. None of them SHALL hold `vault-key` followed by one of the eight old words, other than the line of an old word.
+Where a message of `vault`, of `vault-key`, of `vault-key-code`, of the extension or of a script of the install, or `README.md` or `extension/README.md`, names a command for one of the nine acts, it SHALL name it as `vault key <act>`, with `--environment` for the environment and `--scheme` for the scheme. None of them SHALL hold `vault-key` followed by one of the nine old words, other than the line of an old word.
 
 #### Scenario: The texts of the programs and of the two documents
 

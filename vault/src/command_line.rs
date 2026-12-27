@@ -1,9 +1,11 @@
+use crate::{HELP, START_OF_A_FORM_OF_THE_KEYS};
 use std::collections::{BTreeMap, BTreeSet};
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fmt;
 use vault_update::applying::FilesToApply;
 
 const GROUP_OF_THE_CODES: &str = "otp";
+const GROUP_OF_THE_KEYS: &str = "key";
 const DIGITS_OF_A_CODE: usize = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -106,6 +108,7 @@ pub enum Failure {
     NotTwoFiles,
     MoreThanOneSource,
     NotAnActOfTheCodes,
+    NotAnActOnTheKeys,
 }
 
 impl fmt::Display for Failure {
@@ -144,6 +147,12 @@ impl fmt::Display for Failure {
             Self::NotAnActOfTheCodes => formatter.write_str(
                 "사용법:\n  vault otp enroll\n  vault otp open <6자리 코드>\n  vault otp forget",
             ),
+            Self::NotAnActOnTheKeys => {
+                formatter.write_str("사용법:")?;
+                HELP.lines()
+                    .filter(|line| line.starts_with(START_OF_A_FORM_OF_THE_KEYS))
+                    .try_for_each(|form| write!(formatter, "\n{form}"))
+            }
         }
     }
 }
@@ -181,6 +190,54 @@ pub enum CommandOfTheCodes {
     Forget,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ActOnTheKeys {
+    Add,
+    List,
+    Remove,
+    Run,
+    Stand,
+    Record,
+    State,
+    Lock,
+}
+
+impl ActOnTheKeys {
+    const EACH: [Self; 8] = [
+        Self::Add,
+        Self::List,
+        Self::Remove,
+        Self::Run,
+        Self::Stand,
+        Self::Record,
+        Self::State,
+        Self::Lock,
+    ];
+
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Add => "add",
+            Self::List => "list",
+            Self::Remove => "remove",
+            Self::Run => "run",
+            Self::Stand => "stand",
+            Self::Record => "record",
+            Self::State => "state",
+            Self::Lock => "lock",
+        }
+    }
+
+    fn of(word: &OsStr) -> Option<Self> {
+        Self::EACH.into_iter().find(|act| act.word() == word)
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct CommandOfTheKeys {
+    pub act: ActOnTheKeys,
+    pub words: Vec<OsString>,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct HowToUpdate {
     pub only_checks: bool,
@@ -197,6 +254,7 @@ pub struct ChangeOfTheSource {
 pub enum Act {
     PrintTheHelp,
     PrintTheHelpOfTheCodes,
+    PrintTheHelpOfTheKeys,
     PrintTheVersion,
     TellWhereTheFileIs,
     UseTheFile(String),
@@ -207,6 +265,7 @@ pub enum Act {
     ChangeTheSource(ChangeOfTheSource),
     OnTheVault(CommandOfTheVault),
     OnTheCodes(CommandOfTheCodes),
+    OnTheKeys(CommandOfTheKeys),
 }
 
 #[derive(Default)]
@@ -237,7 +296,7 @@ impl Written {
                 return Err(Failure::UnknownOption(argument));
             } else if written.command.is_empty() {
                 written.command = argument;
-                if written.is_of_the_codes() {
+                if written.is_of_the_codes() || written.is_of_the_keys() {
                     break;
                 }
             } else {
@@ -249,6 +308,10 @@ impl Written {
 
     fn is_of_the_codes(&self) -> bool {
         self.command == GROUP_OF_THE_CODES
+    }
+
+    fn is_of_the_keys(&self) -> bool {
+        self.command == GROUP_OF_THE_KEYS
     }
 
     fn has(&self, flag: Flag) -> bool {
@@ -381,15 +444,40 @@ fn act_of_the_codes(words: &[&str]) -> Result<Act, Failure> {
     }
 }
 
+fn act_on_the_keys(words: &[OsString]) -> Result<Act, Failure> {
+    let Some((act, words)) = words.split_first() else {
+        return Ok(Act::PrintTheHelpOfTheKeys);
+    };
+    let is_of_the_help = |word: &OsString| word.to_str().is_some_and(asks_for_the_help);
+    if is_of_the_help(act) {
+        return Ok(Act::PrintTheHelpOfTheKeys);
+    }
+    let act = ActOnTheKeys::of(act).ok_or(Failure::NotAnActOnTheKeys)?;
+    if words.first().is_some_and(is_of_the_help) {
+        return Ok(Act::PrintTheHelpOfTheKeys);
+    }
+    Ok(Act::OnTheKeys(CommandOfTheKeys {
+        act,
+        words: words.to_owned(),
+    }))
+}
+
 pub fn act_of(mut arguments: impl Iterator<Item = OsString>) -> Result<Act, Failure> {
     let written = Written::read_as_far_as_a_group(&mut arguments)?;
+    let rest: Vec<OsString> = arguments.collect();
+    if written.is_of_the_keys() {
+        return if written.has(Flag::Help) {
+            Ok(Act::PrintTheHelpOfTheKeys)
+        } else {
+            act_on_the_keys(&rest)
+        };
+    }
     if !written.is_of_the_codes() {
         return written.act();
     }
     if written.has(Flag::Help) {
         return Ok(Act::PrintTheHelpOfTheCodes);
     }
-    let rest: Vec<OsString> = arguments.collect();
     let words: Vec<&str> = rest
         .iter()
         .map(|word| word.to_str().unwrap_or_default())

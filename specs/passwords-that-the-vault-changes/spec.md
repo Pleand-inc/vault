@@ -314,7 +314,7 @@ The vault program and the extension SHALL write `connectedAt` as they read it, a
 
 #### Scenario: A run of a key
 
-- **WHEN** a file has `connectedAt` and a key, and `vault-key run` names the key
+- **WHEN** a file has `connectedAt` and a key, and `vault key run` names the key
 - **THEN** the command of the run is served with the key
 
 ### Requirement: Passwords are changed only on a connected device
@@ -1055,7 +1055,7 @@ The output of `vault list` SHALL be the same for a login with the fields of a ch
 
 #### Scenario: The list and a run
 
-- **WHEN** a file holds X with each of the five fields and a key, `vault list` is run, and `vault-key run` names the key
+- **WHEN** a file holds X with each of the five fields and a key, `vault list` is run, and `vault key run` names the key
 - **THEN** the line of X is that of a login without the fields, and the command of the run is served with the key
 
 ### Requirement: An entry that is sent to a paired device takes no field of a change along

@@ -106,7 +106,7 @@ fi
 echo
 echo "설치했습니다."
 echo "  CLI:  $BIN_DIR/vault"
-echo "  키:   $BIN_DIR/vault-key"
+echo "  키:   $BIN_DIR/vault key"
 if [ -z "${VAULT_CODE_DIR:-}" ]; then
   echo "  코드: $BIN_DIR/vault otp"
 else

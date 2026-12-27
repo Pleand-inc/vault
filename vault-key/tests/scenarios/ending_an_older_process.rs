@@ -102,7 +102,7 @@ fn a_run_of_an_environment_ends_a_process_that_knows_more_names_and_the_run_that
         panic!("the older process served no run");
     };
 
-    let output = updated.output_of_a_run(&["first", "--in", "production"], "started");
+    let output = updated.output_of_a_run(&["first", "--environment", "production"], "started");
 
     updated.assert_the_run_went_on(&output, &["first", "production"]);
     let address_of_the_run = address.strip_prefix("http://").unwrap();

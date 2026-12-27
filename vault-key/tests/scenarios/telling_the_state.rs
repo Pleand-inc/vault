@@ -1,8 +1,8 @@
 #![cfg(test)]
 
 use crate::support::{
-    asked, command_of_the_program_at, command_of_vault_key, entries_of, error_of,
-    holding_with_its_line, key_entry, no_service, program_whose_presence_marks_a_file, Home, World,
+    asked, command_of_the_part_at, entries_of, error_of, holding_with_its_line, key_entry,
+    no_service, output_of_the_part, program_whose_presence_marks_a_file, Home, World,
     LINE_OF_OPEN_KEYS,
 };
 use time::macros::{datetime, time};
@@ -114,7 +114,7 @@ fn a_code_writes_a_second_line_for_a_vault_with_an_asked_key_alone() {
     ] {
         let (_holding, _line) = holding_with_its_line(&home);
 
-        let output = command_of_vault_key(&home, &["state"]).output().unwrap();
+        let output = output_of_the_part(&home, &["state"]);
 
         let said = String::from_utf8_lossy(&output.stdout).into_owned();
         assert_eq!(output.status.code(), Some(0), "{}", error_of(&output));
@@ -143,7 +143,7 @@ fn keys_that_no_process_holds_are_closed_with_3_without_a_process_or_a_presence(
     home.world.enroll();
     let marking = program_whose_presence_marks_a_file(&home);
 
-    let output = command_of_the_program_at(&marking.program, &home, &["state"])
+    let output = command_of_the_part_at(&marking.program, &home, &["state"])
         .output()
         .unwrap();
 
@@ -175,7 +175,7 @@ fn keys_that_a_process_holds_open_end_with_0_and_say_until_when() {
     let (_holding, line) = holding_with_its_line(&home);
     assert_eq!(line, LINE_OF_OPEN_KEYS);
 
-    let output = command_of_vault_key(&home, &["state"]).output().unwrap();
+    let output = output_of_the_part(&home, &["state"]);
 
     let said = String::from_utf8_lossy(&output.stdout).into_owned();
     assert_eq!(output.status.code(), Some(0), "{}", error_of(&output));

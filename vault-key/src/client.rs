@@ -129,7 +129,7 @@ impl fmt::Display for Failure {
             ),
             Self::ToldToEnd => formatter.write_str("신호를 받아 고정 주소를 내렸습니다."),
             Self::NoCommand => formatter.write_str(
-                "실행할 명령이 없습니다. vault-key run <이름> <주소 변수> <토큰 변수> -- <명령> 으로 쓰세요",
+                "실행할 명령이 없습니다. vault key run <이름> <주소 변수> <토큰 변수> -- <명령> 으로 쓰세요",
             ),
             Self::CommandNotStarted(cause) => write!(formatter, "명령을 시작하지 못했습니다: {cause}"),
         }

@@ -49,7 +49,7 @@ fn in_the_surroundings_of(mut command: Command, (folder, name): (&Path, &str)) -
 fn an_add_takes_one_line_feed_off_the_end_of_the_value_and_no_second_one() {
     let mac = program_on_a_mac();
     let seen = mac.home.folder.join("seen");
-    add(&mac, &["signer", "--key", "variable"], "the-value\n\n");
+    add(&mac, &["signer", "--scheme", "variable"], "the-value\n\n");
     let script = format!(r#"printf '%s' "$VALUE" > '{}'"#, seen.display());
 
     let output = mac.output(&["run", "signer", "VALUE", "--", "/bin/sh", "-c", &script]);
@@ -64,14 +64,20 @@ fn a_run_gives_a_key_of_the_scheme_variable_as_one_more_variable_and_listens_at_
     let folder = &mac.home.folder;
     add(
         &mac,
-        &["database", "--key", "variable", "--in", "production"],
+        &[
+            "database",
+            "--scheme",
+            "variable",
+            "--environment",
+            "production",
+        ],
         "the-address",
     );
     add(
         &mac,
         &[
             "records",
-            "--key",
+            "--scheme",
             "bearer",
             "--url",
             "https://api.example.com",
@@ -90,7 +96,7 @@ exit 7"#,
         mac.command(&[
             "run",
             "database",
-            "--in",
+            "--environment",
             "production",
             "DATABASE_URL",
             "--",
@@ -158,7 +164,7 @@ fn a_run_whose_form_does_not_fit_the_scheme_of_its_key_ends_with_2_and_names_the
     let started = mac.home.folder.join("started");
     let started = started.to_string_lossy();
     let port = free_port();
-    add(&mac, &["database", "--key", "variable"], "the-address");
+    add(&mac, &["database", "--scheme", "variable"], "the-address");
     let before_a_standing_address_is_set = mac.output(&["stand", "database"]);
     fs::write(
         mac.home.settings_file(),
@@ -172,7 +178,7 @@ fn a_run_whose_form_does_not_fit_the_scheme_of_its_key_ends_with_2_and_names_the
         &mac,
         &[
             "records",
-            "--key",
+            "--scheme",
             "bearer",
             "--url",
             "https://api.example.com",
@@ -239,7 +245,7 @@ fn a_run_with_one_variable_for_a_name_that_is_no_added_key_ends_with_2_and_asks_
         let message = text_of(&output.stderr);
         assert!(message.contains(name), "{message}");
         assert!(message.contains("넣은 키가 아닙니다"), "{message}");
-        assert!(message.contains("vault-key added"), "{message}");
+        assert!(message.contains("vault key list"), "{message}");
         assert!(message.contains(FORM_OF_A_RUN_OF_A_SERVICE), "{message}");
     }
     assert!(!Path::new(&*started).exists());
@@ -255,7 +261,13 @@ fn a_run_with_one_variable_names_the_environments_under_which_its_name_is_an_add
     let started = started.to_string_lossy();
     add(
         &mac,
-        &["database", "--key", "variable", "--in", "production"],
+        &[
+            "database",
+            "--scheme",
+            "variable",
+            "--environment",
+            "production",
+        ],
         "the-address",
     );
 
@@ -277,7 +289,7 @@ fn a_run_of_an_added_key_ends_while_the_file_of_the_vault_is_a_pipe_that_nobody_
         &mac,
         &[
             "records",
-            "--key",
+            "--scheme",
             "bearer",
             "--url",
             "https://api.example.com",

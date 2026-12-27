@@ -1,3 +1,4 @@
+use crate::acts_on_keys::ActOnKeys;
 use crate::added_keys::{
     day_of, is_a_name, Fields, SchemeOfAnAddedKey, MOST_CHARACTERS_OF_A_NAME,
     NAME_OF_THE_SCHEME_OF_A_VALUE,
@@ -8,11 +9,14 @@ use crate::client::Order;
 use crate::keys::{is_an_environment, Scheme, MOST_CHARACTERS_OF_AN_ENVIRONMENT};
 use crate::protocol::Names;
 use crate::record;
+use crate::renamed::{without_an_old_option, Renamed};
 use ::vault_file::keys::is_an_address_for_a_new_key;
+use std::ffi::OsString;
 use std::fmt;
 
+const PART: &str = "part";
 const THEN: &str = "--then";
-const IN: &str = "--in";
+const ENVIRONMENT: &str = "--environment";
 const LAST: &str = "--last";
 const SEPARATOR: &str = "--";
 const NAME_OF_SIGV4: &str = "sigv4";
@@ -24,46 +28,52 @@ vault-key: 명령이 금고의 키를 값을 받지 않고 쓰게 합니다
   vault-key enroll
       이 Mac 을 금고에 등록합니다. 터미널에서 마스터 비밀번호를 한 번 묻습니다.
       마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.
-  vault-key run <이름> [--in <환경>] [--then <이름> …] <주소 변수> <토큰 변수> -- <명령>
-      명령을 시작하고, 두 환경 변수에 이 실행의 주소와 토큰을 넣습니다.
-      --in 이 없으면 환경이 없는 키를 쓰고, 있으면 적은 이름마다 그 환경의 키를 씁니다.
-      서비스가 429 로 답하면 같은 요청을 --then 의 다음 키로 다시 보냅니다.
-      쓸 때마다 묻는 키는 키가 열려 있어도 인증을 따로 묻습니다.
-      이 Mac 에 넣은 키는 인증을 묻지 않고 먼저 씁니다.
-  vault-key run <이름> [--in <환경>] <변수> -- <명령>
-      방식이 variable 인 넣은 키의 값을 그 환경 변수에 넣어 명령을 시작합니다.
-  vault-key stand <이름> [--in <환경>] [--then <이름> …]
-      vault-key.json 의 standing 에 적은 포트와 토큰으로 고정 주소를 엽니다.
-      키가 닫히면 인증을 다시 묻습니다. Ctrl-C 로 끝냅니다.
-      쓸 때마다 묻는 키는 받지 않습니다.
-  vault-key add <이름> --key <방식> [--url <주소>] [--in <환경>] [--until <날>] [--access-key-id <ID>]
+
+키를 쓰는 명령은 vault key 로 칩니다. vault key --help 로 볼 수 있습니다.
+";
+
+pub const FORMS_OF_VAULT_KEY: &str = "\
+vault key: 명령이 금고의 키를 값을 받지 않고 쓰게 합니다
+
+  vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>] [--until <날>] [--access-key-id <ID>]
       표준 입력으로 받은 값을 이 Mac 에 넣은 키로 둡니다. 인증을 묻지 않습니다.
       방식은 x-api-key, apikey-and-bearer, sigv4, bearer, variable 중 하나입니다.
       variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.
       --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.
-  vault-key added
+  vault key list
       이 Mac 에 넣은 키를 값 없이 보여 줍니다.
-  vault-key remove <이름> [--in <환경>]
+  vault key remove <이름> [--environment <환경>]
       이 Mac 에 넣은 키를 뺍니다.
-  vault-key record [--last <줄 수>]
+  vault key run <이름> [--environment <환경>] [--then <이름> …] <주소 변수> <토큰 변수> -- <명령>
+      명령을 시작하고, 두 환경 변수에 이 실행의 주소와 토큰을 넣습니다.
+      --environment 가 없으면 환경이 없는 키를 쓰고, 있으면 적은 이름마다 그 환경의 키를 씁니다.
+      서비스가 429 로 답하면 같은 요청을 --then 의 다음 키로 다시 보냅니다.
+      쓸 때마다 묻는 키는 키가 열려 있어도 인증을 따로 묻습니다.
+      이 Mac 에 넣은 키는 인증을 묻지 않고 먼저 씁니다.
+  vault key run <이름> [--environment <환경>] <변수> -- <명령>
+      방식이 variable 인 넣은 키의 값을 그 환경 변수에 넣어 명령을 시작합니다.
+  vault key stand <이름> [--environment <환경>] [--then <이름> …]
+      vault-key.json 의 standing 에 적은 포트와 토큰으로 고정 주소를 엽니다.
+      키가 닫히면 인증을 다시 묻습니다. Ctrl-C 로 끝냅니다.
+      쓸 때마다 묻는 키는 받지 않습니다.
+  vault key record [--last <줄 수>]
       실행의 기록에서 마지막 20줄, 또는 적은 수만큼의 줄을 보여 줍니다.
-  vault-key lock
-      열린 키를 바로 닫습니다.
-  vault-key hold
-      표준 입력의 금고 키 한 줄로 키를 열어 쥡니다. 인증을 묻지 않습니다.
-  vault-key state
+  vault key state
       키가 열려 있는지, 언제 닫히는지 알려 줍니다. 인증을 묻지 않습니다.
+  vault key lock
+      열린 키를 바로 닫습니다.
 ";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Failure {
     NoAct,
     UnknownAct(String),
+    UnknownActOnKeys(String),
     RunWithoutItsParts,
     StandWithoutItsParts,
     ThenWithoutAName,
-    InWithoutAnEnvironment,
-    InTwice,
+    NoEnvironment,
+    EnvironmentTwice,
     NotAnEnvironment(String),
     RecordWithAnotherWord,
     WordsAfterTheAct(String),
@@ -93,23 +103,28 @@ impl fmt::Display for Failure {
             }
             Self::NoAct => formatter.write_str("할 일을 적지 않았습니다"),
             Self::UnknownAct(act) => write!(formatter, "{act} 는 vault-key 의 명령이 아닙니다"),
+            Self::UnknownActOnKeys(act) => {
+                write!(formatter, "{act} 는 vault key 의 명령이 아닙니다")
+            }
             Self::RunWithoutItsParts => formatter.write_str(
                 "run 에는 이름, 주소 변수, 토큰 변수와 -- 뒤의 명령이 있어야 합니다. 방식이 variable 인 넣은 키에는 변수 하나를 적습니다",
             ),
             Self::StandWithoutItsParts => write!(
                 formatter,
-                "stand 에는 이름을 적고, 그 뒤에는 {THEN} 과 이름, {IN} 과 환경만 적습니다"
+                "stand 에는 이름을 적고, 그 뒤에는 {THEN} 과 이름, {ENVIRONMENT} 와 환경만 적습니다"
             ),
             Self::ThenWithoutAName => {
                 write!(formatter, "{THEN} 뒤에는 키의 이름이 있어야 합니다")
             }
-            Self::InWithoutAnEnvironment => {
-                write!(formatter, "{IN} 뒤에는 환경이 있어야 합니다")
+            Self::NoEnvironment => {
+                write!(formatter, "{ENVIRONMENT} 뒤에는 환경이 있어야 합니다")
             }
-            Self::InTwice => write!(formatter, "{IN} 은 한 번만 적습니다"),
+            Self::EnvironmentTwice => {
+                write!(formatter, "{ENVIRONMENT} 옵션은 한 번만 적습니다")
+            }
             Self::NotAnEnvironment(word) => write!(
                 formatter,
-                "{word} 는 환경이 될 수 없습니다. {IN} 뒤에는 영어 소문자, 숫자, 하이픈(-)으로 1자에서 {MOST_CHARACTERS_OF_AN_ENVIRONMENT}자까지 적습니다"
+                "{word} 는 환경이 될 수 없습니다. {ENVIRONMENT} 뒤에는 영어 소문자, 숫자, 하이픈(-)으로 1자에서 {MOST_CHARACTERS_OF_AN_ENVIRONMENT}자까지 적습니다"
             ),
             Self::RecordWithAnotherWord => write!(
                 formatter,
@@ -126,25 +141,25 @@ impl fmt::Display for Failure {
             ),
             Self::NotAnOptionOfAnAdd(word) => write!(
                 formatter,
-                "{word} 는 add 가 받지 않습니다. 이름 뒤에는 {KEY}, {URL}, {IN}, {UNTIL}, {ACCESS_KEY_ID} 와 그 값만 적습니다"
+                "{word} 는 add 가 받지 않습니다. 이름 뒤에는 {SCHEME}, {URL}, {ENVIRONMENT}, {UNTIL}, {ACCESS_KEY_ID} 와 그 값만 적습니다"
             ),
-            Self::OptionTwice(option) => write!(formatter, "{option} 은 한 번만 적습니다"),
+            Self::OptionTwice(option) => write!(formatter, "{option} 옵션은 한 번만 적습니다"),
             Self::OptionWithoutItsWord(option) => {
                 write!(formatter, "{option} 뒤에는 그 값이 있어야 합니다")
             }
             Self::AddWithoutAScheme => write!(
                 formatter,
-                "add 에는 {KEY} 와 방식이 있어야 합니다. 방식은 {} 중 하나입니다",
+                "add 에는 {SCHEME} 과 방식이 있어야 합니다. 방식은 {} 중 하나입니다",
                 names_of_the_schemes()
             ),
             Self::NotAScheme(word) => write!(
                 formatter,
-                "'{word}' 는 {KEY} 의 방식이 아닙니다. 방식은 {} 중 하나입니다",
+                "'{word}' 는 {SCHEME} 의 방식이 아닙니다. 방식은 {} 중 하나입니다",
                 names_of_the_schemes()
             ),
             Self::AddWithoutAnAddress(scheme) => write!(
                 formatter,
-                "{KEY} {scheme} 에는 {URL} 과 https 주소가 있어야 합니다"
+                "{SCHEME} {scheme} 에는 {URL} 과 https 주소가 있어야 합니다"
             ),
             Self::NotAnAddress(word) => write!(
                 formatter,
@@ -152,7 +167,7 @@ impl fmt::Display for Failure {
             ),
             Self::AddressWithAValue(word) => write!(
                 formatter,
-                "{KEY} {NAME_OF_THE_SCHEME_OF_A_VALUE} 에는 {URL} {word} 를 적지 않습니다"
+                "{SCHEME} {NAME_OF_THE_SCHEME_OF_A_VALUE} 에는 {URL} {word} 를 적지 않습니다"
             ),
             Self::NotADay(word) => write!(
                 formatter,
@@ -160,19 +175,38 @@ impl fmt::Display for Failure {
             ),
             Self::AccessKeyIdWithoutSigv4(scheme) => write!(
                 formatter,
-                "{ACCESS_KEY_ID} 는 {KEY} {NAME_OF_SIGV4} 에만 적습니다. {KEY} {scheme} 에는 적지 않습니다"
+                "{ACCESS_KEY_ID} 는 {SCHEME} {NAME_OF_SIGV4} 에만 적습니다. {SCHEME} {scheme} 에는 적지 않습니다"
             ),
             Self::Sigv4WithoutAnAccessKeyId => write!(
                 formatter,
-                "{KEY} {NAME_OF_SIGV4} 에는 {ACCESS_KEY_ID} 와 그 값이 있어야 합니다"
+                "{SCHEME} {NAME_OF_SIGV4} 에는 {ACCESS_KEY_ID} 와 그 값이 있어야 합니다"
             ),
             Self::EmptyAccessKeyId => {
                 write!(formatter, "{ACCESS_KEY_ID} 의 값 '' 은 비어 있습니다")
             }
             Self::RemoveWithoutItsParts => write!(
                 formatter,
-                "remove 에는 키의 이름을 적고, 그 뒤에는 {IN} 과 환경만 적습니다"
+                "remove 에는 키의 이름을 적고, 그 뒤에는 {ENVIRONMENT} 와 환경만 적습니다"
             ),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Misuse {
+    OfVaultKey(Failure),
+    OfAnActOnKeys(Failure),
+    Renamed(Renamed),
+    WordThatIsNoUtf8,
+}
+
+impl fmt::Display for Misuse {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::OfVaultKey(cause) => write!(formatter, "{cause}.\n\n{USAGE}"),
+            Self::OfAnActOnKeys(cause) => write!(formatter, "{cause}.\n\n{FORMS_OF_VAULT_KEY}"),
+            Self::Renamed(renamed) => write!(formatter, "{renamed}"),
+            Self::WordThatIsNoUtf8 => formatter.write_str("UTF-8 이 아닌 단어는 받지 않습니다."),
         }
     }
 }
@@ -186,32 +220,32 @@ pub enum ActOnTheConnection {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum OptionOfAnAdd {
-    Key,
+    Scheme,
     Url,
-    In,
+    Environment,
     Until,
     AccessKeyId,
 }
 
-const KEY: &str = "--key";
+const SCHEME: &str = "--scheme";
 const URL: &str = "--url";
 const UNTIL: &str = "--until";
 const ACCESS_KEY_ID: &str = "--access-key-id";
 
 impl OptionOfAnAdd {
     const EACH: [Self; 5] = [
-        Self::Key,
+        Self::Scheme,
         Self::Url,
-        Self::In,
+        Self::Environment,
         Self::Until,
         Self::AccessKeyId,
     ];
 
     fn word(self) -> &'static str {
         match self {
-            Self::Key => KEY,
+            Self::Scheme => SCHEME,
             Self::Url => URL,
-            Self::In => IN,
+            Self::Environment => ENVIRONMENT,
             Self::Until => UNTIL,
             Self::AccessKeyId => ACCESS_KEY_ID,
         }
@@ -233,7 +267,7 @@ pub enum Act {
     Run(Order),
     RunOfAValue(OrderOfAValue),
     Add(Fields),
-    Added,
+    List,
     Remove(Named),
     Stand(Names),
     Record { count: usize },
@@ -247,8 +281,8 @@ pub enum Act {
 
 fn environment_of(word: Option<&String>) -> Result<String, Failure> {
     let word = word
-        .filter(|word| ![THEN, IN, SEPARATOR].contains(&word.as_str()))
-        .ok_or(Failure::InWithoutAnEnvironment)?;
+        .filter(|word| ![THEN, ENVIRONMENT, SEPARATOR].contains(&word.as_str()))
+        .ok_or(Failure::NoEnvironment)?;
     if is_an_environment(word) {
         Ok(word.clone())
     } else {
@@ -265,10 +299,10 @@ fn names_and_the_rest(name: String, after: &[String]) -> Result<(Names, &[String
     let mut rest = after;
     loop {
         match rest {
-            [word, after @ ..] if word == IN => {
+            [word, after @ ..] if word == ENVIRONMENT => {
                 let environment = environment_of(after.first())?;
                 if names.environment.replace(environment).is_some() {
-                    return Err(Failure::InTwice);
+                    return Err(Failure::EnvironmentTwice);
                 }
                 rest = after.get(1..).unwrap_or_default();
             }
@@ -369,11 +403,11 @@ fn add_from(arguments: &[String]) -> Result<Act, Failure> {
             .find(|(given, _)| *given == option)
             .map(|(_, word)| *word)
     };
-    let scheme = given(OptionOfAnAdd::Key).ok_or(Failure::AddWithoutAScheme)?;
+    let scheme = given(OptionOfAnAdd::Scheme).ok_or(Failure::AddWithoutAScheme)?;
     let scheme = SchemeOfAnAddedKey::of_the_name(scheme)
         .ok_or_else(|| Failure::NotAScheme(scheme.clone()))?;
     let address = address_of_an_add(scheme, given(OptionOfAnAdd::Url))?;
-    let environment = given(OptionOfAnAdd::In)
+    let environment = given(OptionOfAnAdd::Environment)
         .map(|word| environment_of(Some(word)))
         .transpose()?;
     let until = given(OptionOfAnAdd::Until)
@@ -393,7 +427,9 @@ fn add_from(arguments: &[String]) -> Result<Act, Failure> {
 fn remove_from(arguments: &[String]) -> Result<Act, Failure> {
     let (name, environment) = match arguments {
         [name] => (name, None),
-        [name, word, environment] if word == IN => (name, Some(environment_of(Some(environment))?)),
+        [name, word, environment] if word == ENVIRONMENT => {
+            (name, Some(environment_of(Some(environment))?))
+        }
         _ => return Err(Failure::RemoveWithoutItsParts),
     };
     if !is_a_name(name) {
@@ -488,25 +524,68 @@ fn act_on_a_login_from(arguments: &[String]) -> Result<Act, Failure> {
     }
 }
 
-pub fn act_from(arguments: &[String]) -> Result<Act, Failure> {
-    let Some((act, rest)) = arguments.split_first() else {
-        return Err(Failure::NoAct);
-    };
-    match act.as_str() {
+fn act_of_vault_key_from(act: &str, rest: &[String]) -> Result<Act, Failure> {
+    match act {
         "enroll" => act_without_words(Act::Enroll, act, rest),
-        "run" => order_from(rest),
-        "add" => add_from(rest),
-        "added" => act_without_words(Act::Added, act, rest),
-        "remove" => remove_from(rest),
-        "stand" => stand_from(rest),
-        "record" => record_from(rest),
-        "lock" => act_without_words(Act::Lock, act, rest),
         "agent" => act_without_words(Act::Agent, act, rest),
         "hold" => act_without_words(Act::Hold, act, rest),
-        "state" => act_without_words(Act::State, act, rest),
         "asking-device" => act_on_the_connection_from(rest),
         "login" => act_on_a_login_from(rest),
         "help" | "--help" | "-h" => Ok(Act::Help),
         unknown => Err(Failure::UnknownAct(unknown.to_owned())),
+    }
+}
+
+fn act_with_options_from(
+    arguments: &[String],
+    read: impl Fn(&[String]) -> Result<Act, Failure>,
+) -> Result<Act, Misuse> {
+    let words = without_an_old_option(arguments).map_err(Misuse::Renamed)?;
+    read(words).map_err(Misuse::OfAnActOnKeys)
+}
+
+fn act_on_keys_from(arguments: &[String]) -> Result<Act, Misuse> {
+    let Some((word, rest)) = arguments.split_first() else {
+        return Err(Misuse::OfAnActOnKeys(Failure::NoAct));
+    };
+    let act = ActOnKeys::of_the_word(word)
+        .ok_or_else(|| Misuse::OfAnActOnKeys(Failure::UnknownActOnKeys(word.clone())))?;
+    match act {
+        ActOnKeys::Add => act_with_options_from(rest, add_from),
+        ActOnKeys::Remove => act_with_options_from(rest, remove_from),
+        ActOnKeys::Run => act_with_options_from(rest, order_from),
+        ActOnKeys::Stand => act_with_options_from(rest, stand_from),
+        ActOnKeys::Record => record_from(rest).map_err(Misuse::OfAnActOnKeys),
+        ActOnKeys::List => act_without_words(Act::List, word, rest).map_err(Misuse::OfAnActOnKeys),
+        ActOnKeys::State => {
+            act_without_words(Act::State, word, rest).map_err(Misuse::OfAnActOnKeys)
+        }
+        ActOnKeys::Lock => act_without_words(Act::Lock, word, rest).map_err(Misuse::OfAnActOnKeys),
+    }
+}
+
+fn act_from_words(words: &[String]) -> Result<Act, Misuse> {
+    let Some((act, rest)) = words.split_first() else {
+        return Err(Misuse::OfVaultKey(Failure::NoAct));
+    };
+    if act == PART {
+        return act_on_keys_from(rest);
+    }
+    if let Some(renamed) = ActOnKeys::of_the_old_word(act) {
+        return Err(Misuse::Renamed(Renamed::Act(renamed)));
+    }
+    act_of_vault_key_from(act, rest).map_err(Misuse::OfVaultKey)
+}
+
+pub fn act_from(arguments: &[OsString]) -> Result<Act, Misuse> {
+    let words: Vec<String> = arguments
+        .iter()
+        .map(|word| word.to_string_lossy().into_owned())
+        .collect();
+    let act = act_from_words(&words)?;
+    if arguments.iter().all(|word| word.to_str().is_some()) {
+        Ok(act)
+    } else {
+        Err(Misuse::WordThatIsNoUtf8)
     }
 }

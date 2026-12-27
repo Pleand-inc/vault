@@ -155,6 +155,18 @@ fn a_download_clears_away_the_ones_that_are_older_than_an_hour() {
     assert!(younger.join("vault.tar.gz").is_file());
 }
 
+#[cfg(not(any(target_os = "macos", windows)))]
+#[test]
+fn a_system_without_an_install_of_updates_says_so() {
+    let (_server, computer, _release) = computer_with_a_release();
+
+    assert_eq!(
+        reason_for_both(&computer),
+        "이 운영체제에서는 자동 업데이트를 지원하지 않습니다"
+    );
+}
+
+#[cfg(any(target_os = "macos", windows))]
 #[test]
 fn a_program_of_the_user_is_not_started_as_an_administrator() {
     let (_server, computer, _release) = computer_with_a_release();

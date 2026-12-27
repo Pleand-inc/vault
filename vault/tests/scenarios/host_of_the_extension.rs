@@ -2,7 +2,8 @@
 
 use crate::host_process::{end_with, framed, length_of, HostProcess, ORIGIN};
 use crate::support::{
-    fields_in, list_of, quoted, refusal, said_by, vault_with, Fields, World, MAIL, PROGRAM, SHOP,
+    copy_the_program_to, fields_in, list_of, quoted, refusal, said_by, vault_with, Fields, World,
+    MAIL, SHOP,
 };
 use std::env::consts::EXE_SUFFIX;
 use std::fs;
@@ -512,7 +513,7 @@ fn a_vault_that_cannot_be_written_is_told_as_such() {
 fn a_vault_without_a_vault_key_beside_it_cannot_connect_the_commands_of_its_computer() {
     let world = World::new();
     let program = world.folder.join(format!("vault{EXE_SUFFIX}"));
-    fs::copy(PROGRAM, &program).unwrap();
+    copy_the_program_to(&program);
     let mut host = HostProcess::of_the_program(program.to_str().unwrap(), &world);
 
     let answer = host.ask_for_the_text(r#"{"type":"asking-device-status"}"#);

@@ -2,7 +2,7 @@
 
 use crate::secrets::answers_of_its_own;
 use crate::support::{
-    command_of_the_program_at, error_of, holding_with_its_line, key_entry, names_of, no_service,
+    command_of_the_part_at, error_of, holding_with_its_line, key_entry, names_of, no_service,
     order_of, parts_of_8_characters, program_whose_presence_marks_a_file, service, value_of, Home,
     Reply, Service, World, LINE_OF_OPEN_KEYS, PASSWORD, RECOVERY_KEY,
 };
@@ -196,7 +196,7 @@ fn the_key_that_a_code_gives_opens_a_vault_whose_master_password_was_taken_out()
     let marking = program_whose_presence_marks_a_file(&home);
 
     let (_holding, line) = holding_with_its_line(&home);
-    let run = command_of_the_program_at(
+    let run = command_of_the_part_at(
         &marking.program,
         &home,
         &["run", "measuring-1", "ADDRESS", "TOKEN", "--", "true"],

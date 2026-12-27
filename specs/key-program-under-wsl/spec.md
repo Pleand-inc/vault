@@ -139,14 +139,14 @@ After it found its one act and before it reads its input or asks the provider, t
 - **WHEN** the helper reads the state of the screen of the person from Windows
 - **THEN** it gets two numbers, and on a computer whose person is at the open screen, with the helper started from a service in session 0, they say that a screen shows the session and that it is not locked
 
-### Requirement: `scripts/install-in-wsl.sh` installs `vault-key` and the helper without an administrator
+### Requirement: `scripts/install-in-wsl.sh` installs `vault`, `vault-key` and the helper without an administrator
 
-`scripts/install-in-wsl.sh`, run in a Linux under WSL from a checkout, SHALL build `vault-key` with `cargo build --release --locked --package vault-key` and put it into `~/.local/bin`, or into the folder that `VAULT_KEY_BIN_DIR` names. It SHALL copy `vault-key-presence/main.ps1` to `vault\vault-key-presence.ps1` in the folder that `%LOCALAPPDATA%` names on Windows. It SHALL write beside `vault-key` the program `vault-key-presence`, which starts `System32\WindowsPowerShell\v1.0\powershell.exe` of the folder that `%SystemRoot%` names with the copied helper, gives it the act and the standard input, and ends with its status. It SHALL say when the folder of the programs is not on the `PATH`. When that PowerShell is not there, it SHALL end with 1 and build and install nothing. When the build fails, it SHALL end with the status of the build and install nothing. It SHALL NOT ask for an administrator: when it may not write to a folder, it ends with a status other than 0. The script and the programs that it starts SHALL read nothing of the standard input of the script.
+`scripts/install-in-wsl.sh`, run in a Linux under WSL from a checkout, SHALL build `vault` and `vault-key` with `cargo build --release --locked --package vault --package vault-key` and put both into `~/.local/bin`, or into the folder that `VAULT_KEY_BIN_DIR` names. It SHALL copy `vault-key-presence/main.ps1` to `vault\vault-key-presence.ps1` in the folder that `%LOCALAPPDATA%` names on Windows. It SHALL write beside `vault-key` the program `vault-key-presence`, which starts `System32\WindowsPowerShell\v1.0\powershell.exe` of the folder that `%SystemRoot%` names with the copied helper, gives it the act and the standard input, and ends with its status. It SHALL say when the folder of the programs is not on the `PATH`. It SHALL say, with the path of that file, when the `vault` that the `PATH` gives first is another file than the one it installed. It SHALL put its files in the place of files of those names that are there. When that PowerShell is not there, it SHALL end with 1 and build and install nothing. When the build fails, it SHALL end with the status of the build and install nothing. It SHALL NOT ask for an administrator: when it may not write to a folder, it ends with a status other than 0. The script and the programs that it starts SHALL read nothing of the standard input of the script.
 
 #### Scenario: The files of an install
 
 - **WHEN** the script runs in a checkout with a `cargo` that builds, on a computer whose `%LOCALAPPDATA%` names a folder with a space and a quote in its name
-- **THEN** it ends with 0, `cargo` was asked for `build --release --locked --package vault-key`, `~/.local/bin/vault-key` is the built program with the mode 755, `vault/vault-key-presence.ps1` of that folder is `vault-key-presence/main.ps1`, and the output says that the folder is not on the `PATH`
+- **THEN** it ends with 0, `cargo` was asked for `build --release --locked --package vault --package vault-key`, `~/.local/bin/vault` and `~/.local/bin/vault-key` are the built programs with the mode 755, `vault/vault-key-presence.ps1` of that folder is `vault-key-presence/main.ps1`, and the output says that the folder is not on the `PATH`
 
 #### Scenario: The installed helper
 
@@ -156,7 +156,22 @@ After it found its one act and before it reads its input or asks the provider, t
 #### Scenario: A named folder on the `PATH`
 
 - **WHEN** `VAULT_KEY_BIN_DIR` names a folder of the `PATH`
-- **THEN** both programs are in that folder, nothing is under `~/.local`, and the output does not speak of the `PATH`
+- **THEN** `vault`, `vault-key` and `vault-key-presence` are in that folder, nothing is under `~/.local`, and the output does not speak of the `PATH`
+
+#### Scenario: Files of those names that are there
+
+- **WHEN** `VAULT_KEY_BIN_DIR` names a folder that holds files named `vault` and `vault-key` of another content
+- **THEN** the script ends with 0, and the two files are the built programs
+
+#### Scenario: Another `vault` earlier on the `PATH`
+
+- **WHEN** `VAULT_KEY_BIN_DIR` names a folder of the `PATH`, and a folder earlier on the `PATH` holds a program `vault`
+- **THEN** the script installs, ends with 0, and its output names the path of that other program and says that the `PATH` gives it first
+
+#### Scenario: A request for an administrator of Windows
+
+- **WHEN** the folder that `%LOCALAPPDATA%` names is there and the person may not write to it
+- **THEN** the script starts no `powershell.exe` and no `cmd.exe` with a word that asks Windows for an administrator, such as `-Verb RunAs` or `runas`
 
 #### Scenario: No PowerShell
 
@@ -165,7 +180,7 @@ After it found its one act and before it reads its input or asks the provider, t
 
 #### Scenario: A build that fails
 
-- **WHEN** `cargo` ends with 101, and `target/release/vault-key` of an earlier build is there
+- **WHEN** `cargo` ends with 101, and `target/release/vault` and `target/release/vault-key` of an earlier build are there
 - **THEN** the script ends with 101, does not say that it installed, and neither folder was made
 
 #### Scenario: A folder that the person may not write
@@ -181,7 +196,7 @@ After it found its one act and before it reads its input or asks the provider, t
 #### Scenario: A folder of Windows that cannot be written
 
 - **WHEN** the folder that `%LOCALAPPDATA%` names is there and the person may not write to it
-- **THEN** the script ends with a status other than 0, does not say that it installed, and neither the helper nor `vault-key` is installed
+- **THEN** the script ends with a status other than 0, does not say that it installed, and none of the helper, `vault` and `vault-key` is installed
 
 ### Requirement: The tests of the helper run on Windows in the CI
 
@@ -204,7 +219,7 @@ The job of `.github/workflows/ci.yml` that runs `cargo test` on `windows-latest`
 
 ### Requirement: A program adds a key and uses it in a Linux under WSL
 
-With `vault-key` and the helper installed by `scripts/install-in-wsl.sh` on a computer with Windows 11 and a TPM, `vault-key add` SHALL add a key and a run of that key SHALL give it to its command, with no person, as the spec `keys-that-a-program-adds` states for a Mac.
+With `vault-key` and the helper installed by `scripts/install-in-wsl.sh` on a computer with Windows 11 and a TPM, `vault key add` SHALL add a key and a run of that key SHALL give it to its command, with no person, as the spec `keys-that-a-program-adds` states for a Mac.
 
 #### Scenario: An add and a run on a computer with a TPM
 

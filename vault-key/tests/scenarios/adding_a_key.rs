@@ -289,7 +289,7 @@ fn a_full_file_takes_no_new_name_and_still_takes_the_place_of_a_key() {
     assert!(matches!(failure, Failure::Full));
     assert!(!failure.is_a_misuse());
     let message = failure.to_string();
-    assert!(message.contains("vault-key added") && message.contains("vault-key remove"));
+    assert!(message.contains("vault key list") && message.contains("vault key remove"));
     assert_eq!(mac.text_of_the_file(), before);
     let line = mac.add(&a_value("held"), "another").unwrap();
     assert!(line.contains(WORDS_OF_A_REPLACED_KEY));

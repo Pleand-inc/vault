@@ -21,10 +21,11 @@ if [ ! -x "$powershell" ]; then
   exit 1
 fi
 
-cargo build --release --locked --package vault-key
+cargo build --release --locked --package vault --package vault-key
 
 mkdir -p "$programs" "$folder_of_the_helper"
 cp vault-key-presence/main.ps1 "$helper"
+install -m 0755 target/release/vault "$programs/vault"
 install -m 0755 target/release/vault-key "$programs/vault-key"
 {
   echo '#!/bin/sh'
@@ -34,9 +35,14 @@ install -m 0755 target/release/vault-key "$programs/vault-key"
 chmod 0755 "$programs/vault-key-presence"
 
 echo "설치했습니다."
-echo "  키:     $programs/vault-key"
+echo "  CLI:    $programs/vault"
+echo "  키:     $programs/vault key"
 echo "  도우미: $helper"
 case ":$PATH:" in
   *":$programs:"*) ;;
   *) echo "$programs 가 PATH 에 없습니다. 셸 설정에 더해 주세요." ;;
 esac
+found=$(command -v vault || true)
+if [ -n "$found" ] && [ ! "$found" -ef "$programs/vault" ]; then
+  echo "주의: PATH 에서 먼저 찾는 vault 는 $found 입니다. $programs 가 그 앞에 오게 하세요."
+fi

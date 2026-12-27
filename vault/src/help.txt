@@ -20,6 +20,33 @@ vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니�
   vault otp enroll               이 Mac 을 인증 앱에 등록 (macOS. 관리자 비밀번호와 마스터 비밀번호를 터미널에서 물음)
   vault otp open <6자리 코드>    인증 앱의 코드로 금고의 키 열기
   vault otp forget               등록 지우기 (열려 있는 키는 닫지 않음)
+  vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>] [--until <날>] [--access-key-id <ID>]
+      표준 입력으로 받은 값을 이 Mac 에 넣은 키로 둡니다. 인증을 묻지 않습니다.
+      방식은 x-api-key, apikey-and-bearer, sigv4, bearer, variable 중 하나입니다.
+      variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.
+      --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.
+  vault key list
+      이 Mac 에 넣은 키를 값 없이 보여 줍니다.
+  vault key remove <이름> [--environment <환경>]
+      이 Mac 에 넣은 키를 뺍니다.
+  vault key run <이름> [--environment <환경>] [--then <이름> …] <주소 변수> <토큰 변수> -- <명령>
+      명령을 시작하고, 두 환경 변수에 이 실행의 주소와 토큰을 넣습니다.
+      --environment 가 없으면 환경이 없는 키를 쓰고, 있으면 적은 이름마다 그 환경의 키를 씁니다.
+      서비스가 429 로 답하면 같은 요청을 --then 의 다음 키로 다시 보냅니다.
+      쓸 때마다 묻는 키는 키가 열려 있어도 인증을 따로 묻습니다.
+      이 Mac 에 넣은 키는 인증을 묻지 않고 먼저 씁니다.
+  vault key run <이름> [--environment <환경>] <변수> -- <명령>
+      방식이 variable 인 넣은 키의 값을 그 환경 변수에 넣어 명령을 시작합니다.
+  vault key stand <이름> [--environment <환경>] [--then <이름> …]
+      vault-key.json 의 standing 에 적은 포트와 토큰으로 고정 주소를 엽니다.
+      키가 닫히면 인증을 다시 묻습니다. Ctrl-C 로 끝냅니다.
+      쓸 때마다 묻는 키는 받지 않습니다.
+  vault key record [--last <줄 수>]
+      실행의 기록에서 마지막 20줄, 또는 적은 수만큼의 줄을 보여 줍니다.
+  vault key state
+      키가 열려 있는지, 언제 닫히는지 알려 줍니다. 인증을 묻지 않습니다.
+  vault key lock
+      열린 키를 바로 닫습니다.
   vault version                  이 vault 의 버전
   vault update [--check] [--yes] 새 버전 확인(--check)·설치. 서명을 확인한 뒤 관리자 확인 창이 한 번 뜹니다
   vault update-source [출처] [--token]

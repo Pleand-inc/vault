@@ -798,11 +798,11 @@ The vault program and the extension SHALL leave the fields `company`, `passwordT
 
 ### Requirement: The fill, `vault` and `vault-key` use an entry of a company as one of the person
 
-An entry of a company SHALL be filled into a page, listed by `vault list` and used by `vault-key run` as an entry without the field `company` is.
+An entry of a company SHALL be filled into a page, listed by `vault list` and used by `vault key run` as an entry without the field `company` is.
 
 #### Scenario: An entry of a company in each program
 
-- **WHEN** the file of E1 holds a login of A for `https://example.com` and a key of A, the login is filled from the popup and from the icon in the field, `vault list` is run, and `vault-key run` names the key
+- **WHEN** the file of E1 holds a login of A for `https://example.com` and a key of A, the login is filled from the popup and from the icon in the field, `vault list` is run, and `vault key run` names the key
 - **THEN** the page holds the user name and the password, the list holds the titles of both, and the command of the run is served with the key
 
 ### Requirement: The entries of a company are matched as those of the person are
@@ -1088,12 +1088,12 @@ While the file holds an entry with the field `movedTo` and the entry that the fi
 
 #### Scenario: Two entries that name each other in the programs
 
-- **WHEN** a file holds a login and a key of which the field `movedTo` of each names the other, `vault list` is run, and `vault-key run` names the key
+- **WHEN** a file holds a login and a key of which the field `movedTo` of each names the other, `vault list` is run, and `vault key run` names the key
 - **THEN** the list holds both, and the command is served with the key
 
 #### Scenario: Three entries whose moves lead back to the first
 
-- **WHEN** a file holds a login, a key and another login whose fields `movedTo` lead from the first to the second, from the second to the third and from the third to the first, `vault list` is run, and `vault-key run` names the key
+- **WHEN** a file holds a login, a key and another login whose fields `movedTo` lead from the first to the second, from the second to the third and from the third to the first, `vault list` is run, and `vault key run` names the key
 - **THEN** the list holds the three, and the command is served with the key
 
 #### Scenario: `vault rm` of one of three entries whose moves lead back to the first
@@ -1108,17 +1108,17 @@ While the file holds an entry with the field `movedTo` and the entry that the fi
 
 #### Scenario: A run of a key that moved
 
-- **WHEN** a file holds the old entry of a key that moved and the new one with another value, both with the same name, `vault-key run` names the key, and the command sends a request
+- **WHEN** a file holds the old entry of a key that moved and the new one with another value, both with the same name, `vault key run` names the key, and the command sends a request
 - **THEN** the service receives the request once, with the new value
 
 #### Scenario: `vault rm` of a key that moved twice
 
-- **WHEN** a file holds a login and the three entries of a key that moved twice, all three with the same name and each with another value, `vault list` is run, `vault-key run` names the key and the command sends a request, `vault rm` of the key is run and confirmed, the keys that `vault-key` holds open are locked, and `vault list` and `vault-key run` are run again
-- **THEN** the first list holds the key once and the service receives the value of the third entry, and after `vault rm` the file and the list hold the login alone, and `vault-key run` finds no key of that name
+- **WHEN** a file holds a login and the three entries of a key that moved twice, all three with the same name and each with another value, `vault list` is run, `vault key run` names the key and the command sends a request, `vault rm` of the key is run and confirmed, the keys that `vault-key` holds open are locked, and `vault list` and `vault key run` are run again
+- **THEN** the first list holds the key once and the service receives the value of the third entry, and after `vault rm` the file and the list hold the login alone, and `vault key run` finds no key of that name
 
 #### Scenario: A mark that names no entry of the file
 
-- **WHEN** a file holds a login and a key whose fields `movedTo` name identifiers that no entry has, `vault list` is run, and `vault-key run` names the key
+- **WHEN** a file holds a login and a key whose fields `movedTo` name identifiers that no entry has, `vault list` is run, and `vault key run` names the key
 - **THEN** the list holds both, and the command is served with the key
 
 ### Requirement: The old entry of a move is deleted once the new one was taken
@@ -1243,7 +1243,7 @@ Under the heading of a company, on a device that keeps the root of the company a
 
 ### Requirement: A device that is no longer in a company removes its entries and its keys
 
-When the answer 200 to `GET /api/companies` does not hold a company, or the state of a company says that the enrollment of this device ended, the device SHALL remove each entry of that company from its file but those that it made or changed and did not send, and each key, each agreement and the name of that company from its storage. It SHALL send no deletion for them. It SHALL keep the entries of the person and of each other company. The keys that the process of `vault-key` holds open SHALL stay as they are until its window ends or `vault-key lock`.
+When the answer 200 to `GET /api/companies` does not hold a company, or the state of a company says that the enrollment of this device ended, the device SHALL remove each entry of that company from its file but those that it made or changed and did not send, and each key, each agreement and the name of that company from its storage. It SHALL send no deletion for them. It SHALL keep the entries of the person and of each other company. The keys that the process of `vault-key` holds open SHALL stay as they are until its window ends or `vault key lock`.
 
 #### Scenario: A person who left
 
@@ -1252,7 +1252,7 @@ When the answer 200 to `GET /api/companies` does not hold a company, or the stat
 
 #### Scenario: A key that `vault-key` holds open
 
-- **WHEN** the file of E1 holds a key of A, `vault-key` on the same computer opened the keys, E1 removes the entries of A because Q left, a run names that key, `vault-key lock` is run, the keys are opened again, and a run names the key once more
+- **WHEN** the file of E1 holds a key of A, `vault-key` on the same computer opened the keys, E1 removes the entries of A because Q left, a run names that key, `vault key lock` is run, the keys are opened again, and a run names the key once more
 - **THEN** the first run is served with the key, and the second finds no key of that name
 
 #### Scenario: An enrollment that an admin ended

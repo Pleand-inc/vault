@@ -20,10 +20,11 @@ fn a_right_code_runs_lock_and_then_hold_with_the_key_of_the_vault_on_its_input()
 
     assert_eq!(output.status.code(), Some(0), "{}", text_of(&output.stderr));
     assert!(text_of(&output.stdout).contains("키를 열었습니다"));
+    assert!(text_of(&output.stdout).contains("vault key state"));
     assert_eq!(
         world.started(),
         [
-            format!("lock {}", world.vault_file.display()),
+            format!("part lock {}", world.vault_file.display()),
             format!("hold {}", world.vault_file.display()),
         ]
     );
@@ -59,6 +60,7 @@ fn when_lock_fails_open_ends_with_1_and_starts_no_hold() {
 
     assert_eq!(output.status.code(), Some(1));
     assert!(text_of(&output.stderr).contains("lock refused"));
+    assert!(text_of(&output.stderr).contains("vault key lock"));
     assert_eq!(world.log_of("sudo.log").matches("args:").count(), 1);
 }
 
@@ -125,9 +127,9 @@ fn sudo_starts_lock_and_hold_as_the_enrolled_user_and_nothing_given_holds_a_secr
 
     assert_eq!(output.status.code(), Some(0), "{}", text_of(&output.stderr));
     let sudo = world.log_of("sudo.log");
-    for act in ["lock", "hold"] {
+    for words in ["part lock", "hold"] {
         assert!(sudo.contains(&format!(
-            "args: -n -H -u #501 VAULT_FILE={} {} {act}\n",
+            "args: -n -H -u #501 VAULT_FILE={} {} {words}\n",
             world.vault_file.display(),
             world.vault_key.display()
         )));

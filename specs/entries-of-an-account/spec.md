@@ -529,8 +529,8 @@ A match SHALL leave the file of the vault in the format `chrome-vault` of the ve
 
 #### Scenario: The file after a match
 
-- **WHEN** D2, with an empty vault, matched the entries of D1, and `vault list` is run on the file of D2
-- **THEN** it lists the titles of the entries of D1, the file has the identifier of the vault and the two wrappings of its key as before the match, and it opens with the master password and with the recovery key of D2
+- **WHEN** D2, with an empty vault, matched the entries of D1, and `vault login list` and `vault key list --vault` are run on the file of D2
+- **THEN** the two list the titles of the entries of D1, the file has the identifier of the vault and the two wrappings of its key as before the match, and it opens with the master password and with the recovery key of D2
 
 #### Scenario: The passkeys after a match
 

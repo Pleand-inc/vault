@@ -144,7 +144,7 @@ A command that writes the file SHALL write the fields of the purpose of this spe
 
 #### Scenario: A field beside the known ones
 
-- **WHEN** `vault add` adds an entry to a file with a field `later` beside those of the purpose
+- **WHEN** `vault login add` adds an entry to a file with a field `later` beside those of the purpose
 - **THEN** the file has the new entry and no field `later`
 
 ### Requirement: Each write encrypts anew
@@ -181,7 +181,7 @@ The program SHALL refuse, and leave as it is, a file that is no JSON object of a
 
 #### Scenario: A later version
 
-- **WHEN** `vault list` is run on a file whose `version` is 2
+- **WHEN** `vault login list` is run on a file whose `version` is 2
 - **THEN** it says `지원하지 않는 금고 버전입니다` with 2, asks for no secret and ends with 1
 
 ### Requirement: The program tells a changed file from a wrong secret
@@ -190,7 +190,7 @@ When the secret opens the key of the file and `data` does not open under it, the
 
 #### Scenario: One byte of the entries
 
-- **WHEN** one byte of `ct` of `data` of V is changed, and `vault list` is run with the right master password
+- **WHEN** one byte of `ct` of `data` of V is changed, and `vault login list` is run with the right master password
 - **THEN** it says that sentence and ends with 1, and the file stays
 
 ### Requirement: The program refuses entries that are no list of entries
@@ -199,8 +199,8 @@ When `data` opens under the key of the file and is no JSON list of objects, the 
 
 #### Scenario: Data of another form
 
-- **WHEN** `vault list` and `vault add New` are run with the right master password on files whose `data` decrypts to `{}`, to `null` and to `[1]`
-- **THEN** each says `vault: 금고 데이터 구조가 올바르지 않습니다` and ends with 1, `vault add` asks for no email, and the files stay
+- **WHEN** `vault login list` and `vault login add New` are run with the right master password on files whose `data` decrypts to `{}`, to `null` and to `[1]`
+- **THEN** each says `vault: 금고 데이터 구조가 올바르지 않습니다` and ends with 1, `vault login add` asks for no email, and the files stay
 
 ### Requirement: An encrypted value opens in its own place alone
 
@@ -231,12 +231,12 @@ A login that the program adds SHALL hold `id`, a random UUID of version 4, `titl
 
 #### Scenario: A new entry
 
-- **WHEN** `vault add New` adds a login without an address
+- **WHEN** `vault login add New` adds a login without an address
 - **THEN** the entry has these eight fields and no other one, and `url` and `notes` are empty texts
 
 #### Scenario: The identifier and the times
 
-- **WHEN** `vault add One` and `vault add Two` each add a login
+- **WHEN** `vault login add One` and `vault login add Two` each add a login
 - **THEN** each `id` has the form `xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx` in lower-case hexadecimal, with `8`, `9`, `a` or `b` for `y`, the two differ, and `createdAt` and `updatedAt` of an entry are one time of the form `2026-12-24T01:02:03.004Z`
 
 ### Requirement: A write is whole or not made
@@ -255,7 +255,7 @@ The program SHALL write the file into a new file of the same folder and put that
 
 #### Scenario: A replacement that is refused
 
-- **WHEN** `vault add New` writes V on macOS while `chflags uchg` keeps the file from being replaced, in a folder in which the user may make files
+- **WHEN** `vault login add New` writes V on macOS while `chflags uchg` keeps the file from being replaced, in a folder in which the user may make files
 - **THEN** the command ends with 1, the file has the bytes that it had, and the folder holds no new file but that of the lock
 
 ### Requirement: The file of the vault belongs to its user alone

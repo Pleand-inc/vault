@@ -82,6 +82,13 @@ The old words end, so a computer that has `vault-key` alone would have no comman
 - **The install under WSL replaces files of its names, and tells of another `vault` earlier on the `PATH`.** The folder is the one of the programs of the vault, and `install` replaces `vault-key` there today. Another product has a command of the name `vault`, so the script says when the one that is typed is not the one it installed.
 - **The two README files are read by the test of the texts.** They are where a person copies a command from.
 
+### What the build settled
+
+- A folder named `vault-key` beside `vault` counts as no file: `vault key` says that `vault-key` is not installed. The system would refuse to start a folder with a reason that names no install.
+- The help of the group is the text that `vault-key` shows for the eight commands, without its title: nine forms, because `run` has two, each with its explanation. A refusal with 64 shows the nine forms alone. A test compares the text of `vault` with the forms of `vault-key`, because `vault` does not depend on that crate.
+- Three tests of `vault` were mended for Linux by a reading and not by a run: the folder of the cache of an update, the refusal that comes first for an update, and a clean-up that started `/usr/bin/chflags`, which is of macOS. The job on Linux shows what else fails there.
+- The test of the texts is `extension/test/checks/commands-of-the-keys.test.ts`, which the job on macOS runs with the other checks of the extension.
+
 ## What is accepted
 
 - A `vault` newer than the `vault-key` beside it: `vault key list` then shows the usage of that older `vault-key`, which does not know `part`, and ends with 2. The old words still work there. The install brings both.

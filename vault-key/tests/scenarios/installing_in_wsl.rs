@@ -1,0 +1,231 @@
+#![cfg(test)]
+
+use crate::folder_of_a_test::{new_folder_in, remove};
+use std::env;
+use std::fs::{self, Permissions};
+use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+const INSTALL_SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../scripts/install-in-wsl.sh");
+const HELPER_OF_WINDOWS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../vault-key-presence/main.ps1"
+);
+const FOLDER_OF_POWERSHELL: &str = "windows/System32/WindowsPowerShell/v1.0";
+const HELPER_AS_INSTALLED: &str = "local app's data/vault/vault-key-presence.ps1";
+const ANSWERS_THE_FOLDERS_OF_WINDOWS: &str = r#"#!/bin/sh
+case "$3" in
+  "echo %LOCALAPPDATA%") printf '%s\r\n' "$ROOT/local app's data" ;;
+  "echo %SystemRoot%") printf '%s\r\n' "$ROOT/windows" ;;
+esac
+"#;
+const TURNS_A_PATH_AS_WSL_DOES: &str = r#"#!/bin/sh
+if [ "$1" = -w ]; then printf 'W:%s\n' "$2"; else printf '%s\n' "$1"; fi
+"#;
+const BUILDS_AS_CARGO_DOES: &str = r#"#!/bin/sh
+printf '%s\n' "$*" > "$ROOT/asked-of-cargo"
+mkdir -p target/release
+printf 'the built vault-key' > target/release/vault-key
+"#;
+const FAILS_AS_A_BUILD_DOES: &str = "#!/bin/sh\nexit 101\n";
+const NOTES_THAT_AN_ADMINISTRATOR_WAS_ASKED: &str = r#"#!/bin/sh
+printf '%s\n' "$*" > "$ROOT/asked-of-sudo"
+"#;
+const NOTES_WHAT_POWERSHELL_GETS: &str = r#"#!/bin/sh
+printf '%s\n' "$@" > "$ROOT/arguments-of-powershell"
+cat > "$ROOT/input-of-powershell"
+exit 7
+"#;
+
+struct LinuxUnderWsl {
+    root: PathBuf,
+}
+
+impl Drop for LinuxUnderWsl {
+    fn drop(&mut self) {
+        remove(&self.root);
+    }
+}
+
+fn write_a_program(path: &Path, text: &str) {
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+    fs::set_permissions(path, Permissions::from_mode(0o755)).unwrap();
+}
+
+impl LinuxUnderWsl {
+    fn without_powershell() -> Self {
+        let root = new_folder_in(&env::temp_dir(), "vk-wsl-");
+        write_a_program(&root.join("bin/cmd.exe"), ANSWERS_THE_FOLDERS_OF_WINDOWS);
+        write_a_program(&root.join("bin/wslpath"), TURNS_A_PATH_AS_WSL_DOES);
+        write_a_program(&root.join("bin/cargo"), BUILDS_AS_CARGO_DOES);
+        fs::create_dir_all(root.join("checkout/scripts")).unwrap();
+        fs::create_dir_all(root.join("checkout/vault-key-presence")).unwrap();
+        fs::copy(
+            INSTALL_SCRIPT,
+            root.join("checkout/scripts/install-in-wsl.sh"),
+        )
+        .unwrap();
+        fs::copy(
+            HELPER_OF_WINDOWS,
+            root.join("checkout/vault-key-presence/main.ps1"),
+        )
+        .unwrap();
+        Self { root }
+    }
+
+    fn new() -> Self {
+        let linux = Self::without_powershell();
+        write_a_program(
+            &linux.root.join(FOLDER_OF_POWERSHELL).join("powershell.exe"),
+            NOTES_WHAT_POWERSHELL_GETS,
+        );
+        linux
+    }
+
+    fn command(&self, program: &Path) -> Command {
+        let mut command = Command::new(program);
+        command
+            .env_clear()
+            .env("ROOT", &self.root)
+            .env("HOME", self.root.join("home"))
+            .env(
+                "PATH",
+                format!("{}:/usr/bin:/bin", self.root.join("bin").display()),
+            );
+        command
+    }
+
+    fn installed_into(&self, folder_of_programs: Option<&Path>) -> Output {
+        let mut install = self.command(Path::new("/bin/sh"));
+        install.arg(self.root.join("checkout/scripts/install-in-wsl.sh"));
+        if let Some(folder) = folder_of_programs {
+            install.env("VAULT_KEY_BIN_DIR", folder);
+        }
+        install.output().unwrap()
+    }
+
+    fn text_of(&self, file: &str) -> String {
+        fs::read_to_string(self.root.join(file)).unwrap()
+    }
+}
+
+fn said(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+#[test]
+fn it_builds_the_key_program_and_puts_it_and_the_helper_where_each_system_finds_them() {
+    let linux = LinuxUnderWsl::new();
+
+    let installed = linux.installed_into(None);
+
+    assert_eq!(installed.status.code(), Some(0));
+    assert_eq!(
+        linux.text_of("asked-of-cargo"),
+        "build --release --locked --package vault-key\n"
+    );
+    let program = linux.root.join("home/.local/bin/vault-key");
+    assert_eq!(fs::read_to_string(&program).unwrap(), "the built vault-key");
+    assert_eq!(
+        fs::metadata(&program).unwrap().permissions().mode() & 0o777,
+        0o755
+    );
+    assert_eq!(
+        linux.text_of(HELPER_AS_INSTALLED),
+        fs::read_to_string(HELPER_OF_WINDOWS).unwrap()
+    );
+    assert!(said(&installed).contains("PATH 에 없습니다"));
+}
+
+#[test]
+fn the_installed_helper_gives_powershell_the_script_the_act_and_the_input_and_ends_as_it_does() {
+    let linux = LinuxUnderWsl::new();
+    linux.installed_into(None);
+    let mut helper = linux
+        .command(&linux.root.join("home/.local/bin/vault-key-presence"))
+        .arg("open")
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+
+    helper
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"what is asked")
+        .unwrap();
+    let ended = helper.wait().unwrap();
+
+    assert_eq!(ended.code(), Some(7));
+    assert_eq!(
+        linux.text_of("arguments-of-powershell"),
+        format!(
+            "-NoLogo\n-NoProfile\n-NonInteractive\n-ExecutionPolicy\nBypass\n-File\nW:{}\nopen\n",
+            linux.root.join(HELPER_AS_INSTALLED).display()
+        )
+    );
+    assert_eq!(linux.text_of("input-of-powershell"), "what is asked");
+}
+
+#[test]
+fn a_named_folder_takes_the_programs_and_one_on_the_path_is_not_asked_for() {
+    let linux = LinuxUnderWsl::new();
+    let on_the_path = linux.root.join("bin");
+
+    let installed = linux.installed_into(Some(&on_the_path));
+
+    assert_eq!(installed.status.code(), Some(0));
+    assert!(on_the_path.join("vault-key").is_file());
+    assert!(on_the_path.join("vault-key-presence").is_file());
+    assert!(!linux.root.join("home/.local").exists());
+    assert!(!said(&installed).contains("PATH"));
+}
+
+#[test]
+fn without_powershell_it_ends_with_1_and_builds_and_installs_nothing() {
+    let linux = LinuxUnderWsl::without_powershell();
+
+    let installed = linux.installed_into(None);
+
+    assert_eq!(installed.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&installed.stderr).contains("Windows PowerShell"));
+    assert!(!linux.root.join("asked-of-cargo").exists());
+    assert!(!linux.root.join("home").exists());
+    assert!(!linux.root.join("local app's data").exists());
+}
+
+#[test]
+fn a_build_that_fails_ends_the_install_with_its_status_and_an_older_build_is_not_installed() {
+    let linux = LinuxUnderWsl::new();
+    write_a_program(&linux.root.join("bin/cargo"), FAILS_AS_A_BUILD_DOES);
+    write_a_program(
+        &linux.root.join("checkout/target/release/vault-key"),
+        "an older vault-key",
+    );
+
+    let installed = linux.installed_into(None);
+
+    assert_eq!(installed.status.code(), Some(101));
+    assert!(!said(&installed).contains("설치했습니다"));
+    assert!(!linux.root.join("home").exists());
+    assert!(!linux.root.join("local app's data").exists());
+}
+
+#[test]
+fn a_folder_that_the_person_may_not_write_ends_the_install_and_no_administrator_is_asked() {
+    let linux = LinuxUnderWsl::new();
+    write_a_program(
+        &linux.root.join("bin/sudo"),
+        NOTES_THAT_AN_ADMINISTRATOR_WAS_ASKED,
+    );
+    fs::write(linux.root.join("a-file"), "").unwrap();
+
+    let installed = linux.installed_into(Some(&linux.root.join("a-file/programs")));
+
+    assert_ne!(installed.status.code(), Some(0));
+    assert!(!said(&installed).contains("설치했습니다"));
+    assert!(!linux.root.join("asked-of-sudo").exists());
+}

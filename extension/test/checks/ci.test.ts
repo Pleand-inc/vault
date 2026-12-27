@@ -89,6 +89,14 @@ test("the tests of the crates run on macOS for the whole workspace and on Window
   for (const step of steps) assert.doesNotMatch(step, /continue-on-error/u);
 });
 
+test("the job that tests on Windows runs the tests of the helper of the key program with Windows PowerShell, and hides no failure", () => {
+  const step = stepThatRuns(".\\vault-key-presence\\main.test.ps1");
+
+  assert.match(step, /\n {8}if: runner\.os == 'Windows'\n/u);
+  assert.match(step, /\n {8}shell: powershell\n/u);
+  assert.doesNotMatch(step, /continue-on-error/u);
+});
+
 test("the files of a release are built and installed on a runner of their platform", () => {
   const [windows, macOS] = [jobNamed("installer"), jobNamed("bundle-macos")];
 

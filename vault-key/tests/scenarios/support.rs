@@ -34,6 +34,7 @@ use vault_key::http::{
     length_in, read_head, read_head_of_an_answer, values_of, write_head, BodyInChunks,
 };
 use vault_key::news::News;
+use vault_key::open_files;
 use vault_key::parts::Parts;
 use vault_key::places::{presence_file_of, Places};
 use vault_key::presence;
@@ -179,6 +180,7 @@ pub fn order_of(names: Names, script: &str) -> Order {
         variable_of_the_address: String::from("ADDRESS"),
         variable_of_the_token: String::from("TOKEN"),
         command: vec![String::from("sh"), String::from("-c"), script.to_owned()],
+        added_keys: Vec::new(),
     }
 }
 
@@ -269,6 +271,7 @@ impl Drop for World {
 
 impl World {
     pub fn new() -> Self {
+        open_files::raise_the_limit();
         Self {
             folder: folder_of_a_test::new_folder_in(&std::env::temp_dir(), "vk-"),
             id: STANDARD.encode(random_bytes::<16>().unwrap()),
@@ -851,6 +854,7 @@ fn places_in(folder: &Path) -> Places {
         connection_file: folder.join("vault-key-connection.json"),
         waiting_keys_file: folder.join("vault-key-waiting-keys.json"),
         turn_file: folder.join("vault-key-turn-to-ask.lock"),
+        added_keys_file: folder.join("added-keys.json"),
         socket: folder.join("agent.sock"),
     }
 }
@@ -886,7 +890,7 @@ pub fn asker_in(folder: &Path) -> Asker {
     }
 }
 
-fn parts_in(folder: PathBuf, sender: Sender) -> Parts {
+pub fn parts_in(folder: PathBuf, sender: Sender) -> Parts {
     Parts {
         places: places_in(&folder),
         enclave: Box::new(SoftwareEnclave {

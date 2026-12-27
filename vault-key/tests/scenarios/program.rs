@@ -113,10 +113,7 @@ fn a_misuse_ends_with_2_says_what_is_wrong_and_shows_how_it_is_used() {
             &["run", "measuring-1", "ADDRESS", "TOKEN", "--"],
             run_without_its_parts,
         ),
-        (
-            &["run", "measuring-1", "ADDRESS", "--", "true"],
-            run_without_its_parts,
-        ),
+        (&["run", "measuring-1", "--", "true"], run_without_its_parts),
         (
             &["run", "measuring-1", "--then", "--", "true"],
             "--then 뒤에는 키의 이름이 있어야 합니다",

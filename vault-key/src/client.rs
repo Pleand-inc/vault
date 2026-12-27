@@ -1,3 +1,4 @@
+use crate::added_keys::OpenedAddedKey;
 use crate::keys_of_a_device::HandedKey;
 use crate::login_of_a_device::{HandedLogin, LoginToFill};
 use crate::news::News;
@@ -140,11 +141,13 @@ pub struct Order {
     pub variable_of_the_address: String,
     pub variable_of_the_token: String,
     pub command: Vec<String>,
+    pub added_keys: Vec<OpenedAddedKey>,
 }
 
 pub struct Stand {
     pub names: Names,
     pub standing: Standing,
+    pub added_keys: Vec<OpenedAddedKey>,
 }
 
 pub enum State {
@@ -234,7 +237,17 @@ fn answer_to(
     }
 }
 
-fn status_of(status: ExitStatus) -> u8 {
+fn with_the_added_keys(ask: Ask, added_keys: &[OpenedAddedKey]) -> Ask {
+    if added_keys.is_empty() {
+        return ask;
+    }
+    Ask::WithAddedKeys {
+        keys: added_keys.to_vec(),
+        wrapped: Box::new(ask),
+    }
+}
+
+pub(crate) fn status_of(status: ExitStatus) -> u8 {
     let code = status
         .code()
         .or_else(|| status.signal().map(|signal| STATUS_ABOVE_A_SIGNAL + signal));
@@ -391,17 +404,23 @@ fn standing_run(
     order: &Stand,
     (surroundings, goes_on): (&dyn Surroundings, &dyn Fn() -> bool),
 ) -> Result<(BufReader<UnixStream>, SocketAddr), Failure> {
-    let opening = Ask::OpenFor {
-        act: Act::Stand,
-        names: order.names.clone(),
-        program: None,
-    };
+    let opening = with_the_added_keys(
+        Ask::OpenFor {
+            act: Act::Stand,
+            names: order.names.clone(),
+            program: None,
+        },
+        &order.added_keys,
+    );
     let mut agent = opened(socket, &opening, (surroundings, goes_on))?;
-    let standing = Ask::StandOfNames {
-        names: order.names.clone(),
-        port: order.standing.port,
-        token: order.standing.token.clone(),
-    };
+    let standing = with_the_added_keys(
+        Ask::StandOfNames {
+            names: order.names.clone(),
+            port: order.standing.port,
+            token: order.standing.token.clone(),
+        },
+        &order.added_keys,
+    );
     let (address, _token_of_the_settings) = address_and_token(&standing, &mut agent, goes_on)?;
     let run = address
         .trim_start_matches("http://")
@@ -560,6 +579,22 @@ pub struct GrantedRun {
     token: String,
 }
 
+impl GrantedRun {
+    pub fn served_in_this_process(connection: UnixStream, answer: Answer) -> Result<Self, Failure> {
+        connection
+            .set_read_timeout(Some(PAUSE_BETWEEN_LOOKS))
+            .map_err(Failure::AgentNotReached)?;
+        if let Answer::Run { address, token } = answer {
+            return Ok(Self {
+                agent: BufReader::new(connection),
+                address,
+                token,
+            });
+        }
+        Err(failure_of_another(answer))
+    }
+}
+
 pub enum Look {
     Granted(GrantedRun),
     NeedsAPerson { names: Vec<String> },
@@ -571,9 +606,19 @@ pub fn run_without_a_person(
     order: &Order,
     (surroundings, goes_on): (&dyn Surroundings, &dyn Fn() -> bool),
 ) -> Result<Look, Failure> {
-    let ask = Ask::RunWithoutAPerson {
-        names: order.names.clone(),
-        program: order.command.first().cloned(),
+    let ask = with_the_added_keys(
+        Ask::RunWithoutAPerson {
+            names: order.names.clone(),
+            program: order.command.first().cloned(),
+        },
+        &order.added_keys,
+    );
+    let environment = order.names.environment.as_deref();
+    let is_added = |name: &String| {
+        order
+            .added_keys
+            .iter()
+            .any(|added| added.is_named(name, environment))
     };
     let mut last = Failure::OlderProcessGoesOn;
     for _ in 0..TRIES_TO_BE_ANSWERED {
@@ -581,6 +626,7 @@ pub fn run_without_a_person(
             return Ok(Look::NeedsAPerson {
                 names: iter::once(&order.names.name)
                     .chain(&order.names.then)
+                    .filter(|name| !is_added(name))
                     .cloned()
                     .collect(),
             });
@@ -705,16 +751,22 @@ pub fn run_at_the_mac(
     surroundings: &dyn Surroundings,
 ) -> Result<GrantedRun, Failure> {
     let program = order.command.first().cloned();
-    let opening = Ask::OpenFor {
-        act: Act::Run,
-        names: order.names.clone(),
-        program: program.clone(),
-    };
+    let opening = with_the_added_keys(
+        Ask::OpenFor {
+            act: Act::Run,
+            names: order.names.clone(),
+            program: program.clone(),
+        },
+        &order.added_keys,
+    );
     let mut agent = opened(socket, &opening, (surroundings, &nothing_ends_it))?;
-    let of_the_run = Ask::RunOfNames {
-        names: order.names.clone(),
-        program,
-    };
+    let of_the_run = with_the_added_keys(
+        Ask::RunOfNames {
+            names: order.names.clone(),
+            program,
+        },
+        &order.added_keys,
+    );
     let (address, token) = address_and_token(&of_the_run, &mut agent, &nothing_ends_it)?;
     Ok(GrantedRun {
         agent,

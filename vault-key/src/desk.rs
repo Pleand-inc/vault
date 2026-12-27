@@ -126,6 +126,7 @@ impl Desk {
             keys: OpenKeys {
                 of_the_vault: open,
                 of_devices: KeysOfDevices::default(),
+                added_for_the_ask: Vec::new(),
             },
             approval_of_the_opening: None,
             way,
@@ -174,7 +175,8 @@ impl Desk {
         if self.way == Way::ByACode && holds_nothing_of_a_device {
             return Err(Why::KeysNotOpen);
         }
-        let (open, approval) = opened_by_a_presence(&asked.run.names, parts)?;
+        let names = self.keys.names_that_are_not_added(&asked.run.names);
+        let (open, approval) = opened_by_a_presence(&names, parts)?;
         self.keys.of_the_vault = Some(open);
         self.approval_of_the_opening = approval;
         self.way = Way::ByAPresence;
@@ -239,6 +241,12 @@ impl Desk {
                     by: By::Device,
                     window_until: None,
                     approved_until: Some(until),
+                }),
+                Source::Added { until } => Ok(UsedKey {
+                    key,
+                    by: By::Added,
+                    window_until: until,
+                    approved_until: None,
                 }),
                 Source::TheVault | Source::TheVaultWithoutAnApproval => {
                     self.used_of_the_vault(key, (asked, now, parts))
@@ -511,5 +519,11 @@ pub fn answer_to(ask: Ask, desk: &mut Desk, parts: &Parts) -> (Answer, Option<Gr
             (given.unwrap_or_else(|why| Answer::Refused { why }), None)
         }
         Ask::Close => (Answer::Closed, None),
+        Ask::WithAddedKeys { keys, wrapped } => {
+            desk.keys.added_for_the_ask = keys;
+            let answered = answer_to(*wrapped, desk, parts);
+            desk.keys.added_for_the_ask = Vec::new();
+            answered
+        }
     }
 }

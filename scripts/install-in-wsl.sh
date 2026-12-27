@@ -1,0 +1,41 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+
+folder_of_windows() {
+  wslpath "$(cmd.exe /d /c "echo %$1%" 2>/dev/null | tr -d '\r')"
+}
+
+in_single_quotes() {
+  printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
+
+programs="${VAULT_KEY_BIN_DIR:-$HOME/.local/bin}"
+folder_of_the_helper="$(folder_of_windows LOCALAPPDATA)/vault"
+powershell="$(folder_of_windows SystemRoot)/System32/WindowsPowerShell/v1.0/powershell.exe"
+helper="$folder_of_the_helper/vault-key-presence.ps1"
+
+if [ ! -x "$powershell" ]; then
+  echo "Windows PowerShell 을 찾지 못했습니다: $powershell" >&2
+  exit 1
+fi
+
+cargo build --release --locked --package vault-key
+
+mkdir -p "$programs" "$folder_of_the_helper"
+cp vault-key-presence/main.ps1 "$helper"
+install -m 0755 target/release/vault-key "$programs/vault-key"
+{
+  echo '#!/bin/sh'
+  printf 'exec %s -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File %s "$@"\n' \
+    "$(in_single_quotes "$powershell")" "$(in_single_quotes "$(wslpath -w "$helper")")"
+} > "$programs/vault-key-presence"
+chmod 0755 "$programs/vault-key-presence"
+
+echo "설치했습니다."
+echo "  키:     $programs/vault-key"
+echo "  도우미: $helper"
+case ":$PATH:" in
+  *":$programs:"*) ;;
+  *) echo "$programs 가 PATH 에 없습니다. 셸 설정에 더해 주세요." ;;
+esac

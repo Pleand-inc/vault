@@ -6,6 +6,7 @@ use std::env;
 use std::fs::{self, Permissions};
 use std::io::{self, Seek};
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
 use vault_key::added_keys::{self, day_of};
 use vault_key::record::ActOnAnAddedKey;
@@ -20,6 +21,8 @@ const RECORDS_OF_STAGING: [&str; 7] = [
     "staging",
 ];
 const ACTS_OF_A_FIRST_ADD: [&str; 2] = ["make-asking-keys", "open"];
+const STARTS_ITS_WORDS_AND_ENDS_AS_THEY_DO: &str = r#""$@"; status=$?; exit "$status""#;
+const NAME_THAT_A_STARTER_GIVES_ITSELF: &str = "a-starter-under-a-name-of-its-own";
 
 fn words(base: &[&str], more: &[&str]) -> Vec<String> {
     [base, more]
@@ -270,6 +273,37 @@ fn the_lines_of_an_add_and_a_removal_name_the_program_that_started_the_command()
     }
     assert!(!mac.text_of_the_record().contains("the-value"));
     assert_eq!(mac.labels_in_the_file(), Vec::<String>::new());
+}
+
+#[test]
+fn the_line_names_the_first_word_of_the_command_line_of_the_starter_and_not_its_file() {
+    let mac = program_on_a_mac();
+    let adding = mac.adding(&RECORDS_OF_STAGING, "the-value");
+    let mut starter = Command::new("/bin/sh");
+    starter
+        .arg0(NAME_THAT_A_STARTER_GIVES_ITSELF)
+        .args(["-c", STARTS_ITS_WORDS_AND_ENDS_AS_THEY_DO, "sh"])
+        .arg(adding.get_program())
+        .args(adding.get_args())
+        .envs(
+            adding
+                .get_envs()
+                .filter_map(|(name, value)| Some((name, value?))),
+        )
+        .stdin(mac.input_of("the-value"));
+
+    let added = starter.output().unwrap();
+
+    assert_eq!(added.status.code(), Some(0));
+    let programs: Vec<Option<String>> = mac
+        .lines_of_its_adds_and_removals()
+        .into_iter()
+        .map(|line| line.program)
+        .collect();
+    assert_eq!(
+        programs,
+        [Some(NAME_THAT_A_STARTER_GIVES_ITSELF.to_owned())]
+    );
 }
 
 #[test]

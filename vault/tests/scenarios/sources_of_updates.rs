@@ -5,7 +5,7 @@ use crate::support::{fields_in, refusal, said_by, Said};
 use std::fs;
 
 const FOLDER: &str = "https://updates.example.com/vault";
-const NO_TOKEN: &str = "토큰: 없음 (출처가 막혀 있으면 vault update-source --token)";
+const NO_TOKEN: &str = "토큰: 없음 (출처가 막혀 있으면 vault update source --token)";
 
 fn computer_with_a_default_source() -> Computer {
     let mut computer = Computer::with_a_build_without_a_source();
@@ -39,8 +39,11 @@ fn a_source_is_set_shown_and_taken_away() {
         (&with_a_default, "https://default.example.com/ (기본값)"),
         (&without_one, "없음"),
     ] {
-        assert_eq!(computer.said(&["update-source"]), shown(default, NO_TOKEN));
-        assert_eq!(computer.said(&["use", "named.json"]).status, 0);
+        assert_eq!(
+            computer.said(&["update", "source"]),
+            shown(default, NO_TOKEN)
+        );
+        assert_eq!(computer.said(&["file", "use", "named.json"]).status, 0);
         let named = setting(computer, "vaultFile");
         assert!(named.is_some());
 
@@ -49,14 +52,14 @@ fn a_source_is_set_shown_and_taken_away() {
             ("github:example/vault", "github:example/vault"),
         ] {
             assert_eq!(
-                computer.said(&["update-source", source]),
+                computer.said(&["update", "source", source]),
                 shown(&in_the_file(computer, kept), NO_TOKEN)
             );
             assert_eq!(setting(computer, "vaultFile"), named);
         }
 
         assert_eq!(
-            computer.said(&["update-source", "default"]),
+            computer.said(&["update", "source", "default"]),
             shown(default, NO_TOKEN)
         );
         assert_eq!(setting(computer, "updateSource"), None);
@@ -67,7 +70,7 @@ fn a_source_is_set_shown_and_taken_away() {
 #[test]
 fn a_text_that_is_no_source_changes_nothing() {
     let computer = computer_with_a_default_source();
-    computer.said(&["update-source", FOLDER]);
+    computer.said(&["update", "source", FOLDER]);
     let before = fs::read(computer.world.configuration_file()).unwrap();
     for text in [
         "http://updates.example.com/",
@@ -76,7 +79,7 @@ fn a_text_that_is_no_source_changes_nothing() {
         "https://updates.example.com/#a",
     ] {
         assert_eq!(
-            computer.said(&["update-source", text]),
+            computer.said(&["update", "source", text]),
             refusal(
                 64,
                 &format!("업데이트 출처는 github:소유자/저장소 또는 https://…/ 꼴이어야 합니다: {text:?}")
@@ -85,7 +88,7 @@ fn a_text_that_is_no_source_changes_nothing() {
     }
     for text in ["github:example", "github:../vault"] {
         assert_eq!(
-            computer.said(&["update-source", text]),
+            computer.said(&["update", "source", text]),
             refusal(
                 64,
                 &format!("github 출처는 github:소유자/저장소 꼴이어야 합니다: {text:?}")
@@ -93,10 +96,10 @@ fn a_text_that_is_no_source_changes_nothing() {
         );
     }
     assert_eq!(
-        computer.said(&["update-source", FOLDER, "github:example/vault"]),
+        computer.said(&["update", "source", FOLDER, "github:example/vault"]),
         refusal(
             64,
-            "사용법: vault update-source [github:소유자/저장소 | https://…/ | default] [--token]"
+            "사용법: vault update source [github:소유자/저장소 | https://…/ | default] [--token]"
         )
     );
     assert_eq!(
@@ -112,9 +115,9 @@ fn a_configuration_file_that_is_broken_stays_as_it_is() {
     computer.world.write_the_configuration(BROKEN);
     let file = computer.world.configuration_file();
     for line in [
-        &["update-source", FOLDER][..],
-        &["update-source", "default"],
-        &["update-source"],
+        &["update", "source", FOLDER][..],
+        &["update", "source", "default"],
+        &["update", "source"],
     ] {
         let said = computer.said(line);
 
@@ -132,18 +135,21 @@ fn a_configuration_file_that_is_broken_stays_as_it_is() {
 fn the_token_that_is_used_is_told_with_its_place() {
     let computer = computer_with_a_default_source();
     let default = "https://default.example.com/ (기본값)";
-    assert_eq!(computer.said(&["update-source"]), shown(default, NO_TOKEN));
+    assert_eq!(
+        computer.said(&["update", "source"]),
+        shown(default, NO_TOKEN)
+    );
 
     computer
         .world
         .write_the_configuration(r#"{"updateToken":"file:2"}"#);
     let in_the_file = in_the_file(&computer, "토큰: 있음");
     assert_eq!(
-        computer.said(&["update-source"]),
+        computer.said(&["update", "source"]),
         shown(default, &in_the_file)
     );
 
-    let mut command = computer.command(&["update-source"]);
+    let mut command = computer.command(&["update", "source"]);
     assert_eq!(
         said_by(command.env("VAULT_UPDATE_TOKEN", "environment:3")),
         shown(default, "토큰: VAULT_UPDATE_TOKEN 환경변수")

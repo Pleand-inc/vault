@@ -33,7 +33,7 @@ impl fmt::Display for Failure {
             ),
             Self::Refused(folder) => write!(
                 formatter,
-                "업데이트 저장소({folder})가 접근을 막았습니다. 인증 토큰이 없거나 틀렸거나 만료되었습니다. 설치 파일로 새 버전을 한 번 설치하거나, 관리자에게 받은 토큰을 넣으세요: vault update-source --token"
+                "업데이트 저장소({folder})가 접근을 막았습니다. 인증 토큰이 없거나 틀렸거나 만료되었습니다. 설치 파일로 새 버전을 한 번 설치하거나, 관리자에게 받은 토큰을 넣으세요: vault update source --token"
             ),
             Self::SentElsewhere {
                 address,

@@ -7,7 +7,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Stdio;
 
-const NO_FILE: &str = "없음 (vault init 으로 만드세요)";
+const NO_FILE: &str = "없음 (vault file init 으로 만드세요)";
 const DEFAULT: &str = "기본값";
 
 fn told(file: &Path, state: &str, source: &str) -> String {
@@ -35,11 +35,11 @@ fn default_file(world: &World) -> std::path::PathBuf {
 #[test]
 fn the_variable_comes_before_the_configuration_and_both_before_the_default() {
     let world = World::new();
-    let said = said_by(&mut world.command_on_the_default_file(&["where"]));
+    let said = said_by(&mut world.command_on_the_default_file(&["file", "where"]));
     assert_eq!(said.output, told(&default_file(&world), NO_FILE, DEFAULT));
 
     world.write_the_configuration(r#"{"vaultFile":"~/safe/vault.json"}"#);
-    let said = said_by(&mut world.command_on_the_default_file(&["where"]));
+    let said = said_by(&mut world.command_on_the_default_file(&["file", "where"]));
     assert_eq!(
         said.output,
         told(
@@ -49,7 +49,7 @@ fn the_variable_comes_before_the_configuration_and_both_before_the_default() {
         )
     );
 
-    let said = said_by(&mut world.command(&["where"]));
+    let said = said_by(&mut world.command(&["file", "where"]));
     assert_eq!(
         said.output,
         told(&world.vault_file(), NO_FILE, "VAULT_FILE 환경변수")
@@ -62,7 +62,7 @@ fn the_variable_names_the_file_of_a_program_without_a_home() {
 
     let said = said_by(
         world
-            .command(&["where"])
+            .command(&["file", "where"])
             .env_remove("HOME")
             .env_remove("USERPROFILE")
             .env_remove("AppData"),
@@ -77,7 +77,7 @@ fn the_variable_names_the_file_of_a_program_without_a_home() {
 #[test]
 fn an_empty_variable_counts_as_one_that_is_not_set() {
     let world = World::new();
-    let where_it_is = || said_by(world.command(&["where"]).env("VAULT_FILE", "")).output;
+    let where_it_is = || said_by(world.command(&["file", "where"]).env("VAULT_FILE", "")).output;
     assert_eq!(where_it_is(), told(&default_file(&world), NO_FILE, DEFAULT));
 
     world.write_the_configuration(r#"{"vaultFile":"~/safe/vault.json"}"#);
@@ -97,7 +97,7 @@ fn a_configuration_that_cannot_be_read_names_no_file() {
     let world = World::new();
     world.write_the_configuration("{");
 
-    let said = said_by(&mut world.command_on_the_default_file(&["where"]));
+    let said = said_by(&mut world.command_on_the_default_file(&["file", "where"]));
 
     assert_eq!((said.status, said.output.as_str()), (1, ""));
     assert!(said.error.starts_with(&format!(
@@ -111,7 +111,7 @@ fn the_state_of_the_file_is_told() {
     let world = World::new();
     fs::write(world.vault_file(), "{}").unwrap();
 
-    let said = said_by(&mut world.command(&["where"]));
+    let said = said_by(&mut world.command(&["file", "where"]));
 
     assert_eq!(said.status, 0);
     assert_eq!(
@@ -128,7 +128,7 @@ fn the_state_of_the_file_is_told() {
 fn a_vault_is_told_at_once_while_the_input_stays_open() {
     let (world, _made) = World::with_a_vault_of(&list_of(&[MAIL]));
     let mut program = world
-        .command(&["where"])
+        .command(&["file", "where"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -155,7 +155,7 @@ fn a_vault_that_others_may_read_is_told_with_the_way_to_close_it() {
     let (world, _made) = World::with_a_vault_of(&list_of(&[MAIL]));
     fs::set_permissions(world.vault_file(), Permissions::from_mode(0o644)).unwrap();
 
-    let said = said_by(&mut world.command(&["where"]));
+    let said = said_by(&mut world.command(&["file", "where"]));
 
     assert_eq!(said.status, 0);
     assert_eq!(
@@ -174,7 +174,7 @@ fn a_path_is_written_as_an_absolute_one_beside_the_other_settings() {
     world.write_the_configuration(r#"{"updateSource":"https://updates.example.com/"}"#);
     let file = world.folder.join("safe").join("vault.json");
 
-    let said = said_by(&mut world.command_on_the_default_file(&["use", "safe/vault.json"]));
+    let said = said_by(&mut world.command_on_the_default_file(&["file", "use", "safe/vault.json"]));
 
     assert_eq!((said.status, said.error.as_str()), (0, ""));
     let written = fields_in(&fs::read_to_string(world.configuration_file()).unwrap());
@@ -187,7 +187,7 @@ fn a_path_is_written_as_an_absolute_one_beside_the_other_settings() {
         quoted("https://updates.example.com/")
     );
     assert_eq!(
-        said_by(&mut world.command_on_the_default_file(&["where"])).output,
+        said_by(&mut world.command_on_the_default_file(&["file", "where"])).output,
         told(&file, NO_FILE, &source_of_the_configuration(&world))
     );
 }
@@ -195,10 +195,10 @@ fn a_path_is_written_as_an_absolute_one_beside_the_other_settings() {
 #[test]
 fn the_place_is_named_with_one_path_alone() {
     let world = World::new();
-    for line in [&["use"][..], &["use", "a", "b"]] {
+    for line in [&["file", "use"][..], &["file", "use", "a", "b"]] {
         assert_eq!(
             said_by(&mut world.command_on_the_default_file(line)),
-            refusal(64, "사용법: vault use <금고 파일 경로>")
+            refusal(64, "사용법: vault file use <금고 파일 경로>")
         );
     }
     assert!(!world.configuration_file().exists());

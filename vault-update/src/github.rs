@@ -48,7 +48,7 @@ impl fmt::Display for Failure {
         match self {
             Self::Request(cause) => cause.fmt(formatter),
             Self::TokenRefused => formatter.write_str(
-                "GitHub 토큰이 올바르지 않거나 만료되었습니다. vault update-source --token 으로 다시 넣으세요",
+                "GitHub 토큰이 올바르지 않거나 만료되었습니다. vault update source --token 으로 다시 넣으세요",
             ),
             Self::NoRequestLeft {
                 until,
@@ -60,7 +60,7 @@ impl fmt::Display for Failure {
                 }
                 if !with_a_token {
                     formatter.write_str(
-                        ". 토큰을 넣으면 한도가 늘어납니다: vault update-source --token",
+                        ". 토큰을 넣으면 한도가 늘어납니다: vault update source --token",
                     )?;
                 }
                 Ok(())
@@ -71,7 +71,7 @@ impl fmt::Display for Failure {
             ),
             Self::NoReleaseWithoutAToken(repository) => write!(
                 formatter,
-                "{repository} 의 릴리스를 찾지 못했습니다. 비공개 저장소라면 읽기 토큰이 필요합니다: vault update-source --token"
+                "{repository} 의 릴리스를 찾지 못했습니다. 비공개 저장소라면 읽기 토큰이 필요합니다: vault update source --token"
             ),
             Self::NoReleaseWithAToken(repository) => write!(
                 formatter,

@@ -49,6 +49,6 @@ fn a_vault_file_that_is_not_there_names_vault_where_and_asks_for_no_path() {
     let output = enroll.output().unwrap();
 
     assert_eq!(output.status.code(), Some(1));
-    assert_tells_to_type(&world, &output.stderr, "vault where");
+    assert_tells_to_type(&world, &output.stderr, "vault file where");
     assert!(!text_of(&output.stderr).contains("그 한 줄만 적으세요"));
 }

@@ -98,9 +98,9 @@ if [ -n "$SUDO" ]; then
 fi
 
 if [ -n "${VAULT_HOST_DIR:-}" ]; then
-  "$BIN_DIR/vault" connect-chrome --dir "$VAULT_HOST_DIR" >/dev/null
+  "$BIN_DIR/vault" chrome connect --dir "$VAULT_HOST_DIR" >/dev/null
 else
-  "$BIN_DIR/vault" connect-chrome >/dev/null
+  "$BIN_DIR/vault" chrome connect >/dev/null
 fi
 
 echo

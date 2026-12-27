@@ -165,7 +165,7 @@ suite(
         "published v1.1.9",
       ]);
       for (const { program, extension } of openedFilesOf(latest?.files ?? {})) {
-        const said = execFileSync(program, ["update-source"], {
+        const said = execFileSync(program, ["update", "source"], {
           encoding: "utf8",
         });
         assert.match(

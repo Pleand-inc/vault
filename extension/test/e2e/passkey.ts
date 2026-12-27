@@ -440,7 +440,7 @@ const spoiled = (slot: PasskeySlot) => ({
 });
 
 async function initInTheTerminal() {
-  const terminal = openCliTerminal("init");
+  const terminal = openCliTerminal("file", "init");
   await terminal.expect("마스터 비밀번호 (10자 이상)");
   terminal.type(PASSWORD);
   await terminal.expect("확인: ");
@@ -451,7 +451,7 @@ async function initInTheTerminal() {
   terminal.type("-");
   await terminal.expect("마지막 4글자를 입력하세요: ");
   const [key] = /(?:[0-9A-Z]{4}-){7}[0-9A-Z]{4}/u.exec(terminal.screen) ?? [];
-  assert.ok(key, "vault init 이 복구 키를 보였다");
+  assert.ok(key, "vault file init 이 복구 키를 보였다");
   terminal.type(key.slice(-4));
   await terminal.expect("금고를 만들었습니다");
   assert.equal(await terminal.exit(), 0);
@@ -541,7 +541,7 @@ async function refuseThePersonOn(page: Page) {
 const connectTheHostIn = (profile: string) =>
   execFileSync(
     VAULT_BIN,
-    ["connect-chrome", "--dir", path.join(profile, "NativeMessagingHosts")],
+    ["chrome", "connect", "--dir", path.join(profile, "NativeMessagingHosts")],
     { env: ENV },
   );
 
@@ -1962,7 +1962,7 @@ try {
   assert.equal(textOfTheFile(), madeByTheTerminal);
   assert.equal("dek" in (await storages()).session, false);
   log(
-    "그 사이 vault init 이 만든 금고: 그 파일을 두고 잠긴 화면을 보이며 그렇다고 말한다",
+    "그 사이 vault file init 이 만든 금고: 그 파일을 두고 잠긴 화면을 보이며 그렇다고 말한다",
   );
 
   fs.rmSync(VAULT_FILE);

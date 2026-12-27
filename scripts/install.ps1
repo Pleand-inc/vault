@@ -16,7 +16,7 @@
 #
 # 필요한 도구: Git, Rust, Node 22.18+ (fnm 이 있으면 extension/.node-version 의 버전을 쓴다).
 # 테스트용 환경변수: VAULT_INSTALL_DIR (기본 Program Files\vault), VAULT_NO_ELEVATE=1 (UAC 없이 지금 권한으로 복사),
-# VAULT_VERSION_NAME, VAULT_HOST_DIR(호스트 설정 폴더), VAULT_SKIP_CHROME=1 (connect-chrome 생략).
+# VAULT_VERSION_NAME, VAULT_HOST_DIR(호스트 설정 폴더), VAULT_SKIP_CHROME=1 (vault chrome connect 생략).
 # VAULT_STAGE_ONLY=1 은 빌드한 vault.exe 와 버전을 매긴 확장을 VAULT_INSTALL_DIR 에 두기만 하고 끝낸다 (UAC·Chrome 연결·PATH
 # 없음). scripts/build-installer.ps1 이 설치 파일에 넣을 내용을 이것으로 만든다.
 $ErrorActionPreference = 'Stop'
@@ -122,7 +122,7 @@ if ($env:VAULT_STAGE_ONLY) {
 
 # Chrome 연결은 지금 사용자의 HKCU 에 쓴다 (관리자 창이 아니라 이 창에서).
 if (-not $env:VAULT_SKIP_CHROME) {
-  $connectArgs = @('connect-chrome')
+  $connectArgs = @('chrome', 'connect')
   if ($env:VAULT_HOST_DIR) { $connectArgs += @('--dir', $env:VAULT_HOST_DIR) }
   Invoke-Native $binPath $connectArgs -Quiet | Out-Null
 }

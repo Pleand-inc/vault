@@ -7,7 +7,7 @@ use std::process::Command;
 
 pub const STARTS_WITHOUT_A_TERMINAL: &str =
     "use POSIX; POSIX::setsid() > 0 or die; exec @ARGV or die";
-const NO_TERMINAL: &str = "터미널에서 직접 실행하세요. 비밀번호는 제어 터미널로만 입력받습니다";
+pub const NO_TERMINAL: &str = "터미널에서 직접 실행하세요. 비밀번호는 제어 터미널로만 입력받습니다";
 
 fn without_a_terminal(world: &World, arguments: &[&str]) -> Command {
     let mut command = Command::new("/usr/bin/perl");
@@ -43,12 +43,12 @@ fn a_command_of_the_vault_reads_no_password_from_a_pipe() {
 fn each_command_of_the_vault_needs_a_terminal() {
     let world = World::new();
     for line in [
-        &["init"][..],
+        &["file", "init"][..],
         &["add", "New"],
         &["rm", "Mail"],
-        &["passwd"],
-        &["recover"],
-        &["recovery-key"],
+        &["master", "change"],
+        &["master", "recover"],
+        &["master", "recovery-key"],
     ] {
         assert_eq!(
             said_by(&mut without_a_terminal(&world, line)),
@@ -87,6 +87,7 @@ fn the_help_needs_no_terminal() {
         &["help"],
         &["add", "--help"],
         &["list", "-h"],
+        &["rm", "--help"],
         &["show", "--help"],
     ] {
         assert_eq!(

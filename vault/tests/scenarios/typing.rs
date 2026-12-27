@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use crate::new_recovery_keys::{CommandThatShowsANewKey, COMMANDS_THAT_SHOW_A_NEW_KEY};
+use crate::new_recovery_keys::{CommandThatShowsANewKey, COMMANDS_THAT_SHOW_A_NEW_KEY, FILE_INIT};
 use crate::support::{list_of, World, MAIL, PASSWORD, PROGRAM};
 use crate::terminal::{
     Terminal, ARROW_TO_THE_LEFT, BACKSPACE, CLEARED, CTRL_C, CTRL_D, CTRL_U, OTHER_SCREEN, PROMPT,
@@ -41,7 +41,7 @@ fn a_command_asks_and_answers_on_the_terminal_wherever_its_input_and_output_lead
 #[test]
 fn a_secret_is_taken_as_it_was_typed_and_not_shown() {
     let world = World::new();
-    let mut terminal = world.runs(&["init"]);
+    let mut terminal = world.runs(&FILE_INIT);
 
     terminal.answer_twice("마스터 비밀번호 (10자 이상)", PASSWORD_OF_SEVERAL_SCRIPTS);
     terminal.note_the_new_recovery_key();
@@ -72,7 +72,7 @@ fn a_secret_is_corrected_while_it_is_typed() {
 #[test]
 fn an_arrow_key_adds_what_it_sends_after_the_escape_character() {
     let world = World::new();
-    let mut terminal = world.runs(&["init"]);
+    let mut terminal = world.runs(&FILE_INIT);
 
     terminal.answer_twice(
         "마스터 비밀번호 (10자 이상)",
@@ -95,7 +95,7 @@ struct Asking {
 }
 
 const ASKING_FOR_A_NEW_PASSWORD: Asking = Asking {
-    arguments: &["passwd"],
+    arguments: &["master", "change"],
     prompt: "새 마스터 비밀번호: ",
 };
 const ASKING_FOR_A_NAME: Asking = Asking {
@@ -128,7 +128,7 @@ fn ctrl_c_and_ctrl_d_at_a_prompt_for_a_secret_cancel_the_command() {
 
     let before = world.bytes();
     for key in [CTRL_C, CTRL_D] {
-        let mut terminal = world.runs_in_a_terminal_that_stays(&["passwd"]);
+        let mut terminal = world.runs_in_a_terminal_that_stays(&["master", "change"]);
         terminal.expect(PROMPT);
         terminal.press(key);
         terminal.expect(CANCELLED);
@@ -173,7 +173,7 @@ fn a_password_that_was_typed_in_full_is_not_taken_when_the_terminal_closes_befor
         &[
             "/bin/sh",
             "-c",
-            r#"trap : HUP; "$0" passwd; echo "$?" >status.new; mv status.new status.txt"#,
+            r#"trap : HUP; "$0" master change; echo "$?" >status.new; mv status.new status.txt"#,
             PROGRAM,
         ],
     );
@@ -202,10 +202,10 @@ struct ShownKey {
 impl ShownKey {
     fn of((command, answer): CommandThatShowsANewKey) -> Self {
         let (world, made) = World::with_a_vault_of(&list_of(&[MAIL]));
-        if command == "init" {
+        if command == FILE_INIT {
             fs::remove_file(world.vault_file()).unwrap();
         }
-        let mut terminal = world.runs_in_a_terminal_that_stays(&[command]);
+        let mut terminal = world.runs_in_a_terminal_that_stays(&command);
         let process = terminal.process_of_the_program();
         answer(&mut terminal, &made.recovery_key);
         Self {
@@ -265,7 +265,7 @@ fn a_signal_before_the_screen_of_a_recovery_key_and_after_it_clears_no_screen() 
         ("-HUP", before_that_screen, PROMPT),
         ("-INT", after_that_screen, QUESTION_FOR_A_FOLDER),
     ] {
-        let mut terminal = world.runs_in_a_terminal_that_stays(&["recovery-key"]);
+        let mut terminal = world.runs_in_a_terminal_that_stays(&["master", "recovery-key"]);
         let process = terminal.process_of_the_program();
         go_there(&mut terminal);
         terminal.expect(prompt);

@@ -304,7 +304,7 @@ The vault program and the extension SHALL write `connectedAt` as they read it, a
 
 #### Scenario: Each command and each write of the extension
 
-- **WHEN** a file has `connectedAt`, `vault add`, `vault rm`, `vault passwd`, `vault recovery-key` and `vault recover` are run on it, an entry is saved in the popup, the master password is changed there, a passkey is added, and a backup of the file is restored
+- **WHEN** a file has `connectedAt`, `vault add`, `vault rm`, `vault master change`, `vault master recovery-key` and `vault master recover` are run on it, an entry is saved in the popup, the master password is changed there, a passkey is added, and a backup of the file is restored
 - **THEN** after each the file holds `connectedAt` with the value that it had
 
 #### Scenario: A file without the field
@@ -1041,7 +1041,7 @@ The vault program and the extension SHALL leave each field of a change as it was
 
 #### Scenario: The vault program writes the file
 
-- **WHEN** the file holds X with each of the five fields, one with a further field inside it, and `vault add` adds an entry, `vault rm` takes another one out, and `vault passwd` is run
+- **WHEN** the file holds X with each of the five fields, one with a further field inside it, and `vault add` adds an entry, `vault rm` takes another one out, and `vault master change` is run
 - **THEN** X holds the five fields with their values, and the added entry has none
 
 #### Scenario: The extension writes the file

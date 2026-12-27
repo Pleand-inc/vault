@@ -48,16 +48,16 @@ fn a_command_without_a_vault_names_the_way_to_one() {
         &["add", "New"][..],
         &["list"],
         &["rm", "Mail"],
-        &["passwd"],
-        &["recover"],
-        &["recovery-key"],
+        &["master", "change"],
+        &["master", "recover"],
+        &["master", "recovery-key"],
     ] {
         let mut terminal = world.runs(line);
         terminal.ends_with(1);
         assert_eq!(
             terminal.screen(),
             format!(
-                "vault: 금고가 없습니다: {}\r\n먼저 vault init 을 실행하세요.\r\n",
+                "vault: 금고가 없습니다: {}\r\n먼저 vault file init 을 실행하세요.\r\n",
                 world.vault_file().display()
             ),
             "{line:?}"

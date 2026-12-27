@@ -124,4 +124,4 @@ export function summary(s: AppUpdateStatus) {
 }
 
 export const needsToken = (s: AppUpdateStatus) =>
-  /update-source --token/.test(s.error);
+  /vault update source --token/.test(s.error);

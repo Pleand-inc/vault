@@ -29,15 +29,15 @@ fn vault_without_a_master_password() -> (World, NewVault) {
     (world, made)
 }
 
-fn answer_as_the_command_asks(terminal: &mut Terminal, command: &str) {
-    match command {
-        "add" => {
+fn answer_as_the_command_asks(terminal: &mut Terminal, line: &[&str]) {
+    match line {
+        ["add", ..] => {
             terminal.answer("이메일: ", "");
             terminal.answer_twice("비밀번호", "new-secret-1");
         }
-        "rm" => terminal.answer("지울까요? (y/N) ", "y"),
-        "list" => terminal.expect("Mail"),
-        "passwd" => terminal.answer_twice(NEW, NEW_PASSWORD),
+        ["rm", ..] => terminal.answer("지울까요? (y/N) ", "y"),
+        ["list"] => terminal.expect("Mail"),
+        ["master", "change"] => terminal.answer_twice(NEW, NEW_PASSWORD),
         _ => {
             terminal.note_the_new_recovery_key();
         }
@@ -50,13 +50,13 @@ fn each_command_asks_for_the_recovery_key_and_keeps_the_passkeys() {
         &["add", "New"][..],
         &["list"],
         &["rm", "Mail"],
-        &["passwd"],
-        &["recovery-key"],
+        &["master", "change"],
+        &["master", "recovery-key"],
     ] {
         let (world, made) = vault_without_a_master_password();
         let mut terminal = world.runs(line);
         terminal.answer(PROMPT_FOR_A_KEY, &made.recovery_key);
-        answer_as_the_command_asks(&mut terminal, line[0]);
+        answer_as_the_command_asks(&mut terminal, line);
         terminal.ends_with(0);
 
         assert!(!terminal
@@ -65,7 +65,10 @@ fn each_command_asks_for_the_recovery_key_and_keeps_the_passkeys() {
             .contains(PROMPT));
         let fields = fields_in(&fs::read_to_string(world.vault_file()).unwrap());
         assert_eq!(without_spaces(&fields["passkeys"]), PASSKEYS);
-        assert_eq!(fields.contains_key("password"), line[0] == "passwd");
+        assert_eq!(
+            fields.contains_key("password"),
+            line == ["master", "change"]
+        );
     }
 }
 
@@ -105,7 +108,7 @@ fn three_wrong_recovery_keys_write_nothing() {
 #[test]
 fn a_new_recovery_key_is_the_way_in_beside_the_passkeys() {
     let (world, made) = vault_without_a_master_password();
-    let mut terminal = world.runs(&["recovery-key"]);
+    let mut terminal = world.runs(&["master", "recovery-key"]);
     terminal.answer(PROMPT_FOR_A_KEY, &made.recovery_key);
     let key = terminal.note_the_new_recovery_key();
     terminal.expect("복구 키를 새로 발급했습니다.\r\n");
@@ -120,7 +123,7 @@ fn a_new_recovery_key_is_the_way_in_beside_the_passkeys() {
 #[test]
 fn a_first_master_password_opens_the_vault_beside_the_same_recovery_key() {
     let (world, made) = vault_without_a_master_password();
-    let mut terminal = world.runs(&["passwd"]);
+    let mut terminal = world.runs(&["master", "change"]);
     terminal.answer(PROMPT_FOR_A_KEY, &made.recovery_key);
     terminal.answer_twice(NEW, NEW_PASSWORD);
     terminal.expect("마스터 비밀번호를 만들었습니다.\r\n");
@@ -132,7 +135,7 @@ fn a_first_master_password_opens_the_vault_beside_the_same_recovery_key() {
 #[test]
 fn a_recovery_keeps_the_passkeys_and_gives_the_vault_a_master_password() {
     let (world, made) = vault_without_a_master_password();
-    let mut terminal = world.runs(&["recover"]);
+    let mut terminal = world.runs(&["master", "recover"]);
     terminal.answer(PROMPT_FOR_A_KEY, &made.recovery_key);
     terminal.answer_twice(NEW, NEW_PASSWORD);
     terminal.note_the_new_recovery_key();

@@ -150,7 +150,7 @@ With `VAULT_STAGE_ONLY`, which on macOS names a folder and on Windows is set bes
 
 #### Scenario: Another user of the computer
 
-- **WHEN** one user installed the vault, and another one, who never ran `vault connect-chrome`, loads the extension from `C:\Program Files\vault\extension` in Chrome
+- **WHEN** one user installed the vault, and another one, who never ran `vault chrome connect`, loads the extension from `C:\Program Files\vault\extension` in Chrome
 - **THEN** Chrome starts the host, and the extension gets the answer to `ping`
 
 ### Requirement: The removal of the installer for Windows leaves the file of the vault
@@ -164,8 +164,8 @@ The removal SHALL take away what the installer put on the computer and the folde
 
 #### Scenario: An install after a removal
 
-- **WHEN** a person who named a file in another folder with `vault use` removes the vault and installs it again
-- **THEN** the configuration file has the bytes that it had, and `vault where` names that file
+- **WHEN** a person who named a file in another folder with `vault file use` removes the vault and installs it again
+- **THEN** the configuration file has the bytes that it had, and `vault file where` names that file
 
 ### Requirement: The program for Windows needs no runtime
 

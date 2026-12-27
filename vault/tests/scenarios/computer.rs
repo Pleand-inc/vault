@@ -230,7 +230,7 @@ impl Computer {
     }
 
     pub fn set_the_source(&self, server: &Server) {
-        let said = self.said(&["update-source", &server.address()]);
+        let said = self.said(&["update", "source", &server.address()]);
         assert_eq!((said.status, said.error.as_str()), (0, ""));
     }
 }

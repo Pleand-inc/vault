@@ -69,7 +69,7 @@ jobs:
           test -x "$RUNNER_TEMP/bin/vault"
           grep -q '"version_name"' "$RUNNER_TEMP/ext/manifest.json"
           test -f "$RUNNER_TEMP/hosts/com.pleand.vault.json"
-          "$RUNNER_TEMP/bin/vault" where
+          "$RUNNER_TEMP/bin/vault" file where
           test "$(stat -f %Lp "$RUNNER_TEMP/bin")" = 755
           for program in vault vault-key vault-key-presence; do
             test "$(stat -f %Lp "$RUNNER_TEMP/bin/$program")" = 755
@@ -121,11 +121,11 @@ jobs:
           if (-not (Test-Path $registration)) { throw "the registry names a file that is not there: $registration" }
           $inThePath = @([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' | Where-Object { $_ -eq $app })
           if ($inThePath.Count -ne 1) { throw "the PATH holds the folder $($inThePath.Count) times" }
-          & "$app\vault.exe" where
+          & "$app\vault.exe" file where
           & "$app\vault.exe" list
           if ($LASTEXITCODE -ne 2) { throw "vault list without a terminal ended with $LASTEXITCODE" }
-          & "$app\vault.exe" disconnect-chrome
-          if (Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.pleand.vault') { throw 'the registration stayed after disconnect-chrome' }
+          & "$app\vault.exe" chrome disconnect
+          if (Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.pleand.vault') { throw 'the registration stayed after chrome disconnect' }
           exit 0
       - name: Install into Program Files with install.ps1
         if: runner.os == 'Windows'
@@ -278,7 +278,7 @@ jobs:
           if ($inThePath.Count -ne 1) { throw "the PATH holds the folder $($inThePath.Count) times" }
           $built = (& "$app\vault.exe" version | Out-String).Trim()
           if ($built -ne $manifest.version) { throw "vault version prints $built, and the extension has $($manifest.version)" }
-          & "$app\vault.exe" where
+          & "$app\vault.exe" file where
           & "$app\vault.exe" list
           if ($LASTEXITCODE -ne 2) { throw "vault list without a terminal ended with $LASTEXITCODE" }
           exit 0
@@ -312,8 +312,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path (Split-Path $vault), "$app\update\1" | Out-Null
           Set-Content $vault 'the file of the vault'
           Set-Content "$app\update\1\setup.log" 'an earlier update'
-          & "$app\vault.exe" use $vault
-          if ($LASTEXITCODE -ne 0) { throw "vault use ended with $LASTEXITCODE" }
+          & "$app\vault.exe" file use $vault
+          if ($LASTEXITCODE -ne 0) { throw "vault file use ended with $LASTEXITCODE" }
           $kept = @(Get-ChildItem -Recurse -File "$env:APPDATA\vault") + (Get-Item $vault)
           $before = @($kept | Get-FileHash)
           Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
@@ -325,8 +325,8 @@ jobs:
           if (Compare-Object $before.Hash $after.Hash) { throw 'the removal changed the file or the configuration of the vault' }
           $installer = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
           if ($installer.ExitCode -ne 0) { throw "the installer ended with $($installer.ExitCode)" }
-          $where = & "$app\vault.exe" where | Out-String
-          if (-not $where.Contains($vault)) { throw "vault where after the second install: $where" }
+          $where = & "$app\vault.exe" file where | Out-String
+          if (-not $where.Contains($vault)) { throw "vault file where after the second install: $where" }
           exit 0
 
   bundle-macos:
@@ -381,7 +381,7 @@ jobs:
           for processor in arm64 x86_64; do
             test "$(arch "-$processor" /usr/local/bin/vault version)" = "$version"
           done
-          /usr/local/bin/vault where
+          /usr/local/bin/vault file where
           status=0
           /usr/local/bin/vault list || status=$?
           test "$status" = 2

@@ -13,7 +13,7 @@
           ""
         ]
       ],
-      "output": "vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니다\n\n  vault init                     새 금고 만들기 (마스터 비밀번호 + 복구 키)\n  vault add <이름> [--url 주소]  항목 추가·수정 (이메일·비밀번호는 입력 프롬프트로 받음)\n  vault add <이름> --key 방식 --url 주소 [--environment 환경] [--asked | --open | --maker]\n                                 키 추가·수정 (방식: x-api-key, apikey-and-bearer, sigv4, bearer. 값은 입력 프롬프트로 받음)\n                                 --environment 는 이 값의 환경 (production, staging 등. 같은 이름에 환경마다 값 하나)\n                                 --asked 는 쓸 때마다 인증을 묻는 키, --open 은 묻지 않는 키 (새 production 키는 묻는 키가 됨)\n                                 --maker 는 금고가 같은 서비스의 새 키를 만들 때만 쓰고 명령에는 주지 않는 발급용 키\n  vault list                     항목 이름과 사이트, 키의 환경\n  vault rm <이름> [--environment 환경]\n                                 항목 삭제 (환경을 주면 그 환경의 키)\n  vault passwd                   마스터 비밀번호 변경 (마스터 비밀번호가 없는 금고에는 만들기)\n  vault recover [--key-file 파일] 복구 키로 마스터 비밀번호 재설정 (복구 키 파일을 바로 쓸 수 있음)\n  vault recovery-key             복구 키 재발급\n  vault where                    금고 파일 위치와 그 설정이 어디서 왔는지\n  vault use <경로>               금고 파일 위치를 설정 파일에 기록\n  vault connect-chrome           Chrome 확장이 이 금고 파일을 쓰도록 연결 (--dir 로 위치 지정)\n  vault disconnect-chrome        연결 해제\n  vault otp enroll               이 Mac 을 인증 앱에 등록 (macOS. 관리자 비밀번호와 마스터 비밀번호를 터미널에서 물음)\n  vault otp open <6자리 코드>    인증 앱의 코드로 금고의 키 열기\n  vault otp forget               등록 지우기 (열려 있는 키는 닫지 않음)\n  vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>] [--until <날>] [--access-key-id <ID>]\n      표준 입력으로 받은 값을 이 Mac 에 넣은 키로 둡니다. 인증을 묻지 않습니다.\n      방식은 x-api-key, apikey-and-bearer, sigv4, bearer, variable 중 하나입니다.\n      variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.\n      --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.\n  vault key list\n      이 Mac 에 넣은 키를 값 없이 보여 줍니다.\n  vault key remove <이름> [--environment <환경>]\n      이 Mac 에 넣은 키를 뺍니다.\n  vault key run <이름> [--environment <환경>] [--then <이름> …] <주소 변수> <토큰 변수> -- <명령>\n      명령을 시작하고, 두 환경 변수에 이 실행의 주소와 토큰을 넣습니다.\n      --environment 가 없으면 환경이 없는 키를 쓰고, 있으면 적은 이름마다 그 환경의 키를 씁니다.\n      서비스가 429 로 답하면 같은 요청을 --then 의 다음 키로 다시 보냅니다.\n      쓸 때마다 묻는 키는 키가 열려 있어도 인증을 따로 묻습니다.\n      이 Mac 에 넣은 키는 인증을 묻지 않고 먼저 씁니다.\n  vault key run <이름> [--environment <환경>] <변수> -- <명령>\n      방식이 variable 인 넣은 키의 값을 그 환경 변수에 넣어 명령을 시작합니다.\n  vault key stand <이름> [--environment <환경>] [--then <이름> …]\n      vault-key.json 의 standing 에 적은 포트와 토큰으로 고정 주소를 엽니다.\n      키가 닫히면 인증을 다시 묻습니다. Ctrl-C 로 끝냅니다.\n      쓸 때마다 묻는 키는 받지 않습니다.\n  vault key record [--last <줄 수>]\n      실행의 기록에서 마지막 20줄, 또는 적은 수만큼의 줄을 보여 줍니다.\n  vault key state\n      키가 열려 있는지, 언제 닫히는지 알려 줍니다. 인증을 묻지 않습니다.\n  vault key lock\n      열린 키를 바로 닫습니다.\n  vault key enroll\n      이 Mac 을 금고에 등록합니다. 터미널에서 마스터 비밀번호를 한 번 묻습니다.\n      마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.\n  vault version                  이 vault 의 버전\n  vault update [--check] [--yes] 새 버전 확인(--check)·설치. 서명을 확인한 뒤 관리자 확인 창이 한 번 뜹니다\n  vault update-source [출처] [--token]\n                                 업데이트 출처(github:소유자/저장소, https://…/, default)와 비공개 저장소의 읽기 토큰\n\n저장된 이메일·비밀번호를 꺼내는 명령은 없습니다. 값은 브라우저 확장이 로그인 폼에 채울 때만 씁니다.\n마스터 비밀번호와 복구 키는 터미널에서만 입력받습니다. 마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.",
+      "output": "vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니다\n\n  vault file init                새 금고 만들기 (마스터 비밀번호 + 복구 키)\n  vault file where               금고 파일 위치와 그 설정이 어디서 왔는지\n  vault file use <경로>          금고 파일 위치를 설정 파일에 기록\n  vault add <이름> [--url 주소]  항목 추가·수정 (이메일·비밀번호는 입력 프롬프트로 받음)\n  vault add <이름> --key 방식 --url 주소 [--environment 환경] [--asked | --open | --maker]\n                                 키 추가·수정 (방식: x-api-key, apikey-and-bearer, sigv4, bearer. 값은 입력 프롬프트로 받음)\n                                 --environment 는 이 값의 환경 (production, staging 등. 같은 이름에 환경마다 값 하나)\n                                 --asked 는 쓸 때마다 인증을 묻는 키, --open 은 묻지 않는 키 (새 production 키는 묻는 키가 됨)\n                                 --maker 는 금고가 같은 서비스의 새 키를 만들 때만 쓰고 명령에는 주지 않는 발급용 키\n  vault list                     항목 이름과 사이트, 키의 환경\n  vault rm <이름> [--environment 환경]\n                                 항목 삭제 (환경을 주면 그 환경의 키)\n  vault master change            마스터 비밀번호 변경 (마스터 비밀번호가 없는 금고에는 만들기)\n  vault master recover [--key-file 파일]\n                                 복구 키로 마스터 비밀번호 재설정 (복구 키 파일을 바로 쓸 수 있음)\n  vault master recovery-key      복구 키 재발급\n  vault chrome connect [--dir 폴더]\n                                 Chrome 확장이 이 금고 파일을 쓰도록 연결 (--dir 로 위치 지정)\n  vault chrome disconnect [--dir 폴더]\n                                 연결 해제\n  vault otp enroll               이 Mac 을 인증 앱에 등록 (macOS. 관리자 비밀번호와 마스터 비밀번호를 터미널에서 물음)\n  vault otp open <6자리 코드>    인증 앱의 코드로 금고의 키 열기\n  vault otp forget               등록 지우기 (열려 있는 키는 닫지 않음)\n  vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>] [--until <날>] [--access-key-id <ID>]\n      표준 입력으로 받은 값을 이 Mac 에 넣은 키로 둡니다. 인증을 묻지 않습니다.\n      방식은 x-api-key, apikey-and-bearer, sigv4, bearer, variable 중 하나입니다.\n      variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.\n      --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.\n  vault key list\n      이 Mac 에 넣은 키를 값 없이 보여 줍니다.\n  vault key remove <이름> [--environment <환경>]\n      이 Mac 에 넣은 키를 뺍니다.\n  vault key run <이름> [--environment <환경>] [--then <이름> …] <주소 변수> <토큰 변수> -- <명령>\n      명령을 시작하고, 두 환경 변수에 이 실행의 주소와 토큰을 넣습니다.\n      --environment 가 없으면 환경이 없는 키를 쓰고, 있으면 적은 이름마다 그 환경의 키를 씁니다.\n      서비스가 429 로 답하면 같은 요청을 --then 의 다음 키로 다시 보냅니다.\n      쓸 때마다 묻는 키는 키가 열려 있어도 인증을 따로 묻습니다.\n      이 Mac 에 넣은 키는 인증을 묻지 않고 먼저 씁니다.\n  vault key run <이름> [--environment <환경>] <변수> -- <명령>\n      방식이 variable 인 넣은 키의 값을 그 환경 변수에 넣어 명령을 시작합니다.\n  vault key stand <이름> [--environment <환경>] [--then <이름> …]\n      vault-key.json 의 standing 에 적은 포트와 토큰으로 고정 주소를 엽니다.\n      키가 닫히면 인증을 다시 묻습니다. Ctrl-C 로 끝냅니다.\n      쓸 때마다 묻는 키는 받지 않습니다.\n  vault key record [--last <줄 수>]\n      실행의 기록에서 마지막 20줄, 또는 적은 수만큼의 줄을 보여 줍니다.\n  vault key state\n      키가 열려 있는지, 언제 닫히는지 알려 줍니다. 인증을 묻지 않습니다.\n  vault key lock\n      열린 키를 바로 닫습니다.\n  vault key enroll\n      이 Mac 을 금고에 등록합니다. 터미널에서 마스터 비밀번호를 한 번 묻습니다.\n      마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.\n  vault version                  이 vault 의 버전\n  vault update check             새 버전이 있는지 확인\n  vault update install [--yes]   새 버전 설치 (--yes 는 묻지 않고 설치). 서명을 확인한 뒤 관리자 확인 창이 한 번 뜹니다\n  vault update source [출처] [--token]\n                                 업데이트 출처(github:소유자/저장소, https://…/, default)와 비공개 저장소의 읽기 토큰\n\n저장된 이메일·비밀번호를 꺼내는 명령은 없습니다. 값은 브라우저 확장이 로그인 폼에 채울 때만 씁니다.\n마스터 비밀번호와 복구 키는 터미널에서만 입력받습니다. 마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.",
       "screen": "",
       "status": "Some(0)"
     },
@@ -32,7 +32,7 @@
           ""
         ]
       ],
-      "output": "vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니다\n\n  vault init                     새 금고 만들기 (마스터 비밀번호 + 복구 키)\n  vault add <이름> [--url 주소]  항목 추가·수정 (이메일·비밀번호는 입력 프롬프트로 받음)\n  vault add <이름> --key 방식 --url 주소 [--environment 환경] [--asked | --open | --maker]\n                                 키 추가·수정 (방식: x-api-key, apikey-and-bearer, sigv4, bearer. 값은 입력 프롬프트로 받음)\n                                 --environment 는 이 값의 환경 (production, staging 등. 같은 이름에 환경마다 값 하나)\n                                 --asked 는 쓸 때마다 인증을 묻는 키, --open 은 묻지 않는 키 (새 production 키는 묻는 키가 됨)\n                                 --maker 는 금고가 같은 서비스의 새 키를 만들 때만 쓰고 명령에는 주지 않는 발급용 키\n  vault list                     항목 이름과 사이트, 키의 환경\n  vault rm <이름> [--environment 환경]\n                                 항목 삭제 (환경을 주면 그 환경의 키)\n  vault passwd                   마스터 비밀번호 변경 (마스터 비밀번호가 없는 금고에는 만들기)\n  vault recover [--key-file 파일] 복구 키로 마스터 비밀번호 재설정 (복구 키 파일을 바로 쓸 수 있음)\n  vault recovery-key             복구 키 재발급\n  vault where                    금고 파일 위치와 그 설정이 어디서 왔는지\n  vault use <경로>               금고 파일 위치를 설정 파일에 기록\n  vault connect-chrome           Chrome 확장이 이 금고 파일을 쓰도록 연결 (--dir 로 위치 지정)\n  vault disconnect-chrome        연결 해제\n  vault otp enroll               이 Mac 을 인증 앱에 등록 (macOS. 관리자 비밀번호와 마스터 비밀번호를 터미널에서 물음)\n  vault otp open <6자리 코드>    인증 앱의 코드로 금고의 키 열기\n  vault otp forget               등록 지우기 (열려 있는 키는 닫지 않음)\n  vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>] [--until <날>] [--access-key-id <ID>]\n      표준 입력으로 받은 값을 이 Mac 에 넣은 키로 둡니다. 인증을 묻지 않습니다.\n      방식은 x-api-key, apikey-and-bearer, sigv4, bearer, variable 중 하나입니다.\n      variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.\n      --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.\n  vault key list\n      이 Mac 에 넣은 키를 값 없이 보여 줍니다.\n  vault key remove <이름> [--environment <환경>]\n      이 Mac 에 넣은 키를 뺍니다.\n  vault key run <이름> [--environment <환경>] [--then <이름> …] <주소 변수> <토큰 변수> -- <명령>\n      명령을 시작하고, 두 환경 변수에 이 실행의 주소와 토큰을 넣습니다.\n      --environment 가 없으면 환경이 없는 키를 쓰고, 있으면 적은 이름마다 그 환경의 키를 씁니다.\n      서비스가 429 로 답하면 같은 요청을 --then 의 다음 키로 다시 보냅니다.\n      쓸 때마다 묻는 키는 키가 열려 있어도 인증을 따로 묻습니다.\n      이 Mac 에 넣은 키는 인증을 묻지 않고 먼저 씁니다.\n  vault key run <이름> [--environment <환경>] <변수> -- <명령>\n      방식이 variable 인 넣은 키의 값을 그 환경 변수에 넣어 명령을 시작합니다.\n  vault key stand <이름> [--environment <환경>] [--then <이름> …]\n      vault-key.json 의 standing 에 적은 포트와 토큰으로 고정 주소를 엽니다.\n      키가 닫히면 인증을 다시 묻습니다. Ctrl-C 로 끝냅니다.\n      쓸 때마다 묻는 키는 받지 않습니다.\n  vault key record [--last <줄 수>]\n      실행의 기록에서 마지막 20줄, 또는 적은 수만큼의 줄을 보여 줍니다.\n  vault key state\n      키가 열려 있는지, 언제 닫히는지 알려 줍니다. 인증을 묻지 않습니다.\n  vault key lock\n      열린 키를 바로 닫습니다.\n  vault key enroll\n      이 Mac 을 금고에 등록합니다. 터미널에서 마스터 비밀번호를 한 번 묻습니다.\n      마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.\n  vault version                  이 vault 의 버전\n  vault update [--check] [--yes] 새 버전 확인(--check)·설치. 서명을 확인한 뒤 관리자 확인 창이 한 번 뜹니다\n  vault update-source [출처] [--token]\n                                 업데이트 출처(github:소유자/저장소, https://…/, default)와 비공개 저장소의 읽기 토큰\n\n저장된 이메일·비밀번호를 꺼내는 명령은 없습니다. 값은 브라우저 확장이 로그인 폼에 채울 때만 씁니다.\n마스터 비밀번호와 복구 키는 터미널에서만 입력받습니다. 마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.",
+      "output": "vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니다\n\n  vault file init                새 금고 만들기 (마스터 비밀번호 + 복구 키)\n  vault file where               금고 파일 위치와 그 설정이 어디서 왔는지\n  vault file use <경로>          금고 파일 위치를 설정 파일에 기록\n  vault add <이름> [--url 주소]  항목 추가·수정 (이메일·비밀번호는 입력 프롬프트로 받음)\n  vault add <이름> --key 방식 --url 주소 [--environment 환경] [--asked | --open | --maker]\n                                 키 추가·수정 (방식: x-api-key, apikey-and-bearer, sigv4, bearer. 값은 입력 프롬프트로 받음)\n                                 --environment 는 이 값의 환경 (production, staging 등. 같은 이름에 환경마다 값 하나)\n                                 --asked 는 쓸 때마다 인증을 묻는 키, --open 은 묻지 않는 키 (새 production 키는 묻는 키가 됨)\n                                 --maker 는 금고가 같은 서비스의 새 키를 만들 때만 쓰고 명령에는 주지 않는 발급용 키\n  vault list                     항목 이름과 사이트, 키의 환경\n  vault rm <이름> [--environment 환경]\n                                 항목 삭제 (환경을 주면 그 환경의 키)\n  vault master change            마스터 비밀번호 변경 (마스터 비밀번호가 없는 금고에는 만들기)\n  vault master recover [--key-file 파일]\n                                 복구 키로 마스터 비밀번호 재설정 (복구 키 파일을 바로 쓸 수 있음)\n  vault master recovery-key      복구 키 재발급\n  vault chrome connect [--dir 폴더]\n                                 Chrome 확장이 이 금고 파일을 쓰도록 연결 (--dir 로 위치 지정)\n  vault chrome disconnect [--dir 폴더]\n                                 연결 해제\n  vault otp enroll               이 Mac 을 인증 앱에 등록 (macOS. 관리자 비밀번호와 마스터 비밀번호를 터미널에서 물음)\n  vault otp open <6자리 코드>    인증 앱의 코드로 금고의 키 열기\n  vault otp forget               등록 지우기 (열려 있는 키는 닫지 않음)\n  vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>] [--until <날>] [--access-key-id <ID>]\n      표준 입력으로 받은 값을 이 Mac 에 넣은 키로 둡니다. 인증을 묻지 않습니다.\n      방식은 x-api-key, apikey-and-bearer, sigv4, bearer, variable 중 하나입니다.\n      variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.\n      --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.\n  vault key list\n      이 Mac 에 넣은 키를 값 없이 보여 줍니다.\n  vault key remove <이름> [--environment <환경>]\n      이 Mac 에 넣은 키를 뺍니다.\n  vault key run <이름> [--environment <환경>] [--then <이름> …] <주소 변수> <토큰 변수> -- <명령>\n      명령을 시작하고, 두 환경 변수에 이 실행의 주소와 토큰을 넣습니다.\n      --environment 가 없으면 환경이 없는 키를 쓰고, 있으면 적은 이름마다 그 환경의 키를 씁니다.\n      서비스가 429 로 답하면 같은 요청을 --then 의 다음 키로 다시 보냅니다.\n      쓸 때마다 묻는 키는 키가 열려 있어도 인증을 따로 묻습니다.\n      이 Mac 에 넣은 키는 인증을 묻지 않고 먼저 씁니다.\n  vault key run <이름> [--environment <환경>] <변수> -- <명령>\n      방식이 variable 인 넣은 키의 값을 그 환경 변수에 넣어 명령을 시작합니다.\n  vault key stand <이름> [--environment <환경>] [--then <이름> …]\n      vault-key.json 의 standing 에 적은 포트와 토큰으로 고정 주소를 엽니다.\n      키가 닫히면 인증을 다시 묻습니다. Ctrl-C 로 끝냅니다.\n      쓸 때마다 묻는 키는 받지 않습니다.\n  vault key record [--last <줄 수>]\n      실행의 기록에서 마지막 20줄, 또는 적은 수만큼의 줄을 보여 줍니다.\n  vault key state\n      키가 열려 있는지, 언제 닫히는지 알려 줍니다. 인증을 묻지 않습니다.\n  vault key lock\n      열린 키를 바로 닫습니다.\n  vault key enroll\n      이 Mac 을 금고에 등록합니다. 터미널에서 마스터 비밀번호를 한 번 묻습니다.\n      마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.\n  vault version                  이 vault 의 버전\n  vault update check             새 버전이 있는지 확인\n  vault update install [--yes]   새 버전 설치 (--yes 는 묻지 않고 설치). 서명을 확인한 뒤 관리자 확인 창이 한 번 뜹니다\n  vault update source [출처] [--token]\n                                 업데이트 출처(github:소유자/저장소, https://…/, default)와 비공개 저장소의 읽기 토큰\n\n저장된 이메일·비밀번호를 꺼내는 명령은 없습니다. 값은 브라우저 확장이 로그인 폼에 채울 때만 씁니다.\n마스터 비밀번호와 복구 키는 터미널에서만 입력받습니다. 마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.",
       "screen": "",
       "status": "Some(0)"
     },
@@ -52,7 +52,7 @@
           ""
         ]
       ],
-      "output": "vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니다\n\n  vault init                     새 금고 만들기 (마스터 비밀번호 + 복구 키)\n  vault add <이름> [--url 주소]  항목 추가·수정 (이메일·비밀번호는 입력 프롬프트로 받음)\n  vault add <이름> --key 방식 --url 주소 [--environment 환경] [--asked | --open | --maker]\n                                 키 추가·수정 (방식: x-api-key, apikey-and-bearer, sigv4, bearer. 값은 입력 프롬프트로 받음)\n                                 --environment 는 이 값의 환경 (production, staging 등. 같은 이름에 환경마다 값 하나)\n                                 --asked 는 쓸 때마다 인증을 묻는 키, --open 은 묻지 않는 키 (새 production 키는 묻는 키가 됨)\n                                 --maker 는 금고가 같은 서비스의 새 키를 만들 때만 쓰고 명령에는 주지 않는 발급용 키\n  vault list                     항목 이름과 사이트, 키의 환경\n  vault rm <이름> [--environment 환경]\n                                 항목 삭제 (환경을 주면 그 환경의 키)\n  vault passwd                   마스터 비밀번호 변경 (마스터 비밀번호가 없는 금고에는 만들기)\n  vault recover [--key-file 파일] 복구 키로 마스터 비밀번호 재설정 (복구 키 파일을 바로 쓸 수 있음)\n  vault recovery-key             복구 키 재발급\n  vault where                    금고 파일 위치와 그 설정이 어디서 왔는지\n  vault use <경로>               금고 파일 위치를 설정 파일에 기록\n  vault connect-chrome           Chrome 확장이 이 금고 파일을 쓰도록 연결 (--dir 로 위치 지정)\n  vault disconnect-chrome        연결 해제\n  vault otp enroll               이 Mac 을 인증 앱에 등록 (macOS. 관리자 비밀번호와 마스터 비밀번호를 터미널에서 물음)\n  vault otp open <6자리 코드>    인증 앱의 코드로 금고의 키 열기\n  vault otp forget               등록 지우기 (열려 있는 키는 닫지 않음)\n  vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>] [--until <날>] [--access-key-id <ID>]\n      표준 입력으로 받은 값을 이 Mac 에 넣은 키로 둡니다. 인증을 묻지 않습니다.\n      방식은 x-api-key, apikey-and-bearer, sigv4, bearer, variable 중 하나입니다.\n      variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.\n      --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.\n  vault key list\n      이 Mac 에 넣은 키를 값 없이 보여 줍니다.\n  vault key remove <이름> [--environment <환경>]\n      이 Mac 에 넣은 키를 뺍니다.\n  vault key run <이름> [--environment <환경>] [--then <이름> …] <주소 변수> <토큰 변수> -- <명령>\n      명령을 시작하고, 두 환경 변수에 이 실행의 주소와 토큰을 넣습니다.\n      --environment 가 없으면 환경이 없는 키를 쓰고, 있으면 적은 이름마다 그 환경의 키를 씁니다.\n      서비스가 429 로 답하면 같은 요청을 --then 의 다음 키로 다시 보냅니다.\n      쓸 때마다 묻는 키는 키가 열려 있어도 인증을 따로 묻습니다.\n      이 Mac 에 넣은 키는 인증을 묻지 않고 먼저 씁니다.\n  vault key run <이름> [--environment <환경>] <변수> -- <명령>\n      방식이 variable 인 넣은 키의 값을 그 환경 변수에 넣어 명령을 시작합니다.\n  vault key stand <이름> [--environment <환경>] [--then <이름> …]\n      vault-key.json 의 standing 에 적은 포트와 토큰으로 고정 주소를 엽니다.\n      키가 닫히면 인증을 다시 묻습니다. Ctrl-C 로 끝냅니다.\n      쓸 때마다 묻는 키는 받지 않습니다.\n  vault key record [--last <줄 수>]\n      실행의 기록에서 마지막 20줄, 또는 적은 수만큼의 줄을 보여 줍니다.\n  vault key state\n      키가 열려 있는지, 언제 닫히는지 알려 줍니다. 인증을 묻지 않습니다.\n  vault key lock\n      열린 키를 바로 닫습니다.\n  vault key enroll\n      이 Mac 을 금고에 등록합니다. 터미널에서 마스터 비밀번호를 한 번 묻습니다.\n      마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.\n  vault version                  이 vault 의 버전\n  vault update [--check] [--yes] 새 버전 확인(--check)·설치. 서명을 확인한 뒤 관리자 확인 창이 한 번 뜹니다\n  vault update-source [출처] [--token]\n                                 업데이트 출처(github:소유자/저장소, https://…/, default)와 비공개 저장소의 읽기 토큰\n\n저장된 이메일·비밀번호를 꺼내는 명령은 없습니다. 값은 브라우저 확장이 로그인 폼에 채울 때만 씁니다.\n마스터 비밀번호와 복구 키는 터미널에서만 입력받습니다. 마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.",
+      "output": "vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니다\n\n  vault file init                새 금고 만들기 (마스터 비밀번호 + 복구 키)\n  vault file where               금고 파일 위치와 그 설정이 어디서 왔는지\n  vault file use <경로>          금고 파일 위치를 설정 파일에 기록\n  vault add <이름> [--url 주소]  항목 추가·수정 (이메일·비밀번호는 입력 프롬프트로 받음)\n  vault add <이름> --key 방식 --url 주소 [--environment 환경] [--asked | --open | --maker]\n                                 키 추가·수정 (방식: x-api-key, apikey-and-bearer, sigv4, bearer. 값은 입력 프롬프트로 받음)\n                                 --environment 는 이 값의 환경 (production, staging 등. 같은 이름에 환경마다 값 하나)\n                                 --asked 는 쓸 때마다 인증을 묻는 키, --open 은 묻지 않는 키 (새 production 키는 묻는 키가 됨)\n                                 --maker 는 금고가 같은 서비스의 새 키를 만들 때만 쓰고 명령에는 주지 않는 발급용 키\n  vault list                     항목 이름과 사이트, 키의 환경\n  vault rm <이름> [--environment 환경]\n                                 항목 삭제 (환경을 주면 그 환경의 키)\n  vault master change            마스터 비밀번호 변경 (마스터 비밀번호가 없는 금고에는 만들기)\n  vault master recover [--key-file 파일]\n                                 복구 키로 마스터 비밀번호 재설정 (복구 키 파일을 바로 쓸 수 있음)\n  vault master recovery-key      복구 키 재발급\n  vault chrome connect [--dir 폴더]\n                                 Chrome 확장이 이 금고 파일을 쓰도록 연결 (--dir 로 위치 지정)\n  vault chrome disconnect [--dir 폴더]\n                                 연결 해제\n  vault otp enroll               이 Mac 을 인증 앱에 등록 (macOS. 관리자 비밀번호와 마스터 비밀번호를 터미널에서 물음)\n  vault otp open <6자리 코드>    인증 앱의 코드로 금고의 키 열기\n  vault otp forget               등록 지우기 (열려 있는 키는 닫지 않음)\n  vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>] [--until <날>] [--access-key-id <ID>]\n      표준 입력으로 받은 값을 이 Mac 에 넣은 키로 둡니다. 인증을 묻지 않습니다.\n      방식은 x-api-key, apikey-and-bearer, sigv4, bearer, variable 중 하나입니다.\n      variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.\n      --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.\n  vault key list\n      이 Mac 에 넣은 키를 값 없이 보여 줍니다.\n  vault key remove <이름> [--environment <환경>]\n      이 Mac 에 넣은 키를 뺍니다.\n  vault key run <이름> [--environment <환경>] [--then <이름> …] <주소 변수> <토큰 변수> -- <명령>\n      명령을 시작하고, 두 환경 변수에 이 실행의 주소와 토큰을 넣습니다.\n      --environment 가 없으면 환경이 없는 키를 쓰고, 있으면 적은 이름마다 그 환경의 키를 씁니다.\n      서비스가 429 로 답하면 같은 요청을 --then 의 다음 키로 다시 보냅니다.\n      쓸 때마다 묻는 키는 키가 열려 있어도 인증을 따로 묻습니다.\n      이 Mac 에 넣은 키는 인증을 묻지 않고 먼저 씁니다.\n  vault key run <이름> [--environment <환경>] <변수> -- <명령>\n      방식이 variable 인 넣은 키의 값을 그 환경 변수에 넣어 명령을 시작합니다.\n  vault key stand <이름> [--environment <환경>] [--then <이름> …]\n      vault-key.json 의 standing 에 적은 포트와 토큰으로 고정 주소를 엽니다.\n      키가 닫히면 인증을 다시 묻습니다. Ctrl-C 로 끝냅니다.\n      쓸 때마다 묻는 키는 받지 않습니다.\n  vault key record [--last <줄 수>]\n      실행의 기록에서 마지막 20줄, 또는 적은 수만큼의 줄을 보여 줍니다.\n  vault key state\n      키가 열려 있는지, 언제 닫히는지 알려 줍니다. 인증을 묻지 않습니다.\n  vault key lock\n      열린 키를 바로 닫습니다.\n  vault key enroll\n      이 Mac 을 금고에 등록합니다. 터미널에서 마스터 비밀번호를 한 번 묻습니다.\n      마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.\n  vault version                  이 vault 의 버전\n  vault update check             새 버전이 있는지 확인\n  vault update install [--yes]   새 버전 설치 (--yes 는 묻지 않고 설치). 서명을 확인한 뒤 관리자 확인 창이 한 번 뜹니다\n  vault update source [출처] [--token]\n                                 업데이트 출처(github:소유자/저장소, https://…/, default)와 비공개 저장소의 읽기 토큰\n\n저장된 이메일·비밀번호를 꺼내는 명령은 없습니다. 값은 브라우저 확장이 로그인 폼에 채울 때만 씁니다.\n마스터 비밀번호와 복구 키는 터미널에서만 입력받습니다. 마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.",
       "screen": "",
       "status": "Some(0)"
     },
@@ -72,7 +72,7 @@
           ""
         ]
       ],
-      "output": "vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니다\n\n  vault init                     새 금고 만들기 (마스터 비밀번호 + 복구 키)\n  vault add <이름> [--url 주소]  항목 추가·수정 (이메일·비밀번호는 입력 프롬프트로 받음)\n  vault add <이름> --key 방식 --url 주소 [--environment 환경] [--asked | --open | --maker]\n                                 키 추가·수정 (방식: x-api-key, apikey-and-bearer, sigv4, bearer. 값은 입력 프롬프트로 받음)\n                                 --environment 는 이 값의 환경 (production, staging 등. 같은 이름에 환경마다 값 하나)\n                                 --asked 는 쓸 때마다 인증을 묻는 키, --open 은 묻지 않는 키 (새 production 키는 묻는 키가 됨)\n                                 --maker 는 금고가 같은 서비스의 새 키를 만들 때만 쓰고 명령에는 주지 않는 발급용 키\n  vault list                     항목 이름과 사이트, 키의 환경\n  vault rm <이름> [--environment 환경]\n                                 항목 삭제 (환경을 주면 그 환경의 키)\n  vault passwd                   마스터 비밀번호 변경 (마스터 비밀번호가 없는 금고에는 만들기)\n  vault recover [--key-file 파일] 복구 키로 마스터 비밀번호 재설정 (복구 키 파일을 바로 쓸 수 있음)\n  vault recovery-key             복구 키 재발급\n  vault where                    금고 파일 위치와 그 설정이 어디서 왔는지\n  vault use <경로>               금고 파일 위치를 설정 파일에 기록\n  vault connect-chrome           Chrome 확장이 이 금고 파일을 쓰도록 연결 (--dir 로 위치 지정)\n  vault disconnect-chrome        연결 해제\n  vault otp enroll               이 Mac 을 인증 앱에 등록 (macOS. 관리자 비밀번호와 마스터 비밀번호를 터미널에서 물음)\n  vault otp open <6자리 코드>    인증 앱의 코드로 금고의 키 열기\n  vault otp forget               등록 지우기 (열려 있는 키는 닫지 않음)\n  vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>] [--until <날>] [--access-key-id <ID>]\n      표준 입력으로 받은 값을 이 Mac 에 넣은 키로 둡니다. 인증을 묻지 않습니다.\n      방식은 x-api-key, apikey-and-bearer, sigv4, bearer, variable 중 하나입니다.\n      variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.\n      --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.\n  vault key list\n      이 Mac 에 넣은 키를 값 없이 보여 줍니다.\n  vault key remove <이름> [--environment <환경>]\n      이 Mac 에 넣은 키를 뺍니다.\n  vault key run <이름> [--environment <환경>] [--then <이름> …] <주소 변수> <토큰 변수> -- <명령>\n      명령을 시작하고, 두 환경 변수에 이 실행의 주소와 토큰을 넣습니다.\n      --environment 가 없으면 환경이 없는 키를 쓰고, 있으면 적은 이름마다 그 환경의 키를 씁니다.\n      서비스가 429 로 답하면 같은 요청을 --then 의 다음 키로 다시 보냅니다.\n      쓸 때마다 묻는 키는 키가 열려 있어도 인증을 따로 묻습니다.\n      이 Mac 에 넣은 키는 인증을 묻지 않고 먼저 씁니다.\n  vault key run <이름> [--environment <환경>] <변수> -- <명령>\n      방식이 variable 인 넣은 키의 값을 그 환경 변수에 넣어 명령을 시작합니다.\n  vault key stand <이름> [--environment <환경>] [--then <이름> …]\n      vault-key.json 의 standing 에 적은 포트와 토큰으로 고정 주소를 엽니다.\n      키가 닫히면 인증을 다시 묻습니다. Ctrl-C 로 끝냅니다.\n      쓸 때마다 묻는 키는 받지 않습니다.\n  vault key record [--last <줄 수>]\n      실행의 기록에서 마지막 20줄, 또는 적은 수만큼의 줄을 보여 줍니다.\n  vault key state\n      키가 열려 있는지, 언제 닫히는지 알려 줍니다. 인증을 묻지 않습니다.\n  vault key lock\n      열린 키를 바로 닫습니다.\n  vault key enroll\n      이 Mac 을 금고에 등록합니다. 터미널에서 마스터 비밀번호를 한 번 묻습니다.\n      마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.\n  vault version                  이 vault 의 버전\n  vault update [--check] [--yes] 새 버전 확인(--check)·설치. 서명을 확인한 뒤 관리자 확인 창이 한 번 뜹니다\n  vault update-source [출처] [--token]\n                                 업데이트 출처(github:소유자/저장소, https://…/, default)와 비공개 저장소의 읽기 토큰\n\n저장된 이메일·비밀번호를 꺼내는 명령은 없습니다. 값은 브라우저 확장이 로그인 폼에 채울 때만 씁니다.\n마스터 비밀번호와 복구 키는 터미널에서만 입력받습니다. 마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.",
+      "output": "vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니다\n\n  vault file init                새 금고 만들기 (마스터 비밀번호 + 복구 키)\n  vault file where               금고 파일 위치와 그 설정이 어디서 왔는지\n  vault file use <경로>          금고 파일 위치를 설정 파일에 기록\n  vault add <이름> [--url 주소]  항목 추가·수정 (이메일·비밀번호는 입력 프롬프트로 받음)\n  vault add <이름> --key 방식 --url 주소 [--environment 환경] [--asked | --open | --maker]\n                                 키 추가·수정 (방식: x-api-key, apikey-and-bearer, sigv4, bearer. 값은 입력 프롬프트로 받음)\n                                 --environment 는 이 값의 환경 (production, staging 등. 같은 이름에 환경마다 값 하나)\n                                 --asked 는 쓸 때마다 인증을 묻는 키, --open 은 묻지 않는 키 (새 production 키는 묻는 키가 됨)\n                                 --maker 는 금고가 같은 서비스의 새 키를 만들 때만 쓰고 명령에는 주지 않는 발급용 키\n  vault list                     항목 이름과 사이트, 키의 환경\n  vault rm <이름> [--environment 환경]\n                                 항목 삭제 (환경을 주면 그 환경의 키)\n  vault master change            마스터 비밀번호 변경 (마스터 비밀번호가 없는 금고에는 만들기)\n  vault master recover [--key-file 파일]\n                                 복구 키로 마스터 비밀번호 재설정 (복구 키 파일을 바로 쓸 수 있음)\n  vault master recovery-key      복구 키 재발급\n  vault chrome connect [--dir 폴더]\n                                 Chrome 확장이 이 금고 파일을 쓰도록 연결 (--dir 로 위치 지정)\n  vault chrome disconnect [--dir 폴더]\n                                 연결 해제\n  vault otp enroll               이 Mac 을 인증 앱에 등록 (macOS. 관리자 비밀번호와 마스터 비밀번호를 터미널에서 물음)\n  vault otp open <6자리 코드>    인증 앱의 코드로 금고의 키 열기\n  vault otp forget               등록 지우기 (열려 있는 키는 닫지 않음)\n  vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>] [--until <날>] [--access-key-id <ID>]\n      표준 입력으로 받은 값을 이 Mac 에 넣은 키로 둡니다. 인증을 묻지 않습니다.\n      방식은 x-api-key, apikey-and-bearer, sigv4, bearer, variable 중 하나입니다.\n      variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.\n      --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.\n  vault key list\n      이 Mac 에 넣은 키를 값 없이 보여 줍니다.\n  vault key remove <이름> [--environment <환경>]\n      이 Mac 에 넣은 키를 뺍니다.\n  vault key run <이름> [--environment <환경>] [--then <이름> …] <주소 변수> <토큰 변수> -- <명령>\n      명령을 시작하고, 두 환경 변수에 이 실행의 주소와 토큰을 넣습니다.\n      --environment 가 없으면 환경이 없는 키를 쓰고, 있으면 적은 이름마다 그 환경의 키를 씁니다.\n      서비스가 429 로 답하면 같은 요청을 --then 의 다음 키로 다시 보냅니다.\n      쓸 때마다 묻는 키는 키가 열려 있어도 인증을 따로 묻습니다.\n      이 Mac 에 넣은 키는 인증을 묻지 않고 먼저 씁니다.\n  vault key run <이름> [--environment <환경>] <변수> -- <명령>\n      방식이 variable 인 넣은 키의 값을 그 환경 변수에 넣어 명령을 시작합니다.\n  vault key stand <이름> [--environment <환경>] [--then <이름> …]\n      vault-key.json 의 standing 에 적은 포트와 토큰으로 고정 주소를 엽니다.\n      키가 닫히면 인증을 다시 묻습니다. Ctrl-C 로 끝냅니다.\n      쓸 때마다 묻는 키는 받지 않습니다.\n  vault key record [--last <줄 수>]\n      실행의 기록에서 마지막 20줄, 또는 적은 수만큼의 줄을 보여 줍니다.\n  vault key state\n      키가 열려 있는지, 언제 닫히는지 알려 줍니다. 인증을 묻지 않습니다.\n  vault key lock\n      열린 키를 바로 닫습니다.\n  vault key enroll\n      이 Mac 을 금고에 등록합니다. 터미널에서 마스터 비밀번호를 한 번 묻습니다.\n      마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.\n  vault version                  이 vault 의 버전\n  vault update check             새 버전이 있는지 확인\n  vault update install [--yes]   새 버전 설치 (--yes 는 묻지 않고 설치). 서명을 확인한 뒤 관리자 확인 창이 한 번 뜹니다\n  vault update source [출처] [--token]\n                                 업데이트 출처(github:소유자/저장소, https://…/, default)와 비공개 저장소의 읽기 토큰\n\n저장된 이메일·비밀번호를 꺼내는 명령은 없습니다. 값은 브라우저 확장이 로그인 폼에 채울 때만 씁니다.\n마스터 비밀번호와 복구 키는 터미널에서만 입력받습니다. 마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.",
       "screen": "",
       "status": "Some(0)"
     },
@@ -92,7 +92,7 @@
           ""
         ]
       ],
-      "output": "vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니다\n\n  vault init                     새 금고 만들기 (마스터 비밀번호 + 복구 키)\n  vault add <이름> [--url 주소]  항목 추가·수정 (이메일·비밀번호는 입력 프롬프트로 받음)\n  vault add <이름> --key 방식 --url 주소 [--environment 환경] [--asked | --open | --maker]\n                                 키 추가·수정 (방식: x-api-key, apikey-and-bearer, sigv4, bearer. 값은 입력 프롬프트로 받음)\n                                 --environment 는 이 값의 환경 (production, staging 등. 같은 이름에 환경마다 값 하나)\n                                 --asked 는 쓸 때마다 인증을 묻는 키, --open 은 묻지 않는 키 (새 production 키는 묻는 키가 됨)\n                                 --maker 는 금고가 같은 서비스의 새 키를 만들 때만 쓰고 명령에는 주지 않는 발급용 키\n  vault list                     항목 이름과 사이트, 키의 환경\n  vault rm <이름> [--environment 환경]\n                                 항목 삭제 (환경을 주면 그 환경의 키)\n  vault passwd                   마스터 비밀번호 변경 (마스터 비밀번호가 없는 금고에는 만들기)\n  vault recover [--key-file 파일] 복구 키로 마스터 비밀번호 재설정 (복구 키 파일을 바로 쓸 수 있음)\n  vault recovery-key             복구 키 재발급\n  vault where                    금고 파일 위치와 그 설정이 어디서 왔는지\n  vault use <경로>               금고 파일 위치를 설정 파일에 기록\n  vault connect-chrome           Chrome 확장이 이 금고 파일을 쓰도록 연결 (--dir 로 위치 지정)\n  vault disconnect-chrome        연결 해제\n  vault otp enroll               이 Mac 을 인증 앱에 등록 (macOS. 관리자 비밀번호와 마스터 비밀번호를 터미널에서 물음)\n  vault otp open <6자리 코드>    인증 앱의 코드로 금고의 키 열기\n  vault otp forget               등록 지우기 (열려 있는 키는 닫지 않음)\n  vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>] [--until <날>] [--access-key-id <ID>]\n      표준 입력으로 받은 값을 이 Mac 에 넣은 키로 둡니다. 인증을 묻지 않습니다.\n      방식은 x-api-key, apikey-and-bearer, sigv4, bearer, variable 중 하나입니다.\n      variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.\n      --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.\n  vault key list\n      이 Mac 에 넣은 키를 값 없이 보여 줍니다.\n  vault key remove <이름> [--environment <환경>]\n      이 Mac 에 넣은 키를 뺍니다.\n  vault key run <이름> [--environment <환경>] [--then <이름> …] <주소 변수> <토큰 변수> -- <명령>\n      명령을 시작하고, 두 환경 변수에 이 실행의 주소와 토큰을 넣습니다.\n      --environment 가 없으면 환경이 없는 키를 쓰고, 있으면 적은 이름마다 그 환경의 키를 씁니다.\n      서비스가 429 로 답하면 같은 요청을 --then 의 다음 키로 다시 보냅니다.\n      쓸 때마다 묻는 키는 키가 열려 있어도 인증을 따로 묻습니다.\n      이 Mac 에 넣은 키는 인증을 묻지 않고 먼저 씁니다.\n  vault key run <이름> [--environment <환경>] <변수> -- <명령>\n      방식이 variable 인 넣은 키의 값을 그 환경 변수에 넣어 명령을 시작합니다.\n  vault key stand <이름> [--environment <환경>] [--then <이름> …]\n      vault-key.json 의 standing 에 적은 포트와 토큰으로 고정 주소를 엽니다.\n      키가 닫히면 인증을 다시 묻습니다. Ctrl-C 로 끝냅니다.\n      쓸 때마다 묻는 키는 받지 않습니다.\n  vault key record [--last <줄 수>]\n      실행의 기록에서 마지막 20줄, 또는 적은 수만큼의 줄을 보여 줍니다.\n  vault key state\n      키가 열려 있는지, 언제 닫히는지 알려 줍니다. 인증을 묻지 않습니다.\n  vault key lock\n      열린 키를 바로 닫습니다.\n  vault key enroll\n      이 Mac 을 금고에 등록합니다. 터미널에서 마스터 비밀번호를 한 번 묻습니다.\n      마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.\n  vault version                  이 vault 의 버전\n  vault update [--check] [--yes] 새 버전 확인(--check)·설치. 서명을 확인한 뒤 관리자 확인 창이 한 번 뜹니다\n  vault update-source [출처] [--token]\n                                 업데이트 출처(github:소유자/저장소, https://…/, default)와 비공개 저장소의 읽기 토큰\n\n저장된 이메일·비밀번호를 꺼내는 명령은 없습니다. 값은 브라우저 확장이 로그인 폼에 채울 때만 씁니다.\n마스터 비밀번호와 복구 키는 터미널에서만 입력받습니다. 마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.",
+      "output": "vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니다\n\n  vault file init                새 금고 만들기 (마스터 비밀번호 + 복구 키)\n  vault file where               금고 파일 위치와 그 설정이 어디서 왔는지\n  vault file use <경로>          금고 파일 위치를 설정 파일에 기록\n  vault add <이름> [--url 주소]  항목 추가·수정 (이메일·비밀번호는 입력 프롬프트로 받음)\n  vault add <이름> --key 방식 --url 주소 [--environment 환경] [--asked | --open | --maker]\n                                 키 추가·수정 (방식: x-api-key, apikey-and-bearer, sigv4, bearer. 값은 입력 프롬프트로 받음)\n                                 --environment 는 이 값의 환경 (production, staging 등. 같은 이름에 환경마다 값 하나)\n                                 --asked 는 쓸 때마다 인증을 묻는 키, --open 은 묻지 않는 키 (새 production 키는 묻는 키가 됨)\n                                 --maker 는 금고가 같은 서비스의 새 키를 만들 때만 쓰고 명령에는 주지 않는 발급용 키\n  vault list                     항목 이름과 사이트, 키의 환경\n  vault rm <이름> [--environment 환경]\n                                 항목 삭제 (환경을 주면 그 환경의 키)\n  vault master change            마스터 비밀번호 변경 (마스터 비밀번호가 없는 금고에는 만들기)\n  vault master recover [--key-file 파일]\n                                 복구 키로 마스터 비밀번호 재설정 (복구 키 파일을 바로 쓸 수 있음)\n  vault master recovery-key      복구 키 재발급\n  vault chrome connect [--dir 폴더]\n                                 Chrome 확장이 이 금고 파일을 쓰도록 연결 (--dir 로 위치 지정)\n  vault chrome disconnect [--dir 폴더]\n                                 연결 해제\n  vault otp enroll               이 Mac 을 인증 앱에 등록 (macOS. 관리자 비밀번호와 마스터 비밀번호를 터미널에서 물음)\n  vault otp open <6자리 코드>    인증 앱의 코드로 금고의 키 열기\n  vault otp forget               등록 지우기 (열려 있는 키는 닫지 않음)\n  vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>] [--until <날>] [--access-key-id <ID>]\n      표준 입력으로 받은 값을 이 Mac 에 넣은 키로 둡니다. 인증을 묻지 않습니다.\n      방식은 x-api-key, apikey-and-bearer, sigv4, bearer, variable 중 하나입니다.\n      variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.\n      --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.\n  vault key list\n      이 Mac 에 넣은 키를 값 없이 보여 줍니다.\n  vault key remove <이름> [--environment <환경>]\n      이 Mac 에 넣은 키를 뺍니다.\n  vault key run <이름> [--environment <환경>] [--then <이름> …] <주소 변수> <토큰 변수> -- <명령>\n      명령을 시작하고, 두 환경 변수에 이 실행의 주소와 토큰을 넣습니다.\n      --environment 가 없으면 환경이 없는 키를 쓰고, 있으면 적은 이름마다 그 환경의 키를 씁니다.\n      서비스가 429 로 답하면 같은 요청을 --then 의 다음 키로 다시 보냅니다.\n      쓸 때마다 묻는 키는 키가 열려 있어도 인증을 따로 묻습니다.\n      이 Mac 에 넣은 키는 인증을 묻지 않고 먼저 씁니다.\n  vault key run <이름> [--environment <환경>] <변수> -- <명령>\n      방식이 variable 인 넣은 키의 값을 그 환경 변수에 넣어 명령을 시작합니다.\n  vault key stand <이름> [--environment <환경>] [--then <이름> …]\n      vault-key.json 의 standing 에 적은 포트와 토큰으로 고정 주소를 엽니다.\n      키가 닫히면 인증을 다시 묻습니다. Ctrl-C 로 끝냅니다.\n      쓸 때마다 묻는 키는 받지 않습니다.\n  vault key record [--last <줄 수>]\n      실행의 기록에서 마지막 20줄, 또는 적은 수만큼의 줄을 보여 줍니다.\n  vault key state\n      키가 열려 있는지, 언제 닫히는지 알려 줍니다. 인증을 묻지 않습니다.\n  vault key lock\n      열린 키를 바로 닫습니다.\n  vault key enroll\n      이 Mac 을 금고에 등록합니다. 터미널에서 마스터 비밀번호를 한 번 묻습니다.\n      마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.\n  vault version                  이 vault 의 버전\n  vault update check             새 버전이 있는지 확인\n  vault update install [--yes]   새 버전 설치 (--yes 는 묻지 않고 설치). 서명을 확인한 뒤 관리자 확인 창이 한 번 뜹니다\n  vault update source [출처] [--token]\n                                 업데이트 출처(github:소유자/저장소, https://…/, default)와 비공개 저장소의 읽기 토큰\n\n저장된 이메일·비밀번호를 꺼내는 명령은 없습니다. 값은 브라우저 확장이 로그인 폼에 채울 때만 씁니다.\n마스터 비밀번호와 복구 키는 터미널에서만 입력받습니다. 마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.",
       "screen": "",
       "status": "Some(0)"
     },
@@ -222,7 +222,8 @@
     },
     {
       "arguments": [
-        "connect-chrome",
+        "chrome",
+        "connect",
         "--dir"
       ],
       "changed_entries": null,
@@ -242,7 +243,8 @@
     },
     {
       "arguments": [
-        "connect-chrome",
+        "chrome",
+        "connect",
         "--dir=hosts"
       ],
       "changed_entries": null,
@@ -262,6 +264,7 @@
     },
     {
       "arguments": [
+        "master",
         "recover",
         "--key-file"
       ],
@@ -282,6 +285,7 @@
     },
     {
       "arguments": [
+        "master",
         "recover",
         "--key-file=key.txt"
       ],
@@ -323,11 +327,12 @@
     {
       "arguments": [
         "update",
+        "install",
         "extra"
       ],
       "changed_entries": null,
       "changed_file": null,
-      "error": "vault: 사용법: vault update [--check] [--yes]",
+      "error": "vault: 사용법: vault update install [--yes]",
       "old_password_new_password_and_old_recovery_key_open": null,
       "other_files": [
         [
@@ -348,7 +353,7 @@
       ],
       "changed_entries": null,
       "changed_file": null,
-      "error": "vault: 사용법: vault update --apply <파일> <latest.json>  (vault update 가 관리자 권한으로 실행합니다)",
+      "error": "vault: 사용법: vault update --apply <파일> <latest.json>  (vault update install 이 관리자 권한으로 실행합니다)",
       "old_password_new_password_and_old_recovery_key_open": null,
       "other_files": [
         [
@@ -363,13 +368,14 @@
     },
     {
       "arguments": [
-        "update-source",
+        "update",
+        "source",
         "a",
         "b"
       ],
       "changed_entries": null,
       "changed_file": null,
-      "error": "vault: 사용법: vault update-source [github:소유자/저장소 | https://…/ | default] [--token]",
+      "error": "vault: 사용법: vault update source [github:소유자/저장소 | https://…/ | default] [--token]",
       "old_password_new_password_and_old_recovery_key_open": null,
       "other_files": [
         [
@@ -384,7 +390,8 @@
     },
     {
       "arguments": [
-        "update-source",
+        "update",
+        "source",
         "github:example"
       ],
       "changed_entries": null,
@@ -404,7 +411,8 @@
     },
     {
       "arguments": [
-        "update-source",
+        "update",
+        "source",
         "github:example/vault"
       ],
       "changed_entries": null,
@@ -438,13 +446,14 @@
           "{\n  \"updateSource\": \"github:example/vault\"\n}"
         ]
       ],
-      "output": "업데이트 출처: github:example/vault (설정 파일 <folder>/home/Library/Application Support/vault/config.json)\n토큰: 없음 (출처가 막혀 있으면 vault update-source --token)",
+      "output": "업데이트 출처: github:example/vault (설정 파일 <folder>/home/Library/Application Support/vault/config.json)\n토큰: 없음 (출처가 막혀 있으면 vault update source --token)",
       "screen": "",
       "status": "Some(0)"
     },
     {
       "arguments": [
-        "update-source",
+        "update",
+        "source",
         "https://updates.example.com/vault"
       ],
       "changed_entries": null,
@@ -478,13 +487,14 @@
           "{\n  \"vaultFile\": \"~/safe/vault.json\",\n  \"updateSource\": \"https://updates.example.com/vault/\"\n}"
         ]
       ],
-      "output": "업데이트 출처: https://updates.example.com/vault/ (설정 파일 <folder>/home/Library/Application Support/vault/config.json)\n토큰: 없음 (출처가 막혀 있으면 vault update-source --token)",
+      "output": "업데이트 출처: https://updates.example.com/vault/ (설정 파일 <folder>/home/Library/Application Support/vault/config.json)\n토큰: 없음 (출처가 막혀 있으면 vault update source --token)",
       "screen": "",
       "status": "Some(0)"
     },
     {
       "arguments": [
-        "update-source",
+        "update",
+        "source",
         "github:example/vault",
         "--token"
       ],
@@ -525,7 +535,8 @@
     },
     {
       "arguments": [
-        "update-source",
+        "update",
+        "source",
         "github:example/vault",
         "--token"
       ],
@@ -560,17 +571,18 @@
           "{\n  \"updateSource\": \"github:example/vault\"\n}"
         ]
       ],
-      "output": "토큰을 지웠습니다.\n업데이트 출처: github:example/vault (설정 파일 <folder>/home/Library/Application Support/vault/config.json)\n토큰: 없음 (출처가 막혀 있으면 vault update-source --token)",
+      "output": "토큰을 지웠습니다.\n업데이트 출처: github:example/vault (설정 파일 <folder>/home/Library/Application Support/vault/config.json)\n토큰: 없음 (출처가 막혀 있으면 vault update source --token)",
       "screen": "토큰 (https 출처는 클라이언트ID:비밀, github 출처는 GitHub 토큰. 비우면 지움): ",
       "status": "Some(0)"
     },
     {
       "arguments": [
+        "file",
         "use"
       ],
       "changed_entries": null,
       "changed_file": null,
-      "error": "vault: 사용법: vault use <금고 파일 경로>",
+      "error": "vault: 사용법: vault file use <금고 파일 경로>",
       "old_password_new_password_and_old_recovery_key_open": null,
       "other_files": [
         [
@@ -585,13 +597,14 @@
     },
     {
       "arguments": [
+        "file",
         "use",
         "a",
         "b"
       ],
       "changed_entries": null,
       "changed_file": null,
-      "error": "vault: 사용법: vault use <금고 파일 경로>",
+      "error": "vault: 사용법: vault file use <금고 파일 경로>",
       "old_password_new_password_and_old_recovery_key_open": null,
       "other_files": [
         [
@@ -606,6 +619,7 @@
     },
     {
       "arguments": [
+        "file",
         "use",
         "safe/../vault.json"
       ],
@@ -646,6 +660,7 @@
     },
     {
       "arguments": [
+        "file",
         "use",
         "~/safe/vault.json"
       ],
@@ -686,6 +701,7 @@
     },
     {
       "arguments": [
+        "file",
         "where"
       ],
       "changed_entries": null,
@@ -705,6 +721,7 @@
     },
     {
       "arguments": [
+        "file",
         "where"
       ],
       "changed_entries": null,
@@ -718,12 +735,13 @@
           ""
         ]
       ],
-      "output": "<folder>/home/Library/Application Support/vault/vault.json\n  설정: 기본값\n  상태: 없음 (vault init 으로 만드세요)",
+      "output": "<folder>/home/Library/Application Support/vault/vault.json\n  설정: 기본값\n  상태: 없음 (vault file init 으로 만드세요)",
       "screen": "",
       "status": "Some(0)"
     },
     {
       "arguments": [
+        "file",
         "where"
       ],
       "changed_entries": null,
@@ -762,6 +780,7 @@
     },
     {
       "arguments": [
+        "file",
         "where"
       ],
       "changed_entries": null,
@@ -775,12 +794,13 @@
           ""
         ]
       ],
-      "output": "<folder>/vault.json\n  설정: VAULT_FILE 환경변수\n  상태: 없음 (vault init 으로 만드세요)",
+      "output": "<folder>/vault.json\n  설정: VAULT_FILE 환경변수\n  상태: 없음 (vault file init 으로 만드세요)",
       "screen": "",
       "status": "Some(0)"
     },
     {
       "arguments": [
+        "file",
         "where"
       ],
       "changed_entries": null,
@@ -800,6 +820,7 @@
     },
     {
       "arguments": [
+        "file",
         "where"
       ],
       "changed_entries": null,
@@ -819,6 +840,7 @@
     },
     {
       "arguments": [
+        "file",
         "where"
       ],
       "changed_entries": null,
@@ -852,7 +874,7 @@
           "{\"vaultFile\":\"~/safe/vault.json\"}"
         ]
       ],
-      "output": "<folder>/home/safe/vault.json\n  설정: 설정 파일 <folder>/home/Library/Application Support/vault/config.json\n  상태: 없음 (vault init 으로 만드세요)",
+      "output": "<folder>/home/safe/vault.json\n  설정: 설정 파일 <folder>/home/Library/Application Support/vault/config.json\n  상태: 없음 (vault file init 으로 만드세요)",
       "screen": "",
       "status": "Some(0)"
     }
@@ -860,7 +882,8 @@
   "a connection with chrome": [
     {
       "arguments": [
-        "connect-chrome"
+        "chrome",
+        "connect"
       ],
       "changed_entries": null,
       "changed_file": null,
@@ -903,13 +926,14 @@
           "{\n  \"name\": \"com.pleand.vault\",\n  \"description\": \"vault: 브라우저 확장이 금고 파일(암호문)을 읽고 쓰게 한다\",\n  \"path\": \"<program>\",\n  \"type\": \"stdio\",\n  \"allowed_origins\": [\n    \"chrome-extension://edabhbnanfaficofdkiibfopdoodgjhc/\"\n  ]\n}"
         ]
       ],
-      "output": "Chrome 확장과 연결했습니다.\n  호스트 설정: <folder>/home/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json\n  호스트 실행 파일: <program>\n  Chrome 이 쓸 금고 파일: <folder>/home/Library/Application Support/vault/vault.json (기본값)\n\n주의: 이 셸은 VAULT_FILE 로 <folder>/vault.json 를 쓰지만 Chrome 은 그 환경변수를 모릅니다.\n  같은 파일을 쓰려면: vault use \"<folder>/vault.json\"\n\n확장이 열려 있으면 팝업을 다시 여세요. 실행 파일을 옮기면 이 명령을 다시 실행해야 합니다.",
+      "output": "Chrome 확장과 연결했습니다.\n  호스트 설정: <folder>/home/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json\n  호스트 실행 파일: <program>\n  Chrome 이 쓸 금고 파일: <folder>/home/Library/Application Support/vault/vault.json (기본값)\n\n주의: 이 셸은 VAULT_FILE 로 <folder>/vault.json 를 쓰지만 Chrome 은 그 환경변수를 모릅니다.\n  같은 파일을 쓰려면: vault file use \"<folder>/vault.json\"\n\n확장이 열려 있으면 팝업을 다시 여세요. 실행 파일을 옮기면 이 명령을 다시 실행해야 합니다.",
       "screen": "",
       "status": "Some(0)"
     },
     {
       "arguments": [
-        "connect-chrome"
+        "chrome",
+        "connect"
       ],
       "changed_entries": null,
       "changed_file": null,
@@ -958,7 +982,8 @@
     },
     {
       "arguments": [
-        "connect-chrome",
+        "chrome",
+        "connect",
         "extra",
         "--dir",
         ""
@@ -1010,7 +1035,8 @@
     },
     {
       "arguments": [
-        "connect-chrome",
+        "chrome",
+        "connect",
         "--dir",
         "./hosts/../later/hosts"
       ],
@@ -1051,7 +1077,8 @@
     },
     {
       "arguments": [
-        "connect-chrome",
+        "chrome",
+        "connect",
         "--dir",
         "hosts"
       ],
@@ -1076,13 +1103,14 @@
           "{\n  \"name\": \"com.pleand.vault\",\n  \"description\": \"vault: 브라우저 확장이 금고 파일(암호문)을 읽고 쓰게 한다\",\n  \"path\": \"<program>\",\n  \"type\": \"stdio\",\n  \"allowed_origins\": [\n    \"chrome-extension://edabhbnanfaficofdkiibfopdoodgjhc/\"\n  ]\n}"
         ]
       ],
-      "output": "Chrome 확장과 연결했습니다.\n  호스트 설정: hosts/com.pleand.vault.json\n  호스트 실행 파일: <program>\n  Chrome 이 쓸 금고 파일: <folder>/home/Library/Application Support/vault/vault.json (기본값)\n\n주의: 이 셸은 VAULT_FILE 로 <folder>/vault.json 를 쓰지만 Chrome 은 그 환경변수를 모릅니다.\n  같은 파일을 쓰려면: vault use \"<folder>/vault.json\"\n\n확장이 열려 있으면 팝업을 다시 여세요. 실행 파일을 옮기면 이 명령을 다시 실행해야 합니다.",
+      "output": "Chrome 확장과 연결했습니다.\n  호스트 설정: hosts/com.pleand.vault.json\n  호스트 실행 파일: <program>\n  Chrome 이 쓸 금고 파일: <folder>/home/Library/Application Support/vault/vault.json (기본값)\n\n주의: 이 셸은 VAULT_FILE 로 <folder>/vault.json 를 쓰지만 Chrome 은 그 환경변수를 모릅니다.\n  같은 파일을 쓰려면: vault file use \"<folder>/vault.json\"\n\n확장이 열려 있으면 팝업을 다시 여세요. 실행 파일을 옮기면 이 명령을 다시 실행해야 합니다.",
       "screen": "",
       "status": "Some(0)"
     },
     {
       "arguments": [
-        "connect-chrome",
+        "chrome",
+        "connect",
         "--dir",
         "hosts"
       ],
@@ -1133,7 +1161,8 @@
     },
     {
       "arguments": [
-        "disconnect-chrome"
+        "chrome",
+        "disconnect"
       ],
       "changed_entries": null,
       "changed_file": null,
@@ -1152,7 +1181,8 @@
     },
     {
       "arguments": [
-        "disconnect-chrome",
+        "chrome",
+        "disconnect",
         "--dir",
         "hosts"
       ],
@@ -1826,6 +1856,7 @@
   "a vault that is made and its secrets that change": [
     {
       "arguments": [
+        "file",
         "init"
       ],
       "changed_entries": null,
@@ -1845,6 +1876,7 @@
     },
     {
       "arguments": [
+        "file",
         "init"
       ],
       "changed_entries": null,
@@ -1884,7 +1916,7 @@
         [
           "<folder>/home/Documents/vault-recovery/vault-recovery-key-<minute>.txt",
           384,
-          "vault 복구 키\n0000-00-00 00:00\n금고 ID: <id>\n\n<key>\n\n이 키가 있으면 마스터 비밀번호 없이 금고를 열 수 있습니다.\n비밀번호를 잊었을 때: vault recover --key-file <이 파일>  (또는 확장 설정의 '복구 키로 재설정')\n복구 키를 새로 발급하거나 복구에 쓰면 이 파일의 키는 더 이상 통하지 않습니다."
+          "vault 복구 키\n0000-00-00 00:00\n금고 ID: <id>\n\n<key>\n\n이 키가 있으면 마스터 비밀번호 없이 금고를 열 수 있습니다.\n비밀번호를 잊었을 때: vault master recover --key-file <이 파일>  (또는 확장 설정의 '복구 키로 재설정')\n복구 키를 새로 발급하거나 복구에 쓰면 이 파일의 키는 더 이상 통하지 않습니다."
         ],
         [
           "<folder>/home/Library",
@@ -1913,6 +1945,7 @@
     },
     {
       "arguments": [
+        "file",
         "init"
       ],
       "changed_entries": null,
@@ -1932,7 +1965,8 @@
     },
     {
       "arguments": [
-        "passwd"
+        "master",
+        "change"
       ],
       "changed_entries": "[{\"createdAt\":\"<as before>\",\"id\":\"<as before>\",\"notes\":\"\",\"password\":\"old-secret-1\",\"title\":\"Mail\",\"updatedAt\":\"<as before>\",\"url\":\"https://mail.example.com\",\"username\":\"alice@example.com\"}]",
       "changed_file": "{\n  \"format\": \"chrome-vault\",\n  \"version\": 1,\n  \"id\": \"<as before>\",\n  \"createdAt\": \"<as before>\",\n  \"updatedAt\": \"<a new time>\",\n  \"password\": {\n    \"kdf\": \"PBKDF2-SHA256\",\n    \"iterations\": 600000,\n    \"salt\": \"<new>\",\n    \"wrapped\": {\n      \"iv\": \"<new>\",\n      \"ct\": \"<new>\"\n    }\n  },\n  \"recovery\": {\n    \"kdf\": \"HKDF-SHA256\",\n    \"salt\": \"<as before>\",\n    \"wrapped\": {\n      \"iv\": \"<as before>\",\n      \"ct\": \"<as before>\"\n    }\n  },\n  \"data\": {\n    \"iv\": \"<as before>\",\n    \"ct\": \"<as before>\"\n  }\n}\n",
@@ -1960,7 +1994,8 @@
     },
     {
       "arguments": [
-        "passwd"
+        "master",
+        "change"
       ],
       "changed_entries": null,
       "changed_file": null,
@@ -1979,6 +2014,7 @@
     },
     {
       "arguments": [
+        "master",
         "recovery-key"
       ],
       "changed_entries": "[{\"createdAt\":\"<as before>\",\"id\":\"<as before>\",\"notes\":\"\",\"password\":\"old-secret-1\",\"title\":\"Mail\",\"updatedAt\":\"<as before>\",\"url\":\"https://mail.example.com\",\"username\":\"alice@example.com\"}]",
@@ -2033,7 +2069,7 @@
         [
           "<folder>/second/vault-recovery-key-<minute>.txt",
           384,
-          "vault 복구 키\n0000-00-00 00:00\n금고 ID: <id>\n\n<key>\n\n이 키가 있으면 마스터 비밀번호 없이 금고를 열 수 있습니다.\n비밀번호를 잊었을 때: vault recover --key-file <이 파일>  (또는 확장 설정의 '복구 키로 재설정')\n복구 키를 새로 발급하거나 복구에 쓰면 이 파일의 키는 더 이상 통하지 않습니다."
+          "vault 복구 키\n0000-00-00 00:00\n금고 ID: <id>\n\n<key>\n\n이 키가 있으면 마스터 비밀번호 없이 금고를 열 수 있습니다.\n비밀번호를 잊었을 때: vault master recover --key-file <이 파일>  (또는 확장 설정의 '복구 키로 재설정')\n복구 키를 새로 발급하거나 복구에 쓰면 이 파일의 키는 더 이상 통하지 않습니다."
         ]
       ],
       "output": "",
@@ -2042,6 +2078,7 @@
     },
     {
       "arguments": [
+        "master",
         "recovery-key"
       ],
       "changed_entries": null,
@@ -2061,6 +2098,7 @@
     },
     {
       "arguments": [
+        "master",
         "recover"
       ],
       "changed_entries": "[{\"createdAt\":\"<as before>\",\"id\":\"<as before>\",\"notes\":\"\",\"password\":\"old-secret-1\",\"title\":\"Mail\",\"updatedAt\":\"<as before>\",\"url\":\"https://mail.example.com\",\"username\":\"alice@example.com\"}]",
@@ -2089,6 +2127,7 @@
     },
     {
       "arguments": [
+        "master",
         "recover"
       ],
       "changed_entries": null,
@@ -2108,6 +2147,7 @@
     },
     {
       "arguments": [
+        "master",
         "recover",
         "--key-file",
         "key.txt"
@@ -2134,6 +2174,7 @@
     },
     {
       "arguments": [
+        "master",
         "recover",
         "--key-file",
         "key.txt"
@@ -2181,7 +2222,8 @@
     },
     {
       "arguments": [
-        "passwd"
+        "master",
+        "change"
       ],
       "changed_entries": "[{\"createdAt\":\"<as before>\",\"id\":\"<as before>\",\"notes\":\"\",\"password\":\"old-secret-1\",\"title\":\"Mail\",\"updatedAt\":\"<as before>\",\"url\":\"https://mail.example.com\",\"username\":\"alice@example.com\"}]",
       "changed_file": "{\n  \"format\": \"chrome-vault\",\n  \"version\": 1,\n  \"id\": \"<as before>\",\n  \"createdAt\": \"<as before>\",\n  \"updatedAt\": \"<a new time>\",\n  \"password\": {\n    \"kdf\": \"PBKDF2-SHA256\",\n    \"iterations\": 600000,\n    \"salt\": \"<new>\",\n    \"wrapped\": {\n      \"iv\": \"<new>\",\n      \"ct\": \"<new>\"\n    }\n  },\n  \"recovery\": {\n    \"kdf\": \"HKDF-SHA256\",\n    \"salt\": \"<as before>\",\n    \"wrapped\": {\n      \"iv\": \"<as before>\",\n      \"ct\": \"<as before>\"\n    }\n  },\n  \"passkeys\": [\n    {\n      \"kdf\": \"HKDF-SHA256\",\n      \"credential\": \"<as before>\",\n      \"rpId\": \"vault.company.example\",\n      \"salt\": \"<as before>\",\n      \"accountSalt\": \"<as before>\",\n      \"wrapped\": {\n        \"iv\": \"<as before>\",\n        \"ct\": \"<as before>\"\n      },\n      \"addedAt\": \"<as before>\",\n      \"transports\": [\n        \"internal\",\n        \"hybrid\"\n      ]\n    }\n  ],\n  \"data\": {\n    \"iv\": \"<as before>\",\n    \"ct\": \"<as before>\"\n  }\n}\n",
@@ -2209,6 +2251,7 @@
     },
     {
       "arguments": [
+        "master",
         "recovery-key"
       ],
       "changed_entries": "[{\"createdAt\":\"<as before>\",\"id\":\"<as before>\",\"notes\":\"\",\"password\":\"old-secret-1\",\"title\":\"Mail\",\"updatedAt\":\"<as before>\",\"url\":\"https://mail.example.com\",\"username\":\"alice@example.com\"}]",
@@ -2716,7 +2759,7 @@
       ],
       "changed_entries": null,
       "changed_file": null,
-      "error": "vault: 금고가 없습니다: <folder>/vault.json\n먼저 vault init 을 실행하세요.",
+      "error": "vault: 금고가 없습니다: <folder>/vault.json\n먼저 vault file init 을 실행하세요.",
       "old_password_new_password_and_old_recovery_key_open": null,
       "other_files": [
         [

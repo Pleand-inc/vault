@@ -12,7 +12,7 @@ use std::os::unix::process::CommandExt;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-const INSTALL: &[&str] = &["update", "--yes"];
+const INSTALL: &[&str] = &["update", "install", "--yes"];
 const APPLY: &str = r#"{"type":"update-apply"}"#;
 const QUESTION: &str = "1.1.9 로 업데이트할까요? (y/N) ";
 const STARTED: &str = "설치를 시작했습니다. 끝나면 vault version 이 1.1.9 를 보여줍니다.\n";
@@ -46,7 +46,7 @@ fn in_a_terminal(installation: &Installation, arguments: &[&str]) -> Terminal {
 #[test]
 fn a_check_in_a_terminal_asks_and_installs_nothing() {
     let (server, installation, _release) = installation_that_finds_a_bundle();
-    let mut terminal = in_a_terminal(&installation, &["update", "--check"]);
+    let mut terminal = in_a_terminal(&installation, &["update", "check"]);
 
     terminal.ends_with(0);
 
@@ -60,22 +60,22 @@ fn a_check_in_a_terminal_asks_and_installs_nothing() {
 fn another_answer_than_yes_downloads_nothing() {
     let (server, installation, _release) = installation_that_finds_a_bundle();
     for answer in ["n", ""] {
-        let mut terminal = in_a_terminal(&installation, &["update"]);
+        let mut terminal = in_a_terminal(&installation, &["update", "install"]);
         terminal.answer(QUESTION, answer);
         terminal.expect("취소했습니다.");
         terminal.ends_with(130);
     }
 
     let computer = &installation.computer;
-    let said = said_by(&mut computer.command_without_a_terminal(&["update"]));
+    let said = said_by(&mut computer.command_without_a_terminal(&["update", "install"]));
     assert_eq!(said.status, 2);
     assert_eq!(
         said.error,
-        "vault: 터미널이 없어 설치 여부를 물을 수 없습니다. 묻지 않고 설치하려면: vault update --yes\n"
+        "vault: 터미널이 없어 설치 여부를 물을 수 없습니다. 묻지 않고 설치하려면: vault update install --yes\n"
     );
 
     server.now_answers(installation.computer.release("1.1.7").answers());
-    let mut terminal = in_a_terminal(&installation, &["update"]);
+    let mut terminal = in_a_terminal(&installation, &["update", "install"]);
     terminal.expect("이미 최신 버전입니다.");
     terminal.ends_with(0);
     assert!(!terminal.screen().contains("(y/N)"));
@@ -88,7 +88,7 @@ fn another_answer_than_yes_downloads_nothing() {
 fn a_yes_installs_the_new_version() {
     let (server, installation, release) = installation_that_finds_a_bundle();
 
-    let mut terminal = in_a_terminal(&installation, &["update"]);
+    let mut terminal = in_a_terminal(&installation, &["update", "install"]);
     terminal.answer(QUESTION, "y");
     terminal.ends_with(0);
 
@@ -266,10 +266,10 @@ fn no_token_is_shown_or_kept_elsewhere() {
             server.now_answers(release.answers());
         }
         for line in [
-            &["update", "--check"][..],
+            &["update", "check"][..],
             INSTALL,
-            &["update-source"],
-            &["where"],
+            &["update", "source"],
+            &["file", "where"],
         ] {
             let mut command = installation.computer.command(line);
             let said = said_by(command.env("VAULT_UPDATE_TOKEN", TOKEN_OF_THE_ENVIRONMENT));

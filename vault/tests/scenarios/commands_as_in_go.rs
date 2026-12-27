@@ -349,49 +349,51 @@ fn a_command_line_that_needs_no_vault() {
             silent(&["add", "Mail", "--url"]),
             silent(&["add", "Mail", "--key"]),
             silent(&["rm", "Mail", "--environment"]),
-            silent(&["connect-chrome", "--dir"]),
-            silent(&["connect-chrome", "--dir=hosts"]),
-            silent(&["recover", "--key-file"]),
-            silent(&["recover", "--key-file=key.txt"]),
+            silent(&["chrome", "connect", "--dir"]),
+            silent(&["chrome", "connect", "--dir=hosts"]),
+            silent(&["master", "recover", "--key-file"]),
+            silent(&["master", "recover", "--key-file=key.txt"]),
             silent(&["version", "extra"]),
-            silent(&["update", "extra"]),
+            silent(&["update", "install", "extra"]),
             silent(&["update", "--apply", "a"]),
-            silent(&["update-source", "a", "b"]),
-            silent(&["update-source", "github:example"]),
-            silent(&["update-source", "github:example/vault"]),
-            silent(&["update-source", "https://updates.example.com/vault"]).after(|world| {
+            silent(&["update", "source", "a", "b"]),
+            silent(&["update", "source", "github:example"]),
+            silent(&["update", "source", "github:example/vault"]),
+            silent(&["update", "source", "https://updates.example.com/vault"]).after(|world| {
                 world.write_the_configuration(r#"{"vaultFile":"~/safe/vault.json"}"#);
             }),
             case(
-                &["update-source", "github:example/vault", "--token"],
+                &["update", "source", "github:example/vault", "--token"],
                 |terminal, _| terminal.answer(PROMPT_FOR_A_TOKEN, "token-1"),
             ),
             case(
-                &["update-source", "github:example/vault", "--token"],
+                &["update", "source", "github:example/vault", "--token"],
                 |terminal, _| terminal.answer(PROMPT_FOR_A_TOKEN, ""),
             ),
-            silent(&["use"]),
-            silent(&["use", "a", "b"]),
-            silent(&["use", "safe/../vault.json"]).without_the_variable(),
-            silent(&["use", "~/safe/vault.json"])
+            silent(&["file", "use"]),
+            silent(&["file", "use", "a", "b"]),
+            silent(&["file", "use", "safe/../vault.json"]).without_the_variable(),
+            silent(&["file", "use", "~/safe/vault.json"])
                 .without_the_variable()
                 .after(|world| {
                     world.write_the_configuration(
                         r#"{"updateSource":"https://updates.example.com/"}"#,
                     );
                 }),
-            silent(&["where"]),
-            silent(&["where"]).without_the_variable(),
-            silent(&["where"]).without_a_home(),
+            silent(&["file", "where"]),
+            silent(&["file", "where"]).without_the_variable(),
+            silent(&["file", "where"]).without_a_home(),
             case(&["list"], unlock).without_a_home(),
-            silent(&["where"]).after(no_vault),
-            silent(&["where"]).after(|world| fs::write(world.vault_file(), "{}").unwrap()),
-            silent(&["where"]).after(|world| {
+            silent(&["file", "where"]).after(no_vault),
+            silent(&["file", "where"]).after(|world| fs::write(world.vault_file(), "{}").unwrap()),
+            silent(&["file", "where"]).after(|world| {
                 fs::set_permissions(world.vault_file(), Permissions::from_mode(0o644)).unwrap();
             }),
-            silent(&["where"]).without_the_variable().after(|world| {
-                world.write_the_configuration(r#"{"vaultFile":"~/safe/vault.json"}"#);
-            }),
+            silent(&["file", "where"])
+                .without_the_variable()
+                .after(|world| {
+                    world.write_the_configuration(r#"{"vaultFile":"~/safe/vault.json"}"#);
+                }),
         ],
     );
 }
@@ -401,11 +403,12 @@ fn a_connection_with_chrome() {
     assert_the_outcomes_of_go(
         "a connection with chrome",
         &[
-            silent(&["connect-chrome"]),
-            silent(&["connect-chrome"]).without_the_variable(),
-            silent(&["connect-chrome", "extra", "--dir", ""]).without_the_variable(),
-            silent(&["connect-chrome", "--dir", "./hosts/../later/hosts"]).without_the_variable(),
-            silent(&["connect-chrome", "--dir", "hosts"]).after(|world| {
+            silent(&["chrome", "connect"]),
+            silent(&["chrome", "connect"]).without_the_variable(),
+            silent(&["chrome", "connect", "extra", "--dir", ""]).without_the_variable(),
+            silent(&["chrome", "connect", "--dir", "./hosts/../later/hosts"])
+                .without_the_variable(),
+            silent(&["chrome", "connect", "--dir", "hosts"]).after(|world| {
                 fs::create_dir(world.folder.join("hosts")).unwrap();
                 fs::write(
                     world.folder.join("hosts").join("com.pleand.vault.json"),
@@ -413,13 +416,13 @@ fn a_connection_with_chrome() {
                 )
                 .unwrap();
             }),
-            silent(&["connect-chrome", "--dir", "hosts"])
+            silent(&["chrome", "connect", "--dir", "hosts"])
                 .without_the_variable()
                 .after(|world| {
                     world.write_the_configuration(r#"{"vaultFile":"~/safe/vault.json"}"#);
                 }),
-            silent(&["disconnect-chrome"]),
-            silent(&["disconnect-chrome", "--dir", "hosts"]).after(|world| {
+            silent(&["chrome", "disconnect"]),
+            silent(&["chrome", "disconnect", "--dir", "hosts"]).after(|world| {
                 fs::create_dir(world.folder.join("hosts")).unwrap();
                 for name in ["com.pleand.vault.json", "com.example.another.json"] {
                     fs::write(world.folder.join("hosts").join(name), "{}").unwrap();
@@ -639,32 +642,32 @@ fn a_vault_that_is_made_and_its_secrets_that_change() {
     assert_the_outcomes_of_go(
         "a vault that is made and its secrets that change",
         &[
-            silent(&["init"]),
-            case(&["init"], |terminal, _| {
+            silent(&["file", "init"]),
+            case(&["file", "init"], |terminal, _| {
                 terminal.answer(&format!("{FIRST}: "), "short");
                 terminal.answer_twice(FIRST, PASSWORD);
                 terminal.save_the_new_recovery_key_into("");
             })
             .after(no_vault),
-            case(&["init"], |terminal, _| {
+            case(&["file", "init"], |terminal, _| {
                 terminal.answer_twice(FIRST, PASSWORD);
                 terminal.see_the_new_recovery_key();
                 terminal.press(CTRL_C);
             })
             .after(no_vault),
-            case(&["passwd"], |terminal, _| {
+            case(&["master", "change"], |terminal, _| {
                 terminal.unlock();
                 terminal.answer(&format!("{NEW}: "), NEW_PASSWORD);
                 terminal.answer(&format!("{NEW} 확인: "), "another long secrex");
                 terminal.answer_twice(NEW, NEW_PASSWORD);
             }),
-            case(&["passwd"], |terminal, _| {
+            case(&["master", "change"], |terminal, _| {
                 terminal.unlock();
                 for _ in 0..3 {
                     terminal.answer(&format!("{NEW}: "), "short");
                 }
             }),
-            case(&["recovery-key"], |terminal, _| {
+            case(&["master", "recovery-key"], |terminal, _| {
                 terminal.unlock();
                 terminal.see_the_new_recovery_key();
                 terminal.type_line("");
@@ -676,7 +679,7 @@ fn a_vault_that_is_made_and_its_secrets_that_change() {
                 fs::create_dir(world.folder.join("second")).unwrap();
                 fs::write(world.folder.join("second").join("README.md"), "# mine").unwrap();
             }),
-            case(&["recovery-key"], |terminal, _| {
+            case(&["master", "recovery-key"], |terminal, _| {
                 terminal.unlock();
                 terminal.see_the_new_recovery_key();
                 terminal.type_line("");
@@ -687,20 +690,20 @@ fn a_vault_that_is_made_and_its_secrets_that_change() {
                     terminal.type_line("");
                 }
             }),
-            case(&["recover"], |terminal, made| {
+            case(&["master", "recover"], |terminal, made| {
                 terminal.answer(PROMPT_FOR_A_KEY, "no recovery key");
                 terminal.answer(PROMPT_FOR_A_KEY, &made.recovery_key.to_lowercase());
                 terminal.answer_twice(NEW, NEW_PASSWORD);
                 terminal.note_the_new_recovery_key();
             }),
-            case(&["recover"], |terminal, _| {
+            case(&["master", "recover"], |terminal, _| {
                 for _ in 0..3 {
                     terminal.answer(PROMPT_FOR_A_KEY, "no recovery key");
                 }
             }),
-            silent(&["recover", "--key-file", "key.txt"])
+            silent(&["master", "recover", "--key-file", "key.txt"])
                 .after(|world| fs::write(world.folder.join("key.txt"), "hello").unwrap()),
-            silent(&["recover", "--key-file", "key.txt"]).after(|world| {
+            silent(&["master", "recover", "--key-file", "key.txt"]).after(|world| {
                 fs::write(
                     world.folder.join("key.txt"),
                     "0000-0000-0000-0000-0000-0000-0000-0000\n",
@@ -769,12 +772,12 @@ fn a_vault_without_a_master_password() {
                 terminal.answer(PROMPT_FOR_A_KEY, &made.recovery_key);
             })
             .after(no_master_password),
-            case(&["passwd"], |terminal, made| {
+            case(&["master", "change"], |terminal, made| {
                 terminal.answer(PROMPT_FOR_A_KEY, &made.recovery_key);
                 terminal.answer_twice(NEW, NEW_PASSWORD);
             })
             .after(no_master_password),
-            case(&["recovery-key"], |terminal, made| {
+            case(&["master", "recovery-key"], |terminal, made| {
                 terminal.answer(PROMPT_FOR_A_KEY, &made.recovery_key);
                 terminal.note_the_new_recovery_key();
             })

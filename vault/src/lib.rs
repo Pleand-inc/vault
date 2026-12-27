@@ -2,8 +2,10 @@ mod command_line;
 mod commands;
 mod connection_with_chrome;
 mod console;
+mod help;
 mod host;
 mod key;
+mod old_words;
 mod on_the_terminal;
 mod other_screen;
 mod otp;
@@ -19,7 +21,7 @@ mod terminal;
 mod updates_of_this_computer;
 mod updating;
 
-use command_line::{act_of, Act, CommandOfTheVault};
+use command_line::{act_of, Act, CommandOfTheVault, Group};
 use host::{Host, Network};
 use on_the_terminal::until_the_end_or_a_signal;
 pub use otp::ProgramsOfTheCodes;
@@ -32,10 +34,6 @@ use surroundings::Surroundings;
 use updating::Updating;
 use vault_update::build::Build;
 
-const HELP: &str = include_str!("help.txt");
-const START_OF_A_LINE_OF_THE_CODES: &str = "  vault otp ";
-const START_OF_A_FORM_OF_THE_KEYS: &str = "  vault key ";
-const START_OF_A_LINE_ON_A_FORM: &str = "      ";
 const STATUS_OF_A_FAILURE: u8 = 1;
 const STATUS_WITHOUT_A_TERMINAL: u8 = 2;
 const STATUS_OF_A_MISUSE: u8 = 64;
@@ -154,21 +152,9 @@ fn print(text: &str) -> Result<(), Failure> {
         .map_err(Failure::NotPrinted)
 }
 
-fn help_of_the_codes() -> String {
-    HELP.lines()
-        .filter(|line| line.starts_with(START_OF_A_LINE_OF_THE_CODES))
-        .flat_map(|line| [line, "\n"])
-        .collect()
-}
-
-fn is_of_the_keys(line: &str) -> bool {
-    line.starts_with(START_OF_A_FORM_OF_THE_KEYS) || line.starts_with(START_OF_A_LINE_ON_A_FORM)
-}
-
-fn help_of_the_keys() -> String {
-    HELP.lines()
-        .skip_while(|line| !line.starts_with(START_OF_A_FORM_OF_THE_KEYS))
-        .take_while(|line| is_of_the_keys(line))
+fn help_of(group: Group) -> String {
+    help::lines_of(group)
+        .into_iter()
         .flat_map(|line| [line, "\n"])
         .collect()
 }
@@ -183,9 +169,8 @@ fn updating(build: Build) -> Updating<io::Stdout> {
 
 fn do_the_act(act: Act, build: Build, programs: &ProgramsOfTheCodes) -> Result<(), Failure> {
     match act {
-        Act::PrintTheHelp => print(HELP),
-        Act::PrintTheHelpOfTheCodes => print(&help_of_the_codes()),
-        Act::PrintTheHelpOfTheKeys => print(&help_of_the_keys()),
+        Act::PrintTheHelp => print(help::TEXT),
+        Act::PrintTheHelpOf(group) => print(&help_of(group)),
         Act::PrintTheVersion => print(&format!("{}\n", build.version)),
         Act::TellWhereTheFileIs => place_of_the_file::told(&surroundings())
             .map_err(Failure::PlaceOfTheFile)

@@ -251,7 +251,8 @@ class ChromeOfOnePerson {
     execFileSync(
       VAULT_BIN,
       [
-        "connect-chrome",
+        "chrome",
+        "connect",
         "--dir",
         path.join(this.dir, "profile", "NativeMessagingHosts"),
       ],

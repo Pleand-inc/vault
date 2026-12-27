@@ -18,15 +18,17 @@ const SAYS_THAT_THE_NOTICE_IS_THERE: &str =
 const SAYS_THAT_NO_NOTICE_WAS_WRITTEN: &str =
     "이 폴더에는 이미 다른 README.md 가 있어 AI 접근 금지 안내문을 쓰지 않았습니다.";
 
-pub type CommandThatShowsANewKey = (&'static str, fn(&mut Terminal, &str));
+pub const FILE_INIT: [&str; 2] = ["file", "init"];
+
+pub type CommandThatShowsANewKey = ([&'static str; 2], fn(&mut Terminal, &str));
 
 pub const COMMANDS_THAT_SHOW_A_NEW_KEY: [CommandThatShowsANewKey; 3] = [
-    ("recovery-key", |terminal, _| terminal.unlock()),
-    ("recover", |terminal, key| {
+    (["master", "recovery-key"], |terminal, _| terminal.unlock()),
+    (["master", "recover"], |terminal, key| {
         terminal.answer("복구 키 (입력은 화면에 보이지 않음): ", key);
         terminal.answer_twice("새 마스터 비밀번호", PASSWORD);
     }),
-    ("init", |terminal, _| {
+    (FILE_INIT, |terminal, _| {
         terminal.answer_twice("마스터 비밀번호 (10자 이상)", PASSWORD);
     }),
 ];
@@ -58,7 +60,7 @@ fn the_file_of_a_key_in(folder: &Path) -> PathBuf {
 }
 
 fn asks_for_a_folder(world: &World) -> (Terminal, String) {
-    let mut terminal = world.runs(&["recovery-key"]);
+    let mut terminal = world.runs(&["master", "recovery-key"]);
     terminal.unlock();
     let key = terminal.see_the_new_recovery_key();
     terminal.type_line("");
@@ -85,9 +87,10 @@ fn a_new_key_is_on_the_other_screen_alone_which_is_cleared_before_it_closes() {
     let (world, made) = vault_with_mail();
     let mut last_key = made.recovery_key.to_string();
     for (command, answers) in COMMANDS_THAT_SHOW_A_NEW_KEY {
-        if command == "init" {
+        if command == FILE_INIT {
             fs::remove_file(world.vault_file()).unwrap();
         }
+        let command = command.join(" ");
         let mut terminal =
             world.runs_in_a_shell(&format!(r#""$0" {command} >output.txt 2>error.txt"#));
         answers(&mut terminal, &last_key);
@@ -173,7 +176,7 @@ fn a_folder_that_cannot_be_written_is_told_and_another_one_is_asked_for() {
 #[test]
 fn the_last_characters_are_taken_in_lower_case_and_no_file_holds_the_key() {
     let world = World::new();
-    let mut terminal = world.runs(&["init"]);
+    let mut terminal = world.runs(&FILE_INIT);
     terminal.answer_twice("마스터 비밀번호 (10자 이상)", PASSWORD);
     let key = terminal.see_the_new_recovery_key();
     terminal.type_line("");

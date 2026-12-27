@@ -45,7 +45,7 @@ fn warning_of_another_file(surroundings: &Surroundings, of_chrome: &Location) ->
     match surroundings.location() {
         Ok(of_the_shell) if of_the_shell.file != of_chrome.file => {
             let file = of_the_shell.file.display().to_string();
-            format!("\n주의: 이 셸은 VAULT_FILE 로 {file} 를 쓰지만 Chrome 은 그 환경변수를 모릅니다.\n  같은 파일을 쓰려면: vault use {file:?}\n")
+            format!("\n주의: 이 셸은 VAULT_FILE 로 {file} 를 쓰지만 Chrome 은 그 환경변수를 모릅니다.\n  같은 파일을 쓰려면: vault file use {file:?}\n")
         }
         Ok(_) | Err(_) => String::new(),
     }

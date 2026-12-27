@@ -274,11 +274,11 @@ try {
   await site.goto(`${SITE}/login`);
   let popup = await pressToolbarIcon(site);
   assert.equal(await visibleScreen(popup), "screen-connect");
-  log('호스트가 설치되지 않았으면 팝업은 "vault connect-chrome" 안내 화면');
+  log('호스트가 설치되지 않았으면 팝업은 "vault chrome connect" 안내 화면');
 
   const connectOut = execFileSync(
     VAULT_BIN,
-    ["connect-chrome", "--dir", HOST_DIR],
+    ["chrome", "connect", "--dir", HOST_DIR],
     { env: ENV, encoding: "utf8" },
   );
   assert.match(connectOut, /Chrome 확장과 연결했습니다/);
@@ -288,7 +288,7 @@ try {
     () => !document.querySelector<HTMLElement>("#screen-empty")?.hidden,
   );
   await popup.close();
-  log('vault connect-chrome 후 "다시 확인" → 금고 파일 없음 화면');
+  log('vault chrome connect 후 "다시 확인" → 금고 파일 없음 화면');
 
   const options = watch(await browser.newPage());
   await options.setViewport({ width: 900, height: 1000 });
@@ -895,7 +895,7 @@ try {
   log("auto-lock 알람이 울리면 서비스 워커가 잠금");
 
   {
-    const t = await unlockCli(PW1, "passwd");
+    const t = await unlockCli(PW1, "master", "change");
     await t.expect("새 마스터 비밀번호: ");
     t.type(PW2);
     await t.expect("새 마스터 비밀번호 확인: ");
@@ -915,7 +915,7 @@ try {
   );
   await popup.close();
   log(
-    "CLI passwd 후 팝업: 옛 비밀번호 거부, 새 비밀번호로 해제되고 항목 그대로",
+    "vault master change 후 팝업: 옛 비밀번호 거부, 새 비밀번호로 해제되고 항목 그대로",
   );
 
   await options.bringToFront();

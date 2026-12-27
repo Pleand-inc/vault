@@ -956,7 +956,7 @@ The vault program and the extension SHALL leave the field `passkey` of each entr
 
 #### Scenario: The vault program writes the file
 
-- **WHEN** an entry holds a passkey with a member that no program knows, and `vault add` changes the password of that entry and adds another one, `vault rm` takes another one out, and `vault passwd` and `vault recovery-key` are run
+- **WHEN** an entry holds a passkey with a member that no program knows, and `vault add` changes the password of that entry and adds another one, `vault rm` takes another one out, and `vault master change` and `vault master recovery-key` are run
 - **THEN** after each the field has the value that it had before, and it signs in at the service
 
 #### Scenario: The popup changes the entry

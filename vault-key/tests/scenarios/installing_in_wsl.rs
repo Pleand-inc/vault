@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 use crate::folder_of_a_test::{new_folder_in, remove};
+use crate::written_program;
 use std::env;
 use std::fs::{self, Permissions};
 use std::io::Write;
@@ -15,32 +16,26 @@ const HELPER_OF_WINDOWS: &str = concat!(
 );
 const FOLDER_OF_POWERSHELL: &str = "windows/System32/WindowsPowerShell/v1.0";
 const HELPER_AS_INSTALLED: &str = "local app's data/vault/vault-key-presence.ps1";
-const ANSWERS_THE_FOLDERS_OF_WINDOWS: &str = r#"#!/bin/sh
-cat > /dev/null
+const ANSWERS_THE_FOLDERS_OF_WINDOWS: &str = r#"cat > /dev/null
 case "$3" in
   "echo %LOCALAPPDATA%") printf '%s\r\n' "$ROOT/local app's data" ;;
   "echo %SystemRoot%") printf '%s\r\n' "$ROOT/windows" ;;
 esac
 "#;
-const TURNS_A_PATH_AS_WSL_DOES: &str = r#"#!/bin/sh
-cat > /dev/null
+const TURNS_A_PATH_AS_WSL_DOES: &str = r#"cat > /dev/null
 if [ "$1" = -w ]; then printf 'W:%s\n' "$2"; else printf '%s\n' "$1"; fi
 "#;
-const BUILDS_AS_CARGO_DOES: &str = r#"#!/bin/sh
-cat > /dev/null
+const BUILDS_AS_CARGO_DOES: &str = r#"cat > /dev/null
 printf '%s\n' "$*" > "$ROOT/asked-of-cargo"
 mkdir -p target/release
 printf 'the built vault-key' > target/release/vault-key
 "#;
-const FAILS_AS_A_BUILD_DOES: &str = "#!/bin/sh\nexit 101\n";
-const NOTES_THAT_AN_ADMINISTRATOR_WAS_ASKED: &str = r#"#!/bin/sh
-printf '%s\n' "$*" > "$ROOT/asked-of-sudo"
+const FAILS_AS_A_BUILD_DOES: &str = "exit 101";
+const NOTES_THAT_AN_ADMINISTRATOR_WAS_ASKED: &str = r#"printf '%s\n' "$*" > "$ROOT/asked-of-sudo"
 "#;
-const NOTES_THAT_THE_POWERSHELL_OF_THE_PATH_WAS_STARTED: &str = r#"#!/bin/sh
-printf '%s\n' "$*" > "$ROOT/asked-of-the-powershell-of-the-path"
+const NOTES_THAT_THE_POWERSHELL_OF_THE_PATH_WAS_STARTED: &str = r#"printf '%s\n' "$*" > "$ROOT/asked-of-the-powershell-of-the-path"
 "#;
-const NOTES_WHAT_POWERSHELL_GETS: &str = r#"#!/bin/sh
-printf '%s\n' "$@" > "$ROOT/arguments-of-powershell"
+const NOTES_WHAT_POWERSHELL_GETS: &str = r#"printf '%s\n' "$@" > "$ROOT/arguments-of-powershell"
 cat > "$ROOT/input-of-powershell"
 exit 7
 "#;
@@ -55,10 +50,9 @@ impl Drop for LinuxUnderWsl {
     }
 }
 
-fn write_a_program(path: &Path, text: &str) {
+fn write_a_program(path: &Path, script: &str) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
-    fs::set_permissions(path, Permissions::from_mode(0o755)).unwrap();
+    written_program::write_a_program(path, script);
 }
 
 impl LinuxUnderWsl {

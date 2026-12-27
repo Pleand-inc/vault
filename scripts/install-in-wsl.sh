@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+exec < /dev/null
 cd "$(dirname "$0")/.."
 
 folder_of_windows() {

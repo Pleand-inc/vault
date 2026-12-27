@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use crate::command_lines::assert_holds_the_forms_of;
+use crate::command_lines::{assert_holds_the_forms_of, assert_holds_the_forms_of_the_keys};
 use crate::computer::Computer;
 use crate::servers::{Answer, Server};
 use crate::support::{refusal, said_by, Said};
@@ -36,15 +36,28 @@ fn each_way_to_the_help_of_a_group_prints_its_lines_and_does_nothing_else() {
         ("file", &["file", "--help", "extra"]),
         ("file", &["file", "use", "/tmp/other.vault", "-h"]),
         ("file", &["file", "show", "--help"]),
+        ("file", &["--help", "file"]),
+        ("login", &["login"]),
+        ("login", &["login", "--help"]),
+        ("login", &["login", "add", "Bank", "--help"]),
+        ("login", &["login", "list", "-h"]),
+        ("login", &["--help", "login", "remove", "Mail"]),
+        ("login", &["login", "show", "--help"]),
         ("master", &["master"]),
         ("master", &["master", "--help"]),
         ("master", &["master", "change", "--help"]),
         ("master", &["--help", "master"]),
         ("chrome", &["chrome"]),
         ("chrome", &["chrome", "-h"]),
+        ("chrome", &["-h", "chrome"]),
         ("chrome", &["chrome", "connect", "--dir", folder, "--help"]),
+        ("key", &["key", "add", "records", "--vault", "--help"]),
+        ("key", &["key", "list", "--vault", "-h"]),
+        ("key", &["key", "remove", "records", "--help", "--vault"]),
+        ("key", &["--help", "key", "remove", "records", "--vault"]),
         ("update", &["update"]),
         ("update", &["update", "--help"]),
+        ("update", &["--help", "update"]),
         ("update", &["update", "install", "--yes", "--help"]),
     ] {
         let said = vault.said(line);
@@ -54,6 +67,101 @@ fn each_way_to_the_help_of_a_group_prints_its_lines_and_does_nothing_else() {
     }
     assert_eq!(vault.settings_and_registration(), before);
     vault.assert_that_no_request_was_sent();
+    vault.assert_that_vault_key_was_not_started();
+}
+
+#[test]
+fn an_option_that_a_command_does_not_know_ends_it_before_anything_is_opened() {
+    let vault = UnreadVault::new();
+
+    for (option, line) in [
+        ("--vault", &["login", "list", "--vault"][..]),
+        ("--vault", &["login", "add", "Mail", "--vault"]),
+        ("--vault", &["master", "change", "--vault"]),
+        ("--vault", &["file", "where", "--vault"]),
+        ("--vault", &["--vault", "key", "list"]),
+        (
+            "--until",
+            &[
+                "key",
+                "add",
+                "records",
+                "--vault",
+                "--scheme",
+                "bearer",
+                "--url",
+                "https://api.example.com/",
+                "--until",
+                "2027-06-30",
+            ],
+        ),
+        (
+            "--until",
+            &["key", "list", "--vault", "--until", "2027-06-30"],
+        ),
+        (
+            "--access-key-id",
+            &[
+                "key",
+                "add",
+                "records",
+                "--vault",
+                "--scheme",
+                "sigv4",
+                "--url",
+                "https://s3.example.com/",
+                "--access-key-id",
+                "AKIDEXAMPLE",
+            ],
+        ),
+        (
+            "--in",
+            &["key", "remove", "records", "--vault", "--in", "staging"],
+        ),
+    ] {
+        assert_eq!(
+            vault.said(line),
+            refusal(64, &format!("알 수 없는 옵션: {option}")),
+            "{line:?}"
+        );
+    }
+    vault.assert_that_vault_key_was_not_started();
+}
+
+#[test]
+fn a_new_key_of_the_vault_without_a_scheme_is_answered_with_its_form() {
+    let vault = UnreadVault::new();
+
+    for line in [
+        &[
+            "key",
+            "add",
+            "records",
+            "--vault",
+            "--url",
+            "https://api.example.com/",
+        ][..],
+        &["key", "add", "--vault"],
+    ] {
+        assert_eq!(
+            vault.said(line),
+            refusal(64, "사용법: vault key add <이름> --vault --scheme <방식> --url <주소> [--environment <환경>] [--asked | --open | --maker]"),
+            "{line:?}"
+        );
+    }
+}
+
+#[test]
+fn the_option_of_the_vault_before_the_act_is_no_act() {
+    let vault = UnreadVault::new();
+
+    for line in [&["key", "--vault"][..], &["key", "--vault", "list"]] {
+        let said = vault.said(line);
+
+        assert_eq!((said.status, said.output.as_str()), (64, ""), "{line:?}");
+        assert_holds_the_forms_of_the_keys(&said.error);
+    }
+    vault.assert_that_vault_key_was_not_started();
 }
 
 #[test]
@@ -62,7 +170,7 @@ fn a_help_opens_nothing() {
 
     for line in [
         &["help"][..],
-        &["rm", "--help"],
+        &["login", "remove", "--help"],
         &["otp"],
         &["key", "--help"],
     ] {
@@ -77,6 +185,8 @@ fn a_word_that_is_no_act_is_named_with_the_lines_of_its_group() {
 
     for (group, line, named) in [
         ("file", &["file", "show"][..], "file show"),
+        ("login", &["login", "rm"], "login rm"),
+        ("login", &["login", "show", "Mail"], "login show"),
         ("master", &["master", "passwd"], "master passwd"),
         (
             "chrome",
@@ -111,12 +221,15 @@ fn each_act_of_a_group_does_the_work_of_its_command() {
     let said = |line: &[&str]| said_by(&mut computer.command_without_a_terminal(line));
 
     for line in [
-        ["file", "init"],
-        ["master", "change"],
-        ["master", "recover"],
-        ["master", "recovery-key"],
+        &["file", "init"][..],
+        &["login", "add", "Bank"],
+        &["login", "list"],
+        &["login", "remove", "Mail"],
+        &["master", "change"],
+        &["master", "recover"],
+        &["master", "recovery-key"],
     ] {
-        assert_eq!(said(&line), refusal(2, NO_TERMINAL), "{line:?}");
+        assert_eq!(said(line), refusal(2, NO_TERMINAL), "{line:?}");
     }
     for (line, told) in [
         (&["file", "where"][..], "\n  설정: 기본값\n"),

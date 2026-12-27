@@ -122,8 +122,8 @@ jobs:
           $inThePath = @([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' | Where-Object { $_ -eq $app })
           if ($inThePath.Count -ne 1) { throw "the PATH holds the folder $($inThePath.Count) times" }
           & "$app\vault.exe" file where
-          & "$app\vault.exe" list
-          if ($LASTEXITCODE -ne 2) { throw "vault list without a terminal ended with $LASTEXITCODE" }
+          & "$app\vault.exe" login list
+          if ($LASTEXITCODE -ne 2) { throw "vault login list without a terminal ended with $LASTEXITCODE" }
           & "$app\vault.exe" chrome disconnect
           if (Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.pleand.vault') { throw 'the registration stayed after chrome disconnect' }
           exit 0
@@ -279,8 +279,8 @@ jobs:
           $built = (& "$app\vault.exe" version | Out-String).Trim()
           if ($built -ne $manifest.version) { throw "vault version prints $built, and the extension has $($manifest.version)" }
           & "$app\vault.exe" file where
-          & "$app\vault.exe" list
-          if ($LASTEXITCODE -ne 2) { throw "vault list without a terminal ended with $LASTEXITCODE" }
+          & "$app\vault.exe" login list
+          if ($LASTEXITCODE -ne 2) { throw "vault login list without a terminal ended with $LASTEXITCODE" }
           exit 0
       - name: Fail when vault.exe loads a library that is no part of Windows
         shell: pwsh
@@ -383,7 +383,7 @@ jobs:
           done
           /usr/local/bin/vault file where
           status=0
-          /usr/local/bin/vault list || status=$?
+          /usr/local/bin/vault login list || status=$?
           test "$status" = 2
       - run: npm ci
         working-directory: extension

@@ -86,6 +86,86 @@ fn each_act_starts_vault_key_with_part_and_that_act() {
 }
 
 #[test]
+fn the_option_of_the_vault_at_another_act_is_handed_on_with_the_words_around_it() {
+    let computer = ComputerWithAKeyProgram::new();
+    for words in [
+        &[
+            "run", "records", "--vault", "ADDRESS", "TOKEN", "--", "true",
+        ][..],
+        &["stand", "records", "--vault"],
+        &["record", "--vault"],
+        &["state", "--vault"],
+        &["lock", "--vault"],
+        &["enroll", "--vault"],
+    ] {
+        assert_eq!(computer.said(words), nothing_said(), "{words:?}");
+        assert_eq!(
+            computer.words_of_vault_key(),
+            [&["part"], words].concat(),
+            "{words:?}"
+        );
+    }
+}
+
+#[test]
+fn a_command_on_the_vault_names_no_install_without_vault_key() {
+    let computer = ComputerWithAKeyProgram::without_vault_key();
+    for words in [
+        &["add", "records", "--vault", "--scheme", "bearer"][..],
+        &["list", "--vault"],
+        &["remove", "records", "--vault"],
+    ] {
+        let said = computer.said(words);
+
+        assert_ne!(said.status, 0, "{words:?}");
+        assert!(!said.error.contains(NOT_INSTALLED), "{}", said.error);
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_command_on_the_vault_is_done_by_vault_with_and_without_a_vault_key_beside_it() {
+    use crate::keys::{give_a_value, VALUE};
+    use crate::support::vault_with;
+    use crate::terminal::Terminal;
+
+    for computer in [
+        ComputerWithAKeyProgram::new(),
+        ComputerWithAKeyProgram::without_vault_key(),
+    ] {
+        let made = vault_with("[]");
+        computer.world.write(&made.vault);
+        let vault = computer.vault();
+        let started = |words: &[&str]| {
+            let line = [&[vault.to_str().unwrap(), "key"], words].concat();
+            let mut terminal = Terminal::of(&computer.world, &line);
+            terminal.unlock();
+            terminal
+        };
+        let address = ["--url", "https://api.example.com/"];
+        for words in [
+            ["add", "--vault", "records", "--scheme", "bearer"],
+            ["add", "works", "--scheme", "bearer", "--vault"],
+        ] {
+            let mut terminal = started(&[&words[..], &address].concat());
+            give_a_value(&mut terminal, VALUE);
+            terminal.ends_with(0);
+        }
+
+        let mut terminal = started(&["list", "--vault"]);
+        terminal.expect("records  ·  ");
+        terminal.expect("works  ·  ");
+        terminal.ends_with(0);
+
+        let mut terminal = started(&["remove", "records", "--vault"]);
+        terminal.answer("(y/N) ", "y");
+        terminal.ends_with(0);
+        assert_eq!(computer.world.titles(&made.key), ["works"]);
+        assert!(!computer.has_started_vault_key());
+    }
+}
+
+#[test]
 fn a_word_of_the_help_that_is_not_the_first_is_handed_on() {
     let computer = ComputerWithAKeyProgram::new();
     for words in [

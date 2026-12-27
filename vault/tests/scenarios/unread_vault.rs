@@ -4,6 +4,7 @@ use crate::computer::Computer;
 use crate::installation::texts_under;
 use crate::servers::{Answer, Server};
 use crate::support::{said_by, Said};
+use crate::written_program::write_a_program;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
@@ -18,7 +19,12 @@ pub struct UnreadVault {
 impl UnreadVault {
     pub fn new() -> Self {
         let server = Server::that_answers(|_| Answer::of(404));
-        let computer = Computer::with_the_source(&server);
+        let mut computer = Computer::with_the_source(&server);
+        let programs = computer.world.folder.join("programs");
+        fs::create_dir(&programs).unwrap();
+        fs::copy(&computer.program, programs.join("vault")).unwrap();
+        computer.program = programs.join("vault");
+        write_a_program(&programs.join("vault-key"), r#"echo > "${0%/*}/started""#);
         server.now_answers(computer.release("1.1.9").answers());
         let file = computer.world.folder.join("pipe");
         let made = Command::new("/usr/bin/mkfifo").arg(&file).status().unwrap();
@@ -53,6 +59,10 @@ impl UnreadVault {
                 .command_without_a_terminal(line)
                 .env("VAULT_FILE", &self.file),
         )
+    }
+
+    pub fn assert_that_vault_key_was_not_started(&self) {
+        assert!(!self.computer.program.with_file_name("started").exists());
     }
 
     pub fn settings_and_registration(&self) -> BTreeMap<String, String> {

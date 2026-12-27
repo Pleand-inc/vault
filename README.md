@@ -166,9 +166,11 @@ Windows 에서 설치 파일로 설치했으면 설정 → 앱 → vault → 제
 
 ```zsh
 vault file init                                 # 마스터 비밀번호 + 복구 키
-vault add work-mail --url mail.example.com      # 이메일·비밀번호는 프롬프트로 입력
-vault list                                      # 이름과 사이트, 키의 환경만 보여준다
-vault rm <이름>                                 # 환경이 있는 키는 vault rm <이름> --environment <환경>
+vault login add mail --url mail.example.com     # 이메일·비밀번호는 프롬프트로 입력
+vault login list                                # 로그인의 이름과 사이트만 보여준다
+vault login remove <이름>                       # 로그인 지우기
+vault key list --vault                          # 금고 파일에 있는 키의 이름, 환경, 주소만 보여준다
+vault key remove <이름> --vault                 # 환경이 있는 키는 --environment <환경> 을 붙인다
 vault master change                             # 마스터 비밀번호 바꾸기
 vault master recovery-key                       # 복구 키 새로 받기
 vault master recover --key-file <복구 키 파일>  # 복구 키 파일로 마스터 비밀번호 재설정
@@ -187,12 +189,12 @@ vault update source                             # 업데이트 출처와 토큰�
 `vault chrome connect` 는 지금 실행한 `vault` 를 호스트로 등록한다. 설치 스크립트가 한 번 실행하므로, `vault` 를 옮겼을 때 다시
 실행한다. 금고 파일을 지우는 명령은 없다. `vault file where` 로 위치를 확인하고 직접 지운다.
 
-**마스터 비밀번호가 없는 금고**: 확장에서 마스터 비밀번호를 빼고 패스키만 남긴 금고에서는 `vault add`·`vault list`·`vault rm`·
-`vault master change`·`vault master recovery-key` 가 마스터 비밀번호 대신 복구 키를 묻는다. 터미널은 패스키를 묻지 않는다.
+**마스터 비밀번호가 없는 금고**: 확장에서 마스터 비밀번호를 빼고 패스키만 남긴 금고에서는 `vault login` 의 명령, `--vault` 를
+붙인 `vault key` 의 명령, `vault master change`, `vault master recovery-key` 가 마스터 비밀번호 대신 복구 키를 묻는다. 터미널은 패스키를 묻지 않는다.
 `vault master change` 는 이 금고에 마스터 비밀번호를 만들고, 복구 키와 패스키는 그대로 둔다.
 
-**패스키가 있는 로그인**: 확장이 서비스에 만든 패스키는 그 서비스의 로그인 항목에 들어 있다. `vault list` 는 패스키를 보여주지
-않는다. `vault rm` 은 패스키도 함께 지워진다고 말하고 묻고, `vault add <이름> --key` 는 그 로그인을 키로 바꾸지 않는다.
+**패스키가 있는 로그인**: 확장이 서비스에 만든 패스키는 그 서비스의 로그인 항목에 들어 있다. `vault login list` 는 패스키를
+보여주지 않는다. `vault login remove` 는 패스키도 함께 지워진다고 말하고 묻고, `vault key add <이름> --vault` 는 그 로그인을 키로 바꾸지 않는다.
 
 **복구 키 파일**: `vault file init`·`vault master recover`·`vault master recovery-key` 는 복구 키를 보여준 뒤 저장할 폴더를
 묻고(기본값은 지난번 폴더, 처음에는 `~/Documents/vault-recovery`), 확인하면 그 폴더에 `vault-recovery-key-<시각>.txt`(0600)를
@@ -219,7 +221,7 @@ API 키처럼 명령이 서비스에 보내는 값은 금고에 **키**로 넣�
 새 명령을 말하며 종료 코드 2 로 끝난다.
 
 ```zsh
-vault add measuring-1 --key x-api-key --url https://api.anthropic.com/v1/   # 값은 프롬프트로 입력
+vault key add measuring-1 --vault --scheme x-api-key --url https://api.anthropic.com/v1/   # 값은 프롬프트로 입력
 vault key enroll                            # 이 Mac 을 금고에 등록 (마스터 비밀번호를 한 번 묻는다)
 vault key run measuring-1 ANTHROPIC_BASE_URL ANTHROPIC_API_KEY -- claude -p "…"
 vault key lock                              # 열린 키를 바로 닫는다
@@ -227,7 +229,9 @@ vault key lock                              # 열린 키를 바로 닫는다
 
 - `vault key enroll` 은 마스터 비밀번호가 없는 금고에서는 복구 키를 묻는다. 등록한 뒤에 패스키를 넣거나 마스터 비밀번호를
   빼도 다시 등록하지 않는다.
-- `--key` 의 방식은 값을 붙이는 자리다. `x-api-key` 는 `x-api-key` 헤더, `apikey-and-bearer` 는 `apikey` 헤더와
+- `--vault` 는 키가 금고 파일에 있다는 뜻이다. `--vault` 를 붙인 `vault key add`·`vault key list`·`vault key remove` 는 Windows 에서도 된다.
+  `--vault` 가 없으면 [프로그램이 넣는 키](#프로그램이-넣는-키-vault-key-add)를 다룬다.
+- `--scheme` 의 방식은 값을 붙이는 자리다. `x-api-key` 는 `x-api-key` 헤더, `apikey-and-bearer` 는 `apikey` 헤더와
   `authorization: Bearer …`(Supabase), `sigv4` 는 AWS Signature Version 4 서명(R2. 액세스 키 ID 를 함께 묻는다),
   `bearer` 는 `authorization: Bearer …` 하나다.
 - `--url` 은 `https://` 주소다. 명령의 요청은 이 주소의 호스트로만, 이 주소의 경로 아래로만 나간다.
@@ -308,8 +312,8 @@ cd extension && npm ci && npm run test:phone  # 시뮬레이터에서 연결부�
 한 이름은 환경마다 값을 하나씩 가질 수 있다. 환경은 영어 소문자, 숫자, 하이픈으로 1자에서 32자까지다.
 
 ```zsh
-vault add records --key bearer --url https://api.example.com/ --environment production   # 쓸 때마다 묻는 키가 된다
-vault add records --key bearer --url https://staging.example.com/ --environment staging
+vault key add records --vault --scheme bearer --url https://api.example.com/ --environment production   # 쓸 때마다 묻는 키가 된다
+vault key add records --vault --scheme bearer --url https://staging.example.com/ --environment staging
 vault key run records --environment production RECORDS_URL RECORDS_TOKEN -- ./report.sh
 ```
 
@@ -343,7 +347,7 @@ vault key remove records --environment staging
   `--access-key-id`(`sigv4` 에만)를 아무 차례로 적는다.
 - 같은 이름과 환경으로 다시 넣으면 새 값이 전의 값을 대신한다. 한 Mac 에 256개까지 넣는다.
 - `run` 과 `stand` 는 이름을 넣은 키에서 먼저 찾는다. 이름이 모두 넣은 키이면 금고가 닫혀 있어도, 환경이 `production` 이어도 인증을 묻지
-  않는다. 같은 이름과 환경의 금고 키는 넣은 키에 가려진다. 쓸 때마다 사람에게 묻게 할 키는 사람이 `vault add` 로 금고에 넣는다.
+  않는다. 같은 이름과 환경의 금고 키는 넣은 키에 가려진다. 쓸 때마다 사람에게 묻게 할 키는 사람이 `vault key add --vault` 로 금고에 넣는다.
 - `--scheme variable` 은 요청에 붙일 수 없는 값, 곧 DB 주소나 도구가 스스로 읽는 토큰을 위한 방식이다. `--url` 이 없고, `run` 에 변수 하나를
   적으면 명령이 그 변수로 값을 받는다. `vault-key` 는 주소와 토큰을 주지 않고 포트도 열지 않는다. `--then` 과 `stand` 에는 쓰지 못한다.
   방식에 맞지 않는 꼴의 `run` 은 맞는 꼴을 말하며 종료 코드 2 로 끝난다.
@@ -381,7 +385,7 @@ vault key record --last 100   # 1 에서 10000
   받은 `run` 의 `by` 는 `added-as-a-value` 다. 넣은 키 때문에 거절된 까닭은 `added-key-ended`(끝나는 날이 지남), `added-key-not-open`(이
   Mac 에서 열리지 않음), `screen-locked`, `form-not-of-the-scheme`(방식에 맞지 않는 꼴), `no-added-key`(변수 하나를 적은 이름이 넣은 키가
   아님)다.
-- `add` 와 `remove` 는 파일을 바꾸기 전에 `act` 가 `add`, `remove` 인 한 줄을 남긴다. 이름, 환경, 방식, 그 명령을 시작한 프로그램이 있고
+- 넣은 키의 `add` 와 `remove` 는 파일을 바꾸기 전에 `act` 가 `add`, `remove` 인 한 줄을 남긴다. 이름, 환경, 방식, 그 명령을 시작한 프로그램이 있고
   값은 없다. 기록할 수 없으면 넣지도 빼지도 않는다.
 
 #### 고정 주소 (`vault key stand`)
@@ -453,7 +457,7 @@ AI 코딩 에이전트는 사용자와 **같은 OS 권한**으로 셸을 실행�
 - 금고 파일의 항목은 전부 암호문이다. 항목 이름·사이트·이메일까지 암호화되어 있다.
 - 마스터 비밀번호와 복구 키는 제어 터미널로만 받는다. 명령 인자·환경 변수·표준 입력으로는
   받지 않는다. 에이전트 셸에는 터미널이 없어서 실행하자마자 거부된다(종료 코드 2).
-- 이 컴퓨터의 금고에 저장된 이메일·비밀번호를 출력하는 명령이 없다. `add` 로 수정할 때도 기존 값은 보여주지 않는다.
+- 이 컴퓨터의 금고에 저장된 이메일·비밀번호를 출력하는 명령이 없다. `vault login add` 로 수정할 때도 기존 값은 보여주지 않는다.
 - 확장은 저장된 비밀번호를 클립보드나 파일로 내보내지 않는다. 편집 화면에서 **보기**를 누르면 화면에 보여
   주고(선택되지 않는 글자), **숨기기**를 누르거나 화면을 떠나면 페이지에서 지운다. 그 밖에 값이 나가는 길은 로그인 폼 채우기, 켜 둔 비밀번호
   자동 변경과 키 자동 변경, 사람이 코드를 맞춰 연결해 둔 다른 기기로 보내기(받는 쪽 금고에 암호문으로 들어간다), 계정에 연결한 기기의 암호문 맞추기다.

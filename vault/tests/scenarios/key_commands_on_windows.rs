@@ -1,7 +1,9 @@
 #![cfg(test)]
 
 use crate::command_lines::{assert_holds_the_forms_of_the_keys, ACTS_ON_THE_KEYS};
+use crate::console_of_windows::A_CONSOLE_WITHOUT_A_WINDOW;
 use crate::support::{copy_the_program_to, refusal, said_by, Said, World};
+use std::os::windows::process::CommandExt;
 use std::process::Command;
 
 const OF_MACOS_AND_LINUX: &str =
@@ -29,6 +31,32 @@ fn each_act_names_wsl_and_starts_no_vault_key_beside_vault() {
             said_in(&world, &[act, "records"]),
             refusal(1, OF_MACOS_AND_LINUX),
             "{act}"
+        );
+    }
+}
+
+#[test]
+fn a_command_on_the_vault_asks_for_a_terminal_and_names_no_wsl() {
+    let world = world_with_programs(&["vault.exe"]);
+    for words in [
+        &["add", "records", "--vault", "--scheme", "bearer"][..],
+        &["list", "--vault"],
+        &["remove", "records", "--vault"],
+    ] {
+        let mut command = Command::new(world.folder.join("vault.exe"));
+        world.surround(&mut command);
+        command
+            .arg("key")
+            .args(words)
+            .creation_flags(A_CONSOLE_WITHOUT_A_WINDOW);
+
+        assert_eq!(
+            said_by(&mut command),
+            refusal(
+                2,
+                "터미널에서 직접 실행하세요. 비밀번호는 제어 터미널로만 입력받습니다"
+            ),
+            "{words:?}"
         );
     }
 }

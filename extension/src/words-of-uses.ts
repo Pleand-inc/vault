@@ -40,7 +40,7 @@ export const whenItWasReadAt = (service: string, when: string) =>
   `${when}에 ${service}에서 읽은 내용이에요` as const;
 
 export const howToAddAMakerOf = (service: string) =>
-  `마지막으로 쓴 때를 보려면 터미널에서 vault add --maker로 ${service}의 개인 키를 넣어 주세요` as const;
+  `마지막으로 쓴 때를 보려면 터미널에서 vault key add --vault --maker로 ${service}의 개인 키를 넣어 주세요` as const;
 
 export const whatTheRecordHolds = (service: string) =>
   `${service}에서 1시간마다 마지막으로 쓴 곳을 읽어요. 그 사이에 다른 곳에서 쓴 것은 남지 않아요` as const;

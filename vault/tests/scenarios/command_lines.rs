@@ -9,16 +9,18 @@ use std::process::Command;
 
 const HOW_TO_APPLY: &str = "사용법: vault update --apply <파일> <latest.json>  (vault update install 이 관리자 권한으로 실행합니다)";
 
-const FIRST_WORDS_OF_THE_HELP: [&str; 10] = [
-    "file", "add", "list", "rm", "master", "chrome", "otp", "key", "version", "update",
+const FIRST_WORDS_OF_THE_HELP: [&str; 8] = [
+    "file", "login", "master", "chrome", "otp", "key", "version", "update",
 ];
 
 const ACTS_OF_THE_CODES: [&str; 3] = ["enroll", "open", "forget"];
 pub const ACTS_ON_THE_KEYS: [&str; 9] = [
     "add", "list", "remove", "run", "stand", "record", "state", "lock", "enroll",
 ];
-const ACTS_OF_THE_GROUPS: [(&str, &[&str]); 6] = [
+const ACTS_ON_THE_KEYS_OF_THE_VAULT: [&str; 3] = ["add", "list", "remove"];
+const ACTS_OF_THE_GROUPS: [(&str, &[&str]); 7] = [
     ("file", &["init", "where", "use"]),
+    ("login", &["add", "list", "remove"]),
     ("master", &["change", "recover", "recovery-key"]),
     ("chrome", &["connect", "disconnect"]),
     ("otp", &ACTS_OF_THE_CODES),
@@ -28,6 +30,7 @@ const ACTS_OF_THE_GROUPS: [(&str, &[&str]); 6] = [
 const COMMAND_OF_VAULT_KEY: &str = include_str!("../../../vault-key/src/command.rs");
 const START_OF_THE_FORMS: &str = "pub const FORMS_OF_VAULT_KEY: &str = \"\\";
 const LINES_BEFORE_THE_FORMS: usize = 3;
+const OPTION_OF_THE_VAULT: &str = "--vault";
 
 fn words_after(start: &str, text: &str) -> Vec<String> {
     let mut words: Vec<String> = text
@@ -51,8 +54,30 @@ pub fn assert_holds_the_forms_of(group: &str, text: &str) {
     );
 }
 
+fn is_of_the_vault(form: &str) -> bool {
+    form.split(' ').any(|word| word == OPTION_OF_THE_VAULT)
+}
+
 pub fn assert_holds_the_forms_of_the_keys(text: &str) {
     assert_holds_the_forms_of("key", text);
+    let on_the_vault: Vec<&str> = text.lines().filter(|line| is_of_the_vault(line)).collect();
+    assert_eq!(
+        words_after("  vault key ", &on_the_vault.join("\n")),
+        ACTS_ON_THE_KEYS_OF_THE_VAULT,
+        "{text}"
+    );
+}
+
+fn without_the_forms_of_the_vault(text: &str) -> Vec<&str> {
+    let mut is_left_out = false;
+    text.lines()
+        .filter(|line| {
+            if line.starts_with("  vault ") {
+                is_left_out = is_of_the_vault(line);
+            }
+            !is_left_out
+        })
+        .collect()
 }
 
 fn help() -> String {
@@ -63,14 +88,7 @@ fn help() -> String {
 #[test]
 fn each_way_to_the_help_prints_a_line_for_each_command() {
     let world = World::new();
-    for line in [
-        &[][..],
-        &["help"],
-        &["add", "--help"],
-        &["list", "-h"],
-        &["rm", "--help"],
-        &["show", "--help"],
-    ] {
+    for line in [&[][..], &["help"], &["show", "--help"], &["show", "-h"]] {
         let said = said_by(&mut world.command(line));
 
         assert_eq!((said.status, said.error.as_str()), (0, ""), "{line:?}");
@@ -82,15 +100,17 @@ fn each_way_to_the_help_prints_a_line_for_each_command() {
         for (group, _acts) in ACTS_OF_THE_GROUPS {
             assert_holds_the_forms_of(group, &said.output);
         }
+        assert_holds_the_forms_of_the_keys(&said.output);
     }
 }
 
 #[test]
-fn each_way_to_the_help_of_the_keys_prints_the_text_that_vault_key_shows_and_no_other_line() {
+fn each_way_to_the_help_of_the_keys_prints_the_text_that_vault_key_shows_and_the_forms_of_the_vault(
+) {
     let (_, after) = COMMAND_OF_VAULT_KEY.split_once(START_OF_THE_FORMS).unwrap();
     let (shown, _) = after.split_once("\";").unwrap();
     let shown: Vec<&str> = shown.lines().skip(LINES_BEFORE_THE_FORMS).collect();
-    assert_holds_the_forms_of_the_keys(&shown.join("\n"));
+    assert_holds_the_forms_of("key", &shown.join("\n"));
     let world = World::new();
     for line in [
         &["key"][..],
@@ -103,7 +123,12 @@ fn each_way_to_the_help_of_the_keys_prints_the_text_that_vault_key_shows_and_no_
         let said = said_by(&mut world.command(line));
 
         assert_eq!((said.status, said.error.as_str()), (0, ""), "{line:?}");
-        assert_eq!(said.output.lines().collect::<Vec<_>>(), shown, "{line:?}");
+        assert_holds_the_forms_of_the_keys(&said.output);
+        assert_eq!(
+            without_the_forms_of_the_vault(&said.output),
+            shown,
+            "{line:?}"
+        );
     }
 }
 
@@ -134,13 +159,17 @@ fn the_help_names_the_options_at_their_commands() {
     let help = help();
     let lines: Vec<&str> = help.lines().collect();
     let text_at = |command: &str| {
+        let (words, is_wanted_on_the_vault) = command
+            .strip_suffix(" --vault")
+            .map_or((command, false), |words| (words, true));
         lines
             .iter()
             .enumerate()
             .filter(|(_, line)| {
                 line.strip_prefix("  vault ")
-                    .and_then(|form| form.strip_prefix(command))
+                    .and_then(|form| form.strip_prefix(words))
                     .is_some_and(|rest| rest.starts_with(' '))
+                    && is_of_the_vault(line) == is_wanted_on_the_vault
             })
             .flat_map(|(start, first)| {
                 lines[start + 1..]
@@ -152,18 +181,19 @@ fn the_help_names_the_options_at_their_commands() {
             .collect::<String>()
     };
     for (command, options) in [
+        ("login add", &["--url"][..]),
         (
-            "add",
+            "key add --vault",
             &[
+                "--scheme",
                 "--url",
-                "--key",
                 "--environment",
                 "--asked",
                 "--open",
                 "--maker",
-            ][..],
+            ],
         ),
-        ("rm", &["--environment"]),
+        ("key remove --vault", &["--environment"]),
         ("master recover", &["--key-file"]),
         ("chrome connect", &["--dir"]),
         ("chrome disconnect", &["--dir"]),
@@ -199,9 +229,10 @@ fn a_command_and_an_option_that_are_not_known_are_named() {
             "알 수 없는 명령 \"show\". vault help 를 보세요.",
         ),
         (
-            &["add", "Mail", "--password", "old"],
+            &["login", "add", "Mail", "--password", "old"],
             "알 수 없는 옵션: --password",
         ),
+        (&["login", "--bogus", "--help"], "알 수 없는 옵션: --bogus"),
     ] {
         assert_eq!(said_by(&mut world.command(line)), refusal(64, sentence));
     }
@@ -211,9 +242,9 @@ fn a_command_and_an_option_that_are_not_known_are_named() {
 fn an_option_without_its_value_is_named() {
     let world = World::new();
     for (command, option) in [
-        (&["add"][..], "--url"),
-        (&["add"], "--key"),
-        (&["rm"], "--environment"),
+        (&["login", "add"][..], "--url"),
+        (&["key", "add", "--vault"], "--scheme"),
+        (&["key", "remove", "--vault"], "--environment"),
         (&["chrome", "connect"], "--dir"),
         (&["master", "recover"], "--key-file"),
     ] {
@@ -290,7 +321,12 @@ fn a_word_and_an_option_that_a_command_without_a_terminal_does_not_use_count_for
 #[test]
 fn an_act_of_another_group_is_no_act() {
     let world = World::new();
-    for (group, act) in [("file", "change"), ("master", "init"), ("chrome", "check")] {
+    for (group, act) in [
+        ("file", "change"),
+        ("login", "init"),
+        ("master", "init"),
+        ("chrome", "check"),
+    ] {
         let help = said_by(&mut world.command(&[group])).output;
 
         assert_eq!(

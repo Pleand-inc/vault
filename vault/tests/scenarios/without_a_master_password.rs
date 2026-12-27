@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 use crate::host_process::HostProcess;
+use crate::keys::{give_a_value, key_of, ADD_RECORDS};
 use crate::support::{fields_in, list_of, vault_with, World, MAIL};
 use crate::terminal::{Terminal, PROMPT};
 use crate::writing_the_file::{vault_with_more_fields, without_spaces, write_the_fields, PASSKEYS};
@@ -24,19 +25,21 @@ pub fn put_passkeys_in_the_place_of_the_password(world: &World) {
 }
 
 fn vault_without_a_master_password() -> (World, NewVault) {
-    let (world, made) = World::with_a_vault_of(&list_of(&[MAIL]));
+    let (world, made) = World::with_a_vault_of(&list_of(&[MAIL, &key_of("staging", "")]));
     put_passkeys_in_the_place_of_the_password(&world);
     (world, made)
 }
 
 fn answer_as_the_command_asks(terminal: &mut Terminal, line: &[&str]) {
     match line {
-        ["add", ..] => {
+        ["login", "add", ..] => {
             terminal.answer("이메일: ", "");
             terminal.answer_twice("비밀번호", "new-secret-1");
         }
-        ["rm", ..] => terminal.answer("지울까요? (y/N) ", "y"),
-        ["list"] => terminal.expect("Mail"),
+        ["key", "add", ..] => give_a_value(terminal, "new-value-1"),
+        [_, "remove", ..] => terminal.answer("지울까요? (y/N) ", "y"),
+        ["login", "list"] => terminal.expect("Mail"),
+        ["key", "list", ..] => terminal.expect("records"),
         ["master", "change"] => terminal.answer_twice(NEW, NEW_PASSWORD),
         _ => {
             terminal.note_the_new_recovery_key();
@@ -47,9 +50,19 @@ fn answer_as_the_command_asks(terminal: &mut Terminal, line: &[&str]) {
 #[test]
 fn each_command_asks_for_the_recovery_key_and_keeps_the_passkeys() {
     for line in [
-        &["add", "New"][..],
-        &["list"],
-        &["rm", "Mail"],
+        &["login", "add", "New"][..],
+        &["login", "list"],
+        &["login", "remove", "Mail"],
+        &ADD_RECORDS,
+        &["key", "list", "--vault"],
+        &[
+            "key",
+            "remove",
+            "records",
+            "--vault",
+            "--environment",
+            "staging",
+        ],
         &["master", "change"],
         &["master", "recovery-key"],
     ] {
@@ -75,7 +88,7 @@ fn each_command_asks_for_the_recovery_key_and_keeps_the_passkeys() {
 #[test]
 fn a_recovery_key_is_taken_in_lower_case_with_spaces() {
     let (world, made) = vault_without_a_master_password();
-    let mut terminal = world.runs(&["list"]);
+    let mut terminal = world.runs(&["login", "list"]);
     terminal.answer(
         PROMPT_FOR_A_KEY,
         &made.recovery_key.to_lowercase().replace('-', " "),
@@ -89,7 +102,7 @@ fn three_wrong_recovery_keys_write_nothing() {
     let (world, _made) = vault_without_a_master_password();
     let before = world.bytes();
     let of_another_vault = vault_with(&list_of(&[MAIL])).recovery_key;
-    let mut terminal = world.runs(&["add", "New"]);
+    let mut terminal = world.runs(&["login", "add", "New"]);
     for (typed, said) in [
         (
             of_another_vault.as_str(),
@@ -148,7 +161,7 @@ fn a_recovery_keeps_the_passkeys_and_gives_the_vault_a_master_password() {
 #[test]
 fn a_vault_with_both_asks_for_the_master_password_alone() {
     let (world, _made) = vault_with_more_fields(&[("passkeys", PASSKEYS)]);
-    let mut terminal = world.runs(&["list"]);
+    let mut terminal = world.runs(&["login", "list"]);
     terminal.unlock();
     terminal.ends_with(0);
     assert!(!terminal.screen().contains(PROMPT_FOR_A_KEY));
@@ -177,7 +190,7 @@ fn the_host_gives_and_writes_such_a_vault_with_its_passkeys() {
 fn passkeys_of_another_form_are_refused_before_a_secret() {
     let (world, _made) = vault_with_more_fields(&[("passkeys", "{}")]);
     let before = world.bytes();
-    let mut terminal = world.runs(&["add", "New"]);
+    let mut terminal = world.runs(&["login", "add", "New"]);
     terminal.ends_with(1);
     assert_eq!(
         terminal.screen(),

@@ -1,15 +1,20 @@
 use crate::help;
-use crate::old_words::{self, LINE_OF_THE_OLD_CHECK, LINE_OF_THE_OLD_YES};
+use crate::old_words::{
+    self, old_option_in, OldOption, LINE_OF_THE_OLD_CHECK, LINE_OF_THE_OLD_OPTION,
+    LINE_OF_THE_OLD_YES,
+};
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use vault_update::applying::FilesToApply;
 
 const DIGITS_OF_A_CODE: usize = 6;
+const OPTION_OF_THE_VAULT: &str = "--vault";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Group {
     File,
+    Logins,
     Master,
     Chrome,
     Update,
@@ -18,8 +23,9 @@ pub enum Group {
 }
 
 impl Group {
-    const EACH: [Self; 6] = [
+    const EACH: [Self; 7] = [
         Self::File,
+        Self::Logins,
         Self::Master,
         Self::Chrome,
         Self::Update,
@@ -30,6 +36,7 @@ impl Group {
     pub fn word(self) -> &'static str {
         match self {
             Self::File => "file",
+            Self::Logins => "login",
             Self::Master => "master",
             Self::Chrome => "chrome",
             Self::Update => "update",
@@ -45,7 +52,7 @@ impl Group {
     fn reads_its_own_words(self) -> bool {
         match self {
             Self::Codes | Self::Keys => true,
-            Self::File | Self::Master | Self::Chrome | Self::Update => false,
+            Self::File | Self::Logins | Self::Master | Self::Chrome | Self::Update => false,
         }
     }
 }
@@ -93,7 +100,7 @@ impl Flag {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum OptionWithAValue {
     Url,
-    Key,
+    Scheme,
     Environment,
     Dir,
     KeyFile,
@@ -102,7 +109,7 @@ pub enum OptionWithAValue {
 impl OptionWithAValue {
     const EACH: [Self; 5] = [
         Self::Url,
-        Self::Key,
+        Self::Scheme,
         Self::Environment,
         Self::Dir,
         Self::KeyFile,
@@ -111,7 +118,7 @@ impl OptionWithAValue {
     fn name(self) -> &'static str {
         match self {
             Self::Url => "--url",
-            Self::Key => "--key",
+            Self::Scheme => "--scheme",
             Self::Environment => "--environment",
             Self::Dir => "--dir",
             Self::KeyFile => "--key-file",
@@ -120,7 +127,7 @@ impl OptionWithAValue {
 
     fn takes_its_value_in_the_same_word(self) -> bool {
         match self {
-            Self::Url | Self::Key | Self::Environment => true,
+            Self::Url | Self::Scheme | Self::Environment => true,
             Self::Dir | Self::KeyFile => false,
         }
     }
@@ -146,6 +153,7 @@ pub enum Failure {
     UnknownOption(String),
     UnknownCommand(String),
     OldWord { line: &'static str },
+    TheOldOption,
     NotAnActOf { group: Group, word: String },
     NotOnePath,
     WordAtTheCheck,
@@ -154,6 +162,7 @@ pub enum Failure {
     MoreThanOneSource,
     NotAnActOfTheCodes,
     NotAnActOnTheKeys,
+    KeyWithoutAScheme,
 }
 
 fn write_below(formatter: &mut fmt::Formatter<'_>, lines: Vec<&str>) -> fmt::Result {
@@ -175,7 +184,7 @@ impl fmt::Display for Failure {
             Self::NoValueOf(option) => {
                 let value = match option {
                     OptionWithAValue::Url => "주소가",
-                    OptionWithAValue::Key => "방식이",
+                    OptionWithAValue::Scheme => "방식이",
                     OptionWithAValue::Environment => "환경이",
                     OptionWithAValue::Dir => "디렉터리가",
                     OptionWithAValue::KeyFile => "복구 키 파일 경로가",
@@ -188,6 +197,7 @@ impl fmt::Display for Failure {
                 "알 수 없는 명령 {command:?}. vault help 를 보세요."
             ),
             Self::OldWord { line } => formatter.write_str(line),
+            Self::TheOldOption => formatter.write_str(LINE_OF_THE_OLD_OPTION),
             Self::NotAnActOf { group, word } => {
                 let command = format!("{} {word}", group.word());
                 write!(formatter, "알 수 없는 명령 {command:?}.")?;
@@ -209,21 +219,45 @@ impl fmt::Display for Failure {
                 formatter.write_str("사용법:")?;
                 write_below(formatter, help::forms_of(Group::Keys))
             }
+            Self::KeyWithoutAScheme => formatter.write_str(
+                "사용법: vault key add <이름> --vault --scheme <방식> --url <주소> [--environment <환경>] [--asked | --open | --maker]",
+            ),
         }
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OptionOfAKey {
+    Scheme,
+    Environment,
+    Level,
+}
+
 #[derive(Debug, PartialEq, Eq)]
-pub struct EntryToAdd {
+pub struct LoginToAdd {
     pub name: Option<String>,
     pub url: Option<String>,
-    pub scheme: Option<String>,
+    pub option_of_a_key: Option<OptionOfAKey>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct LoginToRemove {
+    pub name: Option<String>,
+    pub option_of_a_key: Option<OptionOfAKey>,
+    pub environment: Option<String>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct KeyToAdd {
+    pub name: Option<String>,
+    pub scheme: String,
+    pub url: Option<String>,
     pub environment: Option<String>,
     pub levels: Vec<LevelToGive>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct EntryToRemove {
+pub struct KeyToRemove {
     pub name: Option<String>,
     pub environment: Option<String>,
 }
@@ -231,9 +265,12 @@ pub struct EntryToRemove {
 #[derive(Debug, PartialEq, Eq)]
 pub enum CommandOfTheVault {
     Init,
-    Add(EntryToAdd),
-    List,
-    Remove(EntryToRemove),
+    AddALogin(LoginToAdd),
+    ListTheLogins,
+    RemoveALogin(LoginToRemove),
+    AddAKey(KeyToAdd),
+    ListTheKeys,
+    RemoveAKey(KeyToRemove),
     ChangeThePassword,
     Recover { key_file: Option<String> },
     ChangeTheRecoveryKey,
@@ -291,6 +328,33 @@ impl ActOnTheKeys {
     }
 }
 
+#[derive(Clone, Copy)]
+enum ActOnTheKeysOfTheVault {
+    Add,
+    List,
+    Remove,
+}
+
+impl ActOnTheKeysOfTheVault {
+    fn of(word: &str) -> Option<Self> {
+        match word {
+            "add" => Some(Self::Add),
+            "list" => Some(Self::List),
+            "remove" => Some(Self::Remove),
+            _ => None,
+        }
+    }
+
+    fn with_its_words(rest: &[OsString]) -> Option<(Self, &[OsString])> {
+        let (act, words) = rest.split_first()?;
+        let act = Self::of(act.to_str()?)?;
+        words
+            .iter()
+            .any(|word| word == OPTION_OF_THE_VAULT)
+            .then_some((act, words))
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct CommandOfTheKeys {
     pub act: ActOnTheKeys,
@@ -332,6 +396,7 @@ struct Written {
     words: Vec<String>,
     flags: BTreeSet<Flag>,
     values: BTreeMap<OptionWithAValue, String>,
+    has_the_old_option: bool,
     first_refusal: Option<Failure>,
 }
 
@@ -341,25 +406,43 @@ impl Written {
     ) -> Self {
         let mut written = Self::default();
         while let Some(argument) = arguments.next() {
-            match argument.into_string() {
-                Ok(argument) => written.take(argument, arguments),
-                Err(argument) => {
-                    written.refuse(Failure::NotUnicode(argument));
-                    if written.command.is_empty() {
-                        break;
-                    }
-                }
-            }
-            if written.group().is_some_and(Group::reads_its_own_words) {
+            let is_text = argument.to_str().is_some();
+            written.read(argument, arguments);
+            if written.group().is_some_and(Group::reads_its_own_words)
+                || (!is_text && written.command.is_empty())
+            {
                 break;
             }
         }
         written
     }
 
+    fn read_the_words_on_the_vault(&mut self, words: &[OsString]) {
+        let mut words = words
+            .iter()
+            .filter(|word| *word != OPTION_OF_THE_VAULT)
+            .cloned();
+        while let Some(word) = words.next() {
+            self.read(word, &mut words);
+        }
+    }
+
+    fn read(&mut self, argument: OsString, rest: &mut impl Iterator<Item = OsString>) {
+        match argument.into_string() {
+            Ok(argument) => self.take(argument, rest),
+            Err(argument) => self.refuse(Failure::NotUnicode(argument)),
+        }
+    }
+
     fn take(&mut self, argument: String, rest: &mut impl Iterator<Item = OsString>) {
         if let Some(flag) = Flag::of(&argument) {
             self.flags.insert(flag);
+        } else if let Some(option) = old_option_in(&argument) {
+            self.has_the_old_option = true;
+            match option {
+                OldOption::Alone => drop(rest.next()),
+                OldOption::WithItsValue => {}
+            }
         } else if let Some(option) = OptionWithAValue::of(&argument) {
             match rest.next().map(OsString::into_string) {
                 Some(Ok(value)) => {
@@ -401,6 +484,19 @@ impl Written {
         }
     }
 
+    fn unless_refused(mut self) -> Result<Self, Failure> {
+        if let Some(line) = self.line_of_an_old_word() {
+            return Err(Failure::OldWord { line });
+        }
+        if self.has_the_old_option {
+            return Err(Failure::TheOldOption);
+        }
+        match self.first_refusal.take() {
+            Some(refusal) => Err(refusal),
+            None => Ok(self),
+        }
+    }
+
     fn has(&self, flag: Flag) -> bool {
         self.flags.contains(&flag)
     }
@@ -421,13 +517,54 @@ impl Written {
         }
     }
 
-    fn entry_to_add(&mut self) -> EntryToAdd {
-        EntryToAdd {
+    fn levels(&self) -> Vec<LevelToGive> {
+        self.flags.iter().copied().filter_map(Flag::level).collect()
+    }
+
+    fn option_of_a_key(&self) -> Option<OptionOfAKey> {
+        if self.values.contains_key(&OptionWithAValue::Scheme) {
+            Some(OptionOfAKey::Scheme)
+        } else if self.values.contains_key(&OptionWithAValue::Environment) {
+            Some(OptionOfAKey::Environment)
+        } else if self.levels().is_empty() {
+            None
+        } else {
+            Some(OptionOfAKey::Level)
+        }
+    }
+
+    fn login_to_add(&mut self) -> LoginToAdd {
+        LoginToAdd {
             name: self.first_word(),
             url: self.value_of(OptionWithAValue::Url),
-            scheme: self.value_of(OptionWithAValue::Key),
+            option_of_a_key: self.option_of_a_key(),
+        }
+    }
+
+    fn login_to_remove(&mut self) -> LoginToRemove {
+        LoginToRemove {
+            name: self.first_word(),
+            option_of_a_key: self.option_of_a_key(),
             environment: self.value_of(OptionWithAValue::Environment),
-            levels: self.flags.iter().copied().filter_map(Flag::level).collect(),
+        }
+    }
+
+    fn key_to_add(&mut self) -> Result<KeyToAdd, Failure> {
+        Ok(KeyToAdd {
+            scheme: self
+                .value_of(OptionWithAValue::Scheme)
+                .ok_or(Failure::KeyWithoutAScheme)?,
+            name: self.first_word(),
+            url: self.value_of(OptionWithAValue::Url),
+            environment: self.value_of(OptionWithAValue::Environment),
+            levels: self.levels(),
+        })
+    }
+
+    fn key_to_remove(&mut self) -> KeyToRemove {
+        KeyToRemove {
+            name: self.first_word(),
+            environment: self.value_of(OptionWithAValue::Environment),
         }
     }
 
@@ -484,27 +621,23 @@ impl Written {
         }
     }
 
-    fn command_on_the_entries(&mut self) -> Option<CommandOfTheVault> {
-        match self.command.as_str() {
-            "add" => Some(CommandOfTheVault::Add(self.entry_to_add())),
-            "list" => Some(CommandOfTheVault::List),
-            "rm" => Some(CommandOfTheVault::Remove(EntryToRemove {
-                name: self.first_word(),
-                environment: self.value_of(OptionWithAValue::Environment),
-            })),
-            _ => None,
+    fn act_on_the_keys_of_the_vault(mut self, act: ActOnTheKeysOfTheVault) -> Result<Act, Failure> {
+        if self.has(Flag::Help) {
+            return Ok(Act::PrintTheHelpOf(Group::Keys));
         }
+        Ok(Act::OnTheVault(match act {
+            ActOnTheKeysOfTheVault::Add => CommandOfTheVault::AddAKey(self.key_to_add()?),
+            ActOnTheKeysOfTheVault::List => CommandOfTheVault::ListTheKeys,
+            ActOnTheKeysOfTheVault::Remove => CommandOfTheVault::RemoveAKey(self.key_to_remove()),
+        }))
     }
 
-    fn act_without_a_group(mut self) -> Result<Act, Failure> {
+    fn act_without_a_group(self) -> Result<Act, Failure> {
         match self.command.as_str() {
             "" | "help" => Ok(Act::PrintTheHelp),
             "version" => Ok(Act::PrintTheVersion),
             _ if self.has(Flag::Help) => Ok(Act::PrintTheHelp),
-            _ => self
-                .command_on_the_entries()
-                .map(Act::OnTheVault)
-                .ok_or(Failure::UnknownCommand(self.command)),
+            _ => Err(Failure::UnknownCommand(self.command)),
         }
     }
 
@@ -520,6 +653,13 @@ impl Written {
             (Group::File, "init") => Ok(Act::OnTheVault(CommandOfTheVault::Init)),
             (Group::File, "where") => Ok(Act::TellWhereTheFileIs),
             (Group::File, "use") => self.file_to_use().map(Act::UseTheFile),
+            (Group::Logins, "add") => Ok(Act::OnTheVault(CommandOfTheVault::AddALogin(
+                self.login_to_add(),
+            ))),
+            (Group::Logins, "list") => Ok(Act::OnTheVault(CommandOfTheVault::ListTheLogins)),
+            (Group::Logins, "remove") => Ok(Act::OnTheVault(CommandOfTheVault::RemoveALogin(
+                self.login_to_remove(),
+            ))),
             (Group::Master, "change") => Ok(Act::OnTheVault(CommandOfTheVault::ChangeThePassword)),
             (Group::Master, "recover") => Ok(Act::OnTheVault(self.recovery())),
             (Group::Master, "recovery-key") => {
@@ -547,7 +687,10 @@ fn asks_for_the_help(word: &str) -> bool {
     Flag::of(word) == Some(Flag::Help)
 }
 
-fn act_of_the_codes(rest: &[OsString]) -> Result<Act, Failure> {
+fn act_of_the_codes(written: &Written, rest: &[OsString]) -> Result<Act, Failure> {
+    if written.has(Flag::Help) {
+        return Ok(Act::PrintTheHelpOf(Group::Codes));
+    }
     let words: Vec<&str> = rest
         .iter()
         .map(|word| word.to_str().unwrap_or_default())
@@ -564,8 +707,33 @@ fn act_of_the_codes(rest: &[OsString]) -> Result<Act, Failure> {
     }
 }
 
-fn act_on_the_keys(words: &[OsString]) -> Result<Act, Failure> {
-    let Some((act, words)) = words.split_first() else {
+fn has_the_old_option_and_no_act_on_the_keys(rest: &[OsString]) -> bool {
+    let has_an_act = rest
+        .first()
+        .is_some_and(|word| ActOnTheKeys::of(word).is_some());
+    !has_an_act
+        && rest
+            .iter()
+            .filter_map(|word| word.to_str())
+            .any(|word| old_option_in(word).is_some())
+}
+
+fn act_on_the_keys(mut written: Written, rest: &[OsString]) -> Result<Act, Failure> {
+    if let Some((act, words)) = ActOnTheKeysOfTheVault::with_its_words(rest) {
+        written.read_the_words_on_the_vault(words);
+        return written.unless_refused()?.act_on_the_keys_of_the_vault(act);
+    }
+    if has_the_old_option_and_no_act_on_the_keys(rest) {
+        written.has_the_old_option = true;
+    }
+    if written.unless_refused()?.has(Flag::Help) {
+        return Ok(Act::PrintTheHelpOf(Group::Keys));
+    }
+    act_of_vault_key(rest)
+}
+
+fn act_of_vault_key(rest: &[OsString]) -> Result<Act, Failure> {
+    let Some((act, words)) = rest.split_first() else {
         return Ok(Act::PrintTheHelpOf(Group::Keys));
     };
     let is_of_the_help = |word: &OsString| word.to_str().is_some_and(asks_for_the_help);
@@ -583,99 +751,140 @@ fn act_on_the_keys(words: &[OsString]) -> Result<Act, Failure> {
 }
 
 pub fn act_of(mut arguments: impl Iterator<Item = OsString>) -> Result<Act, Failure> {
-    let mut written = Written::read_as_far_as_a_group_that_reads_its_own_words(&mut arguments);
-    if let Some(line) = written.line_of_an_old_word() {
-        return Err(Failure::OldWord { line });
-    }
-    if let Some(refusal) = written.first_refusal.take() {
-        return Err(refusal);
-    }
+    let written = Written::read_as_far_as_a_group_that_reads_its_own_words(&mut arguments);
     let rest: Vec<OsString> = arguments.collect();
     match written.group() {
-        None => written.act_without_a_group(),
-        Some(group @ (Group::Codes | Group::Keys)) if written.has(Flag::Help) => {
-            Ok(Act::PrintTheHelpOf(group))
-        }
-        Some(Group::Codes) => act_of_the_codes(&rest),
-        Some(Group::Keys) => act_on_the_keys(&rest),
-        Some(group @ (Group::File | Group::Master | Group::Chrome | Group::Update)) => {
-            written.act_of_the_group(group)
-        }
+        None => written.unless_refused()?.act_without_a_group(),
+        Some(Group::Codes) => act_of_the_codes(&written.unless_refused()?, &rest),
+        Some(Group::Keys) => act_on_the_keys(written, &rest),
+        Some(
+            group @ (Group::File | Group::Logins | Group::Master | Group::Chrome | Group::Update),
+        ) => written.unless_refused()?.act_of_the_group(group),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{act_of, Act, CommandOfTheVault, EntryToAdd, EntryToRemove, Failure, Group};
+    use super::{
+        act_of, Act, CommandOfTheVault, Failure, Group, KeyToAdd, KeyToRemove, LoginToAdd,
+    };
 
     fn act(line: &[&str]) -> Result<Act, Failure> {
         act_of(line.iter().map(Into::into))
     }
 
-    fn login(name: &str) -> EntryToAdd {
-        EntryToAdd {
-            name: Some(name.to_owned()),
-            url: None,
-            scheme: None,
-            environment: None,
-            levels: Vec::new(),
-        }
-    }
-
     #[test]
     fn an_option_stands_before_or_after_the_command_and_its_last_value_counts() {
-        let expected = EntryToAdd {
-            url: Some("b".to_owned()),
-            ..login("Mail")
-        };
-
         for line in [
-            ["--url", "a", "add", "Mail", "--url", "b"].as_slice(),
-            &["--url=a", "add", "--url=b", "Mail"],
-            &["", "add", "Mail", "extra", "--url", "a", "--url=b"],
+            ["--url", "a", "login", "add", "Mail", "--url", "b"].as_slice(),
+            &["--url=a", "login", "--url", "c", "add", "--url=b", "Mail"],
+            &["", "login", "add", "Mail", "extra", "--url", "a", "--url=b"],
         ] {
-            let read = act(line).unwrap();
-
-            assert!(
-                matches!(&read, Act::OnTheVault(CommandOfTheVault::Add(entry)) if *entry == expected),
-                "{line:?}: {read:?}"
+            assert_eq!(
+                act(line),
+                Ok(Act::OnTheVault(CommandOfTheVault::AddALogin(LoginToAdd {
+                    name: Some("Mail".to_owned()),
+                    url: Some("b".to_owned()),
+                    option_of_a_key: None,
+                }))),
+                "{line:?}"
             );
         }
     }
 
     #[test]
     fn a_value_may_be_empty_or_look_like_an_option() {
-        let read = act(&[
-            "add",
-            "Mail",
-            "--url=",
-            "--key",
-            "--open",
-            "--environment",
-            "",
-        ])
-        .unwrap();
-
         assert_eq!(
-            read,
-            Act::OnTheVault(CommandOfTheVault::Add(EntryToAdd {
+            act(&[
+                "key",
+                "add",
+                "Mail",
+                "--vault",
+                "--url=",
+                "--scheme",
+                "--open",
+                "--environment",
+                "",
+            ]),
+            Ok(Act::OnTheVault(CommandOfTheVault::AddAKey(KeyToAdd {
+                name: Some("Mail".to_owned()),
+                scheme: "--open".to_owned(),
                 url: Some(String::new()),
-                scheme: Some("--open".to_owned()),
                 environment: Some(String::new()),
-                ..login("Mail")
-            }))
+                levels: Vec::new(),
+            })))
         );
     }
 
     #[test]
-    fn a_removal_has_the_name_and_the_environment_alone() {
-        assert_eq!(
-            act(&["rm", "Mail", "--environment", "staging", "--url", "x"]),
-            Ok(Act::OnTheVault(CommandOfTheVault::Remove(EntryToRemove {
-                name: Some("Mail".to_owned()),
-                environment: Some("staging".to_owned()),
-            })))
-        );
+    fn a_removal_of_a_key_reads_vault_at_each_place_after_the_act_and_an_environment_anywhere() {
+        for line in [
+            &[
+                "key",
+                "remove",
+                "records",
+                "--vault",
+                "--environment",
+                "staging",
+                "--url",
+                "x",
+            ][..],
+            &[
+                "key",
+                "remove",
+                "--vault",
+                "records",
+                "--environment=staging",
+            ],
+            &[
+                "key",
+                "remove",
+                "records",
+                "--environment",
+                "--vault",
+                "staging",
+            ],
+            &[
+                "--environment",
+                "staging",
+                "key",
+                "remove",
+                "records",
+                "--vault",
+            ],
+        ] {
+            assert_eq!(
+                act(line),
+                Ok(Act::OnTheVault(CommandOfTheVault::RemoveAKey(
+                    KeyToRemove {
+                        name: Some("records".to_owned()),
+                        environment: Some("staging".to_owned()),
+                    }
+                ))),
+                "{line:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_old_option_is_told_before_a_word_after_key_that_is_no_act_and_its_help() {
+        for line in [
+            &["key", "--key", "bearer"][..],
+            &["key", "show", "--key=bearer"],
+            &["key", "--help", "--key", "bearer"],
+            &["key", "--vault", "list", "--key", "bearer"],
+        ] {
+            assert_eq!(act(line), Err(Failure::TheOldOption), "{line:?}");
+        }
+    }
+
+    #[test]
+    fn an_old_word_is_told_before_the_old_option_and_its_value_is_no_old_word() {
+        assert!(matches!(
+            act(&["add", "records", "--key", "bearer"]),
+            Err(Failure::OldWord { .. })
+        ));
+        assert_eq!(act(&["--key", "add"]), Err(Failure::TheOldOption));
     }
 
     #[test]

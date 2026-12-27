@@ -24,6 +24,7 @@ mod folder_of_a_test;
 mod forwarding;
 mod holding;
 mod holding_a_login;
+mod installing_in_wsl;
 mod keeping_the_record;
 mod key_of_a_device;
 mod keys_of_an_approval;

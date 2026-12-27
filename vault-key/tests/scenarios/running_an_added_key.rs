@@ -803,7 +803,7 @@ fn an_added_key_is_used_on_the_day_of_its_end_and_not_on_the_day_after() {
         assert!(matches!(refused, Refused::Ended { .. }));
         assert!(!refused.is_of_the_form_of_the_run());
         let message = refused.to_string();
-        for word in ["records", "2026-12-27", "vault-key add"] {
+        for word in ["records", "2026-12-27", "vault key add"] {
             assert!(message.contains(word), "{word} in {message}");
         }
     }

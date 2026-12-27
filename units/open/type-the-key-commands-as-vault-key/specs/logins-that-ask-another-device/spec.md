@@ -80,3 +80,34 @@ A run that asks at the Mac, `vault key stand` and `vault-key hold` SHALL treat a
 
 - **WHEN** a login is held and no key is open, and `vault-key hold` is started with the key of the vault
 - **THEN** the keys are open, and a press of the icon adds an approval
+
+### Requirement: An asking that ended says why
+
+An asking that ends without a login SHALL give this `error` and this `message`, and for `failed` write the fault to its standard error:
+
+| The asking ended because | `error` | `message` |
+| --- | --- | --- |
+| the Mac holds no connection, or the server does not recognize the asking device at `POST /api/approvals` | `not-connected` | `이 Mac의 명령 연결이 끊겼어요. 금고를 잠금 해제해 채워 주세요` |
+| a run would ask at the Mac because it cannot ask its server | `server-not-reached` | `승인을 청할 서버에 연결하지 못했어요. 금고를 잠금 해제해 채워 주세요` |
+| the person refused | `device-refused` | `승인이 거절됐어요` |
+| the approval ended without an answer | `device-did-not-answer` | `10분 안에 승인을 받지 못했어요. 확장을 열어 둔 뒤 다시 눌러 주세요` |
+| the answer holds `notGiven` with `no-login` | `device-cannot-give` | `답한 기기의 금고에 이 사이트의 계정이 없어요` |
+| the answer was not taken | `answer-not-opened` | `받은 승인을 열 수 없어요. 다시 눌러 승인을 청해 주세요` |
+| the server answered `POST /api/approvals` with 429 | `device-not-asked` | `승인은 한 시간에 30번까지, 거절된 뒤에는 10분이 지나야 청할 수 있어요` |
+| it waited for the lock for 10 minutes | `device-not-asked` | `이 Mac의 다른 요청이 아직 승인을 기다리고 있어요. 그 요청이 끝난 뒤 다시 눌러 주세요` |
+| the server does not recognize the asking device while the asking waits | `connection-ended` | `이 Mac의 명령 연결이 끊겼어요. 다시 연결하려면 확장의 회사 계정 페이지를 열어 주세요` |
+| the screen of the Mac is locked | `screen-locked` | `이 Mac의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못했어요. 화면 잠금을 풀고 다시 눌러 주세요` |
+| `loginMinutes` is out of range | `minutes-out-of-range` | `설정 파일의 loginMinutes에 1에서 480 사이의 정수를 적어 주세요: <the path of the settings file>` |
+| a process from before this spec holds an open key, serves a run or goes on | `older-process` | `업데이트하기 전의 vault-key가 아직 키를 열어 두고 있어요. 터미널에서 vault key lock을 실행해 키를 닫은 뒤 다시 눌러 주세요` |
+| the record file could not be written | `not-recorded` | `기록 파일에 쓰지 못해 계정을 받지 않았어요: <the path of the record file>` |
+| any other fault | `failed` | `계정을 받지 못했어요. 다시 눌러 주세요` |
+
+#### Scenario: Each reason
+
+- **WHEN** askings end, one after another, for each reason of the table but the last
+- **THEN** the last line of each holds the `error` and the `message` of its row
+
+#### Scenario: Another fault
+
+- **WHEN** the settings file of M holds no JSON, and `vault-key login ask` gets a page
+- **THEN** the last line holds `failed` and its message, the standard error names the settings file, and the server got no request

@@ -7,7 +7,7 @@ use crate::run_that_asks::{
 };
 use crate::server_of_the_tests::{Kept, ServerOfTheTests, StateOfAnApproval};
 use crate::support::{
-    answer_to_a_line, command_of_the_program_at, copy_a_program, copy_of_vault_key_in, entries_of,
+    answer_to_a_line, command_of_the_part_at, copy_a_program, copy_of_vault_key_in, entries_of,
     error_of, parts_of_8_characters, service, when, Home, Reply,
 };
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
@@ -113,7 +113,7 @@ impl Mac {
         let of_the_command = started.display().to_string();
         let command = ["ADDRESS", "TOKEN", "--", "/usr/bin/touch", &of_the_command];
         let arguments = [&["run"], words, &command].concat();
-        let mut command = command_of_the_program_at(&self.program, &self.home, &arguments);
+        let mut command = command_of_the_part_at(&self.program, &self.home, &arguments);
         command.stdout(Stdio::piped()).stderr(Stdio::piped());
         (command, started)
     }
@@ -338,7 +338,7 @@ fn neither_the_output_nor_a_file_nor_an_answer_of_the_process_holds_a_secret_of_
     written.push(given.output());
     for act in ["state", "record"] {
         written.push(
-            command_of_the_program_at(&mac.program, &mac.home, &[act])
+            command_of_the_part_at(&mac.program, &mac.home, &[act])
                 .output()
                 .unwrap(),
         );

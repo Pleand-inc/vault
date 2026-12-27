@@ -3,10 +3,11 @@
 use crate::standing::{failure_of_a_stand_of, standing_of_names};
 use crate::starting_to_stand::{has_no_listener, home_with_a_standing};
 use crate::support::{
-    command_of_the_program_at, error_of, key_entry, key_entry_in, names_in, names_of, no_service,
+    command_of_the_part_at, error_of, key_entry, key_entry_in, names_in, names_of, no_service,
     order_of, program_whose_presence_marks_a_file, service, value_in, value_of, Recorded, Reply,
     Service, World,
 };
+use std::ffi::OsString;
 use vault_key::client::Failure;
 use vault_key::command::{act_from, Act};
 use vault_key::protocol::{Names, Why};
@@ -85,11 +86,11 @@ fn a_run_is_given_the_key_of_its_environment_and_one_without_an_environment_the_
 }
 
 fn names_that_are_read(arguments: &[&str]) -> Names {
-    let arguments: Vec<String> = ["run"]
+    let arguments: Vec<OsString> = ["part", "run"]
         .iter()
         .chain(arguments)
         .chain(&["ADDRESS", "TOKEN", "--", "true"])
-        .map(|word| (*word).to_owned())
+        .map(OsString::from)
         .collect();
     let Ok(Act::Run(order)) = act_from(&arguments) else {
         panic!("no run was read: {arguments:?}");
@@ -111,8 +112,8 @@ fn the_environment_stands_before_or_after_the_names_after_then_and_holds_for_eac
     world.start_agent_for(&service);
 
     for arguments in [
-        ["first", "--in", "staging", "--then", "second"],
-        ["first", "--then", "second", "--in", "staging"],
+        ["first", "--environment", "staging", "--then", "second"],
+        ["first", "--then", "second", "--environment", "staging"],
     ] {
         let names = names_that_are_read(&arguments);
         let run = world.grant_of(&names).unwrap();
@@ -134,38 +135,42 @@ fn the_environment_stands_before_or_after_the_names_after_then_and_holds_for_eac
 }
 
 #[test]
-fn an_in_that_names_no_environment_ends_a_run_and_a_stand_with_2_before_a_presence() {
+fn the_option_of_the_environment_without_an_environment_ends_a_run_and_a_stand_with_2_before_a_presence(
+) {
     let (home, port) = home_with_a_standing();
     home.world.enroll();
     let marking = program_whose_presence_marks_a_file(&home);
     let started = home.folder.join("started").display().to_string();
     let command = ["ADDRESS", "TOKEN", "--", "touch", &started];
     let misuses: [(&[&str], &str); 5] = [
-        (&["--in"], "--in 뒤에는 환경이 있어야 합니다"),
         (
-            &["--in", "--then", "second"],
-            "--in 뒤에는 환경이 있어야 합니다",
+            &["--environment"],
+            "--environment 뒤에는 환경이 있어야 합니다",
         ),
         (
-            &["--in", "staging", "--in", "production"],
-            "--in 은 한 번만 적습니다",
+            &["--environment", "--then", "second"],
+            "--environment 뒤에는 환경이 있어야 합니다",
         ),
         (
-            &["--in", "Production"],
+            &["--environment", "staging", "--environment", "production"],
+            "--environment 옵션은 한 번만 적습니다",
+        ),
+        (
+            &["--environment", "Production"],
             "Production 는 환경이 될 수 없습니다",
         ),
-        (&["--in", ""], " 는 환경이 될 수 없습니다"),
+        (&["--environment", ""], " 는 환경이 될 수 없습니다"),
     ];
 
     for (words, what_is_wrong) in misuses {
-        let in_a_run = if words == ["--in"] {
-            [&["run", "records", "--in"], &command[2..]].concat()
+        let in_a_run = if words == ["--environment"] {
+            [&["run", "records", "--environment"], &command[2..]].concat()
         } else {
             [&["run", "records"], words, &command].concat()
         };
         let in_a_stand = [&["stand", "records"], words].concat();
         for arguments in [in_a_run, in_a_stand] {
-            let output = command_of_the_program_at(&marking.program, &home, &arguments)
+            let output = command_of_the_part_at(&marking.program, &home, &arguments)
                 .output()
                 .unwrap();
 
@@ -205,20 +210,20 @@ fn an_environment_that_the_name_does_not_have_is_refused_with_those_that_it_has(
             "preview",
             "production",
             "staging",
-            "vault-key lock",
+            "vault key lock",
         ],
     );
 }
 
 #[test]
-fn a_run_without_an_environment_of_a_name_whose_keys_have_one_is_told_of_in() {
+fn a_run_without_an_environment_of_a_name_whose_keys_have_one_is_told_of_the_option() {
     let world = world_of(&[key_entry_in("production", "records", AN_ADDRESS)]);
 
     let failure = failure_of_a_run_of(&world, names_of(&["records"]));
 
     assert_message_holds(
         &failure,
-        &["records", "production", "--in", "vault-key lock"],
+        &["records", "production", "--environment", "vault key lock"],
     );
 }
 

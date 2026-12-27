@@ -49,7 +49,7 @@ fn forget_closes_no_keys_and_says_so_naming_vault_key_lock() {
 
     assert_eq!(output.status.code(), Some(0));
     assert!(text_of(&output.stdout).contains("이미 열린 키는 닫지 않았으니"));
-    assert!(text_of(&output.stdout).contains("vault-key lock"));
+    assert!(text_of(&output.stdout).contains("vault key lock"));
     assert_eq!(world.started().len(), 2);
 }
 

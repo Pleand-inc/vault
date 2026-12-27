@@ -89,7 +89,7 @@ impl fmt::Display for Failure {
                 "{day} 는 --until 에 적을 수 없습니다. 오늘(UTC)이나 그 뒤의 날을 적습니다"
             ),
             Self::ValueFromATerminal => formatter.write_str(
-                "키의 값을 터미널에서 받지 않습니다. 값을 파이프로 넘기세요. 예: 값을 내는 명령 | vault-key add <이름> --key <방식>",
+                "키의 값을 터미널에서 받지 않습니다. 값을 파이프로 넘기세요. 예: 값을 내는 명령 | vault key add <이름> --scheme <방식>",
             ),
             Self::ValueNotRead(cause) => {
                 write!(formatter, "표준 입력의 값을 읽지 못했습니다: {cause}")
@@ -105,7 +105,7 @@ impl fmt::Display for Failure {
             }
             Self::ValueWithACharacterThatTheSchemeDoesNotTake(scheme) => write!(
                 formatter,
-                "표준 입력의 값에 --key {scheme} 이 받지 않는 문자가 있습니다. 줄바꿈과 제어 문자 없이 한 줄로 넘기세요"
+                "표준 입력의 값에 --scheme {scheme} 이 받지 않는 문자가 있습니다. 줄바꿈과 제어 문자 없이 한 줄로 넘기세요"
             ),
             Self::File { file, cause } => {
                 write!(formatter, "넣은 키 파일 {} 을 {cause}", file.display())
@@ -120,12 +120,12 @@ impl fmt::Display for Failure {
             ),
             Self::Full => write!(
                 formatter,
-                "넣은 키가 {MOST_KEYS}개입니다. vault-key added 로 보고 vault-key remove 로 뺀 뒤 다시 넣으세요"
+                "넣은 키가 {MOST_KEYS}개입니다. vault key list 로 보고 vault key remove 로 뺀 뒤 다시 넣으세요"
             ),
             Self::NoSuchKey {
                 key, environments, ..
             } if environments.is_empty() => {
-                write!(formatter, "넣은 키에 {key} 가 없습니다. vault-key added 로 확인하세요")
+                write!(formatter, "넣은 키에 {key} 가 없습니다. vault key list 로 확인하세요")
             }
             Self::NoSuchKey {
                 key,

@@ -1264,12 +1264,26 @@ Where more than one refusal of `vault key` holds, it gives the first of these: t
 #### Scenario: Each act behind `part`
 
 - **WHEN** on a computer whose keys are not open, `vault-key part add records --scheme variable` with a value piped into it, `vault-key part list`, `vault-key part run records VALUE -- true`, `vault-key part record`, `vault-key part state`, `vault-key part lock`, `vault-key part stand records` and `vault-key part remove records` are run in that order, and then `vault-key part list`
-- **THEN** the add ends with 0, the list names `records`, the run ends with 0, the record holds the line of the add and the line of the run, the state ends with 3, the lock ends with 0, the standing address ends as `vault key stand` does without a port in the settings file, the removal ends with 0, and the last list names no key
+- **THEN** the add ends with 0, the list names `records`, the run ends with 0, the record holds the line of the add and the line of the run, the state ends with 3, the lock ends with 0, the standing address ends with 2 as `vault key stand` does for a key of the scheme `variable`, the removal ends with 0, and the last list names no key
 
 #### Scenario: A word that is no act behind `part`
 
 - **WHEN** `vault-key part`, `vault-key part hold`, `vault-key part agent`, `vault-key part enroll` and `vault-key part added` are run
 - **THEN** each ends with 2, writes the forms of `vault key` on the standard error, and starts and opens nothing
+
+### Requirement: `vault-key` takes no word that is no UTF-8
+
+`vault-key` with a word that is no UTF-8, wherever it stands, a word of the command of a run among them, SHALL do nothing, write `UTF-8 이 아닌 단어는 받지 않습니다.` on the standard error and end with 2. After an old word it writes the line of the old word in its place.
+
+#### Scenario: A word of a command that is no UTF-8
+
+- **WHEN** `vault-key part run records ADDRESS TOKEN -- printf` is run with one more word that is the one byte `0xff`
+- **THEN** it ends with 2, writes that sentence on the standard error, and starts no command
+
+#### Scenario: An old word before it
+
+- **WHEN** `vault-key run` is run with one more word that is the one byte `0xff`
+- **THEN** it ends with 2, and its one line names `vault key run`
 
 ### Requirement: An old word of `vault-key` ends with the command of `vault key`
 

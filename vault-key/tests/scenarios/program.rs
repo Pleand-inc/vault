@@ -1,8 +1,8 @@
 #![cfg(test)]
 
 use crate::support::{
-    command_of_the_program_at, command_of_vault_key, copy_of_vault_key_in, error_of, vault_key,
-    Home,
+    command_of_the_part, command_of_the_part_at, copy_of_vault_key_in, error_of,
+    output_of_the_part, vault_key, Home,
 };
 use crate::written_program::write_a_program;
 use std::env;
@@ -11,6 +11,11 @@ use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 
 const RUN_OF_THE_KEY: [&str; 6] = ["run", "measuring-1", "ADDRESS", "TOKEN", "--", "true"];
+const LINE_OF_THE_COMMANDS_OF_KEYS: &str =
+    "키를 쓰는 명령은 vault key 로 칩니다. vault key --help 로 볼 수 있습니다.";
+const WORDS_THAT_THE_HELP_LEAVES_OUT: [&str; 11] = [
+    "part", "agent", "hold", "run", "stand", "add", "added", "remove", "record", "state", "lock",
+];
 
 fn mark_of_another_helper_in_the_home_of(home: &Home) -> PathBuf {
     let started = home.folder.join("started");
@@ -28,7 +33,7 @@ fn a_program_named_as_the_helper_earlier_in_the_path_is_not_started() {
     let started = mark_of_another_helper_in_the_home_of(&home);
     let path = format!("{}:{}", home.folder.display(), env::var("PATH").unwrap());
 
-    let output = command_of_vault_key(&home, &RUN_OF_THE_KEY)
+    let output = command_of_the_part(&home, &RUN_OF_THE_KEY)
         .env("PATH", path)
         .output()
         .unwrap();
@@ -46,7 +51,7 @@ fn a_program_named_as_the_helper_beside_a_link_to_vault_key_is_not_started() {
     let link = home.folder.join("vault-key");
     symlink(env!("CARGO_BIN_EXE_vault-key"), &link).unwrap();
 
-    let output = command_of_the_program_at(&link, &home, &RUN_OF_THE_KEY)
+    let output = command_of_the_part_at(&link, &home, &RUN_OF_THE_KEY)
         .output()
         .unwrap();
 
@@ -77,10 +82,10 @@ fn a_run_whose_prompt_is_cancelled_ends_with_1_and_starts_no_command() {
     .map(String::from);
     let run: Vec<&str> = run.iter().map(String::as_str).collect();
 
-    let output = command_of_the_program_at(&program, &home, &run)
+    let output = command_of_the_part_at(&program, &home, &run)
         .output()
         .unwrap();
-    command_of_the_program_at(&program, &home, &["lock"])
+    command_of_the_part_at(&program, &home, &["lock"])
         .output()
         .unwrap();
 
@@ -93,20 +98,38 @@ fn a_run_whose_prompt_is_cancelled_ends_with_1_and_starts_no_command() {
 #[test]
 fn a_misuse_ends_with_2_says_what_is_wrong_and_shows_how_it_is_used() {
     let home = Home::with_a_vault();
-    let run_without_its_parts = "run 에는 이름, 주소 변수, 토큰 변수";
-    let misuses: [(&[&str], &str); 10] = [
+    let misuses: [(&[&str], &str); 4] = [
         (&[], "할 일을 적지 않았습니다"),
         (
             &["enroll", "the-master-password"],
             "enroll 뒤에는 아무것도 적지 않습니다",
         ),
-        (&["lock", "now"], "lock 뒤에는 아무것도 적지 않습니다"),
         (&["agent", "now"], "agent 뒤에는 아무것도 적지 않습니다"),
-        (&["state", "now"], "state 뒤에는 아무것도 적지 않습니다"),
         (
             &["give", "measuring-1"],
             "give 는 vault-key 의 명령이 아닙니다",
         ),
+    ];
+
+    for (misuse, what_is_wrong) in misuses {
+        let output = vault_key(&home, misuse);
+
+        assert_eq!(output.status.code(), Some(2), "{misuse:?}");
+        assert!(error_of(&output).contains(what_is_wrong), "{misuse:?}");
+        assert!(error_of(&output).contains("vault-key enroll"));
+        assert_eq!(output.stdout, b"");
+    }
+    assert!(!home.world.places().presence_file.exists());
+}
+
+#[test]
+fn a_misuse_of_an_act_on_keys_ends_with_2_says_what_is_wrong_and_shows_how_vault_key_is_used() {
+    let home = Home::with_a_vault();
+    let run_without_its_parts = "run 에는 이름, 주소 변수, 토큰 변수";
+    let misuses: [(&[&str], &str); 7] = [
+        (&["lock", "now"], "lock 뒤에는 아무것도 적지 않습니다"),
+        (&["state", "now"], "state 뒤에는 아무것도 적지 않습니다"),
+        (&["list", "now"], "list 뒤에는 아무것도 적지 않습니다"),
         (
             &["run", "measuring-1", "ADDRESS", "TOKEN"],
             run_without_its_parts,
@@ -123,14 +146,13 @@ fn a_misuse_ends_with_2_says_what_is_wrong_and_shows_how_it_is_used() {
     ];
 
     for (misuse, what_is_wrong) in misuses {
-        let output = vault_key(&home, misuse);
+        let output = output_of_the_part(&home, misuse);
 
         assert_eq!(output.status.code(), Some(2), "{misuse:?}");
         assert!(error_of(&output).contains(what_is_wrong), "{misuse:?}");
-        assert!(error_of(&output).contains("vault-key run <이름>"));
+        assert!(error_of(&output).contains("vault key run <이름>"));
         assert_eq!(output.stdout, b"");
     }
-    assert!(!home.world.places().presence_file.exists());
 }
 
 #[test]
@@ -149,14 +171,23 @@ fn the_process_that_holds_the_keys_ends_with_1_and_says_why_when_its_socket_has_
 }
 
 #[test]
-fn help_shows_how_it_is_used_and_ends_with_0() {
+fn help_shows_enroll_names_vault_key_for_the_keys_and_ends_with_0() {
     let home = Home::with_a_vault();
 
     for help in ["help", "--help", "-h"] {
         let output = vault_key(&home, &[help]);
 
+        let said = String::from_utf8_lossy(&output.stdout).into_owned();
         assert_eq!(output.status.code(), Some(0), "{help}");
-        assert!(String::from_utf8_lossy(&output.stdout).contains("vault-key enroll"));
+        assert!(said.contains("vault-key enroll"), "{said}");
+        assert!(
+            said.lines()
+                .any(|line| line == LINE_OF_THE_COMMANDS_OF_KEYS),
+            "{said}"
+        );
+        for word in WORDS_THAT_THE_HELP_LEAVES_OUT {
+            assert!(!said.contains(&format!("vault-key {word}")), "{word}");
+        }
     }
 }
 
@@ -164,7 +195,7 @@ fn help_shows_how_it_is_used_and_ends_with_0() {
 fn lock_ends_with_0_when_no_process_holds_the_keys() {
     let home = Home::with_a_vault();
 
-    let output = vault_key(&home, &["lock"]);
+    let output = output_of_the_part(&home, &["lock"]);
 
     assert_eq!(output.status.code(), Some(0));
     assert_eq!(
@@ -178,7 +209,7 @@ fn a_run_on_a_mac_that_is_not_enrolled_ends_with_1_names_enroll_and_starts_no_co
     let home = Home::with_a_vault();
     let file = home.folder.join("started");
 
-    let output = vault_key(
+    let output = output_of_the_part(
         &home,
         &[
             "run",
@@ -212,7 +243,7 @@ fn a_run_with_key_minutes_outside_the_range_ends_with_1_and_names_key_minutes() 
     )
     .unwrap();
 
-    let output = vault_key(
+    let output = output_of_the_part(
         &home,
         &["run", "measuring-1", "ADDRESS", "TOKEN", "--", "true"],
     );

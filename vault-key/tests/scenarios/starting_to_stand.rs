@@ -1,11 +1,11 @@
 #![cfg(test)]
 
 use crate::support::{
-    command_of_the_program_at, command_of_vault_key, entries_of, error_of, free_port,
-    holding_by_the_program_at, holding_with_its_line, key_entry, program_under_a_limit,
-    program_whose_presence_marks_a_file, send, service, service_that_holds_each_connection,
-    service_whose_first_connection_gets_no_answer, vault_key, Holding, HoldingEachConnection, Home,
-    Recorded, Reply,
+    command_of_the_part, command_of_the_part_at, entries_of, error_of, free_port,
+    holding_by_the_program_at, holding_with_its_line, key_entry, output_of_the_part,
+    program_under_a_limit, program_whose_presence_marks_a_file, send, service,
+    service_that_holds_each_connection, service_whose_first_connection_gets_no_answer, Holding,
+    HoldingEachConnection, Home, Recorded, Reply,
 };
 use std::fs::{self, Permissions};
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -63,7 +63,7 @@ pub fn home_with_a_standing() -> (Home, u16) {
 fn stand_whose_presence_marks_a_file(home: &Home) -> (Output, bool) {
     home.world.enroll();
     let marking = program_whose_presence_marks_a_file(home);
-    let output = command_of_the_program_at(&marking.program, home, &["stand", "measuring-1"])
+    let output = command_of_the_part_at(&marking.program, home, &["stand", "measuring-1"])
         .output()
         .unwrap();
     (output, marking.asked.exists())
@@ -75,7 +75,7 @@ pub fn standing_by_the_program(home: &Home, names: &[&str]) -> (Holding, String)
 
 fn standing_by_the_program_at(program: &Path, home: &Home, names: &[&str]) -> (Holding, String) {
     let arguments: Vec<&str> = ["stand"].into_iter().chain(names.iter().copied()).collect();
-    let mut child = command_of_the_program_at(program, home, &arguments)
+    let mut child = command_of_the_part_at(program, home, &arguments)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -134,7 +134,7 @@ fn a_name_that_no_open_key_has_ends_stand_with_1_and_names_it() {
     let (home, port) = home_with_a_standing();
     let (_holding, _line_of_the_hold) = holding_with_its_line(&home);
 
-    let output = command_of_vault_key(&home, &["stand", "absent"])
+    let output = command_of_the_part(&home, &["stand", "absent"])
         .output()
         .unwrap();
 
@@ -158,7 +158,7 @@ fn another_word_after_a_name_ends_stand_with_2_and_starts_no_command() {
     ];
 
     for misuse in misuses {
-        let output = command_of_vault_key(&home, misuse).output().unwrap();
+        let output = command_of_the_part(&home, misuse).output().unwrap();
 
         assert_eq!(output.status.code(), Some(2), "{misuse:?}");
         assert!(
@@ -345,7 +345,7 @@ fn a_process_that_stand_started_and_that_ended_is_not_left_in_the_table_of_proce
     home.world.enroll();
     let (_holding, _line_of_the_hold) = holding_with_its_line(&home);
     let marking = program_whose_presence_marks_a_file(&home);
-    let mut child = command_of_the_program_at(&marking.program, &home, &["stand", "measuring-1"])
+    let mut child = command_of_the_part_at(&marking.program, &home, &["stand", "measuring-1"])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -356,7 +356,7 @@ fn a_process_that_stand_started_and_that_ended_is_not_left_in_the_table_of_proce
         .unwrap();
     let mut standing = Holding { child };
 
-    vault_key(&home, &["lock"]);
+    output_of_the_part(&home, &["lock"]);
     let mut errors = BufReader::new(standing.child.stderr.take().unwrap());
     let mut said = String::new();
     while !said.contains("60초") && errors.read_line(&mut said).unwrap() > 0 {}
@@ -383,7 +383,7 @@ fn stand_whose_output_and_errors_nobody_reads_goes_on_after_the_keys_closed() {
     drop(standing.child.stdout.take());
     drop(standing.child.stderr.take());
 
-    vault_key(&home, &["lock"]);
+    output_of_the_part(&home, &["lock"]);
     let deadline = Instant::now() + TIME_TO_SEE_IT;
     while !marking.asked.exists() && Instant::now() < deadline {
         thread::sleep(Duration::from_millis(10));
@@ -523,7 +523,7 @@ fn is_sent_on(port: u16, service: &HoldingEachConnection) -> bool {
 }
 
 fn state_tells_of_open_keys(home: &Home) -> bool {
-    let child = command_of_vault_key(home, &["state"])
+    let child = command_of_the_part(home, &["state"])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()

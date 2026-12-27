@@ -26,9 +26,10 @@ use std::time::Duration;
 const STATUS_OF_A_COMMAND_THAT_DID_NOT_START: u8 = 1;
 const PAUSE_BETWEEN_LOOKS_AT_A_STANDING_ADDRESS: Duration = Duration::from_millis(200);
 const WORDS_OF_NO_ENVIRONMENT: &str = "(환경 없음)";
-const FORM_OF_A_RUN_OF_A_VALUE: &str = "vault-key run <이름> [--in <환경>] <변수> -- <명령>";
+const FORM_OF_A_RUN_OF_A_VALUE: &str =
+    "vault key run <이름> [--environment <환경>] <변수> -- <명령>";
 const FORM_OF_A_RUN_OF_A_SERVICE: &str =
-    "vault-key run <이름> [--in <환경>] <주소 변수> <토큰 변수> -- <명령>";
+    "vault key run <이름> [--environment <환경>] <주소 변수> <토큰 변수> -- <명령>";
 
 pub struct OrderOfAValue {
     pub names: Names,
@@ -91,11 +92,11 @@ impl fmt::Display for Refused {
         match self {
             Self::Ended { key, day } => write!(
                 formatter,
-                "넣은 키 {key} 는 {day} 에 끝났습니다. vault-key add 로 다시 넣으세요."
+                "넣은 키 {key} 는 {day} 에 끝났습니다. vault key add 로 다시 넣으세요."
             ),
             Self::NotOpen { key, file, cause } => write!(
                 formatter,
-                "넣은 키 {key} 가 이 Mac 에서 열리지 않습니다: {cause}. 넣은 키 파일 {} 이 바뀌었거나 다른 Mac 에서 왔습니다. vault-key add 로 다시 넣으세요.",
+                "넣은 키 {key} 가 이 Mac 에서 열리지 않습니다: {cause}. 넣은 키 파일 {} 이 바뀌었거나 다른 Mac 에서 왔습니다. vault key add 로 다시 넣으세요.",
                 file.display()
             ),
             Self::ScreenLocked { key } => write!(
@@ -117,7 +118,7 @@ impl fmt::Display for Refused {
             } => {
                 write!(
                     formatter,
-                    "{key} 는 이 Mac 에 넣은 키가 아닙니다. 변수 하나를 적는 실행은 방식이 {NAME_OF_THE_SCHEME_OF_A_VALUE} 인 넣은 키만 씁니다. 다른 키는 {FORM_OF_A_RUN_OF_A_SERVICE} 으로 쓰세요. vault-key added 로 넣은 키를 확인하세요."
+                    "{key} 는 이 Mac 에 넣은 키가 아닙니다. 변수 하나를 적는 실행은 방식이 {NAME_OF_THE_SCHEME_OF_A_VALUE} 인 넣은 키만 씁니다. 다른 키는 {FORM_OF_A_RUN_OF_A_SERVICE} 으로 쓰세요. vault key list 로 넣은 키를 확인하세요."
                 )?;
                 if environments.is_empty() {
                     return Ok(());
@@ -153,7 +154,7 @@ fn words_of_the_added_keys_of(name: &str, environments: &[Option<String>]) -> St
         .collect::<Vec<_>>()
         .join(", ");
     format!(
-        "이 Mac 에 넣은 키 {name} 의 환경: {each}. 그 키를 쓰려면 --in 으로 환경을 맞춰 적으세요."
+        "이 Mac 에 넣은 키 {name} 의 환경: {each}. 그 키를 쓰려면 --environment 로 환경을 맞춰 적으세요."
     )
 }
 

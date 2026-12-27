@@ -252,7 +252,7 @@ impl World {
             &self.vault_key,
             &format!(
                 "{{ printf 'act: %s\\n' \"$*\"; /usr/bin/env | /usr/bin/sed 's/^/env: /'; }} >> '{log}'\n\
-                 printf '%s %s\\n' \"$1\" \"$VAULT_FILE\" >> '{started}'\n\
+                 printf '%s %s\\n' \"$*\" \"$VAULT_FILE\" >> '{started}'\n\
                  if [ \"$1\" = hold ]; then\n\
                  IFS= read -r key\n\
                  printf '%s\\n' \"$key\" > '{key}'\n\

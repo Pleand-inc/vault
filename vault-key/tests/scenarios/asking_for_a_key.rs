@@ -770,7 +770,7 @@ fn assert_is_refused_a_standing_address(world: &World, names: &[&str]) {
         "{message}"
     );
     assert!(message.contains(asked_key), "{message}");
-    assert!(message.contains("vault-key run"), "{message}");
+    assert!(message.contains("vault key run"), "{message}");
     assert!(port_has_no_listener, "{names:?}");
 }
 
@@ -848,7 +848,7 @@ fn a_standing_address_whose_key_became_an_asked_key_goes_on_without_it_after_the
 
     assert_eq!(before.status, 200);
     assert!(message.contains("first"), "{message}");
-    assert!(message.contains("vault-key run"), "{message}");
+    assert!(message.contains("vault key run"), "{message}");
     assert!(!stood.has_ended());
     assert_eq!(after.status, 503);
     assert_eq!(after.header("retry-after"), "1");

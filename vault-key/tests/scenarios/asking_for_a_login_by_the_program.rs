@@ -8,7 +8,8 @@ use crate::asking_that_goes_on::{
 use crate::connected_mac::presence_of_the_tests;
 use crate::server_of_the_tests::{Kept, StateOfAnApproval};
 use crate::support::{
-    command_of_the_program_at, error_of, holding_by_the_program_at, text_of_the_answer_to, when,
+    command_of_the_part_at, command_of_the_program_at, error_of, holding_by_the_program_at,
+    text_of_the_answer_to, when,
 };
 use crate::written_program::write_a_program;
 use std::fs;
@@ -172,8 +173,8 @@ impl Mac {
         ended
     }
 
-    fn output_of(&self, arguments: &[&str]) -> Output {
-        command_of_the_program_at(&self.program, &self.home, arguments)
+    fn output_of(&self, act: &[&str]) -> Output {
+        command_of_the_part_at(&self.program, &self.home, act)
             .output()
             .unwrap()
     }

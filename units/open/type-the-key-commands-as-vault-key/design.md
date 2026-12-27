@@ -88,6 +88,8 @@ The old words end, so a computer that has `vault-key` alone would have no comman
 - `vault key list`, `add` and `remove` are of the keys that a program added. The keys of the file of the vault are listed, written and taken out by `vault list`, `vault add --key` and `vault rm` until the unit of the commands of `vault` itself.
 - `vault use` names a file that `vault-key` on Linux does not read, as before this unit.
 - A person can type `vault-key part <act>`.
+- `vault-key` takes no word that is no UTF-8, also among the words of the command of a run: it ends with 2 and says so. Before this unit such a word ended the program with a failure of its own. `vault` hands the word on as it came, so a later `vault-key` that takes it needs no change of `vault`.
+- The tests of `vault-key` hung once in the clean-up of one test, where a lock got no answer of the process that holds the keys; 15 more runs of those tests passed. The cause was not found, and the path that waits is not of this unit.
 - `vault-key` takes an option and its value as two words, as before: `--environment=production` is not taken, where `vault add` takes it. The name is the one of `vault`; the form with `=` waits for the unit that moves the keys of the file of the vault.
 - The texts of the README and of the messages are changed by hand, and one test reads the sources for an old word in a message.
 
@@ -107,6 +109,10 @@ The old words end, so a computer that has `vault-key` alone would have no comman
 One run searched 13 requirements: the ten that this unit adds to `keys-for-commands`, `vault` prints its help, the tests of `vault` on Linux, and the install under WSL. It returned 56 clauses, 28 of them not shown or shown in part, and 8 behaviors. The 84 requirements that changed by the names of the commands and of the two options alone were not searched.
 
 Ended: 2026-12-27T14:16:51Z
+
+After the build, three things changed and no run searched them: the requirement "An asking that ended says why" of `logins-that-ask-another-device` got the name of the command, which the script had passed over before a Korean letter; the scenario "Each act behind `part`" names the refusal that a standing address gives a key of the scheme `variable`; and the requirement "`vault-key` takes no word that is no UTF-8" says what the build made of a word that ended the program before.
+
+Ended: 2026-12-27T14:44:39Z
 
 Cut:
 

@@ -247,7 +247,7 @@ impl fmt::Display for Why {
             }
             Self::NoKey { name } => write!(
                 formatter,
-                "{name} 키가 열린 키 가운데 없습니다. 금고에 방금 넣었다면 vault-key lock 을 실행한 뒤 다시 시도하세요."
+                "{name} 키가 열린 키 가운데 없습니다. 금고에 방금 넣었다면 vault key lock 을 실행한 뒤 다시 시도하세요."
             ),
             Self::NoKeyForTheEnvironment {
                 name,
@@ -257,13 +257,15 @@ impl fmt::Display for Why {
             } => {
                 let missing = match environment {
                     Some(environment) => format!("{environment} 환경의 {name} 키가 없습니다"),
-                    None => format!("환경이 없는 {name} 키가 없습니다. --in 뒤에 환경을 적으세요"),
+                    None => format!(
+                        "환경이 없는 {name} 키가 없습니다. --environment 뒤에 환경을 적으세요"
+                    ),
                 };
                 let of_the_name =
                     environments_that_the_name_has(name, environments, *has_one_without);
                 write!(
                     formatter,
-                    "{missing}. {of_the_name}. 금고에 방금 넣었다면 vault-key lock 을 실행한 뒤 다시 시도하세요."
+                    "{missing}. {of_the_name}. 금고에 방금 넣었다면 vault key lock 을 실행한 뒤 다시 시도하세요."
                 )
             }
             Self::TwoKeys { name } => write!(
@@ -287,7 +289,7 @@ impl fmt::Display for Why {
             ),
             Self::AskedKeyAtAStandingAddress { name } => write!(
                 formatter,
-                "{name} 키는 쓸 때마다 인증을 묻는 키라서 고정 주소로 쓰지 못합니다. vault-key run 으로 쓰세요."
+                "{name} 키는 쓸 때마다 인증을 묻는 키라서 고정 주소로 쓰지 못합니다. vault key run 으로 쓰세요."
             ),
             Self::Trouble { message } => write!(formatter, "키를 열지 못했습니다. {message}."),
         }

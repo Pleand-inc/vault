@@ -2,7 +2,7 @@
 
 use crate::connected_mac::ScreenOfAMac;
 use crate::support::{
-    asker_in, command_of_the_program_at, copy_of_vault_key_in, free_port, parts_in, request, send,
+    asker_in, command_of_the_part_at, copy_of_vault_key_in, free_port, parts_in, request, send,
     when, Got, Home, World,
 };
 use crate::written_program::write_a_program;
@@ -419,19 +419,22 @@ pub struct ProgramOnAMac {
 }
 
 pub fn program_on_a_mac() -> ProgramOnAMac {
-    let home = Home::with_a_vault();
+    program_on_the_mac_of(Home::with_a_vault())
+}
+
+pub fn program_on_the_mac_of(home: Home) -> ProgramOnAMac {
     let program = copy_of_vault_key_in(&home.folder);
     write_a_helper_that_notes_its_acts(&home.folder, &screen_under(&home.folder));
     ProgramOnAMac { home, program }
 }
 
 impl ProgramOnAMac {
-    pub fn command(&self, arguments: &[&str]) -> Command {
-        command_of_the_program_at(&self.program, &self.home, arguments)
+    pub fn command(&self, act: &[&str]) -> Command {
+        command_of_the_part_at(&self.program, &self.home, act)
     }
 
-    pub fn output(&self, arguments: &[&str]) -> Output {
-        self.command(arguments).output().unwrap()
+    pub fn output(&self, act: &[&str]) -> Output {
+        self.command(act).output().unwrap()
     }
 
     pub fn input_of(&self, text: &str) -> File {

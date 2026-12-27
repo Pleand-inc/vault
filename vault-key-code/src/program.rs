@@ -343,7 +343,7 @@ fn open(code: &str, machine: &Machine) -> Result<String, Failure> {
     };
     open_the_keys(&programs, &enrollment).map_err(Failure::Starter)?;
     Ok(String::from(
-        "키를 열었습니다. 언제 닫히는지는 vault-key state 로 볼 수 있습니다.",
+        "키를 열었습니다. 언제 닫히는지는 vault key state 로 볼 수 있습니다.",
     ))
 }
 
@@ -355,7 +355,7 @@ fn forget(machine: &Machine) -> Result<String, Failure> {
         enrollment::delete(&places, &lock).map_err(Failure::Enrollment)?;
     }
     Ok(String::from(
-        "등록과 sudo 규칙을 지웠습니다. 이미 열린 키는 닫지 않았으니, 바로 닫으려면 vault-key lock 을 실행하세요.",
+        "등록과 sudo 규칙을 지웠습니다. 이미 열린 키는 닫지 않았으니, 바로 닫으려면 vault key lock 을 실행하세요.",
     ))
 }
 

@@ -221,7 +221,7 @@ fn a_key_that_was_added_after_the_presence_is_not_among_the_open_keys() {
         }
     );
     assert!(message.contains("열린 키 가운데 없습니다"), "{message}");
-    assert!(message.contains("vault-key lock"), "{message}");
+    assert!(message.contains("vault key lock"), "{message}");
 }
 
 #[test]

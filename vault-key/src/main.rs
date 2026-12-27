@@ -4,6 +4,7 @@ use signal_hook::consts::{SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 use signal_hook::low_level::emulate_default_handler;
 use std::env;
+use std::ffi::OsString;
 use std::fmt;
 use std::fs;
 use std::io::{self, Read, Write};
@@ -22,7 +23,7 @@ use vault_key::asking::{self, AskerOfARun};
 use vault_key::asking_a_device::{Asker, Fault};
 use vault_key::asking_for_a_login::EndOfAnAsking;
 use vault_key::client::{self, Stand, State, Surroundings};
-use vault_key::command::{self, act_from, Act, ActOnTheConnection, USAGE};
+use vault_key::command::{act_from, Act, ActOnTheConnection, Misuse, USAGE};
 use vault_key::connection;
 use vault_key::enclave::HelperProgram;
 use vault_key::enroll;
@@ -51,7 +52,7 @@ const TRIES_TO_HOLD_THE_SOCKET: u32 = 3;
 const PAUSE_BETWEEN_LOOKS_AT_THE_RELAY: Duration = Duration::from_millis(100);
 
 enum Failure {
-    Misuse(command::Failure),
+    Misuse(Misuse),
     NoHome,
     ItsOwnPathNotRead(io::Error),
     Places(places::Failure),
@@ -80,7 +81,7 @@ enum Failure {
 impl fmt::Display for Failure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Misuse(cause) => write!(formatter, "{cause}.\n\n{USAGE}"),
+            Self::Misuse(cause) => write!(formatter, "{cause}"),
             Self::NoHome => formatter.write_str("HOME 이 없어 설정 폴더를 찾지 못했습니다."),
             Self::ItsOwnPathNotRead(cause) => {
                 write!(formatter, "vault-key 의 위치를 읽지 못했습니다: {cause}.")
@@ -100,7 +101,7 @@ impl fmt::Display for Failure {
             Self::Sender(cause) => write!(formatter, "{cause}."),
             Self::Hold(cause) => write!(formatter, "키를 열지 못했습니다. {cause}."),
             Self::KeysHeldByAnother => formatter.write_str(
-                "키를 열지 못했습니다. 다른 프로세스가 키를 쥐고 있습니다. vault-key lock 으로 닫은 뒤 다시 실행하세요.",
+                "키를 열지 못했습니다. 다른 프로세스가 키를 쥐고 있습니다. vault key lock 으로 닫은 뒤 다시 실행하세요.",
             ),
             Self::State(cause) => write!(formatter, "{cause}."),
             Self::Standing(cause) => write!(formatter, "고정 주소를 열지 않았습니다. {cause}."),
@@ -577,7 +578,7 @@ fn ask_for_a_login(program: &Path) -> Result<u8, Failure> {
     })
 }
 
-fn status_of_the_act(arguments: &[String]) -> Result<u8, Failure> {
+fn status_of_the_act(arguments: &[OsString]) -> Result<u8, Failure> {
     let act = act_from(arguments).map_err(Failure::Misuse)?;
     let program = env::current_exe()
         .and_then(fs::canonicalize)
@@ -594,7 +595,7 @@ fn status_of_the_act(arguments: &[String]) -> Result<u8, Failure> {
                 &|prompt| rpassword::prompt_password(prompt),
             )
             .map_err(Failure::Enroll)?;
-            println!("등록했습니다. 이제 vault-key run 이 Touch ID 나 Mac 비밀번호로 키를 엽니다.");
+            println!("등록했습니다. 이제 vault key run 이 Touch ID 나 Mac 비밀번호로 키를 엽니다.");
             Ok(0)
         }
         Act::Run(order) => {
@@ -629,7 +630,7 @@ fn status_of_the_act(arguments: &[String]) -> Result<u8, Failure> {
             println!("{line}");
             Ok(0)
         }
-        Act::Added => print_the_added_keys(),
+        Act::List => print_the_added_keys(),
         Act::Stand(names) => stand(names, &program),
         Act::Record { count } => print_the_record(count, &places_of_this_user()?.record_file),
         Act::Lock => {
@@ -646,7 +647,7 @@ fn status_of_the_act(arguments: &[String]) -> Result<u8, Failure> {
 }
 
 fn main() -> ExitCode {
-    let arguments: Vec<String> = env::args().skip(1).collect();
+    let arguments: Vec<OsString> = env::args_os().skip(1).collect();
     match status_of_the_act(&arguments) {
         Ok(status) => ExitCode::from(status),
         Err(Failure::EndedByASignal(signal)) => match emulate_default_handler(signal) {

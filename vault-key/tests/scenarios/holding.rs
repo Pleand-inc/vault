@@ -1,9 +1,10 @@
 #![cfg(test)]
 
 use crate::support::{
-    command_of_the_program_at, command_of_vault_key, error_of, holding_with_its_line, input_of,
-    key_entry, line_of_the_key, no_service, program_whose_presence_marks_a_file,
-    script_at_a_terminal, vault_key, Holding, Home, World, LINE_OF_OPEN_KEYS,
+    command_of_the_part_at, command_of_vault_key, error_of, holding_with_its_line, input_of,
+    key_entry, line_of_the_key, no_service, output_of_the_part,
+    program_whose_presence_marks_a_file, script_at_a_terminal, Holding, Home, World,
+    LINE_OF_OPEN_KEYS,
 };
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -52,7 +53,7 @@ fn a_key_that_opens_the_vault_says_so_and_a_run_after_it_starts_its_command_with
     let started = home.folder.join("started");
 
     let (_holding, line) = holding_with_its_line(&home);
-    let run = command_of_the_program_at(
+    let run = command_of_the_part_at(
         &marking.program,
         &home,
         &words_of(&run_of_the_key_that_touches(&started)),
@@ -75,14 +76,14 @@ fn a_key_that_does_not_open_the_vault_ends_with_1_and_a_run_after_it_asks_for_pr
     let another_key = format!("{}\n", STANDARD.encode([7_u8; 32]));
 
     let held = hold_with(&home, &another_key, &["hold"]);
-    let run = command_of_the_program_at(
+    let run = command_of_the_part_at(
         &marking.program,
         &home,
         &words_of(&run_of_the_key_that_touches(&started)),
     )
     .output()
     .unwrap();
-    command_of_the_program_at(&marking.program, &home, &["lock"])
+    command_of_the_part_at(&marking.program, &home, &["lock"])
         .output()
         .unwrap();
 
@@ -236,11 +237,11 @@ fn a_hold_while_another_process_holds_the_keys_ends_with_1_names_lock_and_leaves
     let (_holding, line) = holding_with_its_line(&home);
 
     let second = hold_with(&home, &line_of_the_key(&home), &["hold"]);
-    let state = vault_key(&home, &["state"]);
+    let state = output_of_the_part(&home, &["state"]);
 
     assert_eq!(line, LINE_OF_OPEN_KEYS);
     assert_eq!(second.status.code(), Some(1));
-    assert!(error_of(&second).contains("vault-key lock"));
+    assert!(error_of(&second).contains("vault key lock"));
     assert_eq!(state.status.code(), Some(0), "{}", error_of(&state));
 }
 
@@ -294,7 +295,7 @@ fn a_hold_with_a_word_after_it_ends_with_2_shows_how_it_is_used_and_reads_nothin
 
     assert_eq!(held.status.code(), Some(2));
     assert!(error_of(&held).contains("hold 뒤에는 아무것도 적지 않습니다"));
-    assert!(error_of(&held).contains("vault-key run <이름>"));
+    assert!(error_of(&held).contains("vault-key enroll"));
     assert_eq!(input.stream_position().unwrap(), 0);
     assert!(!home.has_a_process_that_holds_the_keys());
 }

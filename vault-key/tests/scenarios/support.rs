@@ -678,6 +678,18 @@ pub fn vault_key(home: &Home, arguments: &[&str]) -> Output {
     command_of_vault_key(home, arguments).output().unwrap()
 }
 
+pub fn command_of_the_part_at(program: &Path, home: &Home, act: &[&str]) -> Command {
+    command_of_the_program_at(program, home, &[&["part"], act].concat())
+}
+
+pub fn command_of_the_part(home: &Home, act: &[&str]) -> Command {
+    command_of_the_part_at(Path::new(env!("CARGO_BIN_EXE_vault-key")), home, act)
+}
+
+pub fn output_of_the_part(home: &Home, act: &[&str]) -> Output {
+    command_of_the_part(home, act).output().unwrap()
+}
+
 pub fn copy_a_program(program: &Path, copy: &Path) {
     let copied = Command::new("cp").args([program, copy]).status().unwrap();
     assert!(copied.success());
@@ -774,8 +786,8 @@ impl GivingProgram {
         self.program.with_file_name("vault-key-presence")
     }
 
-    pub fn output(&self, home: &Home, arguments: &[&str]) -> Output {
-        command_of_the_program_at(&self.program, home, arguments)
+    pub fn output(&self, home: &Home, act: &[&str]) -> Output {
+        command_of_the_part_at(&self.program, home, act)
             .output()
             .unwrap()
     }

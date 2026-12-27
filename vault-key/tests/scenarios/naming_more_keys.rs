@@ -3,6 +3,7 @@
 use crate::support::{
     self, key_entry, names_of, request, send, service, value_of, Recorded, Reply, World,
 };
+use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
 use std::thread;
@@ -54,9 +55,10 @@ fn lines_when_written(file: &Path) -> Vec<String> {
 #[test]
 fn the_names_after_then_are_the_later_keys_of_the_run_in_their_order() {
     let arguments = [
-        "run", "first", "--then", "second", "--then", "third", "ADDRESS", "TOKEN", "--", "true",
+        "part", "run", "first", "--then", "second", "--then", "third", "ADDRESS", "TOKEN", "--",
+        "true",
     ]
-    .map(String::from);
+    .map(OsString::from);
 
     let Ok(Act::Run(order)) = act_from(&arguments) else {
         panic!("no run was read");

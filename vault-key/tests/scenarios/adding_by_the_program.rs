@@ -13,11 +13,11 @@ use vault_key::record::ActOnAnAddedKey;
 
 const RECORDS_OF_STAGING: [&str; 7] = [
     "records",
-    "--key",
+    "--scheme",
     "bearer",
     "--url",
     "https://api.example.com",
-    "--in",
+    "--environment",
     "staging",
 ];
 const ACTS_OF_A_FIRST_ADD: [&str; 2] = ["make-asking-keys", "open"];
@@ -33,7 +33,7 @@ fn words(base: &[&str], more: &[&str]) -> Vec<String> {
 }
 
 fn add_a_value(mac: &ProgramOnAMac, name: &str) {
-    let output = mac.add(&[name, "--key", "variable"], "the-value");
+    let output = mac.add(&[name, "--scheme", "variable"], "the-value");
     assert_eq!(output.status.code(), Some(0), "{}", text_of(&output.stderr));
 }
 
@@ -83,7 +83,7 @@ fn an_add_takes_its_options_in_any_order() {
             "2999-06-30",
             "--url",
             "https://s3.example.com",
-            "--key",
+            "--scheme",
             "sigv4",
         ],
         "the-value",
@@ -108,7 +108,8 @@ fn an_add_and_a_removal_at_one_time_each_leave_their_change() {
     add_a_value(&mac, "second");
     add_a_value(&mac, "third");
 
-    let mut adding = started_in_silence(mac.adding(&["first", "--key", "variable"], "the-value"));
+    let mut adding =
+        started_in_silence(mac.adding(&["first", "--scheme", "variable"], "the-value"));
     let mut removing = started_in_silence(mac.command(&["remove", "third"]));
 
     assert!(adding.wait().unwrap().success());
@@ -120,9 +121,10 @@ fn an_add_and_a_removal_at_one_time_each_leave_their_change() {
 fn two_first_adds_at_one_time_leave_two_keys_that_one_key_of_the_mac_opens() {
     let mac = program_on_a_mac();
 
-    let mut first = started_in_silence(mac.adding(&["first", "--key", "variable"], "of-the-first"));
+    let mut first =
+        started_in_silence(mac.adding(&["first", "--scheme", "variable"], "of-the-first"));
     let mut second =
-        started_in_silence(mac.adding(&["second", "--key", "variable"], "of-the-second"));
+        started_in_silence(mac.adding(&["second", "--scheme", "variable"], "of-the-second"));
 
     assert!(first.wait().unwrap().success());
     assert!(second.wait().unwrap().success());
@@ -152,45 +154,46 @@ fn an_addition_that_is_not_of_the_form_ends_with_2_names_its_word_and_reads_no_v
     let mac = program_on_a_mac();
     let long_name = "a".repeat(65);
     let long_environment = "a".repeat(33);
-    let bearer = ["--key", "bearer", "--url", "https://api.example.com"];
+    let bearer = ["--scheme", "bearer", "--url", "https://api.example.com"];
     let records = [&["records"][..], &bearer[..]].concat();
     let sigv4 = [
         "records",
-        "--key",
+        "--scheme",
         "sigv4",
         "--url",
         "https://s3.example.com",
     ];
-    let with_the_address = |address| words(&["records", "--key", "bearer", "--url", address], &[]);
+    let with_the_address =
+        |address| words(&["records", "--scheme", "bearer", "--url", address], &[]);
     let refused = [
         (words(&["Records"], &bearer), "Records"),
         (words(&[""], &bearer), "''"),
         (words(&[&long_name], &bearer), long_name.as_str()),
         (
             words(&["records", "--url", "https://api.example.com"], &[]),
-            "--key",
+            "--scheme",
         ),
         (
             words(
-                &["records", "--key", "basic"],
+                &["records", "--scheme", "basic"],
                 &["--url", "https://api.example.com"],
             ),
             "basic",
         ),
-        (words(&["records", "--key", "bearer"], &[]), "--url"),
+        (words(&["records", "--scheme", "bearer"], &[]), "--url"),
         (with_the_address("ftp://example.com"), "ftp://example.com"),
         (with_the_address("http://example.com"), "http://example.com"),
         (with_the_address("https:///v1"), "https:///v1"),
         (
             words(
-                &["records", "--key", "variable"],
+                &["records", "--scheme", "variable"],
                 &["--url", "https://example.com"],
             ),
             "https://example.com",
         ),
-        (words(&records, &["--in", "Staging"]), "Staging"),
+        (words(&records, &["--environment", "Staging"]), "Staging"),
         (
-            words(&records, &["--in", &long_environment]),
+            words(&records, &["--environment", &long_environment]),
             long_environment.as_str(),
         ),
         (words(&records, &["--until", "30-06-2027"]), "30-06-2027"),
@@ -203,10 +206,14 @@ fn an_addition_that_is_not_of_the_form_ends_with_2_names_its_word_and_reads_no_v
         (words(&sigv4, &[]), "--access-key-id"),
         (words(&sigv4, &["--access-key-id", ""]), "--access-key-id"),
         (
-            words(&records, &["--in", "staging", "--in", "staging"]),
-            "--in",
+            words(
+                &records,
+                &["--environment", "staging", "--environment", "staging"],
+            ),
+            "--environment",
         ),
         (words(&records, &["--level", "asked"]), "--level"),
+        (words(&records, &["--input", "asked"]), "--input"),
     ];
 
     for (arguments, word) in refused {
@@ -233,7 +240,7 @@ fn an_add_at_a_terminal_ends_with_2_without_waiting_and_says_to_pipe_the_value()
     let (never_written, kept_open) = io::pipe().unwrap();
     let status = mac.home.folder.join("status");
     let script = format!(
-        "'{}' add {}\necho $? > '{}'",
+        "'{}' part add {}\necho $? > '{}'",
         mac.program.display(),
         RECORDS_OF_STAGING.join(" "),
         status.display()
@@ -259,7 +266,7 @@ fn the_lines_of_an_add_and_a_removal_name_the_program_that_started_the_command()
     let name_of_this_program = this_program.file_name().unwrap().to_string_lossy();
 
     let added = mac.add(&RECORDS_OF_STAGING, "the-value");
-    let removed = mac.output(&["remove", "records", "--in", "staging"]);
+    let removed = mac.output(&["remove", "records", "--environment", "staging"]);
 
     assert_eq!(added.status.code(), Some(0));
     assert_eq!(removed.status.code(), Some(0));
@@ -310,7 +317,7 @@ fn the_line_names_the_first_word_of_the_command_line_of_the_starter_and_not_its_
 fn the_list_of_a_mac_without_a_file_ends_with_0_and_says_that_there_is_none() {
     let mac = program_on_a_mac();
 
-    let output = mac.output(&["added"]);
+    let output = mac.output(&["list"]);
 
     assert_eq!(output.status.code(), Some(0));
     assert!(text_of(&output.stdout).contains("넣은 키가 없습니다"));

@@ -52,7 +52,7 @@ impl Refusal {
             Self::BodyWithoutALength => {
                 "본문의 길이를 알 수 없습니다. content-length 를 넣어 보내세요.\n"
             }
-            Self::KeysClosed => "키가 닫혔습니다. 명령을 vault-key run 으로 다시 시작하세요.\n",
+            Self::KeysClosed => "키가 닫혔습니다. 명령을 vault key run 으로 다시 시작하세요.\n",
             Self::NotOfTheRun => "이 실행의 요청이 아닙니다. 토큰, host, 경로를 확인하세요.\n",
             Self::ChunkedUpload => "aws-chunked 업로드는 받지 않습니다. 본문을 한 번에 보내세요.\n",
             Self::BodyTooLong => "본문이 64 MiB 를 넘습니다. 나누어 보내세요.\n",

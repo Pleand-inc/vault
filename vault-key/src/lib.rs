@@ -1,3 +1,4 @@
+pub mod acts_on_keys;
 pub mod added_keys;
 pub mod added_run;
 pub mod adding;
@@ -35,6 +36,7 @@ pub mod question;
 pub mod question_key;
 pub mod record;
 pub mod relay;
+pub mod renamed;
 pub mod request_for_a_login;
 pub mod sealed;
 pub mod sender;

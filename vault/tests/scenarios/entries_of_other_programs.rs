@@ -48,14 +48,14 @@ fn fields_by_id(world: &World, made: &NewVault) -> BTreeMap<String, Fields> {
         .collect()
 }
 
-fn answer_as_the_command_asks(terminal: &mut Terminal, command: &str) {
-    match command {
-        "add" => give_a_login(terminal),
-        "rm" => {
+fn answer_as_the_command_asks(terminal: &mut Terminal, line: &[&str]) {
+    match line {
+        ["add", ..] => give_a_login(terminal),
+        ["rm", ..] => {
             terminal.unlock();
             terminal.answer("지울까요? (y/N) ", "y");
         }
-        "passwd" => {
+        ["master", "change"] => {
             terminal.unlock();
             terminal.answer_twice("새 마스터 비밀번호", "another long secret");
         }
@@ -102,14 +102,14 @@ fn each_command_keeps_the_fields_of_the_entries_that_it_does_not_change() {
     for line in [
         &["add", "New"][..],
         &["rm", "Mail"],
-        &["passwd"],
-        &["recovery-key"],
+        &["master", "change"],
+        &["master", "recovery-key"],
     ] {
         let mut entries: Vec<&str> = kept.iter().map(String::as_str).collect();
         entries.push(&other);
         let (world, made) = World::with_a_vault_of(&list_of(&entries));
 
-        answer_as_the_command_asks(&mut world.runs(line), line[0]);
+        answer_as_the_command_asks(&mut world.runs(line), line);
 
         let after = world.entries(&made.key);
         let after: Vec<Fields> = after.iter().take(kept.len()).map(fields_of).collect();
@@ -297,7 +297,8 @@ fn the_question_of_a_removal_says_that_a_passkey_goes_too() {
 }
 
 fn remove(world: &World, name: &str) {
-    answer_as_the_command_asks(&mut world.runs(&["rm", name]), "rm");
+    let line = ["rm", name];
+    answer_as_the_command_asks(&mut world.runs(&line), &line);
 }
 
 #[test]

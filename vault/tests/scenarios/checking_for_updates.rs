@@ -6,11 +6,11 @@ use crate::support::Said;
 use std::time::{Duration, Instant};
 use vault_update::keys::PrivateKey;
 
-const CHECK: &[&str] = &["update", "--check"];
-const INSTALL: &[&str] = &["update", "--yes"];
+const CHECK: &[&str] = &["update", "check"];
+const INSTALL: &[&str] = &["update", "install", "--yes"];
 const BUILD_OF_A_DEVELOPER: &str = "개발 빌드(dev)라 자동 업데이트를 하지 않습니다.";
 const NO_SOURCE: &str =
-    "이 빌드에는 업데이트 출처가 없습니다. 출처를 정하려면: vault update-source <출처>";
+    "이 빌드에는 업데이트 출처가 없습니다. 출처를 정하려면: vault update source <출처>";
 
 pub fn error_of(said: &Said) -> &str {
     assert_eq!((said.status, said.error.as_str()), (1, ""), "{said:?}");
@@ -47,6 +47,38 @@ fn a_check_names_the_latest_version_and_whether_it_is_newer() {
     }
 }
 
+fn without_the_time_of_the_check(said: &Said) -> Vec<&str> {
+    said.output
+        .lines()
+        .filter(|line| !line.starts_with("확인: "))
+        .collect()
+}
+
+#[test]
+fn an_option_of_another_command_counts_for_nothing_at_an_update() {
+    let server = Server::that_answers(|_| Answer::of(404));
+    let computer = Computer::with_the_source(&server);
+    server.now_answers(computer.release("1.1.7").answers());
+    let folder = computer.world.folder.join("hosts");
+    let there = folder.to_str().unwrap();
+
+    for (command, options, line) in [
+        (CHECK, &["--yes", "--dir", there][..], "최신 버전: 1.1.7"),
+        (INSTALL, &["--url", "x"], "이미 최신 버전입니다."),
+    ] {
+        let said = computer.said(&[command, options].concat());
+
+        assert_eq!((said.status, said.error.as_str()), (0, ""), "{command:?}");
+        let lines = without_the_time_of_the_check(&said);
+        assert!(lines.contains(&line), "{lines:?}");
+        assert_eq!(
+            lines,
+            without_the_time_of_the_check(&computer.said(command))
+        );
+    }
+    assert!(!folder.exists());
+}
+
 #[test]
 fn a_source_that_does_not_answer_ends_the_check_within_ten_seconds() {
     let listener = silent_listener();
@@ -71,7 +103,7 @@ fn a_build_of_a_developer_asks_no_source() {
     let mut computer = Computer::with_the_source(&server);
     computer.build.version = String::from("dev");
 
-    for line in [CHECK, &["update"]] {
+    for line in [CHECK, &["update", "install"]] {
         let said = computer.said(line);
 
         assert!(error_of(&said).starts_with(BUILD_OF_A_DEVELOPER));
@@ -96,7 +128,7 @@ fn a_build_of_a_developer_asks_no_source() {
 #[test]
 fn a_build_without_a_source_looks_for_no_update_until_a_person_sets_one() {
     let mut computer = Computer::with_a_build_without_a_source();
-    for line in [CHECK, &["update"]] {
+    for line in [CHECK, &["update", "install"]] {
         assert_eq!(error_of(&computer.said(line)), NO_SOURCE);
     }
     let mut host = computer.host();

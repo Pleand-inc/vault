@@ -341,7 +341,7 @@ async function deviceOf(name: string) {
       return page;
     },
     connectTheHost: () =>
-      execFileSync(VAULT_BIN, ["connect-chrome", "--dir", hosts], {
+      execFileSync(VAULT_BIN, ["chrome", "connect", "--dir", hosts], {
         env,
         encoding: "utf8",
       }),

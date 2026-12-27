@@ -21,6 +21,8 @@ mod downloading_updates;
 #[cfg(target_os = "macos")]
 mod entries_of_other_programs;
 mod folders_of_updates;
+#[cfg(target_os = "macos")]
+mod groups_of_commands;
 mod host_of_the_extension;
 mod host_process;
 #[cfg(target_os = "macos")]
@@ -50,6 +52,8 @@ mod meanwhile;
 #[cfg(target_os = "macos")]
 mod new_recovery_keys;
 #[cfg(target_os = "macos")]
+mod old_words;
+#[cfg(target_os = "macos")]
 mod opening;
 #[cfg(target_os = "macos")]
 mod otp;
@@ -69,6 +73,8 @@ mod terminal;
 mod token_of_updates;
 #[cfg(target_os = "macos")]
 mod typing;
+#[cfg(target_os = "macos")]
+mod unread_vault;
 #[cfg(target_os = "macos")]
 mod updates_as_in_go;
 #[cfg(target_os = "macos")]

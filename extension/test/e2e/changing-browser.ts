@@ -194,7 +194,7 @@ export class ChangingBrowser {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     execFileSync(
       this.program,
-      ["connect-chrome", "--dir", this.folderOfTheHosts],
+      ["chrome", "connect", "--dir", this.folderOfTheHosts],
       { env: this.env },
     );
   }

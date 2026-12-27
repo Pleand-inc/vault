@@ -459,8 +459,8 @@ Where a message of a program of the repository, a text of the extension or of a 
 
 #### Scenario: The texts of the repository
 
-- **WHEN** the sources of each crate of the repository, the sources of the extension, the scripts of the install and of a release, the workflows and the two documents are read
-- **THEN** none holds `vault init`, `vault where`, `vault use`, `vault passwd`, `vault recover`, `vault recovery-key`, `vault connect-chrome`, `vault disconnect-chrome` or `vault update-source`, and none holds `vault update` before another word than `check`, `install`, `source` or `--apply`, other than the file of `vault` that reads the old words and the tests of the old words; the two documents hold no text between backticks that starts with `init`, `where`, `use`, `passwd`, `recover`, `recovery-key`, `connect-chrome`, `disconnect-chrome` or `update-source`; and no script of the install or of a release and no job of a workflow starts `vault` with an old word
+- **WHEN** the folder `src` of each crate of the repository, the sources of the extension, the scripts of the install and of a release, the workflows and the two documents are read
+- **THEN** none holds `vault init`, `vault where`, `vault use`, `vault passwd`, `vault recover`, `vault recovery-key`, `vault connect-chrome`, `vault disconnect-chrome` or `vault update-source`, and none holds `vault update` before another word than `check`, `install`, `source` or `--apply`, other than the file of `vault` that reads the old words; the two documents hold no text between backticks that starts with `init`, `where`, `use`, `passwd`, `recover`, `recovery-key`, `connect-chrome`, `disconnect-chrome` or `update-source`; and no script of the install or of a release and no job of a workflow starts `vault` with an old word
 
 #### Scenario: A message that names a command
 

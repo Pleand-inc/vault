@@ -38,7 +38,7 @@ fn state_of(file: &Path) -> String {
             "  상태: 읽을 수 없음 ({})\n",
             sentences::of_the_stored_file(&cause, file)
         ),
-        Ok(None) => String::from("  상태: 없음 (vault init 으로 만드세요)\n"),
+        Ok(None) => String::from("  상태: 없음 (vault file init 으로 만드세요)\n"),
         Ok(Some(_vault)) if matches!(is_open_to_others(file), Ok(true)) => String::from(
             "  상태: 금고 있음\n  경고: 다른 사용자도 읽을 수 있는 권한입니다. chmod 600 을 권합니다.\n",
         ),

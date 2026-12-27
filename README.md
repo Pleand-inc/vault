@@ -117,7 +117,7 @@ git pull; .\scripts\install.ps1   # 새 소스로 업데이트
   보호 및 보안** 의 **그래도 열기** 로 연다.
 - 설치 파일에 `vault-key` 는 들어 있지 않다.
 - 사용자 폴더(Windows 는 `HKCU`)에도 호스트 설정이 있으면 Chrome 은 그쪽을 먼저 본다.
-- `/usr/local/bin` 이 이미 있으면 macOS 설치 파일은 그 소유자를 바꾸지 않는다. 그 폴더가 root 소유가 아닌 맥에서는 `vault update` 가
+- `/usr/local/bin` 이 이미 있으면 macOS 설치 파일은 그 소유자를 바꾸지 않는다. 그 폴더가 root 소유가 아닌 맥에서는 `vault update install` 이
   설치를 거부하므로, 새 설치 파일로 업데이트한다.
 - 설치 파일에는 함께 든 라이브러리의 라이선스를 모은 `THIRD-PARTY-NOTICES.txt` 가 들어 있다.
 - macOS 설치 파일은 `scripts/macos/build-pkg.sh <arm64 폴더> <amd64 폴더> <출력 폴더>` 로 따로 만들 수도 있다. 두 폴더에는
@@ -125,17 +125,17 @@ git pull; .\scripts\install.ps1   # 새 소스로 업데이트
 
 ### 지우기
 
-금고 파일은 어느 경우에도 남는다. 위치는 지우기 전에 `vault where` 로 확인한다. 인증 앱에 등록한 맥에서는
+금고 파일은 어느 경우에도 남는다. 위치는 지우기 전에 `vault file where` 로 확인한다. 인증 앱에 등록한 맥에서는
 [`vault otp forget`](#mac-앞에-없을-때-키-열기-vault-otp-macos) 을 먼저 실행한다.
 
 ```zsh
 # macOS
-vault disconnect-chrome
+vault chrome disconnect
 sudo rm -rf /usr/local/bin/vault /usr/local/bin/vault-key /usr/local/bin/vault-key-presence "/Library/Application Support/vault"
 sudo rm -f /Library/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json   # 설치 파일로 설치한 맥
 ```
 
-Windows 에서 설치 파일로 설치했으면 설정 → 앱 → vault → 제거다. `install.ps1` 로 설치했으면 `vault disconnect-chrome` 을 실행한 뒤
+Windows 에서 설치 파일로 설치했으면 설정 → 앱 → vault → 제거다. `install.ps1` 로 설치했으면 `vault chrome disconnect` 를 실행한 뒤
 `C:\Program Files\vault` 폴더를 지우고 사용자 PATH 에서 그 경로를 뺀다.
 
 ## 빌드가 받는 값
@@ -144,7 +144,7 @@ Windows 에서 설치 파일로 설치했으면 설정 → 앱 → vault → 제
 
 | 환경 변수 | 값 | 주지 않은 빌드 |
 |---|---|---|
-| `VAULT_UPDATE_SOURCE` | 새 버전을 읽을 곳. `https://…/` 폴더나 `github:소유자/저장소` | 새 버전을 찾지 않는다. `vault update-source <출처>` 로 나중에 정할 수 있다 |
+| `VAULT_UPDATE_SOURCE` | 새 버전을 읽을 곳. `https://…/` 폴더나 `github:소유자/저장소` | 새 버전을 찾지 않는다. `vault update source <출처>` 로 나중에 정할 수 있다 |
 | `VAULT_SERVER_ADDRESS` | 예전 버전으로 회사 계정에 연결한 기기를 옮길 때만 주는 [금고 서버](#금고-서버)의 주소. `https://vault.company.example` 같은 주소이거나 `http://127.0.0.1:<포트>`. 끝에 `/` 를 붙이지 않는다 | 옮기지 않는다. 그런 기기의 회사 계정 페이지가 주소를 한 번 묻는다 |
 
 - 예전 버전의 연결에는 서버의 주소가 없다. `VAULT_SERVER_ADDRESS` 를 준 빌드는 금고가 열려 있을 때 그 주소의 서버에 설정을 묻고, 받은
@@ -165,49 +165,49 @@ Windows 에서 설치 파일로 설치했으면 설정 → 앱 → vault → 제
 ## 사용
 
 ```zsh
-vault init                                  # 마스터 비밀번호 + 복구 키
-vault add work-mail --url mail.example.com  # 이메일·비밀번호는 프롬프트로 입력
-vault list                                  # 이름과 사이트, 키의 환경만 보여준다
-vault rm <이름>                             # 환경이 있는 키는 vault rm <이름> --environment <환경>
-vault passwd                                # 마스터 비밀번호 바꾸기
-vault recovery-key                          # 복구 키 새로 받기
-vault recover --key-file <복구 키 파일>      # 복구 키 파일로 마스터 비밀번호 재설정
-vault where                                 # 금고 파일 위치와 그 설정이 어디서 왔는지
-vault use ~/secure/vault.json               # 금고 위치를 설정 파일에 기록
-vault connect-chrome                        # Chrome 확장이 이 금고 파일을 쓰도록 등록
-vault version                               # 이 vault 의 버전
-vault update --check                        # 새 버전이 있는지만
-vault update                                # 받아서 서명 확인 → 관리자 확인 창 한 번 → 설치
-vault update-source                         # 업데이트 출처와 토큰이 있는지 (토큰의 값은 보여주지 않는다)
+vault file init                                 # 마스터 비밀번호 + 복구 키
+vault add work-mail --url mail.example.com      # 이메일·비밀번호는 프롬프트로 입력
+vault list                                      # 이름과 사이트, 키의 환경만 보여준다
+vault rm <이름>                                 # 환경이 있는 키는 vault rm <이름> --environment <환경>
+vault master change                             # 마스터 비밀번호 바꾸기
+vault master recovery-key                       # 복구 키 새로 받기
+vault master recover --key-file <복구 키 파일>  # 복구 키 파일로 마스터 비밀번호 재설정
+vault file where                                # 금고 파일 위치와 그 설정이 어디서 왔는지
+vault file use ~/secure/vault.json              # 금고 위치를 설정 파일에 기록
+vault chrome connect                            # Chrome 확장이 이 금고 파일을 쓰도록 등록
+vault version                                   # 이 vault 의 버전
+vault update check                              # 새 버전이 있는지만
+vault update install                            # 받아서 서명 확인 → 관리자 확인 창 한 번 → 설치
+vault update source                             # 업데이트 출처와 토큰이 있는지 (토큰의 값은 보여주지 않는다)
 ```
 
 금고의 항목을 다루는 명령은 일반 터미널 창에서 실행한다. 터미널이 붙지 않은 곳(에디터의 작업 실행기, AI 도구의 셸 등)에서는
 거부된다(종료 코드 2).
 
-`vault connect-chrome` 은 지금 실행한 `vault` 를 호스트로 등록한다. 설치 스크립트가 한 번 실행하므로, `vault` 를 옮겼을 때 다시
-실행한다. 금고 파일을 지우는 명령은 없다. `vault where` 로 위치를 확인하고 직접 지운다.
+`vault chrome connect` 는 지금 실행한 `vault` 를 호스트로 등록한다. 설치 스크립트가 한 번 실행하므로, `vault` 를 옮겼을 때 다시
+실행한다. 금고 파일을 지우는 명령은 없다. `vault file where` 로 위치를 확인하고 직접 지운다.
 
-**마스터 비밀번호가 없는 금고**: 확장에서 마스터 비밀번호를 빼고 패스키만 남긴 금고에서는 `add`·`list`·`rm`·`passwd`·
-`recovery-key` 가 마스터 비밀번호 대신 복구 키를 묻는다. 터미널은 패스키를 묻지 않는다. `vault passwd` 는 이 금고에
-마스터 비밀번호를 만들고, 복구 키와 패스키는 그대로 둔다.
+**마스터 비밀번호가 없는 금고**: 확장에서 마스터 비밀번호를 빼고 패스키만 남긴 금고에서는 `vault add`·`vault list`·`vault rm`·
+`vault master change`·`vault master recovery-key` 가 마스터 비밀번호 대신 복구 키를 묻는다. 터미널은 패스키를 묻지 않는다.
+`vault master change` 는 이 금고에 마스터 비밀번호를 만들고, 복구 키와 패스키는 그대로 둔다.
 
 **패스키가 있는 로그인**: 확장이 서비스에 만든 패스키는 그 서비스의 로그인 항목에 들어 있다. `vault list` 는 패스키를 보여주지
 않는다. `vault rm` 은 패스키도 함께 지워진다고 말하고 묻고, `vault add <이름> --key` 는 그 로그인을 키로 바꾸지 않는다.
 
-**복구 키 파일**: `init`·`recover`·`recovery-key` 는 복구 키를 보여준 뒤 저장할 폴더를 묻고(기본값은 지난번
-폴더, 처음에는 `~/Documents/vault-recovery`), 확인하면 그 폴더에 `vault-recovery-key-<시각>.txt`(0600)를
+**복구 키 파일**: `vault file init`·`vault master recover`·`vault master recovery-key` 는 복구 키를 보여준 뒤 저장할 폴더를
+묻고(기본값은 지난번 폴더, 처음에는 `~/Documents/vault-recovery`), 확인하면 그 폴더에 `vault-recovery-key-<시각>.txt`(0600)를
 쓴다. 같은 폴더에 AI 에이전트 접근 금지 안내문 `README.md` 를 함께 둔다. 사용자의 `README.md` 가 이미 있으면
 건드리지 않는다. `-` 를 입력하면 파일 없이 마지막 4글자 확인으로 넘어간다.
 
 금고 위치를 정하는 순서:
 
 1. 환경 변수 `VAULT_FILE`
-2. 설정 파일 `~/Library/Application Support/vault/config.json` (`vault use` 로 기록)
+2. 설정 파일 `~/Library/Application Support/vault/config.json` (`vault file use` 로 기록)
 3. 기본값 `~/Library/Application Support/vault/vault.json`
 
 Windows 는 2·3 이 `%AppData%\vault\config.json`, `%AppData%\vault\vault.json` 이다.
 
-Dock 에서 띄운 Chrome 은 `~/.zshrc` 를 읽지 않으므로 셸의 `VAULT_FILE` 을 모른다. 셸과 Chrome 이 같은 파일을 보게 하려면 `vault use` 로
+Dock 에서 띄운 Chrome 은 `~/.zshrc` 를 읽지 않으므로 셸의 `VAULT_FILE` 을 모른다. 셸과 Chrome 이 같은 파일을 보게 하려면 `vault file use` 로
 설정 파일에 적는다.
 
 ### 명령이 쓰는 키 (`vault key`, macOS)
@@ -498,7 +498,7 @@ AI 코딩 에이전트는 사용자와 **같은 OS 권한**으로 셸을 실행�
 - 회사 서버의 주소를 잘못 넣는 것. 서버의 이름은 그 서버가 스스로 대는 것이라 증명하지 못한다. 화면에 나온 주소가 회사에서 받은
   주소와 같은지 견준다.
 - 관리자 확인 창 자체를 흉내 내는 것. 같은 권한의 프로그램도 암호 창·UAC 를 띄울 수 있고, 사용자가 무엇을 승인하는지
-  창만으로는 가리기 어렵다. 내가 `vault update` 나 팝업의 설치를 누른 직후가 아닌데 뜬 창은 거절한다.
+  창만으로는 가리기 어렵다. 내가 `vault update install` 이나 팝업의 설치를 누른 직후가 아닌데 뜬 창은 거절한다.
 - `vault-key` 의 인증 창을 같은 권한의 프로그램이 스스로 띄우는 것. 그 프로그램은 금고 옆의 인증 파일을 읽어 같은 창을
   제 문구로 띄울 수 있고, 사람이 승인하면 금고의 키를, 그래서 모든 항목을 얻는다. 에이전트는 `vault key run` 을 시작해
   진짜 창도 언제든 띄울 수 있으므로, 승인한 창이 누가 띄운 것인지는 알 수 없다. 내가 시작한 일이 아닌데 뜬 창은 거절한다.
@@ -538,10 +538,10 @@ AI 코딩 에이전트는 사용자와 **같은 OS 권한**으로 셸을 실행�
 
 | 잃어버린 것 | 대응 |
 |---|---|
-| 마스터 비밀번호 | `vault recover` (복구 키 입력) 또는 `vault recover --key-file <복구 키 파일>`. 쓴 복구 키는 폐기되고 새 키가 나온다 |
-| 복구 키 | `vault recovery-key` 로 재발급 |
+| 마스터 비밀번호 | `vault master recover` (복구 키 입력) 또는 `vault master recover --key-file <복구 키 파일>`. 쓴 복구 키는 폐기되고 새 키가 나온다 |
+| 복구 키 | `vault master recovery-key` 로 재발급 |
 | 금고 파일 | 복사해 둔 사본 + 그때의 비밀번호 또는 복구 키 |
-| 마스터 비밀번호가 없는 금고의 패스키 | `vault passwd` (복구 키 입력)로 마스터 비밀번호를 만든다 |
+| 마스터 비밀번호가 없는 금고의 패스키 | `vault master change` (복구 키 입력)로 마스터 비밀번호를 만든다 |
 | 비밀번호, 패스키, 복구 키 모두 | 복구할 수 없다 (설계상) |
 
 ## 다른 기기로 항목 보내기
@@ -589,7 +589,7 @@ vault 호스트 ── UDP 47133 에서 발견 질의에 답함 ◀──── 
 
 [릴리스](https://github.com/Pleand-inc/vault/releases)의 설치 파일로 설치한 vault 는 이 저장소의 릴리스에서 새 버전을 찾는다. 계정도
 토큰도 필요 없다. `VAULT_UPDATE_SOURCE` 없이 소스에서 빌드한 vault 는 새 버전을 찾지 않으므로 `git pull` 뒤에 설치 스크립트를 다시
-실행한다. 그 vault 도 릴리스를 받게 하려면 `vault update-source github:Pleand-inc/vault` 를 실행한다.
+실행한다. 그 vault 도 릴리스를 받게 하려면 `vault update source github:Pleand-inc/vault` 를 실행한다.
 
 출처는 파일을 그대로 주는 곳이면 된다.
 
@@ -598,7 +598,7 @@ vault 호스트 ── UDP 47133 에서 발견 질의에 답함 ◀──── 
 | `https://…/` | 그 폴더에 `latest.json` 과, 그 안에 이름이 적힌 파일들. 다른 주소로 넘기는 응답은 따라가지 않는다 | 폴더가 Cloudflare Access 뒤에 있으면 서비스 토큰 `<클라이언트 ID>:<비밀>` |
 | `github:소유자/저장소` | 최신 릴리스에 같은 파일들 | 비공개 저장소이면 GitHub 의 읽기 토큰 |
 
-토큰은 `vault update-source --token` 으로 넣는다. 폴더의 토큰은 GitHub 로 보내지 않는다. 토큰 없이 읽는 GitHub 에는 한 네트워크
+토큰은 `vault update source --token` 으로 넣는다. 폴더의 토큰은 GitHub 로 보내지 않는다. 토큰 없이 읽는 GitHub 에는 한 네트워크
 주소에서 묻는 횟수의 한도가 있고, 넘으면 풀리는 시각을 알려 준다.
 
 `latest.json` 에는 버전, 플랫폼마다 파일의 이름·크기·SHA-256, 그 전체에 대한 Ed25519 서명이 있다. 파일은 플랫폼마다 하나로, macOS 는
@@ -663,7 +663,7 @@ GitHub 에서 [릴리스](#릴리스)의 워크플로로 내려면 1번만 하�
 
 ### 설치된 vault 가 하는 일
 
-- **확인**: 팝업을 열 때와 `vault update` 를 실행할 때 확인한다. 타이머는 없다. 팝업의 확인 결과는 `config.json` 옆 `update-check.json` 에
+- **확인**: 팝업을 열 때와 `vault update check` 나 `vault update install` 을 실행할 때 확인한다. 타이머는 없다. 팝업의 확인 결과는 `config.json` 옆 `update-check.json` 에
   6시간 두고, 실패한 확인은 1분만 둔다. 새 버전이 있으면 팝업 위쪽에 **설치** 버튼이 있는 띠가 뜬다. 설정 페이지의 **앱 업데이트** 카드는
   지금 버전, 출처, 마지막 확인 시각, 확인하지 못한 이유를 보여 준다.
 - **설치**: 사용자 권한으로 받아 서명과 크기, SHA-256 을 확인한 뒤 관리자 확인 창(macOS 암호 창, Windows UAC)을 한 번 띄운다. 관리자
@@ -683,7 +683,7 @@ GitHub 에서 [릴리스](#릴리스)의 워크플로로 내려면 1번만 하�
 - **파일 쓰기**: 다른 쪽이 열어 둔 파일은 바꿔치기할 수 없어서, 잠금 밖의 읽기와 겹치면 잠깐 기다려 다시 쓴다(`vault-file/src/write.rs`).
 - **콘솔**: 비밀번호는 붙어 있는 콘솔로만 받는다(`vault/src/console/of_windows.rs`). 콘솔이 없거나 콘솔 창이 없으면(자동화 도구가 숨겨서
   띄운 셸) 거부한다.
-- **파일 권한**: macOS 에서 `vault where` 가 내는 권한 경고(`chmod 600`)가 없다. Windows 에는 그 권한 비트가 없고, 기본값 위치인 사용자 프로필 폴더는 ACL 로 그
+- **파일 권한**: macOS 에서 `vault file where` 가 내는 권한 경고(`chmod 600`)가 없다. Windows 에는 그 권한 비트가 없고, 기본값 위치인 사용자 프로필 폴더는 ACL 로 그
   사용자와 관리자에게만 열려 있다.
 
 ## 테스트

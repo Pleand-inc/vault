@@ -66,7 +66,7 @@ pub fn vault_with_more_fields(more: &[(&str, &str)]) -> (World, NewVault) {
 }
 
 fn change_the_password(world: &World, new: &str) {
-    let mut terminal = world.runs(&["passwd"]);
+    let mut terminal = world.runs(&["master", "change"]);
     terminal.unlock();
     terminal.answer_twice("새 마스터 비밀번호", new);
     terminal.ends_with(0);
@@ -133,7 +133,7 @@ fn a_command_encrypts_anew_what_it_changes_alone() {
     assert_eq!(second.recovery.wrapped, first.recovery.wrapped);
     assert_eq!(second.data, first.data);
 
-    let mut terminal = world.runs(&["recovery-key"]);
+    let mut terminal = world.runs(&["master", "recovery-key"]);
     terminal.answer(PROMPT, NEW_PASSWORD);
     terminal.note_the_new_recovery_key();
     terminal.ends_with(0);

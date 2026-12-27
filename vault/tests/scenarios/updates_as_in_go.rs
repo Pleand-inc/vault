@@ -12,8 +12,8 @@ use std::process::Command;
 use vault_update::keys::PrivateKey;
 use vault_update::manifest::platform_of_this_program;
 
-const CHECK: &[&str] = &["update", "--check"];
-const INSTALL: &[&str] = &["update", "--yes"];
+const CHECK: &[&str] = &["update", "check"];
+const INSTALL: &[&str] = &["update", "install", "--yes"];
 const LENGTH_OF_A_TIME: usize = "2026-12-24T03:04:05Z".len();
 const TOKEN_OF_THE_REQUESTS_OF_GO: &str = "build:1";
 const OF_GO: KnownOutcomes = KnownOutcomes {
@@ -146,7 +146,7 @@ fn a_check_and_a_download() {
     for version in ["1.1.9", "1.1.7", "1.0.45"] {
         let release = runs.computer.release(version);
         runs.server.now_answers(release.answers());
-        for line in [CHECK, &["update"], INSTALL] {
+        for line in [CHECK, &["update", "install"], INSTALL] {
             runs.say(line);
         }
     }
@@ -229,20 +229,28 @@ fn a_source_that_is_set_and_shown() {
     let with_a_source =
         r#"{"vaultFile":"~/v.json","updateSource":"github:a/b","updateToken":"t:1"}"#;
     for (configuration, arguments) in [
-        ("", &["update-source"][..]),
-        ("", &["update-source", "https://updates.example.com/vault"]),
-        ("", &["update-source", "github:example/vault"]),
-        ("", &["update-source", "github:example"]),
-        ("", &["update-source", "http://updates.example.com/"]),
-        ("", &["update-source", "default"]),
-        ("", &["update-source", &address]),
-        ("", &["update-source", "--token"]),
+        ("", &["update", "source"][..]),
         (
             "",
-            &["update-source", "https://updates.example.com/", "--token"],
+            &["update", "source", "https://updates.example.com/vault"],
         ),
-        (with_a_source, &["update-source"]),
-        (with_a_source, &["update-source", "default"]),
+        ("", &["update", "source", "github:example/vault"]),
+        ("", &["update", "source", "github:example"]),
+        ("", &["update", "source", "http://updates.example.com/"]),
+        ("", &["update", "source", "default"]),
+        ("", &["update", "source", &address]),
+        ("", &["update", "source", "--token"]),
+        (
+            "",
+            &[
+                "update",
+                "source",
+                "https://updates.example.com/",
+                "--token",
+            ],
+        ),
+        (with_a_source, &["update", "source"]),
+        (with_a_source, &["update", "source", "default"]),
     ] {
         runs.run(|computer| {
             if !configuration.is_empty() {

@@ -76,6 +76,10 @@ An installed `vault` starts the file that it is itself with `update --apply`, an
 
 `vault master change --help` prints the three lines of `master`, and so does `--help` or `-h` anywhere among the words that follow the group, as in `otp`. Before this unit `vault passwd --help` printed the whole help, and seven commands did not read `--help` at all. `key` reads it only as the first word after the group or the act, because it hands the other words on to a command that may take them.
 
+### What is told first on one command line
+
+An old word, and `--check` or `--yes` at `update`, end with their line also beside an option that `vault` does not know or one without its value: the line is what the person needs. In a group an option that `vault` does not know is told before the help, as at every command. `--apply` counts before `--check`, because a line with `--apply` is the word of the programs.
+
 ### A word too many
 
 A command of a group keeps what it did with a word that it does not use: the commands that ignored one still do, and `file use`, `update check`, `update install` and `update source` end with 64 and their form for a word that they do not take.

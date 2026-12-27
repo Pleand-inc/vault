@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 use vault_update::manifest::platform_of_this_program;
 
-const INSTALL: &[&str] = &["update", "--yes"];
+const INSTALL: &[&str] = &["update", "install", "--yes"];
 const APPLY: &str = r#"{"type":"update-apply"}"#;
 
 fn computer_with_a_release() -> (Server, Computer, Release) {

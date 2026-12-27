@@ -82,7 +82,7 @@ impl fmt::Display for Failure {
             ),
             Self::VaultNotRead(cause) => write!(
                 formatter,
-                "등록하지 못했습니다. 금고 파일을 읽지 못했습니다: {cause}. vault where 로 금고 파일의 위치를 확인하세요."
+                "등록하지 못했습니다. 금고 파일을 읽지 못했습니다: {cause}. vault file where 로 금고 파일의 위치를 확인하세요."
             ),
             Self::Vault(cause) => write!(
                 formatter,

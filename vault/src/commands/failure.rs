@@ -73,7 +73,7 @@ impl fmt::Display for Failure {
             }
             Self::NoVault(file) => write!(
                 formatter,
-                "금고가 없습니다: {}\n먼저 vault init 을 실행하세요.",
+                "금고가 없습니다: {}\n먼저 vault file init 을 실행하세요.",
                 file.display()
             ),
             Self::VaultIsThere(file) => {

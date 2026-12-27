@@ -8,8 +8,8 @@ use crate::servers::{Answer, Request, Server};
 use crate::support::{said_by, Said};
 use std::collections::BTreeMap;
 
-const CHECK: &[&str] = &["update", "--check"];
-const INSTALL: &[&str] = &["update", "--yes"];
+const CHECK: &[&str] = &["update", "check"];
+const INSTALL: &[&str] = &["update", "install", "--yes"];
 const PATH_OF_THE_LATEST: &str = "/repos/example/vault/releases/latest";
 const TOKEN: &str = "github-token-of-a-person";
 const TOKEN_OF_A_FOLDER: &str = "name:secret";
@@ -247,12 +247,12 @@ fn the_error_of_github_says_what_a_person_can_do() {
 
     assert_eq!(
         error_with(Answer::of(401), TOKEN),
-        "GitHub 토큰이 올바르지 않거나 만료되었습니다. vault update-source --token 으로 다시 넣으세요"
+        "GitHub 토큰이 올바르지 않거나 만료되었습니다. vault update source --token 으로 다시 넣으세요"
     );
     for token in ["", TOKEN_OF_A_FOLDER] {
         assert_eq!(
             error_with(Answer::of(404), token),
-            "github:example/vault 의 릴리스를 찾지 못했습니다. 비공개 저장소라면 읽기 토큰이 필요합니다: vault update-source --token"
+            "github:example/vault 의 릴리스를 찾지 못했습니다. 비공개 저장소라면 읽기 토큰이 필요합니다: vault update source --token"
         );
     }
     assert_eq!(
@@ -282,7 +282,7 @@ fn a_limit_is_told_with_its_end_in_the_time_zone_of_the_computer() {
     for (token, end) in [
         (
             "",
-            ". 토큰을 넣으면 한도가 늘어납니다: vault update-source --token",
+            ". 토큰을 넣으면 한도가 늘어납니다: vault update source --token",
         ),
         (TOKEN, ""),
     ] {

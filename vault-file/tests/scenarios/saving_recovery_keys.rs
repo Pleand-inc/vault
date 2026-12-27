@@ -16,7 +16,7 @@ const TEXT: &str = "vault 복구 키
 0123-4567-89AB-CDEF-GHJK-MNPQ-RSTV-WXYZ
 
 이 키가 있으면 마스터 비밀번호 없이 금고를 열 수 있습니다.
-비밀번호를 잊었을 때: vault recover --key-file <이 파일>  (또는 확장 설정의 '복구 키로 재설정')
+비밀번호를 잊었을 때: vault master recover --key-file <이 파일>  (또는 확장 설정의 '복구 키로 재설정')
 복구 키를 새로 발급하거나 복구에 쓰면 이 파일의 키는 더 이상 통하지 않습니다.
 ";
 

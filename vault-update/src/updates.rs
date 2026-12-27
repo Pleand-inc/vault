@@ -35,7 +35,7 @@ impl fmt::Display for Failure {
                 "개발 빌드(dev)라 자동 업데이트를 하지 않습니다. 설치 파일이나 scripts/install.sh 로 설치한 vault 를 쓰세요",
             ),
             Self::NoSource => formatter.write_str(
-                "이 빌드에는 업데이트 출처가 없습니다. 출처를 정하려면: vault update-source <출처>",
+                "이 빌드에는 업데이트 출처가 없습니다. 출처를 정하려면: vault update source <출처>",
             ),
             Self::NotRead(cause) => cause.fmt(formatter),
             Self::NotTaken(cause) => cause.fmt(formatter),

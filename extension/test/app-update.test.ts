@@ -58,7 +58,7 @@ test("설정 요약과 토큰 안내", () => {
     needsToken({
       ...base,
       error:
-        "… 비공개 저장소라면 읽기 토큰이 필요합니다: vault update-source --token",
+        "… 비공개 저장소라면 읽기 토큰이 필요합니다: vault update source --token",
     }),
     true,
     "vault-update/src/github.rs 가 비공개 저장소에서 토큰이 없을 때 내는 문구의 끝부분",
@@ -96,6 +96,26 @@ function fakeServiceWorker(hostReply: () => Promise<object>) {
     },
   });
 }
+
+const tokenIsNeededAfter = async (error: string) => {
+  fakeServiceWorker(async () => ({ ok: true, update: { ...base, error } }));
+  return needsToken(await fetchStatus(false));
+};
+
+test("토큰 안내: 접근이 막혔다는 호스트의 오류가 vault update source --token 을 대면 토큰이 필요하다고 보고, 토큰을 대지 않는 오류에는 그러지 않는다", async () => {
+  assert.equal(
+    await tokenIsNeededAfter(
+      "업데이트 저장소(https://updates.example.com/)가 접근을 막았습니다. 인증 토큰이 없거나 틀렸거나 만료되었습니다. 설치 파일로 새 버전을 한 번 설치하거나, 관리자에게 받은 토큰을 넣으세요: vault update source --token",
+    ),
+    true,
+  );
+  assert.equal(
+    await tokenIsNeededAfter(
+      "이 빌드에는 업데이트 출처가 없습니다. 출처를 정하려면: vault update source <출처>",
+    ),
+    false,
+  );
+});
 
 test("apply: 설치를 요청한 결과를 남겨, 팝업이 다시 열려도 lastApply 로 읽는다", async () => {
   fakeServiceWorker(async () => ({

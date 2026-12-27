@@ -14,11 +14,11 @@ In the scenarios M is a connected Mac, A its asking device, and D2 a connected d
 
 ### Requirement: A run on a connected Mac asks for its keys that are not open
 
-When a key that `vault-key run` names on a connected Mac cannot be used without a person, the run SHALL add one approval with `POST /api/approvals`, whose question names each such key of the run in the order of the run, and no other key. A key can be used without a person while it is open, an asked key only while its approval holds.
+When a key that `vault key run` names on a connected Mac cannot be used without a person, the run SHALL add one approval with `POST /api/approvals`, whose question names each such key of the run in the order of the run, and no other key. A key can be used without a person while it is open, an asked key only while its approval holds.
 
 #### Scenario: No key is open
 
-- **WHEN** `vault-key run first --then second ADDRESS TOKEN -- <command>` is started on M
+- **WHEN** `vault key run first --then second ADDRESS TOKEN -- <command>` is started on M
 - **THEN** one approval is added whose question names `first` and `second` in this order, without an environment
 
 #### Scenario: One of two keys is open
@@ -33,17 +33,17 @@ When a key that `vault-key run` names on a connected Mac cannot be used without 
 
 #### Scenario: An asked key without an approval while the other keys are open
 
-- **WHEN** a code opened the keys of M 16 minutes ago, or a presence for `vault-key stand first` opened them, and a run of `records --in production` is started
+- **WHEN** a code opened the keys of M 16 minutes ago, or a presence for `vault key stand first` opened them, and a run of `records --environment production` is started
 - **THEN** each time the question names `records` with `production`
 
 #### Scenario: A key that is not among the open keys
 
-- **WHEN** a presence for `vault-key stand first` opened the keys of M, `third` was put into the vault after it, and runs of `third` and of `records --in staging`, for which the open keys hold `production` alone, are started one after the other
+- **WHEN** a presence for `vault key stand first` opened the keys of M, `third` was put into the vault after it, and runs of `third` and of `records --environment staging`, for which the open keys hold `production` alone, are started one after the other
 - **THEN** each adds an approval for the key that it names
 
 #### Scenario: An asked key whose approval holds
 
-- **WHEN** the person gave their presence at M for a run of `records --in production` while the server could not be reached, and another run of it is started 10 minutes later, when the server answers again
+- **WHEN** the person gave their presence at M for a run of `records --environment production` while the server could not be reached, and another run of it is started 10 minutes later, when the server answers again
 - **THEN** no request goes to the server, and the command is started
 
 ### Requirement: A run that asks a device asks for no presence
@@ -100,7 +100,7 @@ The plaintext of a question SHALL be a JSON object with these fields:
 
 #### Scenario: The fields of a question
 
-- **WHEN** a run of `records --in production` that is to start `/usr/bin/curl` with arguments adds an approval, once with no minutes in the settings file and once with `keyMinutes: 60` and `askedMinutes: 5`
+- **WHEN** a run of `records --environment production` that is to start `/usr/bin/curl` with arguments adds an approval, once with no minutes in the settings file and once with `keyMinutes: 60` and `askedMinutes: 5`
 - **THEN** each question holds a `nonce` of 16 bytes, an `askedAt` that is a text in ISO 8601 and gives a time within 5 seconds of the start of the run, the program `curl` without an argument, and one key with the name `records` and the environment `production` and no further field, the first question 480 and 15 as the minutes, and the second 60 and 5
 
 #### Scenario: A key without an environment
@@ -233,7 +233,7 @@ When the server does not recognize the asking device at `POST /api/approvals`, `
 
 #### Scenario: A run after the end of its asking device
 
-- **WHEN** the person ended A, a run of `first` is started on M, the person gives their presence, and another run is started after `vault-key lock`
+- **WHEN** the person ended A, a run of `first` is started on M, the person gives their presence, and another run is started after `vault key lock`
 - **THEN** the first run wrote that line, presence was asked, and its command is started, and the second run sends no request to the server
 
 #### Scenario: An ended asking device on a Mac whose clock is off
@@ -256,7 +256,7 @@ After the approval was added the run SHALL write one line to its standard error,
 
 #### Scenario: The line of a run that waits
 
-- **WHEN** a run of `first --then second`, and later one of `records --in production`, waits for its approval
+- **WHEN** a run of `first --then second`, and later one of `records --environment production`, waits for its approval
 - **THEN** the standard error of the first holds `first, second의 승인을 기다립니다. 금고가 열린 기기에서 10분 안에 승인하세요.` once, that of the second begins with `records (production)의 승인을 기다립니다.`, and the standard output of both is empty
 
 #### Scenario: A run of which one key is open
@@ -304,7 +304,7 @@ While a run waits for an approval or for the lock, the process that holds the ke
 
 #### Scenario: Commands beside a run that waits
 
-- **WHEN** `first` is open, a run of `second` waits for its approval and a run of `third` for the lock, and a run of `first`, `vault-key state` and `vault-key lock` are started one after another
+- **WHEN** `first` is open, a run of `second` waits for its approval and a run of `third` for the lock, and a run of `first`, `vault key state` and `vault key lock` are started one after another
 - **THEN** each ends or starts its command before the approval is answered
 
 ### Requirement: A given approval opens its keys and starts the command
@@ -328,7 +328,7 @@ When the state is `given` and the answer holds each key of the question once and
 
 #### Scenario: A key that closed while the run waited
 
-- **WHEN** `first` is open on M, a run of `first --then second` waits for its approval, `first` closes by `vault-key lock`, and in another run by the end of its minutes, and the person presses `승인` and then `승인` at the next approval that appears
+- **WHEN** `first` is open on M, a run of `first --then second` waits for its approval, `first` closes by `vault key lock`, and in another run by the end of its minutes, and the person presses `승인` and then `승인` at the next approval that appears
 - **THEN** each time the question of the next approval names `first` alone, and the command is started after the second press and not before
 
 ### Requirement: A run takes no answer but one to its question
@@ -366,7 +366,7 @@ When the answer holds keys that were not given, the run SHALL end with 1, start 
 
 #### Scenario: Two keys of one reason
 
-- **WHEN** the vault of D2 holds two keys `second` of `staging` and two keys `store` of `staging`, a run of `second --in staging --then store` waits, and the person presses `이유 보내기`
+- **WHEN** the vault of D2 holds two keys `second` of `staging` and two keys `store` of `staging`, a run of `second --environment staging --then store` waits, and the person presses `이유 보내기`
 - **THEN** the run ends with 1 with `키를 열지 못했습니다. 답한 기기의 금고에 여러 개 있는 키입니다: second (staging), store (staging). 하나만 남기세요. 그 뒤에 다시 실행하세요.`
 
 ### Requirement: A run removes its approval once it read the answer
@@ -492,7 +492,7 @@ The process SHALL hold a key of an approval open to runs from the moment it was 
 
 #### Scenario: An asked key
 
-- **WHEN** a run of `records --in production` got its approval, and runs of it are started 14 and 16 minutes after it
+- **WHEN** a run of `records --environment production` got its approval, and runs of it are started 14 and 16 minutes after it
 - **THEN** the first of the two asks nobody, and the second adds an approval
 
 #### Scenario: Minutes that change while the run waits
@@ -502,12 +502,12 @@ The process SHALL hold a key of an approval open to runs from the moment it was 
 
 #### Scenario: Minutes of an asked key that change while the run waits
 
-- **WHEN** the settings file holds `askedMinutes: 5` when a run of `records --in production` adds its approval and is given `askedMinutes: 60` before the person presses `승인`, and runs of it are started 4 and 6 minutes after the press
+- **WHEN** the settings file holds `askedMinutes: 5` when a run of `records --environment production` adds its approval and is given `askedMinutes: 60` before the person presses `승인`, and runs of it are started 4 and 6 minutes after the press
 - **THEN** the first of the two asks nobody, and the second adds an approval
 
 #### Scenario: A Mac that slept within the minutes
 
-- **WHEN** a run of `first` got its approval and M then sleeps for 9 hours, and in another case a run of `records --in production` got its approval and M then sleeps for 20 minutes, and a run of the same key is started when M wakes
+- **WHEN** a run of `first` got its approval and M then sleeps for 9 hours, and in another case a run of `records --environment production` got its approval and M then sleeps for 20 minutes, and a run of the same key is started when M wakes
 - **THEN** each of the two later runs adds an approval
 
 ### Requirement: An approval opens no other key
@@ -516,7 +516,7 @@ The process SHALL hold open, for an approval, the keys of its question alone.
 
 #### Scenario: Another key and another environment
 
-- **WHEN** a run of `records --in production` got its approval, and runs of `first` and of `records --in staging` are started
+- **WHEN** a run of `records --environment production` got its approval, and runs of `first` and of `records --environment staging` are started
 - **THEN** each of the two adds an approval of its own
 
 ### Requirement: The minutes of a key of an approval end by themselves
@@ -530,26 +530,26 @@ The end of the minutes of one key SHALL close no other key, and no opening or cl
 
 #### Scenario: A window that ends in between
 
-- **WHEN** a presence for `vault-key stand first` opened the keys of M, `third`, which the vault file of M does not hold, was approved 100 minutes after it, and runs of `third` are started 481 minutes after the presence and 481 minutes after the approval
+- **WHEN** a presence for `vault key stand first` opened the keys of M, `third`, which the vault file of M does not hold, was approved 100 minutes after it, and runs of `third` are started 481 minutes after the presence and 481 minutes after the approval
 - **THEN** the first of the two asks nobody, and the second adds an approval
 
 #### Scenario: An opening after the approval
 
-- **WHEN** `third`, which the vault file of M does not hold, was approved, a presence for `vault-key stand first` opened the keys of M 100 minutes after it, and runs of `third` are started 470 and 481 minutes after the approval
+- **WHEN** `third`, which the vault file of M does not hold, was approved, a presence for `vault key stand first` opened the keys of M 100 minutes after it, and runs of `third` are started 470 and 481 minutes after the approval
 - **THEN** the first of the two asks nobody, and the second adds an approval
 
-### Requirement: `vault-key lock` closes the keys of an approval
+### Requirement: `vault key lock` closes the keys of an approval
 
-`vault-key lock` SHALL close each key of an approval, as it closes the others. It SHALL end no approval that waits: the keys of one that is given after the lock are open from then on.
+`vault key lock` SHALL close each key of an approval, as it closes the others. It SHALL end no approval that waits: the keys of one that is given after the lock are open from then on.
 
 #### Scenario: A lock
 
-- **WHEN** an approval of `first` was given, `vault-key lock` is run, and a run of `first` is started
+- **WHEN** an approval of `first` was given, `vault key lock` is run, and a run of `first` is started
 - **THEN** the run adds an approval
 
 #### Scenario: A lock while a run waits
 
-- **WHEN** a run of `first` waits for its approval, `vault-key lock` is run, the person presses `승인` after it, and another run of `first` is started 470 minutes after the press
+- **WHEN** a run of `first` waits for its approval, `vault key lock` is run, the person presses `승인` after it, and another run of `first` is started 470 minutes after the press
 - **THEN** the command of the first run is started, and the second run asks nobody
 
 ### Requirement: The end of the minutes closes a run of the key that is going on
@@ -558,7 +558,7 @@ A run that uses a key of an approval SHALL be served until the first of the minu
 
 #### Scenario: A request after the minutes
 
-- **WHEN** the command of a run of `records --in production` sends a request 16 minutes after its approval, and the command of a run of `first`, whose approval is as old, sends one too
+- **WHEN** the command of a run of `records --environment production` sends a request 16 minutes after its approval, and the command of a run of `first`, whose approval is as old, sends one too
 - **THEN** the first receives 403 with a body that says that the keys are closed and its service no request, and the request of the second is sent on
 
 #### Scenario: Two keys whose minutes end at different times
@@ -582,26 +582,26 @@ When the process holds a key open from the vault file and also one of an approva
 
 #### Scenario: Two values of one key
 
-- **WHEN** an approval gave `first` with another value than the vault file of M holds, a presence for `vault-key stand first` then opened the keys, and a run of `first` sends a request
+- **WHEN** an approval gave `first` with another value than the vault file of M holds, a presence for `vault key stand first` then opened the keys, and a run of `first` sends a request
 - **THEN** the service receives the value of the vault file of M
 
 #### Scenario: An asked key of the vault file without an approval at the Mac
 
-- **WHEN** a presence for `vault-key stand first` opened the keys of M, a device gave `records` of `production`, and a run of it is started
+- **WHEN** a presence for `vault key stand first` opened the keys of M, a device gave `records` of `production`, and a run of it is started
 - **THEN** the run asks nobody, and the service receives the value that the device gave
 
 ### Requirement: A key of an approval serves runs alone
 
-`vault-key stand` SHALL use no key of an approval and add no approval. It SHALL ask for a presence as on a Mac without a connection.
+`vault key stand` SHALL use no key of an approval and add no approval. It SHALL ask for a presence as on a Mac without a connection.
 
 #### Scenario: A standing address on a connected Mac
 
-- **WHEN** an approval of `first` was given on M, `vault-key stand first` is started, and the person gives their presence
+- **WHEN** an approval of `first` was given on M, `vault key stand first` is started, and the person gives their presence
 - **THEN** presence was asked before the address began to serve, and no approval was added
 
 ### Requirement: A run on a connected Mac ends a process that takes no key of an approval
 
-A run on a connected Mac that meets a process of a `vault-key` from before this requirement SHALL end it as `vault-key lock` does, write the line that a run writes when `vault-key` was updated, and go on as when no process holds the keys. When that process has not ended within 10 seconds after it was told to close, the run SHALL end with 1, add no approval, ask for no presence, start no command, and say `업데이트하기 전의 vault-key 프로세스가 아직 키를 쥐고 있습니다. 잠시 뒤에 다시 실행하세요.`
+A run on a connected Mac that meets a process of a `vault-key` from before this requirement SHALL end it as `vault key lock` does, write the line that a run writes when `vault-key` was updated, and go on as when no process holds the keys. When that process has not ended within 10 seconds after it was told to close, the run SHALL end with 1, add no approval, ask for no presence, start no command, and say `업데이트하기 전의 vault-key 프로세스가 아직 키를 쥐고 있습니다. 잠시 뒤에 다시 실행하세요.`
 
 #### Scenario: A process from before the approvals
 
@@ -615,7 +615,7 @@ A run on a connected Mac that meets a process of a `vault-key` from before this 
 
 ### Requirement: A run that got no key from a device leaves a line with the reason
 
-`vault-key run` SHALL append the line of a refused run to the record file for a run that asked a device, waited to, or could not because the screen of the Mac was locked, and ended without a key, in the form, with the mode and with the number of lines kept that the spec `keys-for-commands` gives. When it cannot write that line, it SHALL write one more line to its standard error, which says that the run was not recorded and names the record file, and end with the status and the message that it has when the line is written. `refused` SHALL be one of these words:
+`vault key run` SHALL append the line of a refused run to the record file for a run that asked a device, waited to, or could not because the screen of the Mac was locked, and ended without a key, in the form, with the mode and with the number of lines kept that the spec `keys-for-commands` gives. When it cannot write that line, it SHALL write one more line to its standard error, which says that the run was not recorded and names the record file, and end with the status and the message that it has when the line is written. `refused` SHALL be one of these words:
 
 | The run ended because | Word |
 | --- | --- |
@@ -645,7 +645,7 @@ A run on a connected Mac that meets a process of a `vault-key` from before this 
 
 #### Scenario: The fields of the line
 
-- **WHEN** the person refuses the approval of a run of `records --in production` that is to start `/usr/bin/curl` with arguments, at 09:03:00 UTC on 2026-12-25
+- **WHEN** the person refuses the approval of a run of `records --environment production` that is to start `/usr/bin/curl` with arguments, at 09:03:00 UTC on 2026-12-25
 - **THEN** its line holds an `id` of 16 hexadecimal digits, the time `2026-12-25T09:03:00Z`, `run`, the environment `production`, one key with the name `records` and null for `level` and `by`, `device-refused` and the program `curl`
 
 #### Scenario: A full record file that others can read
@@ -660,7 +660,7 @@ A run on a connected Mac that meets a process of a `vault-key` from before this 
 
 ### Requirement: `vault-key` gives nothing of an answer away
 
-Nothing that `vault-key run` prints or writes into a file, and no answer of the process that holds the keys, SHALL hold the key of the questions, an answer, or the value of a key. The one answer of the process that holds a part of an answer is the one to the request for a login that a device gave, which holds the user name and the password of that login and nothing else of the answer.
+Nothing that `vault key run` prints or writes into a file, and no answer of the process that holds the keys, SHALL hold the key of the questions, an answer, or the value of a key. The one answer of the process that holds a part of an answer is the one to the request for a login that a device gave, which holds the user name and the password of that login and nothing else of the answer.
 
 #### Scenario: The output, the files and the answers
 

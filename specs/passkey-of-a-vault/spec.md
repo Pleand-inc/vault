@@ -665,12 +665,12 @@ On a vault without a master password `vault passwd` SHALL, after the right recov
 
 #### Scenario: A vault with a passkey and its master password
 
-- **WHEN** a Mac is enrolled with `vault-key enroll` and another with `vault-key-code enroll`, a passkey is added to the vault of each, and `vault-key run` is started with the presence of the person on the first and `vault-key-code open` is run with a right code on the second
+- **WHEN** a Mac is enrolled with `vault-key enroll` and another with `vault-key-code enroll`, a passkey is added to the vault of each, and `vault key run` is started with the presence of the person on the first and `vault-key-code open` is run with a right code on the second
 - **THEN** the keys are open on each
 
 #### Scenario: A run after the master password was taken out
 
-- **WHEN** a Mac is enrolled with the master password, a passkey is added, the master password is taken out, and `vault-key run` is started and the person gives their presence
+- **WHEN** a Mac is enrolled with the master password, a passkey is added, the master password is taken out, and `vault key run` is started and the person gives their presence
 - **THEN** the command of the run is started, and a request of it is sent on with the value of the key
 
 #### Scenario: A code after the master password was taken out

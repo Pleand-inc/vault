@@ -263,7 +263,7 @@ When the asking device of an approval is not in the list of `GET /api/asking-dev
 
 ### Requirement: `승인` gives the keys of the question from the vault of the device
 
-On a press of `승인` at an approval of a run the device SHALL take each key of the question that the card showed from its vault, by its name and its environment, and send one `PUT /api/approvals/<id>` with the answer that holds them. It SHALL give no other key and no entry that is no key. It SHALL give a key of a company as one of the person, as `vault-key run` uses one by the requirement "The fill, `vault` and `vault-key` use an entry of a company as one of the person" of the spec `entries-of-a-company`. After the answer 200 the card SHALL show `승인했어요`.
+On a press of `승인` at an approval of a run the device SHALL take each key of the question that the card showed from its vault, by its name and its environment, and send one `PUT /api/approvals/<id>` with the answer that holds them. It SHALL give no other key and no entry that is no key. It SHALL give a key of a company as one of the person, as `vault key run` uses one by the requirement "The fill, `vault` and `vault-key` use an entry of a company as one of the person" of the spec `entries-of-a-company`. After the answer 200 the card SHALL show `승인했어요`.
 
 #### Scenario: What an answer holds
 

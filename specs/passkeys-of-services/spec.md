@@ -976,7 +976,7 @@ The vault program and the extension SHALL leave the field `passkey` of each entr
 
 #### Scenario: A command that uses a key
 
-- **WHEN** a file holds a key and a login with a passkey, `vault-key run` names the key, and in a second run on a Mac that `vault-key-code enroll` enrolled with that file the keys are opened with `vault-key-code open` and a code
+- **WHEN** a file holds a key and a login with a passkey, `vault key run` names the key, and in a second run on a Mac that `vault-key-code enroll` enrolled with that file the keys are opened with `vault-key-code open` and a code
 - **THEN** each time the command is served with the key
 
 ### Requirement: An entry that moved counts once

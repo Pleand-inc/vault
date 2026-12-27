@@ -1,8 +1,8 @@
 #![cfg(test)]
 
 use crate::support::{
-    address_for, dana, modules_of_a_code_for, modules_of_the_first_drawing_in, text_of, World,
-    SECONDS_IN_THE_STEP_100, SECRET,
+    address_for, assert_tells_to_type, dana, modules_of_a_code_for,
+    modules_of_the_first_drawing_in, text_of, World, SECONDS_IN_THE_STEP_100, SECRET,
 };
 
 #[test]
@@ -19,10 +19,10 @@ fn enroll_started_by_root_without_sudo_ends_with_1_and_asks_for_no_password() {
         let output = enroll.output().unwrap();
 
         assert_eq!(output.status.code(), Some(1), "{user_of_sudo:?}");
-        assert!(
-            text_of(&output.stderr)
-                .contains("금고를 쓰는 사용자로 로그인한 터미널에서 sudo 로 실행하세요"),
-            "{user_of_sudo:?}"
+        assert_tells_to_type(
+            &world,
+            &output.stderr,
+            "금고를 쓰는 사용자로 로그인한 터미널에서 vault otp enroll 을 실행하세요",
         );
     }
     assert!(!world.terminal_was_opened());

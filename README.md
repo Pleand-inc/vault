@@ -125,8 +125,8 @@ git pull; .\scripts\install.ps1   # 새 소스로 업데이트
 
 ### 지우기
 
-금고 파일은 어느 경우에도 남는다. 위치는 지우기 전에 `vault where` 로 확인한다. `vault-key-code` 로 등록한 맥에서는
-[`forget`](#mac-앞에-없을-때-키-열기-vault-key-code-macos) 을 먼저 실행한다.
+금고 파일은 어느 경우에도 남는다. 위치는 지우기 전에 `vault where` 로 확인한다. 인증 앱에 등록한 맥에서는
+[`vault otp forget`](#mac-앞에-없을-때-키-열기-vault-otp-macos) 을 먼저 실행한다.
 
 ```zsh
 # macOS
@@ -294,7 +294,7 @@ cd extension && npm ci && npm run test:phone  # 시뮬레이터에서 연결부�
 - 승인받은 로그인은 15분 동안 이 Mac 에서 키를 쥔 프로세스가 들고 있고, 그동안 같은 출처(스킴, 호스트, 포트)의 페이지는 승인 없이 채운다. 시간은
   `vault-key.json` 의 `{"loginMinutes": 60}` 으로 바꾼다(1 에서 480). 청한 순간의 설정으로 정해지고, 카드에 나온 시간이다. 그 기기의 금고에서
   비밀번호를 바꿔도 그동안은 받은 값으로 채운다.
-- `vault-key lock`, 코드로 키를 여는 `vault-key-code open`, 로그인을 받은 연결의 끝은 들고 있던 로그인을 그 시간 전에 버린다. 다른 기기에서
+- `vault-key lock`, 코드로 키를 여는 `vault otp open`, 로그인을 받은 연결의 끝은 들고 있던 로그인을 그 시간 전에 버린다. 다른 기기에서
   끊은 연결은 이 Mac 이 다음에 서버에 물을 때 끝난다.
 - 들고 있는 로그인은 열린 키가 아니다. `run` 은 전처럼 키를 청하고, `vault-key state` 는 키가 닫혀 있다고 말한다.
 - `run` 과 로그인을 청하는 일은 한 번에 하나씩 차례로 하고, 한 시간에 30번과 거절 뒤 10분의 한도를 함께 쓴다.
@@ -414,17 +414,19 @@ vault-key stand measuring-1
   띄운다. 로그인할 때 저절로 띄우는 길은 없다.
 - 고정 주소를 그만 쓰려면 그 프로그램의 설정에서 주소와 토큰을 지운다.
 
-### Mac 앞에 없을 때 키 열기 (`vault-key-code`, macOS)
+### Mac 앞에 없을 때 키 열기 (`vault otp`, macOS)
 
 Mac 앞에 없으면 Touch ID 도 Mac 비밀번호도 줄 수 없다. 한 번 Mac 을 인증 앱에 등록해 두면, 그 뒤로는 휴대폰 인증 앱의
 6자리 코드로 키를 연다. 코드는 한 번만 쓰이고 금고를 여는 값이 아니므로, 에이전트에게 불러 주어도 된다.
 
 ```zsh
-sudo "/Library/Application Support/vault/code/vault-key-code" enroll "$(vault where | head -1)"   # 한 번, 사람이 터미널에서
-sudo -n "/Library/Application Support/vault/code/vault-key-code" open 123456           # 코드로 키를 연다
-sudo "/Library/Application Support/vault/code/vault-key-code" forget                   # 등록을 지운다
+vault otp enroll        # 한 번, 사람이 터미널에서
+vault otp open 123456   # 코드로 키를 연다
+vault otp forget        # 등록을 지운다. 사람이 터미널에서
 ```
 
+- `vault otp` 는 `scripts/install.sh` 가 `/Library/Application Support/vault/code/` 에 설치한 `vault-key-code` 를 sudo 로 시작한다.
+  `sudo` 와 그 파일의 경로를 직접 쳐도 된다. `enroll` 과 `forget` 에서는 sudo 가 관리자 비밀번호를 묻는다.
 - `enroll` 은 마스터 비밀번호(없는 금고에서는 복구 키)를 묻고, 인증 앱이 읽을 QR 코드와 비밀값을 터미널에만 보여 준 뒤 첫 코드를 묻는다. 코드가 맞으면
   금고의 키와 비밀값을 root 만 읽는 파일에 두고, 등록한 사용자가 `open` 과 6자리 숫자만 비밀번호 없이 실행하게 하는 sudo 규칙을
   `/etc/sudoers.d/vault-key-code` 에 쓴다. 에이전트가 돌고 있지 않을 때 등록한다: QR 코드가 떠 있는 동안 터미널 화면을 읽는

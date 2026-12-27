@@ -24,8 +24,16 @@ const COMMANDS_OF_THE_HELP: [&str; 14] = [
     "update-source",
 ];
 
+const ACTS_OF_THE_CODES: [&str; 3] = ["enroll", "open", "forget"];
+
 fn command_of(line: &str) -> Option<&str> {
     line.strip_prefix("  vault ")?.split(' ').next()
+}
+
+fn acts_of_the_codes_in(help: &str) -> Vec<&str> {
+    help.lines()
+        .filter_map(|line| line.strip_prefix("  vault otp ")?.split(' ').next())
+        .collect()
 }
 
 fn help() -> String {
@@ -54,6 +62,32 @@ fn each_way_to_the_help_prints_a_line_for_each_command() {
                 "{line:?}: {command}"
             );
         }
+        assert_eq!(acts_of_the_codes_in(&said.output), ACTS_OF_THE_CODES);
+    }
+}
+
+#[test]
+fn each_way_to_the_help_of_the_codes_prints_their_lines_alone() {
+    let world = World::new();
+    for line in [
+        &["otp"][..],
+        &["--help", "otp"],
+        &["otp", "--help"],
+        &["otp", "-h"],
+        &["otp", "enroll", "--help"],
+        &["otp", "open", "-h"],
+        &["otp", "forget", "now", "--help"],
+        &["otp", "show", "--help"],
+    ] {
+        let said = said_by(&mut world.command(line));
+
+        assert_eq!((said.status, said.error.as_str()), (0, ""), "{line:?}");
+        assert_eq!(
+            acts_of_the_codes_in(&said.output),
+            ACTS_OF_THE_CODES,
+            "{line:?}"
+        );
+        assert_eq!(said.output.lines().count(), 3, "{line:?}");
     }
 }
 

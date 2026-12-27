@@ -1,7 +1,8 @@
 #![cfg(test)]
 
 use crate::support::{
-    code_of, set_mode, text_of, World, SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
+    assert_tells_to_type, code_of, set_mode, text_of, World, SECONDS_IN_THE_STEP_100, SECRET,
+    STEP_100,
 };
 
 #[test]
@@ -19,7 +20,7 @@ fn forget_deletes_the_rule_and_the_enrollment_and_an_old_code_opens_nothing_afte
     assert!(!world.rule_file().exists());
     assert!(!world.enrollment_file_exists());
     assert_eq!(opened.status.code(), Some(1));
-    assert!(text_of(&opened.stderr).contains("vault-key-code enroll"));
+    assert_tells_to_type(&world, &opened.stderr, "vault otp enroll");
     assert_eq!(world.started(), Vec::<String>::new());
 }
 

@@ -17,6 +17,9 @@ vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니�
   vault use <경로>               금고 파일 위치를 설정 파일에 기록
   vault connect-chrome           Chrome 확장이 이 금고 파일을 쓰도록 연결 (--dir 로 위치 지정)
   vault disconnect-chrome        연결 해제
+  vault otp enroll               이 Mac 을 인증 앱에 등록 (macOS. 관리자 비밀번호와 마스터 비밀번호를 터미널에서 물음)
+  vault otp open <6자리 코드>    인증 앱의 코드로 금고의 키 열기
+  vault otp forget               등록 지우기 (열려 있는 키는 닫지 않음)
   vault version                  이 vault 의 버전
   vault update [--check] [--yes] 새 버전 확인(--check)·설치. 서명을 확인한 뒤 관리자 확인 창이 한 번 뜹니다
   vault update-source [출처] [--token]

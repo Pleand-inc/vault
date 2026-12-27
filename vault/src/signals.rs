@@ -1,6 +1,9 @@
 use std::fmt;
 use std::sync::mpsc::Sender;
 
+#[cfg(target_os = "macos")]
+pub use of_the_platform::hear_the_keys_of_the_terminal;
+
 #[cfg(unix)]
 mod of_the_platform {
     use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
@@ -19,6 +22,11 @@ mod of_the_platform {
         thread::Builder::new()
             .spawn(move || signals.forever().next().map(|_signal| told.send(news)))
             .map(|_waits_on| ())
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn hear_the_keys_of_the_terminal() -> Result<Signals, super::NotHeard> {
+        Signals::new([SIGINT, signal_hook::consts::SIGQUIT]).map_err(super::NotHeard)
     }
 }
 

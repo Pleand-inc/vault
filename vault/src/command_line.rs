@@ -3,6 +3,9 @@ use std::ffi::OsString;
 use std::fmt;
 use vault_update::applying::FilesToApply;
 
+const GROUP_OF_THE_CODES: &str = "otp";
+const DIGITS_OF_A_CODE: usize = 6;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum LevelToGive {
     Asked,
@@ -102,6 +105,7 @@ pub enum Failure {
     WordAtTheUpdate,
     NotTwoFiles,
     MoreThanOneSource,
+    NotAnActOfTheCodes,
 }
 
 impl fmt::Display for Failure {
@@ -137,6 +141,9 @@ impl fmt::Display for Failure {
             Self::MoreThanOneSource => formatter.write_str(
                 "사용법: vault update-source [github:소유자/저장소 | https://…/ | default] [--token]",
             ),
+            Self::NotAnActOfTheCodes => formatter.write_str(
+                "사용법:\n  vault otp enroll\n  vault otp open <6자리 코드>\n  vault otp forget",
+            ),
         }
     }
 }
@@ -168,6 +175,13 @@ pub enum CommandOfTheVault {
 }
 
 #[derive(Debug, PartialEq, Eq)]
+pub enum CommandOfTheCodes {
+    Enroll,
+    Open { code: String },
+    Forget,
+}
+
+#[derive(Debug, PartialEq, Eq)]
 pub struct HowToUpdate {
     pub only_checks: bool,
     pub is_agreed: bool,
@@ -182,6 +196,7 @@ pub struct ChangeOfTheSource {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Act {
     PrintTheHelp,
+    PrintTheHelpOfTheCodes,
     PrintTheVersion,
     TellWhereTheFileIs,
     UseTheFile(String),
@@ -191,6 +206,7 @@ pub enum Act {
     ApplyAnUpdate(FilesToApply),
     ChangeTheSource(ChangeOfTheSource),
     OnTheVault(CommandOfTheVault),
+    OnTheCodes(CommandOfTheCodes),
 }
 
 #[derive(Default)]
@@ -202,7 +218,7 @@ struct Written {
 }
 
 impl Written {
-    fn read(arguments: impl Iterator<Item = OsString>) -> Result<Self, Failure> {
+    fn read_as_far_as_a_group(arguments: impl Iterator<Item = OsString>) -> Result<Self, Failure> {
         let mut written = Self::default();
         let mut arguments =
             arguments.map(|argument| argument.into_string().map_err(Failure::NotUnicode));
@@ -221,11 +237,18 @@ impl Written {
                 return Err(Failure::UnknownOption(argument));
             } else if written.command.is_empty() {
                 written.command = argument;
+                if written.is_of_the_codes() {
+                    break;
+                }
             } else {
                 written.words.push(argument);
             }
         }
         Ok(written)
+    }
+
+    fn is_of_the_codes(&self) -> bool {
+        self.command == GROUP_OF_THE_CODES
     }
 
     fn has(&self, flag: Flag) -> bool {
@@ -337,8 +360,41 @@ impl Written {
     }
 }
 
-pub fn act_of(arguments: impl Iterator<Item = OsString>) -> Result<Act, Failure> {
-    Written::read(arguments)?.act()
+fn is_a_code(word: &str) -> bool {
+    word.len() == DIGITS_OF_A_CODE && word.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+fn asks_for_the_help(word: &str) -> bool {
+    Flag::of(word) == Some(Flag::Help)
+}
+
+fn act_of_the_codes(words: &[&str]) -> Result<Act, Failure> {
+    match words {
+        [] => Ok(Act::PrintTheHelpOfTheCodes),
+        _ if words.iter().copied().any(asks_for_the_help) => Ok(Act::PrintTheHelpOfTheCodes),
+        ["enroll"] => Ok(Act::OnTheCodes(CommandOfTheCodes::Enroll)),
+        ["open", code] if is_a_code(code) => Ok(Act::OnTheCodes(CommandOfTheCodes::Open {
+            code: (*code).to_owned(),
+        })),
+        ["forget"] => Ok(Act::OnTheCodes(CommandOfTheCodes::Forget)),
+        _ => Err(Failure::NotAnActOfTheCodes),
+    }
+}
+
+pub fn act_of(mut arguments: impl Iterator<Item = OsString>) -> Result<Act, Failure> {
+    let written = Written::read_as_far_as_a_group(&mut arguments)?;
+    if !written.is_of_the_codes() {
+        return written.act();
+    }
+    if written.has(Flag::Help) {
+        return Ok(Act::PrintTheHelpOfTheCodes);
+    }
+    let rest: Vec<OsString> = arguments.collect();
+    let words: Vec<&str> = rest
+        .iter()
+        .map(|word| word.to_str().unwrap_or_default())
+        .collect();
+    act_of_the_codes(&words)
 }
 
 #[cfg(test)]

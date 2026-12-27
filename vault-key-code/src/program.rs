@@ -1,4 +1,4 @@
-use crate::act::{self, act_from, Act, USAGE};
+use crate::act::{self, act_from, Act, VaultOtp, USAGE};
 use crate::check::{check, step_of_a_right_code, Verdict, MOST_WRONG_CODES};
 use crate::code::{self, base32_of, in_groups_of_four, is_a_code, step_at};
 use crate::code_folder;
@@ -26,7 +26,7 @@ const ID_OF_ROOT: u32 = 0;
 #[derive(Debug)]
 pub enum Failure {
     Misuse(act::Failure),
-    NotRoot,
+    NotRoot(VaultOtp),
     NoUserOfSudo,
     UserOfSudoNotANumber(ParseIntError),
     ItsOwnFileNotResolved(io::Error),
@@ -41,31 +41,31 @@ pub enum Failure {
     Code(code::Failure),
     WrongFirstCode,
     Enrollment(enrollment::Failure),
-    NoEnrollment(PathBuf),
+    NoEnrollment,
     AnotherUser(u32),
     Used(u32),
     Wrong(u32),
-    Ended(PathBuf),
+    Ended,
     Starter(starter::Failure),
-}
-
-fn written_with_the_program(program: &Path) -> String {
-    format!("이 vault-key-code 의 경로는 {} 입니다", program.display())
 }
 
 impl fmt::Display for Failure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Misuse(cause) => write!(formatter, "{cause}.\n\n{USAGE}"),
-            Self::NotRoot => formatter.write_str(
-                "vault-key-code 는 root 로만 일합니다. 앞에 sudo 를 붙여 실행하세요.",
+            Self::NotRoot(command) => write!(
+                formatter,
+                "vault-key-code 는 root 로만 일합니다. 이렇게 실행하세요: {command}"
             ),
-            Self::NoUserOfSudo => formatter.write_str(
-                "sudo 가 알려 준 사용자가 없거나 root 입니다. 금고를 쓰는 사용자로 로그인한 터미널에서 sudo 로 실행하세요.",
+            Self::NoUserOfSudo => write!(
+                formatter,
+                "등록할 사용자를 알 수 없거나 그 사용자가 root 입니다. 금고를 쓰는 사용자로 로그인한 터미널에서 {} 을 실행하세요.",
+                VaultOtp::Enroll
             ),
             Self::UserOfSudoNotANumber(cause) => write!(
                 formatter,
-                "SUDO_UID 가 사용자 id 가 아닙니다: {cause}. 금고를 쓰는 사용자로 로그인한 터미널에서 sudo 로 실행하세요."
+                "SUDO_UID 가 사용자 id 가 아닙니다: {cause}. 금고를 쓰는 사용자로 로그인한 터미널에서 {} 을 실행하세요.",
+                VaultOtp::Enroll
             ),
             Self::ItsOwnFileNotResolved(cause) => {
                 write!(formatter, "vault-key-code 파일의 경로를 풀지 못했습니다: {cause}.")
@@ -82,7 +82,7 @@ impl fmt::Display for Failure {
             ),
             Self::VaultNotRead(cause) => write!(
                 formatter,
-                "등록하지 못했습니다. 금고 파일을 읽지 못했습니다: {cause}. vault where 의 첫 줄이 금고 파일의 경로입니다. 그 한 줄만 적으세요."
+                "등록하지 못했습니다. 금고 파일을 읽지 못했습니다: {cause}. vault where 로 금고 파일의 위치를 확인하세요."
             ),
             Self::Vault(cause) => write!(
                 formatter,
@@ -95,14 +95,15 @@ impl fmt::Display for Failure {
                 "등록하지 못했습니다. 첫 코드가 맞지 않습니다. 인증 앱에 방금 추가한 항목을 지우고 다시 실행하세요.",
             ),
             Self::Enrollment(cause) => write!(formatter, "{cause}. 키는 열지 않았습니다."),
-            Self::NoEnrollment(program) => write!(
+            Self::NoEnrollment => write!(
                 formatter,
-                "이 Mac 은 코드로 키를 열도록 등록되지 않았습니다. 터미널에서 sudo 로 vault-key-code enroll 을 실행해 등록하세요. {}.",
-                written_with_the_program(program)
+                "이 Mac 은 코드로 키를 열도록 등록되지 않았습니다. 터미널에서 {} 을 실행해 등록하세요.",
+                VaultOtp::Enroll
             ),
             Self::AnotherUser(user) => write!(
                 formatter,
-                "코드를 확인하지 않았습니다. 이 등록은 id {user} 사용자의 것입니다. 그 사용자로 sudo 를 실행하세요."
+                "코드를 확인하지 않았습니다. 이 등록은 id {user} 사용자의 것입니다. 그 사용자로 {} 를 실행하세요.",
+                VaultOtp::Open
             ),
             Self::Used(left) => write!(
                 formatter,
@@ -112,10 +113,10 @@ impl fmt::Display for Failure {
                 formatter,
                 "코드가 맞지 않습니다. 인증 앱의 vault 항목에 나온 코드로 다시 실행하세요. 틀린 코드는 {left}번 더 받습니다."
             ),
-            Self::Ended(program) => write!(
+            Self::Ended => write!(
                 formatter,
-                "틀린 코드가 {MOST_WRONG_CODES}번이 되어 이 등록으로는 더 코드를 받지 않습니다. 터미널에서 sudo 로 vault-key-code enroll 을 실행해 다시 등록하세요. {}.",
-                written_with_the_program(program)
+                "틀린 코드가 {MOST_WRONG_CODES}번이 되어 이 등록으로는 더 코드를 받지 않습니다. 터미널에서 {} 을 실행해 다시 등록하세요.",
+                VaultOtp::Enroll
             ),
             Self::Starter(cause) => write!(
                 formatter,
@@ -129,7 +130,7 @@ impl fmt::Display for Failure {
 pub fn is_a_misuse(failure: &Failure) -> bool {
     match failure {
         Failure::Misuse(_) | Failure::NoTerminal(_) => true,
-        Failure::NotRoot
+        Failure::NotRoot(_)
         | Failure::NoUserOfSudo
         | Failure::UserOfSudoNotANumber(_)
         | Failure::ItsOwnFileNotResolved(_)
@@ -143,11 +144,11 @@ pub fn is_a_misuse(failure: &Failure) -> bool {
         | Failure::Code(_)
         | Failure::WrongFirstCode
         | Failure::Enrollment(_)
-        | Failure::NoEnrollment(_)
+        | Failure::NoEnrollment
         | Failure::AnotherUser(_)
         | Failure::Used(_)
         | Failure::Wrong(_)
-        | Failure::Ended(_)
+        | Failure::Ended
         | Failure::Starter(_) => false,
     }
 }
@@ -157,11 +158,11 @@ struct EnrolledUser {
     name: OsString,
 }
 
-fn as_root(machine: &Machine) -> Result<(), Failure> {
+fn as_root(machine: &Machine, command: VaultOtp) -> Result<(), Failure> {
     if machine.user == ID_OF_ROOT {
         Ok(())
     } else {
-        Err(Failure::NotRoot)
+        Err(Failure::NotRoot(command))
     }
 }
 
@@ -279,7 +280,7 @@ fn write_the_enrollment(places: &Places, enrollment: &Enrollment) -> Result<(), 
 }
 
 fn enroll(vault_file: &Path, machine: &Machine) -> Result<String, Failure> {
-    as_root(machine)?;
+    as_root(machine, VaultOtp::Enroll)?;
     let user = enrolled_user(&machine.user_of_sudo)?;
     let places = checked_places(machine)?;
     let rule = text_of_the_rule(user.id, &places.program);
@@ -301,9 +302,9 @@ fn enroll(vault_file: &Path, machine: &Machine) -> Result<String, Failure> {
     write_the_enrollment(&places, &enrollment)?;
     rule::write(&machine.folder_of_the_rule, &rule).map_err(Failure::Rule)?;
     Ok(format!(
-        "등록했습니다. 이제 {} 사용자는 sudo -n '{}' open <6자리 코드> 로 키를 엽니다.",
+        "등록했습니다. 이제 {} 사용자는 {} 로 키를 엽니다.",
         user.name.display(),
-        places.program.display()
+        VaultOtp::Open
     ))
 }
 
@@ -312,13 +313,12 @@ fn enrollment_that_took_the_code(
     code: &str,
     machine: &Machine,
 ) -> Result<Enrollment, Failure> {
-    let no_enrollment = || Failure::NoEnrollment(places.program.clone());
     let lock = enrollment::lock_if_enrolled(places)
         .map_err(Failure::Enrollment)?
-        .ok_or_else(no_enrollment)?;
+        .ok_or(Failure::NoEnrollment)?;
     let enrollment = enrollment::read(places, &lock)
         .map_err(Failure::Enrollment)?
-        .ok_or_else(no_enrollment)?;
+        .ok_or(Failure::NoEnrollment)?;
     if !is_the_enrolled_user(&machine.user_of_sudo, &enrollment) {
         return Err(Failure::AnotherUser(enrollment.user));
     }
@@ -329,12 +329,12 @@ fn enrollment_that_took_the_code(
         Verdict::Taken => Ok(enrollment),
         Verdict::Used { left } => Err(Failure::Used(left)),
         Verdict::Wrong { left } => Err(Failure::Wrong(left)),
-        Verdict::Ended => Err(Failure::Ended(places.program.clone())),
+        Verdict::Ended => Err(Failure::Ended),
     }
 }
 
 fn open(code: &str, machine: &Machine) -> Result<String, Failure> {
-    as_root(machine)?;
+    as_root(machine, VaultOtp::Open)?;
     let places = checked_places(machine)?;
     let enrollment = enrollment_that_took_the_code(&places, code, machine)?;
     let programs = Programs {
@@ -348,7 +348,7 @@ fn open(code: &str, machine: &Machine) -> Result<String, Failure> {
 }
 
 fn forget(machine: &Machine) -> Result<String, Failure> {
-    as_root(machine)?;
+    as_root(machine, VaultOtp::Forget)?;
     let places = places_of_the_program(machine)?;
     rule::delete(&machine.folder_of_the_rule).map_err(Failure::Rule)?;
     if let Some(lock) = enrollment::lock_if_enrolled(&places).map_err(Failure::Enrollment)? {

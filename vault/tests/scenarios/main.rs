@@ -5,6 +5,8 @@ mod askings_of_a_login;
 #[cfg(target_os = "macos")]
 mod changing_secrets;
 mod checking_for_updates;
+#[cfg(not(target_os = "macos"))]
+mod codes_on_another_system;
 mod command_lines;
 #[cfg(target_os = "macos")]
 mod commands_as_in_go;
@@ -32,6 +34,8 @@ mod known_outcomes;
 #[cfg(target_os = "macos")]
 mod logins;
 #[cfg(target_os = "macos")]
+mod mac_with_codes;
+#[cfg(target_os = "macos")]
 mod mac_with_commands;
 #[cfg(target_os = "macos")]
 mod making_a_vault;
@@ -41,6 +45,8 @@ mod meanwhile;
 mod new_recovery_keys;
 #[cfg(target_os = "macos")]
 mod opening;
+#[cfg(target_os = "macos")]
+mod otp;
 mod place_of_the_file;
 mod registration;
 #[cfg(windows)]
@@ -65,3 +71,6 @@ mod without_a_master_password;
 mod without_a_terminal;
 #[cfg(target_os = "macos")]
 mod writing_the_file;
+#[cfg(target_os = "macos")]
+#[path = "../../../vault-key/tests/scenarios/written_program.rs"]
+mod written_program;

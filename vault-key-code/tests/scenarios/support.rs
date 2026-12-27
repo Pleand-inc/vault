@@ -176,6 +176,14 @@ pub fn parts_of_8_characters(secret: &str) -> Vec<String> {
         .collect()
 }
 
+pub fn assert_tells_to_type(world: &World, message: &[u8], command: &str) {
+    let message = text_of(message);
+    assert!(message.contains(command), "{command} in {message}");
+    for word in ["sudo", &world.program.display().to_string()] {
+        assert!(!message.contains(word), "{word} in {message}");
+    }
+}
+
 pub fn base64_of(bytes: &[u8]) -> String {
     STANDARD.encode(bytes)
 }

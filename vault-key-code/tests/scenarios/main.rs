@@ -20,6 +20,7 @@ mod user_of_sudo;
 #[path = "../../../vault-key/tests/scenarios/vault_on_disk.rs"]
 mod vault_on_disk;
 mod vaults_without_a_master_password;
+mod what_to_type;
 mod writing_the_rule;
 #[path = "../../../vault-key/tests/scenarios/written_program.rs"]
 mod written_program;

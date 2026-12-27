@@ -163,6 +163,7 @@ A value that a person typed at a prompt of the shell would be shown as it is typ
 - A run and a standing address whose names are each an added key serve their requests in the process of the command, and what the serving of those requests returns as having gone wrong is dropped there (`vault-key/src/added_run.rs`).
 - `vault-key-presence make-asking-keys` makes two enclave keys, and an add keeps the one that opens. The one that signs stays in the enclave and nothing uses it.
 - No scenario shows that a run which is refused for an added key asks no other device, or that a refusal for a locked screen asks nobody beside a key of the vault. The scenarios show that no presence is asked. A reading of `run` of `vault-key/src/added_run.rs` says that each refusal for an added key returns before the run is handed to the process that asks a person or a device.
+- The listener of each service that a scenario test starts stays open until the test process ends: `lsof` showed 201 of them after 609 tests. With the tests of this unit the process passed the 256 open files that a terminal gives, so the fixture of a test raises that limit first (`World::new` of `vault-key/tests/scenarios/support.rs`). The listeners are not closed.
 
 ## How an attack meets this
 

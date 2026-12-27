@@ -200,10 +200,11 @@ pub enum ActOnTheKeys {
     Record,
     State,
     Lock,
+    Enroll,
 }
 
 impl ActOnTheKeys {
-    const EACH: [Self; 8] = [
+    const EACH: [Self; 9] = [
         Self::Add,
         Self::List,
         Self::Remove,
@@ -212,6 +213,7 @@ impl ActOnTheKeys {
         Self::Record,
         Self::State,
         Self::Lock,
+        Self::Enroll,
     ];
 
     pub fn word(self) -> &'static str {
@@ -224,6 +226,7 @@ impl ActOnTheKeys {
             Self::Record => "record",
             Self::State => "state",
             Self::Lock => "lock",
+            Self::Enroll => "enroll",
         }
     }
 

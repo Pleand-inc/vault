@@ -196,7 +196,7 @@ fn a_run_that_can_ask_neither_its_server_nor_at_the_mac_names_the_enrollment() {
     let ended = mac.starts(&["first"]).ended();
 
     assert_eq!(ended.lines, [LINE_OF_THE_SERVER]);
-    assert!(ended.status.unwrap_err().contains("vault-key enroll"));
+    assert!(ended.status.unwrap_err().contains("vault key enroll"));
     assert!(!ended.started.exists());
 }
 

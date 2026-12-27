@@ -3,12 +3,14 @@
 use crate::mac_with_added_keys::{program_on_a_mac, program_on_the_mac_of, text_of, ProgramOnAMac};
 use crate::starting_to_stand::{has_ended_within, has_no_listener, home_with_a_standing};
 use crate::support::{
-    command_of_the_program_at, holding_by_the_program_at, program_whose_presence_marks_a_file,
-    Holding, Home,
+    command_of_the_program_at, copy_of_vault_key_in, holding_by_the_program_at,
+    program_whose_presence_marks_a_file, script_at_a_terminal, Holding, Home,
 };
 use std::ffi::OsStr;
+use std::fs;
 use std::io::{self, Read, Seek, Write};
 use std::os::unix::ffi::OsStrExt;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
@@ -203,6 +205,64 @@ fn a_removal_a_lock_and_a_standing_address_by_the_old_word_change_nothing() {
     );
     assert_eq!(mac.output(&["state"]).status.code(), Some(0));
     assert!(has_no_listener(port));
+}
+
+fn assert_ends_at_a_terminal_before_a_line_is_typed(home: &Home, program: &Path, words: &str) {
+    let in_the_home = |name: &str| home.folder.join(name);
+    let script = format!(
+        "'{}' {words} > '{}' 2> '{}'\necho $? > '{}'",
+        program.display(),
+        in_the_home("output").display(),
+        in_the_home("error").display(),
+        in_the_home("status").display()
+    );
+    let (never_written, kept_open) = io::pipe().unwrap();
+    let mut child = script_at_a_terminal(home, &script)
+        .stdin(never_written)
+        .spawn()
+        .unwrap();
+    let mut terminal = child.stdout.take().unwrap();
+
+    let mut started = Holding { child };
+    assert!(has_ended_within(&mut started, TIME_TO_END), "{words}");
+    drop(kept_open);
+
+    let mut shown = String::new();
+    terminal.read_to_string(&mut shown).unwrap();
+    assert_eq!(shown, "", "{words}");
+    let text_of = |name| fs::read_to_string(in_the_home(name)).unwrap();
+    assert_eq!(text_of("status"), "2\n", "{words}");
+    assert_eq!(text_of("output"), "", "{words}");
+    assert_eq!(
+        text_of("error"),
+        line_of_the_old_word("enroll", "enroll"),
+        "{words}"
+    );
+}
+
+#[test]
+fn the_old_word_of_the_enrollment_ends_at_a_terminal_without_a_prompt_and_enrolls_nothing() {
+    let home = Home::with_a_vault();
+    home.world.enroll();
+    let presence_file = home.world.places().presence_file;
+    let before = fs::read(&presence_file).unwrap();
+    let marking = program_whose_presence_marks_a_file(&home);
+
+    for words in ["enroll", "enroll x", "enroll --help"] {
+        assert_ends_at_a_terminal_before_a_line_is_typed(&home, &marking.program, words);
+    }
+
+    assert!(!marking.asked.exists());
+    assert_eq!(fs::read(&presence_file).unwrap(), before);
+}
+
+#[test]
+fn the_old_word_of_the_enrollment_says_nothing_of_a_vault_file_that_is_missing() {
+    let home = Home::with_a_vault();
+    fs::remove_file(home.world.places().vault_file).unwrap();
+    let program = copy_of_vault_key_in(&home.folder);
+
+    assert_ends_at_a_terminal_before_a_line_is_typed(&home, &program, "enroll");
 }
 
 #[test]

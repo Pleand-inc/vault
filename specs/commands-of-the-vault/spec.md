@@ -29,7 +29,7 @@ In the scenarios V is a vault with the master password `correct horse battery` t
 #### Scenario: Each way to the help
 
 - **WHEN** `vault`, `vault help`, `vault add --help`, `vault list -h` and `vault show --help` are run without a controlling terminal
-- **THEN** each prints on the standard output a line for each command of the table of the help, `init`, `add`, `list`, `rm`, `passwd`, `recover`, `recovery-key`, `where`, `use`, `connect-chrome`, `disconnect-chrome`, `version`, `update` and `update-source`, a line for each of `otp enroll`, `otp open` and `otp forget`, and a line for each of `key add`, `key list`, `key remove`, `key run`, `key stand`, `key record`, `key state` and `key lock`, writes nothing on the standard error, and ends with 0
+- **THEN** each prints on the standard output a line for each command of the table of the help, `init`, `add`, `list`, `rm`, `passwd`, `recover`, `recovery-key`, `where`, `use`, `connect-chrome`, `disconnect-chrome`, `version`, `update` and `update-source`, a line for each of `otp enroll`, `otp open` and `otp forget`, and a line for each of `key add`, `key list`, `key remove`, `key run`, `key stand`, `key record`, `key state`, `key lock` and `key enroll`, writes nothing on the standard error, and ends with 0
 
 #### Scenario: The options in the help
 
@@ -44,7 +44,7 @@ In the scenarios V is a vault with the master password `correct horse battery` t
 #### Scenario: The group of the keys
 
 - **WHEN** `vault key`, `vault key --help`, `vault key -h`, `vault key run --help` and `vault key lock -h` are run without a controlling terminal, on a computer without the file of `vault-key`
-- **THEN** each prints on the standard output the lines of the help for the eight commands of `key` and no line of another command, writes nothing on the standard error, and ends with 0
+- **THEN** each prints on the standard output the lines of the help for the nine commands of `key` and no line of another command, writes nothing on the standard error, and ends with 0
 
 #### Scenario: A `--help` among the words of an act
 

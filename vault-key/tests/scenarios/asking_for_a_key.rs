@@ -379,17 +379,21 @@ fn assert_the_other_key_is_open_without_a_presence(home: &Home, giving: &GivingP
 }
 
 #[test]
-fn an_asked_key_on_a_mac_without_a_presence_file_is_refused_with_enroll_and_the_path_of_the_program(
-) {
+fn an_asked_key_on_a_mac_without_a_presence_file_is_refused_with_enroll_and_the_path_of_vault() {
     let (home, giving) = home_opened_for_a_key_that_is_not_asked();
     fs::remove_file(home.world.places().presence_file).unwrap();
 
     let output = output_of_a_run_of_the_asked_key(&home, &giving);
 
     let error = error_of(&output);
-    let program = fs::canonicalize(&giving.program).unwrap();
-    assert!(error.contains("vault-key enroll"), "{error}");
-    assert!(error.contains(&program.display().to_string()), "{error}");
+    let vault = fs::canonicalize(&giving.program)
+        .unwrap()
+        .with_file_name("vault");
+    assert!(error.contains("vault key enroll"), "{error}");
+    assert!(
+        error.contains(&format!("{} 입니다", vault.display())),
+        "{error}"
+    );
     assert_eq!(home.world.prompts().len(), 1);
     assert_the_other_key_is_open_without_a_presence(&home, &giving);
 }
@@ -402,7 +406,7 @@ fn an_asked_key_whose_presence_file_does_not_open_the_vault_is_refused_with_enro
 
     let output = output_of_a_run_of_the_asked_key(&home, &giving);
 
-    assert!(error_of(&output).contains("vault-key enroll"));
+    assert!(error_of(&output).contains("vault key enroll"));
     assert_the_other_key_is_open_without_a_presence(&home, &giving);
 }
 

@@ -45,6 +45,7 @@ use vault_key::state::{
 use zeroize::Zeroizing;
 
 const NAME_OF_THE_HELPER: &str = "vault-key-presence";
+const NAME_OF_VAULT: &str = "vault";
 const STATUS_OF_A_FAILURE: u8 = 1;
 const STATUS_OF_A_MISUSE: u8 = 2;
 const STATUS_OF_CLOSED_KEYS: u8 = 3;
@@ -92,10 +93,10 @@ impl fmt::Display for Failure {
             Self::Asking(cause) => write!(formatter, "{cause}"),
             Self::AddedRun(cause) => write!(formatter, "{cause}"),
             Self::Adding(cause) => write!(formatter, "{cause}."),
-            Self::EnrollmentAsked(cause, program) => write!(
+            Self::EnrollmentAsked(cause, vault) => write!(
                 formatter,
-                "{cause}\n이 vault-key 의 경로는 {} 입니다. 그 경로로 실행하세요.",
-                program.display()
+                "{cause}\n이 vault 의 경로는 {} 입니다. 그 경로로 실행하세요.",
+                vault.display()
             ),
             Self::Agent(cause) => write!(formatter, "{cause}."),
             Self::Sender(cause) => write!(formatter, "{cause}."),
@@ -428,7 +429,7 @@ fn failure_of_a_run(failure: client::Failure, program: &Path) -> Failure {
             | client::Failure::Refused(Why::NotEnrolled | Why::PresenceStale)
     );
     if asks_for_an_enrollment {
-        Failure::EnrollmentAsked(failure, program.to_owned())
+        Failure::EnrollmentAsked(failure, program.with_file_name(NAME_OF_VAULT))
     } else {
         Failure::Client(failure)
     }

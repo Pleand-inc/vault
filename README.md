@@ -216,16 +216,16 @@ API 키처럼 명령이 서비스에 보내는 값은 금고에 **키**로 넣�
 주소와 그 실행만의 토큰을 받고, 값은 `vault-key` 가 서비스로 가는 요청에 붙인다.
 
 키를 쓰는 명령은 `vault key` 로 치고, `vault-key` 는 그 뒤에서 일하는 프로그램이며, `vault-key` 로 치던 예전 명령은 아무 일도 하지 않고
-새 명령을 말하며 종료 코드 2 로 끝난다. 이 Mac 의 등록은 `vault-key enroll` 로 한다.
+새 명령을 말하며 종료 코드 2 로 끝난다.
 
 ```zsh
 vault add measuring-1 --key x-api-key --url https://api.anthropic.com/v1/   # 값은 프롬프트로 입력
-vault-key enroll                            # 이 Mac 을 금고에 등록 (마스터 비밀번호를 한 번 묻는다)
+vault key enroll                            # 이 Mac 을 금고에 등록 (마스터 비밀번호를 한 번 묻는다)
 vault key run measuring-1 ANTHROPIC_BASE_URL ANTHROPIC_API_KEY -- claude -p "…"
 vault key lock                              # 열린 키를 바로 닫는다
 ```
 
-- `vault-key enroll` 은 마스터 비밀번호가 없는 금고에서는 복구 키를 묻는다. 등록한 뒤에 패스키를 넣거나 마스터 비밀번호를
+- `vault key enroll` 은 마스터 비밀번호가 없는 금고에서는 복구 키를 묻는다. 등록한 뒤에 패스키를 넣거나 마스터 비밀번호를
   빼도 다시 등록하지 않는다.
 - `--key` 의 방식은 값을 붙이는 자리다. `x-api-key` 는 `x-api-key` 헤더, `apikey-and-bearer` 는 `apikey` 헤더와
   `authorization: Bearer …`(Supabase), `sigv4` 는 AWS Signature Version 4 서명(R2. 액세스 키 ID 를 함께 묻는다),
@@ -474,10 +474,10 @@ AI 코딩 에이전트는 사용자와 **같은 OS 권한**으로 셸을 실행�
 
 **못 막는 것**
 
-- PATH 앞쪽에 가짜 `vault` 나 `vault-key` 를 끼워 넣는 것. 가짜 `vault-key enroll` 은 마스터 비밀번호나 복구 키를 받는다.
+- PATH 앞쪽에 가짜 `vault` 나 `vault-key` 를 끼워 넣는 것. 가짜 `vault` 는 `vault key enroll` 에 치는 마스터 비밀번호나 복구 키를 받는다.
   `command -v vault` 가 `/usr/local/bin/vault` 인지, `command -v vault-key` 가 `/usr/local/bin/vault-key` 인지 확인한다
   (Windows: `Get-Command vault` 가 `C:\Program Files\vault\vault.exe` 인지). 등록하라고 알리는 `vault-key` 의 말에는
-  그 `vault-key` 파일의 경로가 있다.
+  그 `vault-key` 와 같은 폴더에 있는 `vault` 파일의 경로가 있다.
 - 설치 스크립트를 돌리기 전에 같은 권한의 프로그램이 이 저장소의 파일을 고치는 것. 관리자만 쓸 수 있는 곳에 설치되는
   프로그램은 그 파일로 빌드된다. 설치하기 전에 `git status` 와 `git log` 로 받은 그대로인지 확인한다.
 - 사용자 폴더의 호스트 설정(Windows 는 `HKCU` 레지스트리)을 고쳐 다른 실행 파일을 호스트로 등록하는 것.

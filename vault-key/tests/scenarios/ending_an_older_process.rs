@@ -240,7 +240,7 @@ fn a_run_and_a_stand_that_can_ask_for_no_presence_after_the_update_ask_for_a_new
         assert_eq!(output.status.code(), Some(1), "{error}");
         assert!(error.starts_with(LINE_OF_THE_UPDATE), "{error}");
         assert!(error.contains("새 코드"), "{error}");
-        assert!(error.contains("vault-key enroll"), "{error}");
+        assert!(error.contains("vault key enroll"), "{error}");
         assert_eq!(updated.home.world.prompts(), Vec::<String>::new());
         assert!(updated.older.has_ended());
         assert!(!updated.file_of("started").exists());

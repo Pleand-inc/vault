@@ -8,10 +8,11 @@ pub enum ActOnKeys {
     Record,
     State,
     Lock,
+    Enroll,
 }
 
 impl ActOnKeys {
-    const EACH: [Self; 8] = [
+    const EACH: [Self; 9] = [
         Self::Add,
         Self::List,
         Self::Remove,
@@ -20,6 +21,7 @@ impl ActOnKeys {
         Self::Record,
         Self::State,
         Self::Lock,
+        Self::Enroll,
     ];
 
     #[must_use]
@@ -33,6 +35,7 @@ impl ActOnKeys {
             Self::Record => "record",
             Self::State => "state",
             Self::Lock => "lock",
+            Self::Enroll => "enroll",
         }
     }
 
@@ -46,7 +49,8 @@ impl ActOnKeys {
             | Self::Stand
             | Self::Record
             | Self::State
-            | Self::Lock => self.word(),
+            | Self::Lock
+            | Self::Enroll => self.word(),
         }
     }
 

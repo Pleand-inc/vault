@@ -78,7 +78,7 @@ fn a_mac_without_a_presence_file_is_told_to_enroll_and_is_asked_no_presence() {
     let why = why_of(world.ask(&open("measuring-1")));
 
     assert_eq!(why, Why::NotEnrolled);
-    assert!(why.to_string().contains("vault-key enroll"));
+    assert!(why.to_string().contains("vault key enroll"));
     assert_eq!(world.prompts(), Vec::<String>::new());
 }
 
@@ -103,7 +103,7 @@ fn a_presence_file_that_does_not_open_the_vault_is_told_to_enroll_again() {
     let why = why_of(world.ask(&open("measuring-1")));
 
     assert_eq!(why, Why::PresenceStale);
-    assert!(why.to_string().contains("vault-key enroll"));
+    assert!(why.to_string().contains("vault key enroll"));
 }
 
 #[test]

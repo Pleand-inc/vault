@@ -2,7 +2,7 @@
 
 use crate::support::{
     command_of_the_part, command_of_the_part_at, copy_of_vault_key_in, error_of,
-    output_of_the_part, vault_key, Home,
+    output_of_the_part, vault_key, Home, LINE_OF_THE_COMMANDS_OF_KEYS,
 };
 use crate::written_program::write_a_program;
 use std::env;
@@ -11,10 +11,21 @@ use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 
 const RUN_OF_THE_KEY: [&str; 6] = ["run", "measuring-1", "ADDRESS", "TOKEN", "--", "true"];
-const LINE_OF_THE_COMMANDS_OF_KEYS: &str =
-    "키를 쓰는 명령은 vault key 로 칩니다. vault key --help 로 볼 수 있습니다.";
-const WORDS_THAT_THE_HELP_LEAVES_OUT: [&str; 11] = [
-    "part", "agent", "hold", "run", "stand", "add", "added", "remove", "record", "state", "lock",
+const WORDS_THAT_THE_HELP_LEAVES_OUT: [&str; 14] = [
+    "part",
+    "agent",
+    "hold",
+    "asking-device",
+    "login",
+    "enroll",
+    "run",
+    "stand",
+    "add",
+    "added",
+    "remove",
+    "record",
+    "state",
+    "lock",
 ];
 
 fn mark_of_another_helper_in_the_home_of(home: &Home) -> PathBuf {
@@ -98,12 +109,8 @@ fn a_run_whose_prompt_is_cancelled_ends_with_1_and_starts_no_command() {
 #[test]
 fn a_misuse_ends_with_2_says_what_is_wrong_and_shows_how_it_is_used() {
     let home = Home::with_a_vault();
-    let misuses: [(&[&str], &str); 4] = [
+    let misuses: [(&[&str], &str); 3] = [
         (&[], "할 일을 적지 않았습니다"),
-        (
-            &["enroll", "the-master-password"],
-            "enroll 뒤에는 아무것도 적지 않습니다",
-        ),
         (&["agent", "now"], "agent 뒤에는 아무것도 적지 않습니다"),
         (
             &["give", "measuring-1"],
@@ -116,17 +123,20 @@ fn a_misuse_ends_with_2_says_what_is_wrong_and_shows_how_it_is_used() {
 
         assert_eq!(output.status.code(), Some(2), "{misuse:?}");
         assert!(error_of(&output).contains(what_is_wrong), "{misuse:?}");
-        assert!(error_of(&output).contains("vault-key enroll"));
+        assert!(error_of(&output).contains(LINE_OF_THE_COMMANDS_OF_KEYS));
         assert_eq!(output.stdout, b"");
     }
-    assert!(!home.world.places().presence_file.exists());
 }
 
 #[test]
 fn a_misuse_of_an_act_on_keys_ends_with_2_says_what_is_wrong_and_shows_how_vault_key_is_used() {
     let home = Home::with_a_vault();
     let run_without_its_parts = "run 에는 이름, 주소 변수, 토큰 변수";
-    let misuses: [(&[&str], &str); 7] = [
+    let misuses: [(&[&str], &str); 8] = [
+        (
+            &["enroll", "the-master-password"],
+            "enroll 뒤에는 아무것도 적지 않습니다",
+        ),
         (&["lock", "now"], "lock 뒤에는 아무것도 적지 않습니다"),
         (&["state", "now"], "state 뒤에는 아무것도 적지 않습니다"),
         (&["list", "now"], "list 뒤에는 아무것도 적지 않습니다"),
@@ -153,6 +163,7 @@ fn a_misuse_of_an_act_on_keys_ends_with_2_says_what_is_wrong_and_shows_how_vault
         assert!(error_of(&output).contains("vault key run <이름>"));
         assert_eq!(output.stdout, b"");
     }
+    assert!(!home.world.places().presence_file.exists());
 }
 
 #[test]
@@ -171,7 +182,7 @@ fn the_process_that_holds_the_keys_ends_with_1_and_says_why_when_its_socket_has_
 }
 
 #[test]
-fn help_shows_enroll_names_vault_key_for_the_keys_and_ends_with_0() {
+fn help_names_vault_key_for_the_keys_holds_no_form_of_its_own_and_ends_with_0() {
     let home = Home::with_a_vault();
 
     for help in ["help", "--help", "-h"] {
@@ -179,7 +190,6 @@ fn help_shows_enroll_names_vault_key_for_the_keys_and_ends_with_0() {
 
         let said = String::from_utf8_lossy(&output.stdout).into_owned();
         assert_eq!(output.status.code(), Some(0), "{help}");
-        assert!(said.contains("vault-key enroll"), "{said}");
         assert!(
             said.lines()
                 .any(|line| line == LINE_OF_THE_COMMANDS_OF_KEYS),
@@ -223,11 +233,12 @@ fn a_run_on_a_mac_that_is_not_enrolled_ends_with_1_names_enroll_and_starts_no_co
     );
 
     assert_eq!(output.status.code(), Some(1));
-    assert!(error_of(&output).contains("vault-key enroll"));
+    assert!(error_of(&output).contains("vault key enroll"));
     assert!(error_of(&output).contains(&format!(
-        "이 vault-key 의 경로는 {} 입니다",
+        "이 vault 의 경로는 {} 입니다. 그 경로로 실행하세요.",
         fs::canonicalize(env!("CARGO_BIN_EXE_vault-key"))
             .unwrap()
+            .with_file_name("vault")
             .display()
     )));
     assert!(!file.exists());
@@ -258,7 +269,7 @@ fn enroll_with_a_vault_file_that_is_missing_ends_with_1() {
     let home = Home::with_a_vault();
     fs::remove_file(home.world.places().vault_file).unwrap();
 
-    let output = vault_key(&home, &["enroll"]);
+    let output = output_of_the_part(&home, &["enroll"]);
 
     assert_eq!(output.status.code(), Some(1));
     assert!(error_of(&output).contains("금고 파일을 읽지 못했습니다"));

@@ -53,6 +53,8 @@ const BYTES_OF_THE_RECOVERY_KEY: [u8; 20] = [
 ];
 pub const SECONDS_AT_THE_START: u64 = 1_800_000_000;
 pub const LINE_OF_OPEN_KEYS: &str = "키를 열었습니다.\n";
+pub const LINE_OF_THE_COMMANDS_OF_KEYS: &str =
+    "키를 쓰는 명령은 vault key 로 칩니다. vault key --help 로 볼 수 있습니다.";
 const ITERATIONS: u32 = 100_000;
 const MOST_TIME_OF_A_PAUSE: Duration = Duration::from_millis(50);
 const MOST_TIME_A_PROMPT_IS_HELD: Duration = Duration::from_secs(30);

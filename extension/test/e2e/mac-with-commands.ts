@@ -136,7 +136,7 @@ export class MacWithCommands {
   }
 
   closesItsKeys() {
-    execFileSync(this.programNamed("vault-key"), ["lock"], {
+    execFileSync(this.programNamed("vault-key"), ["part", "lock"], {
       env: { ...process.env, HOME: this.home },
       stdio: "ignore",
     });

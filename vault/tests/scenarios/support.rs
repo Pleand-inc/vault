@@ -32,13 +32,26 @@ pub struct World {
 }
 
 fn remove_what_a_test_locked(folder: &Path) -> io::Result<()> {
-    for (program, change) in [("/usr/bin/chflags", "nouchg"), ("/bin/chmod", "u+rwX")] {
+    let change_all_with = |program: &str, change: &str| {
         Command::new(program)
             .args(["-R", change])
             .arg(folder)
-            .status()?;
+            .status()
+    };
+    if cfg!(target_os = "macos") {
+        change_all_with("/usr/bin/chflags", "nouchg")?;
     }
+    change_all_with("/bin/chmod", "u+rwX")?;
     fs::remove_dir_all(folder)
+}
+
+pub fn copy_the_program_to(copy: &Path) {
+    if cfg!(windows) {
+        fs::copy(PROGRAM, copy).unwrap();
+    } else {
+        let copied = Command::new("cp").arg(PROGRAM).arg(copy).status().unwrap();
+        assert!(copied.success());
+    }
 }
 
 impl Drop for World {

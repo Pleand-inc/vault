@@ -191,6 +191,7 @@ jobs:
       - run: cargo test --locked -p vault-key
       - name: Test the program of the codes with a folder of temporary files that the runner alone can write
         run: mkdir -m 700 "$HOME/temporary" && TMPDIR="$HOME/temporary" cargo test --locked -p vault-key-code
+      - run: cargo test --locked -p vault
 
   iphone:
     runs-on: xcode-27

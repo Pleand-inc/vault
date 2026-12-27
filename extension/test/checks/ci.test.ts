@@ -97,7 +97,7 @@ test("the job that tests on Windows runs the tests of the helper of the key prog
   assert.doesNotMatch(step, /continue-on-error/u);
 });
 
-test("a job on Linux tests the two key programs, the one of the codes with a folder that the runner alone can write, and no step hides a failure", () => {
+test("a job on Linux tests vault and the two key programs, the one of the codes with a folder that the runner alone can write, and no step hides a failure", () => {
   const job = jobNamed("key-programs-on-linux");
   const steps = stepsOf(job).filter((step) => /cargo test\b/u.test(step));
 
@@ -107,6 +107,7 @@ test("a job on Linux tests the two key programs, the one of the codes with a fol
     [
       "cargo test --locked -p vault-key",
       'mkdir -m 700 "$HOME/temporary" && TMPDIR="$HOME/temporary" cargo test --locked -p vault-key-code',
+      "cargo test --locked -p vault",
     ],
   );
   assert.doesNotMatch(job, /continue-on-error|\|\||; /u);

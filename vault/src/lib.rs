@@ -3,6 +3,7 @@ mod commands;
 mod connection_with_chrome;
 mod console;
 mod host;
+mod key;
 mod on_the_terminal;
 mod other_screen;
 mod otp;
@@ -33,6 +34,8 @@ use vault_update::build::Build;
 
 const HELP: &str = include_str!("help.txt");
 const START_OF_A_LINE_OF_THE_CODES: &str = "  vault otp ";
+const START_OF_A_FORM_OF_THE_KEYS: &str = "  vault key ";
+const START_OF_A_LINE_ON_A_FORM: &str = "      ";
 const STATUS_OF_A_FAILURE: u8 = 1;
 const STATUS_WITHOUT_A_TERMINAL: u8 = 2;
 const STATUS_OF_A_MISUSE: u8 = 64;
@@ -49,6 +52,7 @@ pub enum Failure {
     Update(updating::Failure),
     SourceOfUpdates(source_of_updates::Failure),
     Otp(otp::Failure),
+    Key(key::Failure),
     NotPrinted(io::Error),
 }
 
@@ -64,6 +68,7 @@ impl fmt::Display for Failure {
             Self::Update(cause) => cause.fmt(formatter),
             Self::SourceOfUpdates(cause) => cause.fmt(formatter),
             Self::Otp(cause) => cause.fmt(formatter),
+            Self::Key(cause) => cause.fmt(formatter),
             Self::NotPrinted(cause) => {
                 write!(formatter, "표준 출력에 쓰지 못했습니다 ({cause})")
             }
@@ -156,6 +161,18 @@ fn help_of_the_codes() -> String {
         .collect()
 }
 
+fn is_of_the_keys(line: &str) -> bool {
+    line.starts_with(START_OF_A_FORM_OF_THE_KEYS) || line.starts_with(START_OF_A_LINE_ON_A_FORM)
+}
+
+fn help_of_the_keys() -> String {
+    HELP.lines()
+        .skip_while(|line| !line.starts_with(START_OF_A_FORM_OF_THE_KEYS))
+        .take_while(|line| is_of_the_keys(line))
+        .flat_map(|line| [line, "\n"])
+        .collect()
+}
+
 fn updating(build: Build) -> Updating<io::Stdout> {
     Updating {
         surroundings: surroundings(),
@@ -168,6 +185,7 @@ fn do_the_act(act: Act, build: Build, programs: &ProgramsOfTheCodes) -> Result<(
     match act {
         Act::PrintTheHelp => print(HELP),
         Act::PrintTheHelpOfTheCodes => print(&help_of_the_codes()),
+        Act::PrintTheHelpOfTheKeys => print(&help_of_the_keys()),
         Act::PrintTheVersion => print(&format!("{}\n", build.version)),
         Act::TellWhereTheFileIs => place_of_the_file::told(&surroundings())
             .map_err(Failure::PlaceOfTheFile)
@@ -198,6 +216,7 @@ fn do_the_act(act: Act, build: Build, programs: &ProgramsOfTheCodes) -> Result<(
         Act::OnTheCodes(command) => {
             otp::run(&command, programs, &surroundings()).map_err(Failure::Otp)
         }
+        Act::OnTheKeys(command) => key::run(&command).map_err(Failure::Key),
     }
 }
 

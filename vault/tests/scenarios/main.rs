@@ -11,6 +11,8 @@ mod command_lines;
 #[cfg(target_os = "macos")]
 mod commands_as_in_go;
 mod computer;
+#[cfg(unix)]
+mod computer_with_a_key_program;
 #[cfg(target_os = "macos")]
 mod connecting_the_commands;
 #[cfg(windows)]
@@ -27,6 +29,10 @@ mod hosts_as_in_go;
 mod installation;
 #[cfg(target_os = "macos")]
 mod installing_updates;
+#[cfg(unix)]
+mod key_commands;
+#[cfg(windows)]
+mod key_commands_on_windows;
 #[cfg(target_os = "macos")]
 mod keys;
 #[cfg(target_os = "macos")]
@@ -71,6 +77,6 @@ mod without_a_master_password;
 mod without_a_terminal;
 #[cfg(target_os = "macos")]
 mod writing_the_file;
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 #[path = "../../../vault-key/tests/scenarios/written_program.rs"]
 mod written_program;

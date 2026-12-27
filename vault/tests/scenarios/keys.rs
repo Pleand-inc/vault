@@ -11,7 +11,7 @@ const ASKED: &str = " 이 키는 쓸 때마다 인증을 묻습니다.";
 const MAKES_OTHER_KEYS: &str =
     " 이 키는 명령에 주지 않고, 금고가 같은 서비스의 새 키를 만들 때만 씁니다.";
 const COUNTS_LATER: &str =
-    " 바뀐 단계는 키를 다음에 열 때부터 적용됩니다. 바로 적용하려면 vault-key lock 을 실행하세요.";
+    " 바뀐 단계는 키를 다음에 열 때부터 적용됩니다. 바로 적용하려면 vault key lock 을 실행하세요.";
 const LOGIN_NAMED_RECORDS: &str = r#"{"id":"login","title":"records","url":"https://mail.example.com","username":"alice@example.com","password":"old-secret-1","notes":""}"#;
 pub const ADD_RECORDS: [&str; 6] = ["add", "records", "--key", "bearer", "--url", ADDRESS];
 

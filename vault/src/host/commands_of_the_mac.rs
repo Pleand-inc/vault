@@ -1,11 +1,10 @@
 use super::messages::Message;
 use super::request::Request;
+use crate::key::file_of_vault_key;
 use serde::{Deserialize, Serialize};
 use std::io::{self, Write};
 use std::process::{Command, Output, Stdio};
-use std::{env, fs};
 
-const NAME_OF_THE_PROGRAM: &str = "vault-key";
 const ACT: &str = "asking-device";
 const ERROR_OF_THE_COMMANDS: &str = "asking-device";
 const STATUS_OF_A_REFUSED_REQUEST: i32 = 2;
@@ -51,8 +50,7 @@ struct Ended {
 }
 
 pub fn vault_key_beside_this_program() -> io::Result<Command> {
-    let program = fs::canonicalize(env::current_exe()?)?.with_file_name(NAME_OF_THE_PROGRAM);
-    Ok(Command::new(program))
+    file_of_vault_key().map(Command::new)
 }
 
 fn output_of(word: &str, input: &[u8]) -> io::Result<Output> {

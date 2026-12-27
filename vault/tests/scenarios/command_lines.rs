@@ -25,6 +25,12 @@ const COMMANDS_OF_THE_HELP: [&str; 14] = [
 ];
 
 const ACTS_OF_THE_CODES: [&str; 3] = ["enroll", "open", "forget"];
+pub const ACTS_ON_THE_KEYS: [&str; 8] = [
+    "add", "list", "remove", "run", "stand", "record", "state", "lock",
+];
+const COMMAND_OF_VAULT_KEY: &str = include_str!("../../../vault-key/src/command.rs");
+const START_OF_THE_FORMS: &str = "pub const FORMS_OF_VAULT_KEY: &str = \"\\";
+const LINES_BEFORE_THE_FORMS: usize = 3;
 
 fn command_of(line: &str) -> Option<&str> {
     line.strip_prefix("  vault ")?.split(' ').next()
@@ -34,6 +40,15 @@ fn acts_of_the_codes_in(help: &str) -> Vec<&str> {
     help.lines()
         .filter_map(|line| line.strip_prefix("  vault otp ")?.split(' ').next())
         .collect()
+}
+
+pub fn assert_holds_the_forms_of_the_keys(text: &str) {
+    let mut acts: Vec<&str> = text
+        .lines()
+        .filter_map(|line| line.strip_prefix("  vault key ")?.split(' ').next())
+        .collect();
+    acts.dedup();
+    assert_eq!(acts, ACTS_ON_THE_KEYS, "{text}");
 }
 
 fn help() -> String {
@@ -63,6 +78,29 @@ fn each_way_to_the_help_prints_a_line_for_each_command() {
             );
         }
         assert_eq!(acts_of_the_codes_in(&said.output), ACTS_OF_THE_CODES);
+        assert_holds_the_forms_of_the_keys(&said.output);
+    }
+}
+
+#[test]
+fn each_way_to_the_help_of_the_keys_prints_the_text_that_vault_key_shows_and_no_other_line() {
+    let (_, after) = COMMAND_OF_VAULT_KEY.split_once(START_OF_THE_FORMS).unwrap();
+    let (shown, _) = after.split_once("\";").unwrap();
+    let shown: Vec<&str> = shown.lines().skip(LINES_BEFORE_THE_FORMS).collect();
+    assert_holds_the_forms_of_the_keys(&shown.join("\n"));
+    let world = World::new();
+    for line in [
+        &["key"][..],
+        &["--help", "key"],
+        &["key", "--help"],
+        &["key", "-h"],
+        &["key", "run", "--help"],
+        &["key", "lock", "-h"],
+    ] {
+        let said = said_by(&mut world.command(line));
+
+        assert_eq!((said.status, said.error.as_str()), (0, ""), "{line:?}");
+        assert_eq!(said.output.lines().collect::<Vec<_>>(), shown, "{line:?}");
     }
 }
 
@@ -99,7 +137,11 @@ fn the_help_names_the_options_at_their_commands() {
         lines
             .iter()
             .enumerate()
-            .filter(|(_, line)| command_of(line) == Some(command))
+            .filter(|(_, line)| {
+                line.strip_prefix("  vault ")
+                    .and_then(|form| form.strip_prefix(command))
+                    .is_some_and(|rest| rest.starts_with(' '))
+            })
             .flat_map(|(start, first)| {
                 lines[start + 1..]
                     .iter()
@@ -126,6 +168,20 @@ fn the_help_names_the_options_at_their_commands() {
         ("connect-chrome", &["--dir"]),
         ("update", &["--check", "--yes"]),
         ("update-source", &["--token"]),
+        (
+            "key add",
+            &[
+                "--scheme",
+                "--url",
+                "--environment",
+                "--until",
+                "--access-key-id",
+            ],
+        ),
+        ("key remove", &["--environment"]),
+        ("key run", &["--environment", "--then"]),
+        ("key stand", &["--environment", "--then"]),
+        ("key record", &["--last"]),
     ] {
         for option in options {
             assert!(text_at(command).contains(option), "{command} {option}");

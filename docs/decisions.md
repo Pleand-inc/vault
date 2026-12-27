@@ -360,7 +360,7 @@ The file stands beside `vault-key.json`. The handles of the keys that wait for a
 
 ### `../vault-key/src/login_of_a_device.rs` `LoginsOfDevices` The process that holds the keys holds a login for its minutes
 
-A held login is no open key. It ends with its minutes, at `vault-key lock`, at a `vault-key hold` that opens the keys, and with the connection through which it came.
+A held login is no open key. It ends with its minutes, at `vault key lock`, at a `vault-key hold` that opens the keys, and with the connection through which it came.
 
 - Reason: that process holds what an approval gave already, with a lock and a record. A storage of the extension would outlive the window that asked.
 - The login is given only while the Mac holds the connection that asked for it. A Mac that another person connected would otherwise fill the login of the one before.
@@ -372,7 +372,7 @@ A held login is no open key. It ends with its minutes, at `vault-key lock`, at a
 A process of an earlier `vault-key` cannot hold a login. The asking waits up to 10 seconds for one without open keys to end, and ends with `older-process` when it holds one or serves a run.
 
 - Reason: a press on a page would otherwise cut a run, and nothing would say so.
-- Cost: after an update of `vault-key` a person with open keys gets no login until the keys end or they run `vault-key lock`.
+- Cost: after an update of `vault-key` a person with open keys gets no login until the keys end or they run `vault key lock`.
 
 ### `src/connected-macs.ts` `macHoldsAnotherAccount` A Mac of another account is connected after a question
 
@@ -488,7 +488,7 @@ After that day in UTC no request is sent on with the key, also for a run that go
 - Rejected: the key of the vault first while the vault is open.
 - Rejected: refusing an add whose name the vault holds. The add would have to open the vault.
 - Rejected: a level that asks a person for an added key of `production`. Nothing says who added the key, and the same program could keep the value in the keychain instead.
-- Cost: an added key hides a key of the vault with the same name and environment from a run. `vault-key added` names the added keys, and `vault-key remove` takes one out.
+- Cost: an added key hides a key of the vault with the same name and environment from a run. `vault key list` names the added keys, and `vault key remove` takes one out.
 
 ### `../vault-key/src/added_run.rs` `Runner` Added keys are judged before a person is asked
 
@@ -498,7 +498,7 @@ A run that will be refused for an added key, because it ended, does not open or 
 
 ### `../vault-key/src/added_run.rs` `Runner` A run keeps the added key that it started with
 
-A run opens its added keys once, at its start. A run whose names are each an added key serves its requests in its own process, and a replacement, a removal, `vault-key lock`, the end of the window of the vault and a lock of the screen do not reach it. A run that also names a key of the vault ends as that key has it.
+A run opens its added keys once, at its start. A run whose names are each an added key serves its requests in its own process, and a replacement, a removal, `vault key lock`, the end of the window of the vault and a lock of the screen do not reach it. A run that also names a key of the vault ends as that key has it.
 
 - Reason: none of them reaches a command that read its value from the keychain.
 - Rejected: a run that reads the file at each request. A removal would then stop a run, and so would a locked screen in the middle of a long command.

@@ -22,7 +22,7 @@
 #### Scenario: The group of the keys
 
 - **WHEN** `vault key`, `vault key --help`, `vault key -h`, `vault key run --help` and `vault key lock -h` are run without a controlling terminal, on a computer without the file of `vault-key`
-- **THEN** each prints on the standard output the eight lines of the help for `key` and no line of another command, writes nothing on the standard error, and ends with 0
+- **THEN** each prints on the standard output the lines of the help for the eight commands of `key` and no line of another command, writes nothing on the standard error, and ends with 0
 
 #### Scenario: A `--help` among the words of an act
 

@@ -1213,7 +1213,7 @@ On macOS and on Linux, `vault key <act>`, for the acts `add`, `list`, `remove`, 
 #### Scenario: A word that is no act
 
 - **WHEN** `vault key show`, `vault key added`, `vault key Run`, `vault key ''`, `vault key show records` and `vault key show --help` are run
-- **THEN** each writes the eight forms on the standard error and nothing on the standard output, ends with 64, and `vault-key` is not started
+- **THEN** each writes the forms of the eight commands on the standard error and nothing on the standard output, ends with 64, and `vault-key` is not started
 
 ### Requirement: `vault key` is of macOS and of Linux
 
@@ -1227,7 +1227,7 @@ On Windows, `vault key <act>` SHALL write `vault key 는 macOS 와 Linux 에서 
 #### Scenario: The help on Windows
 
 - **WHEN** `vault key`, `vault key --help` and `vault key run --help` are run on Windows
-- **THEN** each prints the eight lines of the group and ends with 0
+- **THEN** each prints the lines of the group and ends with 0
 
 ### Requirement: `vault key` names the install when the file of `vault-key` cannot be started
 

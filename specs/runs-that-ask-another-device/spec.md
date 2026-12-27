@@ -2,7 +2,7 @@
 
 ## Purpose
 
-States how `vault-key run` on a connected Mac asks the devices of the person for the keys that are not open, what bytes a question has, how the run waits, what it does with each answer, when it asks for a presence at the Mac after all, and how the keys of an answer are held.
+States how `vault key run` on a connected Mac asks the devices of the person for the keys that are not open, what bytes a question has, how the run waits, what it does with each answer, when it asks for a presence at the Mac after all, and how the keys of an answer are held.
 
 A connected Mac, its asking device, the connection of the commands and the key of the questions are those of the spec `connection-of-the-commands`. An approval, the bytes and the two forms of an answer, and how a person gives or refuses one are those of the spec `approvals-in-the-extension`. The server is the one that `docs/requests-of-the-server.md` describes. A key, an asked key, an open key, the presence of a person, the process that holds the keys, the settings file and the record file are those of the spec `keys-for-commands`. The asking of a login, which uses the same asking device and the same lock, is that of the spec `logins-that-ask-another-device`, and an approval that one left counts here as one that a run left.
 

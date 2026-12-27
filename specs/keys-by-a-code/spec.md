@@ -364,11 +364,11 @@ No command of `vault-key-code` writes the master password, the recovery key, the
 
 ### Requirement: `vault otp` starts `vault-key-code` through `sudo`
 
-On macOS, `vault otp enroll` starts `sudo` with the file of `vault-key-code`, `enroll` and the path of the file of the vault that the first line of `vault where` gives. `vault otp open <code>` starts `sudo -n` with that file, `open` and the code. `vault otp forget` starts `sudo` with that file and `forget`. It gives `sudo` no other word. When `vault where` names no file of a vault, `vault otp enroll` says what `vault where` says, ends with 1 and starts nothing.
+On macOS, `vault otp enroll` starts `sudo` with the file of `vault-key-code`, `enroll` and the path of the file of the vault that the first line of `vault file where` gives. `vault otp open <code>` starts `sudo -n` with that file, `open` and the code. `vault otp forget` starts `sudo` with that file and `forget`. It gives `sudo` no other word. When `vault file where` names no file of a vault, `vault otp enroll` says what `vault file where` says, ends with 1 and starts nothing.
 
 #### Scenario: Enroll
 
-- **WHEN** `vault otp enroll` is run in a terminal, and `vault where` names `/Volumes/safe/vault.json` on its first line
+- **WHEN** `vault otp enroll` is run in a terminal, and `vault file where` names `/Volumes/safe/vault.json` on its first line
 - **THEN** `sudo` is started with the three words `/Library/Application Support/vault/code/vault-key-code`, `enroll` and `/Volumes/safe/vault.json`
 
 #### Scenario: Open
@@ -467,7 +467,7 @@ When `/Library/Application Support/vault/code/vault-key-code` is no file, `vault
 
 ### Requirement: The refusals of `vault otp` come in one order
 
-Where more than one refusal of `vault otp` holds, it gives the first of these: the words that no act takes, the system that is not macOS, the missing controlling terminal, the missing file of `vault-key-code`, the file of the vault that `vault where` does not name.
+Where more than one refusal of `vault otp` holds, it gives the first of these: the words that no act takes, the system that is not macOS, the missing controlling terminal, the missing file of `vault-key-code`, the file of the vault that `vault file where` does not name.
 
 #### Scenario: Two refusals at once
 
@@ -500,7 +500,7 @@ The rule of `sudo` of an enrollment is what lets `sudo -n` start `vault-key-code
 
 ### Requirement: What `vault-key-code` tells a person to start is a command of `vault otp`
 
-Where a message of `vault-key-code` tells a person to start `vault-key-code`, to enroll or to open the keys, it gives the command of `vault otp` to type: `vault otp enroll`, `vault otp open <6자리 코드>` or `vault otp forget`. Such a message holds neither the word `sudo` nor the path of the file of `vault-key-code`. These are the forms that it shows for words that it does not take, and the messages of a start that is not by root, of a start by root without `sudo`, of a code of another user, of no enrollment, of the twentieth wrong code and of an enrollment that ended with 0. The message of a file of the vault that cannot be read names `vault where`, and does not say to write a path after `enroll`.
+Where a message of `vault-key-code` tells a person to start `vault-key-code`, to enroll or to open the keys, it gives the command of `vault otp` to type: `vault otp enroll`, `vault otp open <6자리 코드>` or `vault otp forget`. Such a message holds neither the word `sudo` nor the path of the file of `vault-key-code`. These are the forms that it shows for words that it does not take, and the messages of a start that is not by root, of a start by root without `sudo`, of a code of another user, of no enrollment, of the twentieth wrong code and of an enrollment that ended with 0. The message of a file of the vault that cannot be read names `vault file where`, and does not say to write a path after `enroll`.
 
 #### Scenario: Words that it does not take
 
@@ -520,4 +520,4 @@ Where a message of `vault-key-code` tells a person to start `vault-key-code`, to
 #### Scenario: A file of the vault that cannot be read
 
 - **WHEN** `vault-key-code enroll` is run with the path of a file that is not there
-- **THEN** its message names `vault where`, and holds neither `그 한 줄만 적으세요` nor the word `sudo`
+- **THEN** its message names `vault file where`, and holds neither `그 한 줄만 적으세요` nor the word `sudo`

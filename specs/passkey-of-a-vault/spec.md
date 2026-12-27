@@ -87,7 +87,7 @@ When the vault program writes a file that exists, it SHALL write the list `passk
 
 #### Scenario: Each command that writes
 
-- **WHEN** `vault add`, `vault rm`, `vault passwd`, `vault recovery-key` and `vault recover` are run on a file with two passkeys, one of which has a field that the program does not know
+- **WHEN** `vault add`, `vault rm`, `vault master change`, `vault master recovery-key` and `vault master recover` are run on a file with two passkeys, one of which has a field that the program does not know
 - **THEN** after each the file holds the two slots with the values that they had before, and each still opens to the key of the file
 
 #### Scenario: A file without passkeys
@@ -263,7 +263,7 @@ When the creation made a passkey and the options page does not write it into a f
 
 #### Scenario: A vault by a passkey alone that is not made
 
-- **WHEN** the person gives the passkey at `패스키로 금고 만들기` and presses `취소` at the recovery key, and in a second run `vault init` makes a file before `완료`
+- **WHEN** the person gives the passkey at `패스키로 금고 만들기` and presses `취소` at the recovery key, and in a second run `vault file init` makes a file before `완료`
 - **THEN** each time the page shows the sentence
 
 #### Scenario: No passkey was made
@@ -618,12 +618,12 @@ While there is no file of a vault, the options page SHALL show the button `패�
 
 #### Scenario: A file that was made meanwhile
 
-- **WHEN** `vault init` makes a file while the recovery key is shown, and the person presses `완료`
-- **THEN** the file is the one of `vault init`, its vault is locked and `chrome.storage.session` has no `dek`, and the page shows `이미 금고가 있어서 새로 만들지 않았어요`, the heading `잠금 해제`, no recovery key and not `금고를 만들었어요`
+- **WHEN** `vault file init` makes a file while the recovery key is shown, and the person presses `완료`
+- **THEN** the file is the one of `vault file init`, its vault is locked and `chrome.storage.session` has no `dek`, and the page shows `이미 금고가 있어서 새로 만들지 않았어요`, the heading `잠금 해제`, no recovery key and not `금고를 만들었어요`
 
 ### Requirement: The vault program asks for the recovery key of a vault without a master password
 
-On a vault without a master password `vault add`, `vault list`, `vault rm`, `vault passwd` and `vault recovery-key` SHALL ask `복구 키 (입력은 화면에 보이지 않음): ` on the controlling terminal in place of the master password, up to three times, and SHALL ask for no master password to open it. After three keys that do not open the vault the command SHALL end with 1 and write nothing. On a vault with a master password each SHALL ask for the master password, also when the file has passkeys.
+On a vault without a master password `vault add`, `vault list`, `vault rm`, `vault master change` and `vault master recovery-key` SHALL ask `복구 키 (입력은 화면에 보이지 않음): ` on the controlling terminal in place of the master password, up to three times, and SHALL ask for no master password to open it. After three keys that do not open the vault the command SHALL end with 1 and write nothing. On a vault with a master password each SHALL ask for the master password, also when the file has passkeys.
 
 #### Scenario: The recovery key
 
@@ -632,7 +632,7 @@ On a vault without a master password `vault add`, `vault list`, `vault rm`, `vau
 
 #### Scenario: Each command
 
-- **WHEN** a person runs `vault add`, `vault list`, `vault rm`, `vault passwd` and `vault recovery-key` on a vault without a master password, and types the recovery key at the first prompt for a secret
+- **WHEN** a person runs `vault add`, `vault list`, `vault rm`, `vault master change` and `vault master recovery-key` on a vault without a master password, and types the recovery key at the first prompt for a secret
 - **THEN** that prompt reads `복구 키 (입력은 화면에 보이지 않음): ` each time, no prompt `마스터 비밀번호: ` is shown, and each command ends with 0
 
 #### Scenario: Three wrong keys
@@ -642,21 +642,21 @@ On a vault without a master password `vault add`, `vault list`, `vault rm`, `vau
 
 #### Scenario: A vault with both
 
-- **WHEN** `vault add`, `vault list`, `vault rm`, `vault passwd` and `vault recovery-key` are run on a vault with a master password and a passkey
+- **WHEN** `vault add`, `vault list`, `vault rm`, `vault master change` and `vault master recovery-key` are run on a vault with a master password and a passkey
 - **THEN** each asks `마스터 비밀번호: ` and for no recovery key, and the master password opens it
 
 #### Scenario: A new recovery key
 
-- **WHEN** a person runs `vault recovery-key` on a vault without a master password and types its recovery key
+- **WHEN** a person runs `vault master recovery-key` on a vault without a master password and types its recovery key
 - **THEN** the new recovery key opens the file, the old one does not, and the file has no field `password`
 
-### Requirement: `vault passwd` gives a vault without a master password one
+### Requirement: `vault master change` gives a vault without a master password one
 
-On a vault without a master password `vault passwd` SHALL, after the right recovery key, ask for a new master password twice, write the field `password` for it, keep the recovery key and the passkeys, and say `마스터 비밀번호를 만들었습니다.`.
+On a vault without a master password `vault master change` SHALL, after the right recovery key, ask for a new master password twice, write the field `password` for it, keep the recovery key and the passkeys, and say `마스터 비밀번호를 만들었습니다.`.
 
 #### Scenario: A master password again
 
-- **WHEN** a person runs `vault passwd` on a vault without a master password, types its recovery key and a new master password twice
+- **WHEN** a person runs `vault master change` on a vault without a master password, types its recovery key and a new master password twice
 - **THEN** the command says `마스터 비밀번호를 만들었습니다.` and ends with 0, and the new master password, the same recovery key and each passkey open the file
 
 ### Requirement: `vault-key` opens the keys of a vault without a master password on a Mac that is enrolled
@@ -924,7 +924,7 @@ No sentence that the options page, the popup or the page of the account shows SH
 
 #### Scenario: An error of an update
 
-- **WHEN** the native host answers the options page with an error of an update that `vault update` prints in the terminal
+- **WHEN** the native host answers the options page with an error of an update that `vault update install` prints in the terminal
 - **THEN** the page shows that sentence with the words that the terminal prints
 
 ### Requirement: A device without a passkey domain offers no new passkey for the vault

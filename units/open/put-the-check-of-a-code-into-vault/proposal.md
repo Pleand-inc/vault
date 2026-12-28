@@ -16,7 +16,7 @@ A Mac that opens its keys by a code of an authenticator app needs a second progr
 - **An enrollment needs a `vault` that root alone can replace.** Where another user can replace its file or a folder above it, by its owner and its mode, `vault otp enroll` ends before a password is asked. It names `scripts/install.sh` for the file and for the folder that holds it, and for a folder further above it names that folder alone.
 - **Each Mac with `vault` can enroll**, one that was installed from a release or updated too.
 - **An enrolled Mac goes on after `scripts/install.sh`.** The script gives the enrollment to the new account, and the person types nothing. Where it cannot, it deletes the old rule and says to enroll again. After `vault update` or the installer for macOS alone, `vault otp open` says that the user is not enrolled, and the person enrolls once more. Until that enrollment, `forget` or `scripts/install.sh`, the old rule lets `sudo` start the old program as root without a password. The old program itself stays until `scripts/install.sh`.
-- **Seven lines that a person reads change**, because they named `vault-key-code` or its folder, one goes, and seven are new. The design lists each.
+- **Seven lines that a person reads change**, because they named `vault-key-code` or its folder, one goes, and eight are new. The design lists each.
 
 What stays as it is:
 

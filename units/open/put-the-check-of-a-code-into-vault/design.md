@@ -226,6 +226,7 @@ In the last case the old program, its rule and its enrollment stay until then. T
 | none | `등록과 sudo 규칙은 지웠지만 코드를 확인하던 계정을 지우지 못했습니다: {cause}. 다시 실행하세요.` |
 | none | `등록하지 못했습니다. 금고 파일의 경로에 sudo 규칙에 쓸 수 없는 글자가 있습니다. 파일을 옮긴 뒤 다시 실행하세요.` |
 | none | `등록하지 못했습니다. vault 의 경로에 sudo 규칙에 쓸 수 없는 글자가 있습니다. scripts/install.sh 로 다시 설치한 뒤 실행하세요.` |
+| none | `hold 뒤에는 금고 파일의 경로 하나만 적습니다`, after `vault part hold` with another count of words |
 | none, in `scripts/install.sh` | `이전 등록을 옮기지 못했습니다. vault otp enroll 로 다시 등록하세요.` |
 
 `scripts/install.sh` ends with `코드: <folder>/vault otp` also when `VAULT_CODE_DIR` is set, where it named the file `vault-key-code`.

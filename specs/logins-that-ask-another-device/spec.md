@@ -578,7 +578,7 @@ When the standard input of `vault part login ask` ends, or it gets SIGINT, SIGTE
 
 ### Requirement: The process holds a given login for its minutes
 
-When an asking took a login, it SHALL hand it to the process that holds the keys, and start that process when there is none. The process SHALL hold it by the asked origin from that moment for the `minutes` of the question, counted on the clock of the day, so that those in which the Mac sleeps count. An asking for that origin SHALL give the held login without an approval, and SHALL not lengthen its minutes. Before the end of its minutes the login is taken away by `vault key lock`, by a `vault-key-code part hold` that opens the keys, and by the end of the connection through which it came, as the requirements on these say.
+When an asking took a login, it SHALL hand it to the process that holds the keys, and start that process when there is none. The process SHALL hold it by the asked origin from that moment for the `minutes` of the question, counted on the clock of the day, so that those in which the Mac sleeps count. An asking for that origin SHALL give the held login without an approval, and SHALL not lengthen its minutes. Before the end of its minutes the login is taken away by `vault key lock`, by a `vault part hold` that opens the keys, and by the end of the connection through which it came, as the requirements on these say.
 
 #### Scenario: Presses within and after the minutes
 
@@ -668,7 +668,7 @@ A held login SHALL count as no open key: a run, `vault key stand` and `vault key
 
 ### Requirement: A held login does not stand in the way of the keys
 
-A run that asks at the Mac, `vault key stand` and `vault-key-code part hold` SHALL treat a process that holds a login and no key as one that holds a key which another device gave and no other.
+A run that asks at the Mac, `vault key stand` and `vault part hold` SHALL treat a process that holds a login and no key as one that holds a key which another device gave and no other.
 
 #### Scenario: A run that asks at the Mac
 
@@ -680,9 +680,9 @@ A run that asks at the Mac, `vault key stand` and `vault-key-code part hold` SHA
 - **WHEN** a login is held and no key is open, `vault key stand` is started with a key, the person gives their presence, and then presses the icon
 - **THEN** the address serves, and the form is filled without a device
 
-#### Scenario: `vault-key-code part hold`
+#### Scenario: `vault part hold`
 
-- **WHEN** a login is held and no key is open, and `vault-key-code part hold` is started with the key of the vault
+- **WHEN** a login is held and no key is open, and `vault part hold` is started with the path of the vault file and the key of the vault
 - **THEN** the keys are open, and a press of the icon adds an approval
 
 ### Requirement: An asking ends a process that takes no login only when nothing uses it

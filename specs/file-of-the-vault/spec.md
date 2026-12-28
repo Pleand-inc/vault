@@ -2,9 +2,9 @@
 
 ## Purpose
 
-States where the file of a vault is, what it holds byte for byte, how a program writes it, and what the file and the folder of a recovery key hold, so that `vault`, `vault-key-code`, the extension and a program that somebody else writes read and write one file.
+States where the file of a vault is, what it holds byte for byte, how a program writes it, and what the file and the folder of a recovery key hold, so that `vault`, the extension and a program that somebody else writes read and write one file.
 
-The programs of this repository that read the file are `vault`, which reads and writes it in the terminal and as the host of the extension and reads it for the commands of the keys, `vault-key-code`, which reads it, and the extension, which reads and writes it through the host. In this spec "the program" is `vault`. The configuration folder is `~/Library/Application Support/vault` on macOS and `%AppData%\vault` on Windows, and the configuration file is `config.json` in it.
+The programs of this repository that read the file are `vault`, which reads and writes it in the terminal and as the host of the extension and reads it for the commands of the keys and for the codes, and the extension, which reads and writes it through the host. In this spec "the program" is `vault`. The configuration folder is `~/Library/Application Support/vault` on macOS and `%AppData%\vault` on Windows, and the configuration file is `config.json` in it.
 
 A file of a vault is a JSON object with these fields, in this order:
 

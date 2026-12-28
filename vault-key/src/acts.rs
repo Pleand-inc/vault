@@ -29,7 +29,6 @@ use rustix::process::Pid;
 use serde::Serialize;
 use signal_hook::consts::{SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
-use std::convert::Infallible;
 use std::env;
 use std::fmt;
 use std::fs;
@@ -177,7 +176,7 @@ fn home_of_this_user() -> Result<PathBuf, Failure> {
         .ok_or(Failure::NoHome)
 }
 
-pub fn places_of_this_user() -> Result<Places, Failure> {
+fn places_of_this_user() -> Result<Places, Failure> {
     let home = home_of_this_user()?;
     let variable_of_the_vault_file = env::var("VAULT_FILE").ok();
     places(&home, variable_of_the_vault_file.as_deref()).map_err(Failure::Places)
@@ -661,11 +660,4 @@ pub fn status_when_a_needed_program_is_found<NotFound>(
         Act::Agent => serve_as_the_agent(&find()?),
         Act::Hold { vault_file } => hold_the_keys(vault_file, &find()?),
     })
-}
-
-pub fn status_of_the_act(act: Act, program: &Program) -> Result<u8, Failure> {
-    match status_when_a_needed_program_is_found(act, || Ok::<_, Infallible>(program.clone())) {
-        Ok(status) => status,
-        Err(never) => match never {},
-    }
 }

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 export type Library = {
@@ -43,3 +43,12 @@ export const textsIn = (folder: string) =>
 
 export const holdsNoLicense = ({ texts }: Library) =>
   !texts.some(({ file }) => nameOfALicense.test(path.posix.basename(file)));
+
+export function withTheKeptLicense(library: Library, keptLicenses: string) {
+  const folder = path.join(keptLicenses, `${library.name}-${library.version}`);
+  if (!holdsNoLicense(library) || !existsSync(folder)) return library;
+  return {
+    ...library,
+    texts: [...library.texts, ...textsIn(folder)],
+  } satisfies Library;
+}

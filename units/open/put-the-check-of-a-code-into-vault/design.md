@@ -325,11 +325,15 @@ A third run searched "A path in a rule of `sudo` allows itself alone" alone, aft
 
 A fourth run searched "`vault` enrolls and opens by a code only from a file that root alone can replace" and "`scripts/install.sh` takes away the other programs of an earlier install", after a reading of the built code against the deltas gave each of them one more sentence: 26 clauses, 15 of them not shown or shown in part, and 4 behaviors.
 
+A fifth run searched "`vault` takes the programs and the places of a test of the codes only when it is built with `stand-ins`", after the tests that fill what the reading found got a variable that names the files and folders of another owner: 3 clauses, 2 of them shown in part, and 1 behavior.
+
 Ended: 2026-12-28T10:59:21Z
 
 Ended: 2026-12-28T11:40:31Z
 
 Ended: 2026-12-28T13:34:39Z
+
+Ended: 2026-12-28T14:02:49Z
 
 Cut:
 
@@ -398,6 +402,9 @@ Added:
 | Clause, fourth run: a run of the script that ends with an error leaves the rule | The run leaves the files and that rule as they were, and the next run deletes the files | "A run that ends at the connection of Chrome" |
 | Behavior, fourth run: the script deletes `vault-key-code`, is ended before `adopt`, and the next run carries nothing over | The script deletes that file after it did what is said of the enrollment | "The program of the codes is there while its enrollment is carried over" |
 | Clause, fourth run: no file of these names in another folder, for `vault-key-code` beside `vault` and `vault-key-presence` in the code folder | | "Files of these names in another folder" |
+| Clause, fifth run: the acts take the things of a test, for `adopt` and `forget` and for a file of another owner | | "An `adopt` and a `forget` of a test", "A folder that a test takes as that of another owner" |
+| Clause, fifth run: a `vault` without the feature reads none, for the one that the script installs | | "The `vault` that the script installs" |
+| Behavior, fifth run: a `vault` without the feature takes another program for `sudo` from `VAULT_SUDO`, the variable of the script | A `vault` without the feature takes none of these from a variable, whatever its name | "The `vault` that the script installs" |
 
 Asked:
 

@@ -42,7 +42,7 @@ impl fmt::Display for Failure {
             }
             Self::RefusedByTheCompiler(status) => write!(
                 formatter,
-                "the Swift compiler swiftc did not compile vault-key-presence/main.swift: {status}"
+                "the Swift compiler swiftc did not compile presence/main.swift: {status}"
             ),
         }
     }
@@ -81,7 +81,7 @@ fn compile_the_helper(source: &Path, library: &Path) -> Result<(), Failure> {
 }
 
 fn put_the_helper_into_vault() -> Result<(), Failure> {
-    let source = folder("CARGO_MANIFEST_DIR")?.join("../vault-key-presence/main.swift");
+    let source = folder("CARGO_MANIFEST_DIR")?.join("presence/main.swift");
     let library = folder("OUT_DIR")?.join("libpresence.a");
     println!("cargo::rerun-if-changed={}", source.display());
     println!("cargo::rerun-if-env-changed={NAME_OF_THE_LOWEST_MACOS}");

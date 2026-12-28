@@ -96,11 +96,11 @@ fn the_tests_alone_are_built_with_a_program_in_the_place_of_the_helper() {
     let manifest = text_of(crate_of_vault.join("Cargo.toml"));
     let (_before, tests) = manifest.split_once("[dev-dependencies]").unwrap();
     let mut files = vec![
-        crate_of_vault.join("../.github/workflows/ci.yml"),
-        crate_of_vault.join("../.github/workflows/release.yml"),
+        crate_of_vault.join("../../.github/workflows/ci.yml"),
+        crate_of_vault.join("../../.github/workflows/release.yml"),
     ];
     files.extend(
-        fs::read_dir(crate_of_vault.join("../scripts"))
+        fs::read_dir(crate_of_vault.join("../../scripts"))
             .unwrap()
             .map(|found| found.unwrap().path())
             .filter(|path| path.is_file()),
@@ -148,8 +148,8 @@ fn each_object_of_the_helper_names_macos_11_for_both_processors() {
 #[test]
 fn code_that_the_swift_compiler_refuses_ends_the_build_with_what_it_says() {
     let build = Build::new();
-    let sources = build.world.folder.join("vault-key-presence");
-    fs::create_dir(&sources).unwrap();
+    let sources = build.world.folder.join("vault/presence");
+    fs::create_dir_all(&sources).unwrap();
     for (code, refusal) in [
         ("let count: Int = \"one\"\n", "cannot convert value of type"),
         (

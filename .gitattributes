@@ -3,8 +3,8 @@
 scripts/windows/*.txt text eol=crlf
 extension/public_suffix_list.dat -text
 extension/src/recovery-readme.md text eol=lf
-vault-file/tests/fixtures/*.json -text
-vault-key/tests/fixtures/*.json -text
-vault-release/tests/fixtures/*.txt -text
-vault-update/tests/fixtures/*.json -text
-vault/tests/fixtures/*.json -text
+crates/vault-file/tests/fixtures/*.json -text
+crates/vault-key/tests/fixtures/*.json -text
+crates/vault-release/tests/fixtures/*.txt -text
+crates/vault-update/tests/fixtures/*.json -text
+crates/vault/tests/fixtures/*.json -text

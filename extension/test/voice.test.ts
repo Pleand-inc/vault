@@ -7,7 +7,7 @@ import { parseAst } from "rolldown/parseAst";
 import { Visitor } from "rolldown/utils";
 
 const extension = path.join(import.meta.dirname, "..");
-const commands = path.join(extension, "..", "vault", "src");
+const commands = path.join(extension, "..", "crates", "vault", "src");
 
 const wordOfAValue = "값";
 

@@ -170,7 +170,7 @@ mod tests {
     use std::fs;
     use std::path::Path;
 
-    const FOLDER_OF_THE_REPOSITORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+    const FOLDER_OF_THE_REPOSITORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
     #[derive(Deserialize)]
     struct Installed {

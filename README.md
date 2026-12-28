@@ -5,13 +5,13 @@ AI 코딩 에이전트가 같은 컴퓨터에서 셸을 실행하는 것을 전�
 
 | 구성 | 위치 | 하는 일 |
 |---|---|---|
-| `vault` (Rust. macOS 에서는 Swift 도) | `vault/`, `vault-file/`, `vault-key/`, `vault-key-presence/`, `vault-update/` | 금고 만들기, 항목 넣기·지우기, 비밀번호·복구 키 관리, 명령이 금고의 키를 값을 받지 않고 쓰게 하기, macOS 에서 [인증 앱의 코드로 키 열기](#mac-앞에-없을-때-키-열기-vault-otp-macos), 업데이트. Chrome 확장이 부르는 호스트이기도 하다 |
+| `vault` (Rust. macOS 에서는 Swift 도) | `crates/vault/`, `crates/vault-file/`, `crates/vault-key/`, `crates/vault-update/` | 금고 만들기, 항목 넣기·지우기, 비밀번호·복구 키 관리, 명령이 금고의 키를 값을 받지 않고 쓰게 하기, macOS 에서 [인증 앱의 코드로 키 열기](#mac-앞에-없을-때-키-열기-vault-otp-macos), 업데이트. Chrome 확장이 부르는 호스트이기도 하다 |
 | Chrome 확장 (TypeScript) | `extension/` | 로그인 폼 채우기, 항목 편집, 사이트의 패스키, 기기 사이에 보내기. [extension/README.md](extension/README.md) |
 | 아이폰 앱 (Swift) | `ios/` | 컴퓨터 앞에 없을 때 [내 Mac 이 청한 것을 승인하기](#아이폰에서-승인하기) |
-| `release` (Rust) | `vault-release/` | 업데이트에 서명하는 도구 |
+| `release` (Rust) | `crates/vault-release/` | 업데이트에 서명하는 도구 |
 
 `vault` 와 확장은 **같은 금고 파일**을 쓴다. 확장은 파일을 직접 읽지 못하므로 Chrome 이 `vault` 를 native messaging 호스트로
-실행하고, 호스트가 암호문 파일을 넘겨준다(`vault/src/host.rs`). 호스트는 마스터 비밀번호를 받지 않고 복호화도 하지 않는다. 읽은 뒤
+실행하고, 호스트가 암호문 파일을 넘겨준다(`crates/vault/src/host.rs`). 호스트는 마스터 비밀번호를 받지 않고 복호화도 하지 않는다. 읽은 뒤
 그 사이 파일이 바뀌었으면 쓰기를 거부하고(지문 비교), 명령의 쓰기와는 파일 잠금으로 순서를 맞춘다. 암호문이 아닌 채로 호스트를 지나는
 비밀번호는 [다른 기기에서 승인받은 로그인](#다른-기기의-로그인으로-채우기) 하나의 것뿐이다.
 
@@ -26,7 +26,7 @@ AI 코딩 에이전트가 같은 컴퓨터에서 셸을 실행하는 것을 전�
 - 외부에서 보안 감사를 받은 결과는 이 저장소에 없다.
 - 무엇을 막고 무엇을 못 막는지는 [AI 에이전트로부터 무엇을 막고 무엇을 못 막나](#ai-에이전트로부터-무엇을-막고-무엇을-못-막나)에,
   암호화 방식은 [extension/README.md 의 보안 설계](extension/README.md#보안-설계)에 있다.
-- 암호화하는 코드는 `extension/src/crypto.ts`, `extension/src/vault.ts` 와 `vault-file/src/` 다. 두 구현이 서로의 금고를 여는지
+- 암호화하는 코드는 `extension/src/crypto.ts`, `extension/src/vault.ts` 와 `crates/vault-file/src/` 다. 두 구현이 서로의 금고를 여는지
   `cargo test --locked -p vault-file` 이 확인한다.
 - 프로그램이 하는 일은 `specs/` 에, 왜 그런 모양인지는 [docs/decisions.md](docs/decisions.md) 에 적혀 있다.
 - 보안 허점을 찾으면 이슈에 쓰지 말고 [비공개로 신고한다](https://github.com/Pleand-inc/vault/security/advisories/new). GitHub 계정이
@@ -573,7 +573,7 @@ vault 호스트 ── UDP 47133 에서 발견 질의에 답함 ◀──── 
              ── TCP(임의 포트) 대기, 연결을 차례로 ◀── ── TCP 연결, 이후 바이트열 중계
 ```
 
-- **호스트는 바이트열만 나른다** (`vault/src/host/sending.rs`). 발견·TCP·프레임이 전부고,
+- **호스트는 바이트열만 나른다** (`crates/vault/src/host/sending.rs`). 발견·TCP·프레임이 전부고,
   핸드셰이크·신원 확인·암호화는 확장 안에서 WebCrypto 로 한다 (`extension/src/share.ts`). 받기용 포트는 서비스 워커가 금고가 열려 있는
   동안 계속 열어 두고(`extension/src/share-agent.ts`), 호스트는 연결을 하나씩 차례로 받는다. 1분 알람이 받기 상태를 다시 확인해, 호스트가
   죽으면 다시 띄운다.
@@ -651,7 +651,7 @@ vault 호스트 ── UDP 47133 에서 발견 질의에 답함 ◀──── 
 **이 소스에 적힌 공개키는 이 저장소를 연 회사의 것이다.** 바꾸지 않은 빌드는 회사가 서명한 업데이트만 설치하고, 내가 서명한 것은 거부한다.
 GitHub 에서 [릴리스](#릴리스)의 워크플로로 내려면 1번만 하고, 폴더에 올리려면 끝까지 한다.
 
-1. 키를 만든다. 화면에 나오는 공개키를 `vault-update/src/keys.rs` 의 `PUBLIC_KEY_OF_THIS_SOURCE` 에 넣는다.
+1. 키를 만든다. 화면에 나오는 공개키를 `crates/vault-update/src/keys.rs` 의 `PUBLIC_KEY_OF_THIS_SOURCE` 에 넣는다.
 
    ```zsh
    cargo run --locked -p vault-release -- keygen --out <비밀키를 둘 새 파일>
@@ -699,8 +699,8 @@ GitHub 에서 [릴리스](#릴리스)의 워크플로로 내려면 1번만 하�
 
 ## Windows 에서 다른 점
 
-- **파일 쓰기**: 다른 쪽이 열어 둔 파일은 바꿔치기할 수 없어서, 잠금 밖의 읽기와 겹치면 잠깐 기다려 다시 쓴다(`vault-file/src/write.rs`).
-- **콘솔**: 비밀번호는 붙어 있는 콘솔로만 받는다(`vault/src/console/of_windows.rs`). 콘솔이 없거나 콘솔 창이 없으면(자동화 도구가 숨겨서
+- **파일 쓰기**: 다른 쪽이 열어 둔 파일은 바꿔치기할 수 없어서, 잠금 밖의 읽기와 겹치면 잠깐 기다려 다시 쓴다(`crates/vault-file/src/write.rs`).
+- **콘솔**: 비밀번호는 붙어 있는 콘솔로만 받는다(`crates/vault/src/console/of_windows.rs`). 콘솔이 없거나 콘솔 창이 없으면(자동화 도구가 숨겨서
   띄운 셸) 거부한다.
 - **파일 권한**: macOS 에서 `vault file where` 가 내는 권한 경고(`chmod 600`)가 없다. Windows 에는 그 권한 비트가 없고, 기본값 위치인 사용자 프로필 폴더는 ACL 로 그
   사용자와 관리자에게만 열려 있다.

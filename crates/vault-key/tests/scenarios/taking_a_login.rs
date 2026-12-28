@@ -9,11 +9,11 @@ use vault_key::login_of_a_device::{answer_to_a_page, AnswerWithALogin};
 
 const LENGTH_OF_A_DAY_AND_ITS_SECONDS: usize = 19;
 const QUESTION_BY_THE_EXTENSION: &str =
-    include_str!("../../../extension/test/fixtures/question-of-a-login.json");
+    include_str!("../../../../extension/test/fixtures/question-of-a-login.json");
 const ANSWER_WITH_A_LOGIN: &str =
-    include_str!("../../../extension/test/fixtures/answer-with-a-login.json");
+    include_str!("../../../../extension/test/fixtures/answer-with-a-login.json");
 const ANSWER_WITHOUT_A_LOGIN: &str =
-    include_str!("../../../extension/test/fixtures/answer-without-a-login.json");
+    include_str!("../../../../extension/test/fixtures/answer-without-a-login.json");
 
 #[derive(Deserialize)]
 #[serde(untagged)]

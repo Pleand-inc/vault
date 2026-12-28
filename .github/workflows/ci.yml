@@ -359,6 +359,15 @@ jobs:
           extension="/Library/Application Support/vault/extension"
           registration=/Library/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json
           xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Google Chrome;" "$package"
+          vault="/Library/Application Support/vault"
+          enrollment="$vault/code/enrollment"
+          sudo mkdir -p "$enrollment"
+          sudo touch "$vault/beside-the-extension" "$enrollment/enrollment.json"
+          sudo chmod 600 "$vault/beside-the-extension" "$enrollment/enrollment.json"
+          sudo chmod 700 "$vault/code" "$enrollment"
+          sudo chown -R "$(id -un)" "$vault/code"
+          sudo chown "$(id -un)" "$vault"
+          sudo chmod 777 "$vault"
           sudo mkdir -p /usr/local/bin
           sudo chown "$(id -un)" /usr/local/bin
           sudo installer -pkg "$package" -target /
@@ -371,7 +380,15 @@ jobs:
             case $(stat -f %Sp "$file") in ?????w*|????????w*) echo "others can write $file"; exit 1;; esac
             if xattr -p com.apple.quarantine "$file" 2>/dev/null; then echo "$file carries the mark of a download"; exit 1; fi
           done
-          test -z "$(find "/Library/Application Support/vault" ! -user root)"
+          test "$(stat -f '%Su %Lp' "$vault")" = 'root 755'
+          test "$(sudo stat -f '%Su %Lp' "$vault/beside-the-extension")" = 'root 600'
+          test "$(stat -f '%Su %Lp' "$vault/code")" = "$(id -un) 700"
+          test "$(stat -f '%Su %Lp' "$enrollment")" = "$(id -un) 700"
+          test "$(stat -f '%Su %Lp' "$enrollment/enrollment.json")" = "$(id -un) 600"
+          test -z "$(find "$extension" ! -user root)"
+          test -z "$(find "$extension" ! -perm -444)"
+          test -z "$(find "$extension" -type d ! -perm -555)"
+          test -z "$(find "$extension" -perm +022)"
           test -z "$(find "$extension" -name '._*')"
           test "$(lipo -archs /usr/local/bin/vault)" = 'x86_64 arm64'
           grep -q '"path": "/usr/local/bin/vault"' "$registration"

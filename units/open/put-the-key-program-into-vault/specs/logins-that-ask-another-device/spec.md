@@ -2,7 +2,7 @@
 
 States how the icon that the extension puts into the field of a sign-in form asks, while the vault is locked, another device of the person for the login of that site: when it asks, what it shows, what the host and the `vault` that it starts for an asking hand each other, what bytes the question has, which answer is taken, how long the login is held, and when the form is filled.
 
-A connected Mac, its asking device, the connection of the commands and the requests that begin with `asking-device-` are those of the spec `connection-of-the-commands`. An approval, the card of one, and how a person gives or refuses one are those of the spec `approvals-in-the-extension`. The host, a request, an answer and an event are those of the spec `host-of-the-extension`. The process that holds the keys, the settings file and the record file are those of the spec `keys-for-commands`, and a run that asks a device is one of the spec `runs-that-ask-another-device`.
+A connected Mac, its asking device, the connection of the commands and the requests that begin with `asking-device-` are those of the spec `connection-of-the-commands`. An approval, the card of one, and how a person gives or refuses one are those of the spec `approvals-in-the-extension`. The host, a request, an answer and an event are those of the spec `host-of-the-extension`. The process that holds the keys, the helper, the settings file and the record file are those of the spec `keys-for-commands`, and a run that asks a device is one of the spec `runs-that-ask-another-device`.
 
 The icon is the button that the extension puts into the user name field and the password field of a sign-in form. The box is an element of the extension that stands below the field whose icon was pressed, and at the upper right of the page where that field is gone. An origin is the scheme and the host of an address, with its port when it is not the default one, as a browser writes them. An asking is what follows a press of the icon until the login came, the asking ended with a reason, or it was withdrawn. A login fits an origin when its address has the same scheme and port, and the host of the origin is the host of the address or lies under it. A held login is one that the process holds because a device gave it.
 
@@ -246,6 +246,25 @@ When the server does not recognize the asking device at a `POST /api/approvals` 
 
 - **WHEN** the person ended A on D2, and presses the icon on M
 - **THEN** the asking ends with `not-connected`, and M is no connected Mac
+
+### Requirement: A Mac whose screen is locked asks no device for a login
+
+When the helper of `vault` ends with the status 5 at a use of a key of the connection before an asking took its answer, the asking SHALL send no further request, leave the connection as it is, and end with `screen-locked`.
+
+#### Scenario: A press on a locked Mac
+
+- **WHEN** the screen of M is locked, and a program that drives the browser presses the icon
+- **THEN** the server got no request, the asking ended with `screen-locked`, and M is still a connected Mac
+
+#### Scenario: A lock while the asking waits
+
+- **WHEN** an asking waits for its approval, and the screen of M is locked
+- **THEN** the asking ended with `screen-locked`, the server got no request of M after the lock, and M is still a connected Mac
+
+#### Scenario: A lock before the answer is opened
+
+- **WHEN** the person pressed `승인` on D2, and the screen of M is locked after the asking read the answer and before it opened it
+- **THEN** the asking ended with `screen-locked`, the server got no request of M after the lock, no login is held, and M is still a connected Mac
 
 ### Requirement: An asking that nobody waits for is withdrawn
 

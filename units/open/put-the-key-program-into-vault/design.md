@@ -23,6 +23,10 @@ Line numbers are those of the commit that `base` names.
 - The host starts `vault-key asking-device <act>` and `vault-key login ask` with pipes: `vault/src/host/commands_of_the_mac.rs:52-67` and `vault/src/host/login_of_another_device.rs:64-76`. It drops the standard input of an asking to withdraw it: `login_of_another_device.rs:155-158`.
 - The host says that the commands can be connected when `vault-key asking-device status` ended with 0: `commands_of_the_mac.rs:92-106`. That act reads the file of the connection and starts no `vault-key-presence`: `vault-key/src/main.rs:404-410`.
 - `vault-key-presence` is searched beside the file of the program that needs it: `vault-key/src/main.rs:179-183`. `scripts/install.sh:76-90` puts it beside `vault` and not into the code folder, so the process that a code started finds none, before this unit and after it.
+- On macOS that program is `vault-key-presence/main.swift`. It reads one act from its words and one JSON object from its standard input, writes one line of JSON, and ends with a status from 0 to 5 (`:240-304`). `scripts/install.sh:69-71` compiles it for the processor of the computer alone. `vault-key` starts it with pipes and reads its status, and nothing else passes between the two.
+- The lint of Rust forbids unsafe code (`code-checks/rust/lints.json:23`). The lint of Swift refuses the word `unsafe` and an attribute that begins with `_` (`code-checks/scripts/swift-text.ts:326-340`), and allows `exit` in a file `main.swift` alone (`:273-275`).
+- `vault-key-code` has a feature `stand-ins`, by which its tests put programs of their own in the place of those of the Mac: `vault-key-code/Cargo.toml` and `vault-key-code/src/machine.rs:106-114`.
+- `scripts/macos/postinstall`, which the installer for macOS runs, puts `vault`, the extension and the registration of the host in place and deletes no program.
 - `vault-key-code` depends on the library `vault-key` already. It checks its own file, the file `vault-key` beside it and the folders above for an owner other than root (`vault-key-code/src/code_folder.rs:64-72`), and starts that `vault-key` with `sudo -n -H -u #<id>` and `VAULT_FILE` (`vault-key-code/src/starter.rs:55-65`), with `part lock` (`:72`) and `hold` (`:117-121`).
 - The rule of `sudo` names one command, `open` with six digits: `vault-key-code/src/rule.rs:51-56`.
 - The process that holds the keys is found by its socket and by nothing of its file or its name: `vault-key/src/client.rs:194-214`. A process that answers a request with "unknown" is one of an older version: it is told to close, the command says that an update closed the keys, and goes on (`client.rs:340-349`, `:643-646`).
@@ -36,12 +40,14 @@ Line numbers are those of the commit that `base` names.
 Goals:
 
 - No file `vault-key` is built, installed or started, on macOS and on Linux.
+- On macOS `vault` needs no second file for the keys, their presence and the connection of the commands. Each Mac that gets `vault`, from a checkout, a release or `vault update`, has them.
 - What a person types for a key and the status they get stay, and so do their keys and their enrollments. What they read stays but for the name of the program.
 - One copy of each program on a computer.
 
 Non-Goals:
 
-- `vault-key-code` and `vault-key-presence` in a release, and an update that takes them. Two later units bring them.
+- `vault-key-code` in a release, and how it checks a code. It stays a program that `scripts/install.sh` installs on a Mac that opens its keys by a code. A later unit of its own changes how a code is checked.
+- The helper of Linux inside `vault`.
 - Another name for the crate `vault-key`, for the files `vault-key*.json` or for the purposes of the cryptography.
 - The keys of a program on Windows outside WSL.
 
@@ -50,14 +56,14 @@ Non-Goals:
 ### Architecture
 
 - **Who owns each piece of data and each rule?** The process that holds the socket owns the open keys and the held logins. The files of the added keys, of the enrollment for a presence, of the connection and of the record are read and written by the library `vault-key` alone, whichever program it is in. The words of an act are read by that library, and `vault` reads the group and the act before it. Where a `vault` and a `vault-key-code` of two installs stand on one computer, the process that holds the socket wins as long as it answers the eight requests; one that does not is ended. The scenarios are in "A process that an earlier install started serves the commands until it ends" and in "A run ends a process from before the environments and the levels and goes on" of `keys-for-commands`.
-- **Do the dependencies point in the intended direction?** `vault` and `vault-key-code` depend on the library `vault-key`, and it on `vault-file`. The library names no program: what starts it gives it the path of its own file and the words that start the process that holds the keys. `vault` starts itself, `vault-key-presence`, and through `sudo` `vault-key-code`. `vault-key-code` starts itself, through `sudo`. Neither starts the other for a key. The scenarios are in "`vault` starts its own file with words that no person types" and "`vault-key-code` starts its own file as the enrolled user with words that no person types"; the dependencies of the crates are a step of the verification below.
-- **What is compatible and what changed?** The eight requests, the files and the purposes keep their form, so a process, a key, an enrollment and a connection of an earlier install go on. The words `vault-key …` end. The scenarios are "Keys that are open over an install" and "Programs named `vault-key`".
-- **How far does a partial failure reach?** An install builds each program before it changes a file, puts the new ones in place and deletes the old ones last. An install that ends between two of these leaves programs that work together, because each `vault` and each old `vault-key` speak the same eight requests. Running the script again finishes it. The scenarios are "A program that does not build" and "An install that fails".
+- **Do the dependencies point in the intended direction?** `vault` and `vault-key-code` depend on the library `vault-key`, and it on `vault-file`. The library names no program: what starts it gives it the path of its own file, the words that start the process that holds the keys, and the program and the words that start the helper. `vault` starts itself, on Linux `vault-key-presence`, and through `sudo` `vault-key-code`. `vault-key-code` starts itself, through `sudo`. Neither starts the other for a key. The Rust code and the Swift code of `vault` name nothing of each other: they meet in the words, the JSON and the statuses of `vault part presence`. The scenarios are in "`vault` starts its own file with words that no person types", "`vault part presence` does an act of the helper" and "`vault-key-code` starts its own file as the enrolled user with words that no person types"; the dependencies of the crates are a step of the verification below.
+- **What is compatible and what changed?** The eight requests, the files and the purposes keep their form, so a process, a key, an enrollment and a connection of an earlier install go on. The acts of the helper keep their JSON and their statuses. The words `vault-key …` end, and on macOS the file `vault-key-presence`. The scenarios are "Keys that are open over an install", "A presence file of an earlier install" and "Programs named `vault-key`".
+- **How far does a partial failure reach?** An install builds each program before it changes a file, puts the new ones in place and deletes the old ones last. An install that ends between two of these leaves programs that work together, because each `vault` and each old `vault-key` speak the same eight requests, and the old `vault-key` finds its `vault-key-presence` until both are deleted. Running the script again finishes it. What the new `vault` cannot do for a process of the old install is under "The process of the old file goes on, and the new programs use it". The scenarios are "A program that does not build" and "An install that fails".
 - **Does a later step put right, in silence, what the product itself sent unfinished?** The end of an older process and the start of a new one is such a repair, and it says so in one line. It is kept for a process of an install from before the eight requests. `vault` and `vault-key-code` of this unit send no such process: a run after a code, and a run after an install over the version before this one, write no line on an update. The scenario is "Keys that are open over an install".
 
 ### Content
 
-One thing has one name in all that the vault says: the program is `vault`, and the command is the one that a person types. The rest of each line and its ending stay: 합니다체 in the terminal, 해요체 in the extension and in what the host answers it. The line for a missing `vault-key-presence` says what is missing and which script installs it. The scenarios are "The texts of the programs" and "No file on macOS".
+One thing has one name in all that the vault says: the program is `vault`, and the command is the one that a person types. The rest of each line and its ending stay: 합니다체 in the terminal, 해요체 in the extension and in what the host answers it. The window that macOS shows for a presence names `vault` too, because the program that asks is `vault`. The line of Linux for a missing `vault-key-presence` says what is missing and which script installs it. The scenarios are "The texts of the programs", "The program that the prompt names" and "No file on Linux".
 
 ## Decisions
 
@@ -71,15 +77,65 @@ What an act writes goes out as the library makes it, without `vault: ` before it
 
 Rejected: 64 for a misuse of an act of `vault key`. It would be one status for all of `vault`, and it would change what a script gets.
 
-### An act of `vault key` begins only where `vault-key-presence` is beside `vault`
+### On macOS the helper is a part of `vault`
 
-`vault` looks for the file where it looked for `vault-key`: after the word of the act and the system, and before the words after the act. Without it each of the nine acts ends with 1 and the line `vault-key-presence 가 설치되어 있지 않습니다. vault 저장소의 scripts/install.sh 로 설치하세요`, with `scripts/install-in-wsl.sh` on Linux. The line stands after `vault: `, as the one for a missing `vault-key` did, because `vault` writes it before the act begins. `add`, `list` and `remove` with `--vault` need no such file and go on.
+The helper makes and uses the keys of the Secure Enclave and has macOS ask for the presence of a person. Its Swift code, `vault-key-presence/main.swift`, is part of the file `vault`, and no file `vault-key-presence` is built or installed for macOS. `vault` starts its own file with `part presence` and one of the acts `make`, `agree`, `make-asking-keys`, `sign` and `open`. The JSON on the standard input and output and the statuses are those that the helper had as a file.
 
-Reason: the script that installs the helper is the one that installs the commands of the keys, so a computer without the helper is one on which they were not installed. Such a computer gets the status that it gets today and a line of the same form, and a person types no master password for an enrollment that cannot end.
+Reason: one file cannot be there without its helper or with the helper of another version. A release and `vault update` carry `vault`, so a Mac gets the acts for a presence with it, and no second install.
 
-The look is at `vault key` alone. The host tells of a missing helper with `installed` false, and `vault-key-code part hold` runs from a folder that never holds one.
+The helper stays a process of its own. Reason: it ends with a status and writes one answer, which is all that the callers read, and `vault` gives it nothing but a request on a pipe.
 
-Rejected: the failure where the helper is first needed. `vault key enroll` would ask for the master password and then end with `인증 도우미를 시작하지 못했습니다` (`vault-key/src/enroll.rs:32-44`). The same with the name of the script in that failure: the person would read what to do, and after a password that was asked for nothing.
+A Secure Enclave key is not tied to the program that made it, so the keys that a Mac has go on working. This was tried with a key that asks for no presence, between two programs with different names and signatures.
+
+Rejected: `vault-key-presence` as a second file in the bundle and in the installer. An installed version refuses a bundle with a file that it does not know (`vault-update/src/bundle.rs:87-91`), so two releases would be needed one after the other, and the two files could still be of two versions.
+
+### No call passes between Rust and Swift
+
+The Rust code declares no foreign function, and the Swift code calls none of Rust. `main.swift` holds one function that the loader of macOS runs before `main`: a constant of the type `@convention(c) () -> Void` with `@used` and `@section("__DATA,__mod_init_func")`. When the first two words are `part presence`, it does the act and ends the process with the status of the helper. At every other start it returns at once: it reads no file, writes nothing and asks nothing.
+
+Reason: a call from Rust into Swift needs unsafe code in Rust, and a name that Rust can call needs in Swift an attribute that the lint refuses. The two lints stay as they are. A pointer to a function in that section is what the loader itself reads, so neither language needs a word for the other. The function stands in `main.swift`, because that is the one file in which the lint of Swift allows `exit`.
+
+The cost is that the words `part presence` are read in Swift and each other word in Rust. The word `part` with a word that no part has still reaches Rust, which refuses it, and the same words on Linux and on Windows are refused as other words that are no part.
+
+Without an act, or with a word that is none, the helper ends with 2, as before, and writes `usage: make | agree | make-asking-keys | sign | open`, which is its line of today without the name of the program that is gone. Words after the act are not read, as before.
+
+Rejected: a foreign function with an exception in the lint of Rust. It would open the crate that reads every command to unsafe code for one call.
+
+### The build of `vault` compiles the Swift code
+
+The build script of the crate `vault` compiles `vault-key-presence/main.swift` as a static library for the kind of Mac that the build is for, Apple silicon or Intel, with `-swift-version 6 -warnings-as-errors -strict-memory-safety`. It hands the library to the linker whole, with `-force_load`, because nothing in the Rust code names a part of it and the linker would leave it out. It compiles the file as a library, so that the file brings no `main` of its own.
+
+A build for macOS fails when the Swift compiler is missing or refuses the code. Reason: a `vault` without its helper would look installed and fail at the first key. A build for another system starts no Swift compiler.
+
+Tried outside the repository with `rustc` 1.100.1 and Swift 6.4.2: the flags took such a file for both kinds of Mac; `rustc -F unsafe_code -D warnings` linked it into a Rust program without a foreign declaration; that one file, signed ad hoc with the hardened runtime, made a Secure Enclave key without a presence and signed with it before `main`, ended with the status of the Swift code for wrong words, and reached the `main` of Rust for other words; the lint of Swift had no finding.
+
+Rejected: `scripts/install.sh` compiles the code and joins it to `vault`. `cargo build` alone would then give a `vault` without a helper, and each script that builds one would need the same lines.
+
+### `vault` for macOS is built for macOS 11 and later
+
+The build names macOS 11 as the lowest version for both kinds of Mac, for the Swift part and the Rust part alike. Reason: Rust asks for 11 on Apple silicon and the Swift code compiles for 10.15 and later, so 11 is the lowest that both take. One number holds for both kinds, because the installer joins them in one file.
+
+### The tests put a program in the place of the helper with the feature `stand-ins`
+
+The crate `vault` has a feature `stand-ins`, as `vault-key-code` has. With it `vault` asks the file `vault-key-presence` beside it, on macOS too. The tests of the crate are built with it. A `vault` that `scripts/install.sh` builds or a release holds is built without it. Reason: a test needs a helper that answers without a person and that fails when the test wants it to. A `vault` that a person uses must start no file that another program could put beside it.
+
+Because the feature decides which program is trusted with the keys, a step of the job `bundle-macos` shows on the `vault` that was made that it is off: a file `vault-key-presence` beside it is not started, and `vault part presence` without an act ends as a misuse of the helper does. The step does not judge whether the runner makes a key.
+
+The scenarios in which `vault` on macOS starts its own file for the helper need a `vault` without the feature. They are shown on the one that `scripts/install.sh` builds.
+
+Rejected: a variable of the environment that names the helper. It would be in the program that people use, and any program of the user could set it.
+
+### On Linux the helper stays a file, and an act of `vault key` begins only where it is there
+
+Under WSL the helper is a script that starts the PowerShell of Windows, which `scripts/install-in-wsl.sh` writes as `vault-key-presence` beside `vault`. Reason: no code of the helper is there that `vault` could hold; the TPM is reached through Windows.
+
+On Linux `vault` looks for the file where it looked for `vault-key`: after the word of the act and the system, and before the words after the act. Without it each of the nine acts ends with 1 and the line `vault-key-presence 가 설치되어 있지 않습니다. vault 저장소의 scripts/install-in-wsl.sh 로 설치하세요`. The line stands after `vault: `, as the one for a missing `vault-key` did, because `vault` writes it before the act begins. `add`, `list` and `remove` with `--vault` need no such file and go on. On macOS there is nothing to look for, and each act begins.
+
+Reason: the script that installs the helper is the one that installs the commands of the keys, so a Linux without the helper is one on which they were not installed. Such a computer gets the status that it gets today and a line of the same form.
+
+The look is at `vault key` alone. The host tells of a missing helper with `installed` false.
+
+Rejected: the failure where the helper is first needed. An act would read a value or ask for a password and then end with `인증 도우미를 시작하지 못했습니다`, after it was asked for nothing.
 
 ### The lines that a person reads name `vault`
 
@@ -100,14 +156,14 @@ Where a line named `vault-key` as a program, it names `vault`. `vault-key-code` 
 | `vault-key-code/src/starter.rs:39` | `vault-key hold 의 답을 읽지 못했습니다: …` | `vault-key-code part hold 의 답을 읽지 못했습니다: …` |
 | `vault-key-code/src/starter.rs:43` | `vault-key hold 가 키를 열지 못했습니다: …` | `vault-key-code part hold 가 키를 열지 못했습니다: …` |
 | `vault/src/host/commands_of_the_mac.rs:79` | `이 Mac의 vault-key 가 답하지 않았어요: …` | `이 Mac의 vault 가 답하지 않았어요: …` |
-| `vault/src/key.rs:37` | `vault-key 가 설치되어 있지 않습니다. vault 저장소의 <script> 로 설치하세요` | `vault-key-presence 가 설치되어 있지 않습니다. vault 저장소의 <script> 로 설치하세요` |
+| `vault/src/key.rs:37` | `vault-key 가 설치되어 있지 않습니다. vault 저장소의 <script> 로 설치하세요` | on Linux `vault-key-presence 가 설치되어 있지 않습니다. vault 저장소의 scripts/install-in-wsl.sh 로 설치하세요`, on macOS none |
 | `extension/src/words-of-an-asking.ts:13` | `이 Mac에 설치된 vault-key가 이전 버전이에요. 새 버전을 설치하거나 금고를 잠금 해제해 주세요` | `이 Mac에 설치된 vault가 이전 버전이에요. 새 버전을 설치하거나 금고를 잠금 해제해 주세요` |
 
 Four lines go with what they were about: the help of `vault-key`, which stood behind a misuse too (`vault-key/src/command.rs:26`), the line of an old word (`vault-key/src/renamed.rs:46`), the one for a file `vault-key` that the system does not start (`vault/src/key.rs:39-43`), and `vault-key 의 위치를 읽지 못했습니다` (`vault-key/src/main.rs:88`), in whose place `vault 파일의 위치를 찾지 못했습니다` of `vault/src/key.rs:31` holds for an act too.
 
 Where a requirement of the specs is about a line, it gives the new one. The others are held by "The lines that a person reads name no program `vault-key`" of `keys-for-commands`.
 
-The names of the files `vault-key.json` and `vault-key-presence` stay in the lines that name them, because the files keep them.
+The names of the files `vault-key.json` and, on Linux, `vault-key-presence` stay in the lines that name them, because the files keep them.
 
 Rejected: the lines as they were where they speak of a process of an earlier install. Such a process is one of a `vault-key`, and the person never started a program of that name.
 
@@ -120,10 +176,11 @@ Cost: a script that searches these texts for `vault-key` finds nothing. The stat
 | `vault part agent` | the process that holds the keys | an act of `vault key`, an asking of a login |
 | `vault part asking-device status`, `keys`, `connect`, `forget` | an act on the connection of the commands | the host |
 | `vault part login ask` | the asking of a login of another device | the host |
+| `vault part presence make`, `agree`, `make-asking-keys`, `sign`, `open`, on macOS alone | an act of the helper | each process of `vault` that needs a key of the Secure Enclave |
 
-`vault` reads them after the origin of Chrome and before the words of a person, on macOS and Linux alone. Each other line that begins with `part` is a command that `vault` does not know, as before this unit. The words after `part` are those that `vault-key` had. The help lists none.
+`vault` reads the first three after the origin of Chrome and before the words of a person, on macOS and Linux alone. The function before `main` takes the last. Each other line that begins with `part` is a command that `vault` does not know, as before this unit. The words after `part` are those that `vault-key` had, and after `presence` those that `vault-key-presence` had. The help lists none.
 
-Reason: `login` is a group of commands that a person types (`vault/src/command_line.rs:39`), so `vault login ask` would be taken from that group, and a misuse of it would have two meanings. One word is taken from the names that a command can have, and not three.
+Reason: `login` is a group of commands that a person types (`vault/src/command_line.rs:39`), so `vault login ask` would be taken from that group, and a misuse of it would have two meanings. One word is taken from the names that a command can have, and not four.
 
 Rejected: `vault agent`, `vault asking-device` and `vault login ask` as they were in `vault-key`, for the ground above. An environment variable in the place of the word: the command of a run would inherit it.
 
@@ -133,11 +190,11 @@ Reason: closing the standard input of an asking withdraws it, also when the host
 
 Rejected: the acts inside the host. An asking waits up to 10 minutes, so it would need a thread and a second way to withdraw it, and a host that is ended by SIGKILL would leave its approval waiting.
 
-### A Mac can be connected when `vault-key-presence` is beside `vault`
+### Each Mac with `vault` can be connected
 
-`asking-device-status` gives `installed` true when the file is there and the status act answered. Reason: until now it said that `vault-key` is there, which was never without `vault-key-presence` beside it, because one script installs both. The code is now always there, and what can be missing is the program that makes the keys. A Mac that was installed from a release has none, and the page of the account would offer a connection that fails at its first step.
+On macOS `asking-device-status` gives `installed` true when the status act answered. On Linux it gives it when `vault-key-presence` is beside `vault` too. Reason: `installed` says that what makes the keys of a connection is there. On macOS that is a part of `vault`, so a Mac that was installed from a release can be connected from the page of the account. On Linux it is a file that can be missing.
 
-Rejected: `installed` true on each macOS. The press would end with an error on each Mac of a release until a later unit ships the program.
+Rejected: a try of the Secure Enclave at each status. The page asks for the status whenever it is opened, and the press tells of a Mac that makes no key already.
 
 ### `vault-key-code` starts its own file as the enrolled user, with `part lock` and `part hold`
 
@@ -151,7 +208,7 @@ The rule of `sudo` does not change. It allows `open` with six digits, so a progr
 
 ### `vault-key` stays a crate, as a library
 
-`vault` depends on it for unix alone. The acts that `vault-key/src/main.rs` holds become a module of the library, with the path of the program and the words of the start of the process that holds the keys as what is given to it. `vault` calls it for `vault key` and for its parts, `vault-key-code` for `lock` and `hold`.
+`vault` depends on it for unix alone. The acts that `vault-key/src/main.rs` holds become a module of the library, with the path of the program, the words of the start of the process that holds the keys, and the program and the words of the helper as what is given to it. `vault` calls it for `vault key` and for its parts, `vault-key-code` for `lock` and `hold`.
 
 Reason: two programs need the code, and `vault-key-code` runs as root and should not hold the code of `vault`. On Windows the crate does not build, and its acts are not offered there.
 
@@ -167,13 +224,13 @@ Rejected: signing after the end for `VAULT_STAGE_ONLY`, for the ground above.
 
 ### The install deletes the old files last
 
-`scripts/install.sh` deletes `vault-key` in the folder of `vault` and in the code folder, `scripts/install-in-wsl.sh` the one in the folder of the programs, each after the new programs are in place. Reason: a file that stays would answer with old code. Last, because an install that ends early then leaves a computer whose old `vault` still finds its `vault-key`.
+`scripts/install.sh` deletes `vault-key` in the folder of `vault` and in the code folder, and `vault-key-presence` in the folder of `vault`. `scripts/install-in-wsl.sh` deletes the `vault-key` in the folder of the programs, and its `vault-key-presence` stays the helper. Each deletes after the new programs are in place. Reason: a file `vault-key` that stays would answer with old code, and a file `vault-key-presence` on a Mac is started by no installed `vault`. Last, because an install that ends early then leaves a computer whose old programs still find each other.
 
 Rejected: a file that stays and says the new command. It would be a file `vault-key` to build, to install and to ship, which this unit ends.
 
 Cost: a script that starts `vault-key` gets the line of its shell, and not the name of the new command.
 
-`vault update` deletes nothing. On a computer that was installed from a checkout and is only updated, the old files stay until the script runs again. `vault` does not start the one beside it. The old `vault-key-code` goes on starting the old `vault-key` of its folder, and both speak the eight requests.
+`vault update` deletes nothing. On a computer that was installed from a checkout and is only updated, the old files stay until the script runs again. `vault` starts none of those beside it. The old `vault-key-code` goes on starting the old `vault-key` of its folder, and both speak the eight requests.
 
 ### The process of the old file goes on, and the new programs use it
 
@@ -186,11 +243,15 @@ Two processes from before the install cannot start their file again:
 - `vault key stand` keeps its address as long as the process that holds the keys goes on. When it has to start one, it finds no file, says so and tries again each 60 seconds (`vault-key/src/client.rs:442-463`). It serves again when another command started a process, and the person starts it again to have the new one.
 - A host that Chrome started before the install answers `asking-device-status` with `installed` false and an asking with `failed`, until Chrome starts the host again.
 
-Rejected: the install closes the keys. It would ask the person for a presence that nothing needs.
+A process of the earlier install that holds the keys on a Mac asks a presence with the `vault-key-presence` of that install. After `scripts/install.sh` deleted it, that process still gives the keys that are open, and a run for which it has to ask, such as one of an asked key, ends with 1 and `인증 도우미를 시작하지 못했습니다`. `vault key lock` ends the process, and the next run asks through `vault`. After `vault update` alone the file is still there. The requirement says so, with the scenario "A presence that the process cannot ask".
+
+The install says so where it applies: when `scripts/install.sh` took a `vault-key-presence` away, its output holds one more line after `설치했습니다.`, which names `vault key lock` and what fails before it. An install that took none away prints no such line, so the line appears on the one install that moves a Mac to this unit. The line is in the voice of the other lines of the script.
+
+Rejected: the install closes the keys. It would ask the person for a presence that nothing needs, and on a Mac that opens its keys by a code for a new code.
 
 ### The tests that start `vault` for a key stand in `vault/tests/keys`
 
-Cargo gives a test the path of the programs of its own crate alone, so a test that starts `vault` has to be one of `vault`. They are compiled for unix and not for macOS alone, and the check that finds a test which one system leaves out reads that folder too. The tests that call the library stay in `vault-key/tests`. What both need, such as the vaults, the servers and the helpers of a test, stays in `vault-key/tests/scenarios`, and `vault/tests/keys` names those files with `#[path]`. A test there that does an act puts a program `vault-key-presence` beside the `vault` that it starts, because the act does not begin without one.
+Cargo gives a test the path of the programs of its own crate alone, so a test that starts `vault` has to be one of `vault`. They are compiled for unix and not for macOS alone, and the check that finds a test which one system leaves out reads that folder too. The tests that call the library stay in `vault-key/tests`. What both need, such as the vaults, the servers and the helpers of a test, stays in `vault-key/tests/scenarios`, and `vault/tests/keys` names those files with `#[path]`. A test there that does an act puts a program `vault-key-presence` beside the `vault` that it starts, which is built with the feature `stand-ins`. What holds on one system alone, such as the line of Linux for a missing file, is asked of the system while the test runs, because the check allows no other `cfg`.
 
 Reason: one copy of what both need, and no code of a test in a library that ships.
 
@@ -214,7 +275,7 @@ Reason: the unit moves code. A change of what the keys do would be a second chan
 
 ### A part is started from the file that stands at the path of `vault`
 
-The file that a part is started from is the one that stands, when the part is started, at the path that `vault` was started from, with each link followed. A file that took the place of the first one is the one started. Reason: `vault` started the `vault-key` that stood beside it at that moment, so a process that goes on over an install started the new program before this unit too. `vault` reads its path when it starts, because Linux no longer gives the path of a file that was replaced. That Linux does so was not tried.
+The file that a part is started from is the one that stands, when the part is started, at the path that `vault` was started from, with each link followed. A file that took the place of the first one is the one started. Reason: `vault` started the `vault-key` that stood beside it at that moment, so a process that goes on over an install started the new program before this unit too. `vault` reads its path when it starts, because Linux no longer gives the path of a file that was replaced. That Linux does so was not tried. It keeps the path as it was given and follows no link then: the links are followed when a part is started, so a link that was made to lead to another file starts that file, as a file that was replaced does. Before this unit `vault key stand` and the process that holds the keys followed the links once, at their start (`vault-key/src/main.rs`), and the host at each act (`vault/src/key.rs`); the unit gives the three one way.
 
 ### `scripts/install-in-wsl.sh` changes no file when it may not write its folders
 
@@ -229,49 +290,64 @@ Rejected: leave the order. It costs one check before the copy.
 ## What is accepted
 
 - The old name ends without a line of its own, as said above.
-- Until a later unit ships it, a Mac that was installed from a release has no `vault-key-presence`, and no act of `vault key` begins there but the three with `--vault`. That holds for `list`, `remove`, `record`, `state` and `lock` too, which start no `vault-key-presence`.
-- `vault update` brings a new `vault` beside a `vault-key-presence` and a `vault-key-code` of an earlier install, which before this unit were always of the version of `vault-key`. Until the update brings all three, a change of the acts of `vault-key-presence` or of the eight requests has to go on serving the version before it.
-- A person can type `vault part agent` and `vault-key-code part hold`. The words are there to tell programs apart, not to keep anyone out.
-- The program `vault` for macOS and Linux gets larger by the library and its 24 crates. The size was not measured.
-- `docs/platform-facts.md` keeps the name `vault-key` where it tells what was seen on a day.
+- On Linux no act of `vault key` begins without `vault-key-presence` but the three with `--vault`. That holds for `list`, `remove`, `record`, `state` and `lock` too, which start no `vault-key-presence`.
+- `vault update` brings a new `vault` beside a `vault-key-code` of an earlier install, which before this unit was always of the version of `vault-key`. A change of the eight requests has to go on serving the version before it.
+- The installer for macOS takes away neither the `vault-key` nor the `vault-key-presence` of an earlier install from a checkout, and neither does `vault update`. The new `vault` starts neither. They go with the next run of `scripts/install.sh`.
+- A process of the earlier install that has to ask a presence after `scripts/install.sh` deleted its helper fails until `vault key lock`, as said above.
+- The process that a code started finds no helper, before this unit and after it: `vault-key-code` holds none, and looks beside itself in the code folder. The scenario "A process that holds keys of another device alone" of `keys-for-commands` has such a process ask a presence; a test shows it with a program in the place of the helper, and an installed Mac does not do it. This is a reading of `vault-key/src/main.rs` and of `scripts/install.sh`. The unit changes neither the scenario nor the program.
+- The window that asks for a presence names `vault` and no longer `vault-key-presence`. A person who knows the old name sees another one after the install.
+- On a Mac without a Secure Enclave the page of the account offers to connect the commands, and the press ends with the sentence for a Mac that makes no keys.
+- A person can type `vault part agent`, `vault part presence make` and `vault-key-code part hold`. The words are there to tell programs apart, not to keep anyone out. A program of the user could start `vault-key-presence` in the same way.
+- Building `vault` on a Mac, and so its tests, needs the Swift compiler. Until now only the install did.
+- The program `vault` for macOS and Linux gets larger by the library and its 24 crates, and for macOS by the helper. The size was not measured.
+- Not tried before the build: a key that asks for a presence, made by an earlier `vault-key-presence` and used by `vault`, or made and used before `main`; the Swift code in a build of `cargo`; the installer with it; a start of the built `vault` on macOS 11. The requirement speaks of what the build asks for, and not of a start there.
+- `docs/platform-facts.md` keeps the names `vault-key` and `vault-key-presence` where it tells what was seen on a day.
 
 ## Risks / Trade-offs
 
 - A fault in the reading of the first words of `vault` would touch each command. The parts are read by one comparison of the first word, and the scenarios of the unknown command `part` show the rest.
+- The function before `main` runs at each start of `vault` on macOS, also at one by Chrome. A fault in it would touch each command. It compares two words and returns, and the scenario "Other words" shows it.
+- `@section` and `@used` need a Swift compiler that knows them. The version on the runners of the CI was not looked at; the first run of the jobs on macOS shows it.
+- Whether a `vault` for macOS 11 carries a part of the library of Swift inside it, whose license the notices of the installer would have to hold, was not looked at. The load commands and the size of the built file show it.
+- The lowest version has to reach the linker too, and not the Swift compiler alone. By its load commands, the file that the trial made for Apple silicon names macOS 11.0 and takes the libraries of Swift from `/usr/lib/swift`. The one for Intel names 10.12, which is what Rust asks for there, and takes them from `@rpath`, where a Mac may have none. Both have to name 11.0 and `/usr/lib/swift`. The scenario "The lowest version of both processors" shows the first, and the job that builds the installer starts `vault` for both processors. No Mac with macOS 11 is part of the verification.
 - The installer joins two signed files to the `vault` for both processors. With a program of macOS that was split, signed in this way and joined again, `lipo -create` kept the flags `adhoc,runtime` of each part and `codesign --verify --strict` took both. With `vault` itself it was not tried; the job that builds the installer shows it.
 - `rustls` is in `vault-key` with its default features and in `vault` with chosen ones (`vault-key/Cargo.toml`, `vault/Cargo.toml`). In one program the features add up. The build shows whether one provider of the cryptography is still named.
 - The hardened runtime of `vault` was not tried under Chrome and during an update. The job `bundle-macos` of `.github/workflows/ci.yml` shows both: it puts the files of each bundle into a folder with the code of the update and starts the `vault` that lies there, and it runs `extension/test/e2e/installed-host.ts`, in which Chrome starts the installed host. By a reading of the two, neither replaces a `vault` that is running: step 5 of the verification does so with the install, and no step with the update.
 
 ## Verification
 
-1. `cargo test --locked` on macOS, and the three lines of the job on Linux: `cargo test --locked -p vault-key`, `-p vault-key-code` and `-p vault`. On Windows `cargo test --locked -p vault-file -p vault-update -p vault-release -p vault`.
+1. `cargo test --locked` on macOS, which builds `vault` with the helper and the feature `stand-ins`, and the three lines of the job on Linux: `cargo test --locked -p vault-key`, `-p vault-key-code` and `-p vault`. On Windows `cargo test --locked -p vault-file -p vault-update -p vault-release -p vault`.
 2. The dependencies: `cargo tree -p vault -e normal --target x86_64-pc-windows-msvc` names no `vault-key`, the same for `aarch64-apple-darwin` and `x86_64-unknown-linux-gnu` names it once, and `cargo metadata --no-deps` lists no program `vault-key`.
-3. The step of `.github/workflows/ci.yml` that installs into folders of the runner first puts a file `vault-key` into both folders, and then finds neither there, `vault`, `vault-key-presence` and `vault-key-code` with their modes, and the flags `adhoc,runtime` at the three and at `vault` of the files of a release.
-4. The job that builds the installer: `codesign --verify` of the `vault` for both processors, and its notices with the new crates.
-5. By hand on a Mac that has the version before: open the keys, run `scripts/install.sh`, run a key without a prompt, `vault key lock`, run a key with one prompt; then `vault otp open` with a code and a run; then the connection of the commands and a login from another device in Chrome.
+3. The step of `.github/workflows/ci.yml` that installs into folders of the runner first puts a file `vault-key` into both folders and a file `vault-key-presence` beside `vault`, and then finds none of the three, `vault` and `vault-key-code` with their modes, and the flags `adhoc,runtime` at the two and at `vault` of the files of a release. On the installed `vault`, which holds no `stand-ins`, it runs `vault part presence` and an add beside other programs named `vault-key-presence`.
+4. The job that builds the installer: `codesign --verify` of the `vault` for both processors, its notices with the new crates, the lowest version in the load commands of each, and the step on a file `vault-key-presence` beside the `vault` of a bundle.
+5. By hand on a Mac that has the version before: open the keys, run `scripts/install.sh`, read its line on `vault key lock`, run a key without a prompt, `vault key lock`, run a key with one prompt, which names `vault`, and a key that the version before added with `vault key add`; then `vault otp open` with a code and a run; then the connection of the commands and a login from another device in Chrome. The run with the prompt is the first try of a key that asks for a presence and that the `vault-key-presence` of the version before made. Then `vault key enroll` and a run, for a key that `vault` made.
 6. By hand in a Linux under WSL: `scripts/install-in-wsl.sh`, `vault key list` with the keys that were added before, and a run of one.
 
 ## Order of the build
 
-1. The acts of `vault-key/src/main.rs` become a module of the library, which gets the path of the program and the words of the start. The program `vault-key` still exists and calls it, and each test passes as it was.
-2. `vault` gets the library for unix, its parts, and `vault key` as a call that begins only where `vault-key-presence` is beside `vault`. The host starts its own file. The tests that start the program move to `vault/tests/keys`.
-3. `vault-key-code` gets `part lock` and `part hold`, and no longer checks or starts a second file.
-4. The program `vault-key` goes: its `main.rs`, `part <act>`, the old words with their lines and its help. The old options `--in` and `--key` after `vault key` stay.
-5. The lines of the table above, with a check of the texts beside those of `extension/test/checks/commands-of-the-keys.test.ts`.
-6. The two install scripts, the workflow, and the tests of the extension that build or start `vault-key`.
-7. `README.md`, `extension/README.md` and `docs/decisions.md`, where they name a program `vault-key`, and where they say which programs are installed, what an update leaves and which file to check on the `PATH`.
+1. The acts of `vault-key/src/main.rs` become a module of the library, which gets the path of the program, the words of the start, and the program and the words of the helper. The program `vault-key` still exists and calls it, and each test passes as it was.
+2. `vault` gets the build script and, in `main.swift`, the function before `main`, for macOS. First the two things that were not tried: the build inside `cargo` for both processors, and a key that asks for a presence.
+3. `vault` gets the library for unix, its parts, the feature `stand-ins`, and `vault key` as a call, which on Linux begins only where `vault-key-presence` is beside `vault`. The host starts its own file. The tests that start the program move to `vault/tests/keys`.
+4. `vault-key-code` gets `part lock` and `part hold`, and no longer checks or starts a second file.
+5. The program `vault-key` goes: its `main.rs`, `part <act>`, the old words with their lines and its help. The old options `--in` and `--key` after `vault key` stay.
+6. The lines of the table above, with a check of the texts beside those of `extension/test/checks/commands-of-the-keys.test.ts`.
+7. The two install scripts, the workflow, and the tests of the extension that build or start `vault-key`. Those that put a program in the place of the helper build `vault` with `--features stand-ins`.
+8. `README.md`, `extension/README.md` and `docs/decisions.md`, where they name a program `vault-key` or, for macOS, `vault-key-presence`, such as the window of the presence in `README.md`, and where they say which programs are installed, what an update leaves and which file to check on the `PATH`.
 
 ## Migration Plan
 
 1. Merge. On a computer that is installed from a checkout, run `scripts/install.sh` or `scripts/install-in-wsl.sh` again. A standing address is started again after it.
-2. A release after this unit brings `vault` with the commands of the keys, and no `vault-key-presence`. On a computer that has none, `vault key` names the script that installs it, until the two later units bring it.
-3. To go back, install the version before: its script puts both files `vault-key` back. No file of a person changed its form, and a process that holds the keys goes on over this install too.
+2. A release after this unit brings `vault` with the commands of the keys and, for macOS, with the helper. A Mac that is installed from it or updated to it runs each act of `vault key` at once. An installed version takes this release as it takes each one, because the bundle holds the same files as before.
+3. To go back, install the version before: its script puts both files `vault-key` and the file `vault-key-presence` back. No file of a person changed its form, and a process that holds the keys goes on over this install too.
 
 ## Scenario review
 
 Four runs searched the 94 requirements of the 17 deltas, with 352 scenarios, by a reading. They returned 533 clauses, 97 of them not shown or shown in part, and 25 behaviors that every scenario of their requirement passed.
 
+A second search, by two runs, read the 35 requirements that were added or changed when the unit was amended to put the helper of macOS into `vault`, with 131 scenarios, by a reading. They returned 206 clauses, 41 of them not shown or shown in part, and 10 behaviors that every scenario of their requirement passed. The requirements: `keys-for-commands`, `vault` starts its own file with words that no person types; `keys-for-commands`, `vault part presence` does an act of the helper; `keys-for-commands`, A start of `vault` with other words does no act of the helper; `keys-for-commands`, The build of `vault` for macOS puts the helper into it; `keys-for-commands`, The lines that a person reads name no program `vault-key`; `keys-for-commands`, `scripts/install.sh` takes away the files `vault-key` and `vault-key-presence` of an earlier install; `keys-for-commands`, `scripts/install.sh` says how the keys of an earlier install are closed when it took its helper away; `keys-for-commands`, A process that an earlier install started serves the commands until it ends; `keys-for-commands`, The presence is asked by the helper of `vault` alone; `keys-for-commands`, Nothing that the commands of the keys print or answer holds a secret; `keys-for-commands`, `scripts/install.sh` installs the programs of the keys and signs them; `keys-for-commands`, An asked key that was not approved ends its run and leaves the keys open; `keys-for-commands`, `vault key` names the install on Linux when `vault-key-presence` is not beside `vault`; `keys-for-commands`, The refusals of `vault key` come in one order; `keys-for-commands`, `--vault` makes a command of `vault key` one on the file of the vault; `connection-of-the-commands`, The host says whether the commands of the Mac can be connected; `connection-of-the-commands`, The private keys of an asking device stay in the Secure Enclave of its Mac; `connection-of-the-commands`, The keys of an asking device are made and used without a presence; `connection-of-the-commands`, The keys of an asking device are used while the screen is not locked; `connection-of-the-commands`, A Mac that makes no keys is not connected; `connection-of-the-commands`, No argument, no variable and no file on the way carries a value of the connection; `connection-of-the-commands`, The key of the questions stands in clear nowhere on the Mac; `logins-that-ask-another-device`, A Mac whose screen is locked asks no device for a login; `runs-that-ask-another-device`, A run on a Mac whose screen is locked asks no device; `runs-that-ask-another-device`, A run ends when the screen is locked while it waits; `keys-that-a-program-adds`, An added key is sealed to a key of the Mac that asks no person; `keys-that-a-program-adds`, An add ends with 0 only for a key that the Mac opens; `keys-that-a-program-adds`, A run gives a key of the scheme `variable` to its command as the value of one variable; `keys-that-a-program-adds`, `vault key list` names the added keys; `commands-of-the-vault`, `vault` prints its help; `commands-of-the-vault`, `vault` refuses a command line that it does not know; `commands-of-the-vault`, The old option `--key` ends with the option that took its place; `install-of-the-vault`, The program for macOS starts on macOS 11 and later; `checks-of-the-extension`, A test of `vault` puts a program of its own in the place of the helper; `checks-of-the-extension`, The job that makes the files for macOS fails when their `vault` starts a program of a test.
+
 Ended: 2026-12-28T01:17:42Z
+Ended: 2026-12-28T02:14:26Z
 
 Cut:
 
@@ -325,6 +401,41 @@ Cut:
 - `logins-that-ask-another-device`, The box says why an asking ended; Modified, with its six scenarios as they were; Its table holds the line of the extension
 - `keys-by-a-code`, `vault-key-code` starts its own file as the enrolled user with words that no person types; "no message holds `vault-key-code part`" became that no message gives it as a command to type; Two lines on a failed start name `part hold`
 - `keys-that-a-program-adds`, `vault key list` names the added keys; "A list" is started beside a helper that ends with 1 for each act, and not without one; Without the helper the list does not begin. The scenario still shows that it opens no key
+- `keys-for-commands`, `scripts/install.sh` says how the keys of an earlier install are closed when it took its helper away: added, with two scenarios, because a process of an earlier install cannot ask a presence after its helper was deleted
+- `keys-for-commands`, `vault` starts its own file with words that no person types: modified (added The acts of the helper on macOS; added A word that is no act of the helper; reworded `part` without a word that it takes; reworded The help and the forms). On macOS `part presence` with one of five acts is a fourth part, which Linux and Windows refuse as a word that is no part.
+- `keys-for-commands`, `vault part presence` does an act of the helper: added (added The acts that ask no person; added The acts for a presence; added A request that is not of the form; added A key and a ciphertext that do not fit). The JSON and the statuses of the five acts are now words of `vault` itself, and no requirement held them as a whole.
+- `keys-for-commands`, A start of `vault` with other words does no act of the helper: added (added Other words). The function that runs before `main` runs at each start of `vault` on macOS and must do nothing for other words.
+- `keys-for-commands`, The build of `vault` for macOS puts the helper into it: added (added Both processors; added Code that the compiler refuses; added No Swift compiler; added Another system). The build script compiles the Swift code for the Mac that it builds for, fails without the compiler, and compiles none for another system.
+- `keys-for-commands`, The lines that a person reads name no program `vault-key`: modified (reworded The names of the files that stay). The name `vault-key-presence` stays only in a line that Linux alone writes.
+- `keys-for-commands`, `scripts/install.sh` takes away the files `vault-key` and `vault-key-presence` of an earlier install: renamed (reworded An install over an earlier one; reworded An install where there is none; reworded A program that does not build; reworded A program that is not put in place; reworded The files of the signed update; reworded An update without a script of the install). The script takes the old `vault-key-presence` beside `vault` away in the same place and order as `vault-key`.
+- `keys-for-commands`, A process that an earlier install started serves the commands until it ends: modified (added A presence that the process cannot ask). Such a process looks for the `vault-key-presence` that the install deleted, so a run for which it has to ask a presence fails until `vault key lock`.
+- `keys-for-commands`, The presence is asked by the helper of `vault` alone: renamed (reworded The key is made; reworded A program of that name earlier in the path; reworded A link to `vault` in another folder; added The program that the prompt names; reworded The program fails without a word; reworded The program ends with 3; reworded The program fails; reworded The path in a message that asks for an enrollment; reworded A presence file of an earlier install). On macOS `vault` asks through its own file and starts no file `vault-key-presence`, and the window of macOS names `vault`; Linux keeps the file beside `vault`.
+- `keys-for-commands`, Nothing that the commands of the keys print or answer holds a secret: modified (reworded The output of a part that fails). The answer of the helper is now an output of a part of `vault`, so what `open` opened is named as the one exception.
+- `keys-for-commands`, `scripts/install.sh` installs the programs of the keys and signs them: modified (reworded An install; reworded An install without sudo; reworded The files of the signed update). The script builds and installs no `vault-key-presence`.
+- `keys-for-commands`, An asked key that was not approved ends its run and leaves the keys open: modified (reworded The program that asks for the presence fails). What fails is the helper, which is no program of its own on macOS.
+- `keys-for-commands`, `vault key` names the install on Linux when `vault-key-presence` is not beside `vault`: renamed (reworded No file on macOS; reworded No file on Linux; reworded A link to `vault`; reworded A file that may not be run; reworded An act that asks for the master password; reworded Acts that ask nothing; reworded An act with `--vault`). Only on Linux can the helper be missing, and on macOS each act begins whether such a file is there or not.
+- `keys-for-commands`, The refusals of `vault key` come in one order: modified (reworded Two refusals at once). The refusal for the missing file is one of Linux alone.
+- `keys-for-commands`, `--vault` makes a command of `vault key` one on the file of the vault: modified (reworded Windows, and a computer without the program of the presence). The computer that can lack the program of the presence is a Linux.
+- `connection-of-the-commands`, The host says whether the commands of the Mac can be connected: modified (reworded A Mac that is connected and one that is not; reworded A computer whose commands cannot be connected; reworded A connected Mac that lost its `vault-key-presence`; reworded A `vault` that is started through a link). On macOS what makes the keys of a connection is always there, and on Linux it is a file that can be missing.
+- `connection-of-the-commands`, The private keys of an asking device stay in the Secure Enclave of its Mac: modified (reworded What the Mac keeps; reworded The program that makes the keys). The helper makes the keys, and the program of a test stands in its place beside a `vault` that is built for the tests.
+- `connection-of-the-commands`, The keys of an asking device are made and used without a presence: modified (reworded Keys that a program of Chrome makes and uses). `vault` starts the helper and no program `vault-key-presence`.
+- `connection-of-the-commands`, The keys of an asking device are used while the screen is not locked: modified (reworded A locked screen; reworded A failure that is no refusal of a locked Mac). The requirement enters the unit, because its main text names the program `vault-key-presence` as what ends with the status 5.
+- `connection-of-the-commands`, A Mac that makes no keys is not connected: modified (reworded A failure of `vault-key-presence`). The requirement enters the unit, because its scenario names the program `vault-key-presence` on a Mac.
+- `connection-of-the-commands`, No argument, no variable and no file on the way carries a value of the connection: modified (reworded What the started programs are given). The values go to the helper, which on macOS is `vault` started once more.
+- `connection-of-the-commands`, The key of the questions stands in clear nowhere on the Mac: modified (reworded The files and the output of a connection; reworded The storages of the extension and the files of `vault-key-presence`). The answer of the helper is now an output of `vault`, so it is named as the one that holds the key of the questions and goes to the `vault` that started it alone.
+- `logins-that-ask-another-device`, A Mac whose screen is locked asks no device for a login: modified. The requirement enters the unit, because its main text names the program `vault-key-presence` as what ends with the status 5.
+- `runs-that-ask-another-device`, A run on a Mac whose screen is locked asks no device: modified. The requirement enters the unit, because its main text names the program `vault-key-presence` as what ends with the status 5.
+- `runs-that-ask-another-device`, A run ends when the screen is locked while it waits: modified. The requirement enters the unit, because its main text names the program `vault-key-presence` as what ends with the status 5.
+- `keys-that-a-program-adds`, An added key is sealed to a key of the Mac that asks no person: modified (reworded The first add makes the key). The helper makes the key, and the sentence names the spec that describes the helper.
+- `keys-that-a-program-adds`, An add ends with 0 only for a key that the Mac opens: modified (reworded A Mac that makes no key). What ends with 1 is the helper of `vault`.
+- `keys-that-a-program-adds`, A run gives a key of the scheme `variable` to its command as the value of one variable: modified. The answer of the helper is now an output of `vault` and holds the value, so it is named as the one exception.
+- `keys-that-a-program-adds`, `vault key list` names the added keys: modified (reworded A list; reworded No added key). On a Mac the list needs no file beside `vault`.
+- `commands-of-the-vault`, `vault` prints its help: modified (reworded The group of the keys). A computer without the file `vault-key-presence` is a Linux, and on macOS there is nothing to be missing.
+- `commands-of-the-vault`, `vault` refuses a command line that it does not know: modified (reworded An option after an act of `key` without `--vault`; reworded `--vault` as a word of another command). The acts begin on each Mac, and on Linux with `vault-key-presence` beside `vault`.
+- `commands-of-the-vault`, The old option `--key` ends with the option that took its place: modified (reworded The old option after an act of `key` without `--vault`). The acts begin on each Mac, and on Linux with `vault-key-presence` beside `vault`.
+- `install-of-the-vault`, The program for macOS starts on macOS 11 and later: added (added The lowest version of both processors). The Swift part and the Rust part need one lowest version, for both kinds of Mac.
+- `checks-of-the-extension`, A test of `vault` puts a program of its own in the place of the helper: added (added The helper of a test on macOS; added Where the feature is named). The feature `stand-ins` lets a test on macOS answer for the helper, and no program that is installed or released has it.
+- `checks-of-the-extension`, The job that makes the files for macOS fails when their `vault` starts a program of a test: added (added The step; added A `vault` that holds the feature). A released `vault` with the feature would hand its keys to any file of that name beside it.
 
 Added:
 
@@ -445,6 +556,46 @@ Added:
 | `passkey-of-a-vault`, The keys of a vault without a master password open on a Mac that is enrolled: WHEN a Mac was enrolled by an install from before this unit, no passkey was added since and the master password is still there THEN the first `vault key run` or `vault-key-code open` after the new install opens nothing and asks for a new enrollment | "A key that was added and an enrollment stay good, by a presence and by a code." (proposal, line 34). | New, in keys-by-a-code: An enrollment of an earlier install, of the requirement `A right code starts the process that holds the keys with the key of the vault on its standard input`. The half on a presence file is the scenario "A presence file of an earlier install" of `keys-for-commands`. |
 | `passwords-that-the-vault-changes`, Each program that writes the file keeps `connectedAt`: a restore SHALL write what the backup holds of it (A backup that holds another `connectedAt` than the file, or none. The scenario restores a backup of the same file, so a restore that keeps the value of the file passes.) | the clause | New: A backup with another time and one without a time. |
 | `passwords-that-the-vault-changes`, Each program that writes the file keeps `connectedAt`: The vault program SHALL add it to no file (Each command that writes other than `vault login add`.) | the clause | Extended: A file without the field. It names each command that writes the file. |
+| `keys-for-commands`, `vault` starts its own file with words that no person types: Its own file is the one at the path that `vault` was started from, with each link to it followed: a link to a link. |  | The process that holds the keys |
+| `keys-for-commands`, `vault` starts its own file with words that no person types: Its own file is the one that stands when the part is started: `part agent`, `part login ask` and `part presence` after the file was replaced. |  | Each other part after the file was replaced |
+| `keys-for-commands`, `vault` starts its own file with words that no person types: Its own file is the one that stands when the part is started: a link by which `vault` was started leads to another file by then. |  | A file that took the place of the first one, which names a link that leads to another file by then. The design says in "A part is started from the file that stands at the path of `vault`" that the links are followed when the part is started |
+| `keys-for-commands`, `vault` starts its own file with words that no person types: A misuse after one of these words ends with 2 and writes one line: a further word after an act of `part presence` and of `part asking-device`. |  | The sentence was reworded: `part asking-device status x` stands in "A misuse after a word that it takes". A word after an act of `presence` is no misuse: the helper reads no word after the act (vault-key-presence/main.swift:70-75, and the design: "Words after the act are not read, as before."). The sentence leaves it out, the requirement "`vault part presence` does an act of the helper" says "It SHALL read no word after the act", and its new scenario "A word after the act" shows it. |
+| `keys-for-commands`, `vault part presence` does an act of the helper: Each value but `reason` is bytes in base64. |  | The form of the values. The sentence names the alphabet with `+` and `/` and the padding, which is what the coder of Swift writes and takes. |
+| `keys-for-commands`, `vault part presence` does an act of the helper: `make` answers the handle of a new key of the Secure Enclave. |  | Keys that are new each time |
+| `keys-for-commands`, `vault part presence` does an act of the helper: `make-asking-keys` answers new keys for `encryption` and for `signature` at each run. |  | Keys that are new each time |
+| `keys-for-commands`, `vault part presence` does an act of the helper: It ends with 2 for a key of the peer that is no P-256 key, at `agree` too. |  | A request that is not of the form |
+| `keys-for-commands`, `vault part presence` does an act of the helper: A failure writes a message on the standard error, the end with 3 among them. |  | The acts for a presence |
+| `keys-for-commands`, `vault part presence` does an act of the helper: The helper ends with 3 also when macOS or a program cancelled the prompt, and with 1 for a prompt that failed without a cancel. |  | The sentence was reworded: The sentence gives 3 for a prompt that was cancelled by the person, by macOS or by a program, with the four errors of vault-key-presence/main.swift:139-153, and 1 for a prompt that failed without a cancel. The new scenario "A prompt that ends without a presence and without the person" shows it. |
+| `keys-for-commands`, A start of `vault` with other words does no act of the helper: At a start with other words the helper reads no file. |  | What the helper does before it knows the words |
+| `keys-for-commands`, A start of `vault` with other words does no act of the helper: At a start with other words the helper writes nothing. |  | Other words |
+| `keys-for-commands`, The build of `vault` for macOS puts the helper into it: The Swift code is compiled with `-swift-version 6` and `-strict-memory-safety`. |  | Code that the compiler refuses |
+| `keys-for-commands`, The build of `vault` for macOS puts the helper into it: The whole of the helper is linked into `vault`. |  | Both processors |
+| `keys-for-commands`, The build of `vault` for macOS puts the helper into it: The Swift compiler builds the helper for the macOS of the Mac that builds, and the `vault` does not start on macOS 11. | "A build of the crate `vault` for macOS SHALL compile `vault-key-presence/main.swift` for the processor that it builds `vault` for and for the lowest macOS that the spec `install-of-the-vault` gives, whatever macOS the Mac has that builds it" (specs/keys-for-commands/spec.md of the unit) | The lowest version of the helper |
+| `keys-for-commands`, The lines that a person reads name no program `vault-key`: No text names a program `vault-key`: those of `vault-update/src`, of `vault-file/src` and of `vault-key-presence/main.swift`. |  | The texts of the programs |
+| `keys-for-commands`, The lines that a person reads name no program `vault-key`: The name `vault-key-presence` stays in a text that Linux alone writes. |  | The texts that name `vault-key-presence` |
+| `keys-for-commands`, `scripts/install.sh` takes away the files `vault-key` and `vault-key-presence` of an earlier install: It deletes a link of these names whose target is gone. |  | An install over an earlier one |
+| `keys-for-commands`, `scripts/install.sh` says how the keys of an earlier install are closed when it took its helper away: The line on `vault key lock` is printed when the script deleted the helper, also in a run that then ends with another status. |  | The sentence was reworded: "When a run of `scripts/install.sh` ended with 0 and deleted a file or a link `vault-key-presence`, its standard output SHALL hold ...". "An install that took the helper away" shows it as it stood. |
+| `keys-for-commands`, The presence is asked by the helper of `vault` alone: On Linux the helper is `vault-key-presence` in the folder that holds the file of `vault` itself, started with the act. |  | The helper on Linux |
+| `keys-for-commands`, The presence is asked by the helper of `vault` alone: An enrollment whose helper fails takes the presence file of an earlier enrollment away. | "When it ends with another status than 0 at `vault key enroll`, the enrollment ends with 1 and leaves the presence file of an earlier enrollment as it was." (specs/keys-for-commands/spec.md of the unit) | An enrollment that fails over an earlier one. By a reading of the code (vault-key/src/enroll.rs:42-43, vault-key/src/presence.rs:86-91 and :139-155) the file is written after the helper gave its key alone. |
+| `keys-for-commands`, Nothing that the commands of the keys print or answer holds a secret: No part that `vault` starts with `part` prints one of the secrets, also when it does its work. |  | The output of a part that does its work |
+| `keys-for-commands`, Nothing that the commands of the keys print or answer holds a secret: Neither `vault-key-code part lock` nor a `vault-key-code part hold` that opens the keys prints one of the secrets. |  | The output of a part that does its work |
+| `keys-for-commands`, Nothing that the commands of the keys print or answer holds a secret: The answer of the helper on its standard output goes to the program that started it alone. |  | The answer of the helper |
+| `keys-for-commands`, Nothing that the commands of the keys print or answer holds a secret: A list, a message or an answer shows the first seven characters of a value or of the master password. | "... prints the value of a key, the key of the vault, the master password or the recovery key, or a part of one, ..." and "No answer ... holds one of them or a part of one." (specs/keys-for-commands/spec.md of the unit) | A short part of a value |
+| `keys-for-commands`, `vault key` names the install on Linux when `vault-key-presence` is not beside `vault`: On macOS each act begins whether such a file is there or not. |  | A file on macOS. "No file on macOS" names `add`, `remove`, `stand` and `record` too. |
+| `keys-for-commands`, The refusals of `vault key` come in one order: On Linux without `vault-key-presence` a word that is no UTF-8 is refused with 2, and not with the line that names the install. | "... `vault-key-presence` that is not beside `vault` on Linux, the words that the act does not take, a word that is no UTF-8." (specs/keys-for-commands/spec.md of the unit) | Two refusals at once. "A word of a command that is no UTF-8" and "Such a word where the act takes no word" stand on macOS and on a Linux that has the helper. |
+| `keys-for-commands`, `--vault` makes a command of `vault key` one on the file of the vault: `vault` reads no added key of the computer. |  | Wherever the word stands |
+| `connection-of-the-commands`, The host says whether the commands of the Mac can be connected: With `installed` false the host gives null for each of `server`, `person` and `device`. |  | A computer whose commands cannot be connected |
+| `connection-of-the-commands`, The keys of an asking device are used while the screen is not locked: The helper ends with 5 for the refusal `errSecInteractionNotAllowed`, whatever state of the Mac brings it about. |  | The sentence was reworded: When the Secure Enclave refuses the use of a key with `errSecInteractionNotAllowed`, as it does while the screen is locked, the helper SHALL end the acts `sign` and `open` with the status 5 [...]. It SHALL end with 5 for no other failure. Shown by A locked screen and A failure that is no refusal of a locked Mac. |
+| `connection-of-the-commands`, No argument, no variable and no file on the way carries a value of the connection: A value of the connection and a handle of a key come from a started program over its standard output alone, also at `asking-device-status` and at an asking that ends without a login. |  | What the started programs are given |
+| `connection-of-the-commands`, The key of the questions stands in clear nowhere on the Mac: The answer of the helper on its standard output goes to the `vault` that started it alone. |  | The files and the output of a connection |
+| `logins-that-ask-another-device`, A Mac whose screen is locked asks no device for a login: An asking for which the helper ends with 5 before it took its answer leaves the connection as it is and ends with `screen-locked`, also at the use that opens the answer. |  | A lock before the answer is opened. A lock while the asking waits was extended: M is still a connected Mac. |
+| `keys-that-a-program-adds`, `vault key list` names the added keys: `vault key list` asks no person and opens no key. |  | A list |
+| `commands-of-the-vault`, `vault` prints its help: `--help` or `-h` before `key` prints the lines of the group `key`, also on a command line without `--vault`. |  | The group of the keys |
+| `install-of-the-vault`, The program for macOS is built for macOS 11 and later: The part of `vault` that is written in Swift is built for macOS 11 as the lowest version, as the part in Rust is. |  | The lowest version of the part in Swift |
+| `checks-of-the-extension`, A test of `vault` puts a program of its own in the place of the helper: The helper of a `vault` that is built with `stand-ins` is the file `vault-key-presence` beside it on Linux too. |  | The helper of a test, which was named The helper of a test on macOS |
+| `checks-of-the-extension`, The job that makes the files for macOS fails when their `vault` starts a program of a test: The job does not fail for a key that the runner does not make. |  | A runner that makes no key |
+| `keys-that-a-program-adds`, An added key is sealed to a key of the Mac that asks no person: A run of a key that the `vault-key` of an earlier install added on the same Mac ends with 1 and says that the added key does not open. | A key that was added and an enrollment stay good, by a presence and by a code. (units/open/put-the-key-program-into-vault/proposal.md:33) | A key that an earlier install added. The sentence on which Mac opens a key now reads: A key SHALL open on the Mac that added it, also after a later install, and on no other Mac. |
+| `install-of-the-vault`, The program for macOS is built for macOS 11 and later: The `vault` of a release does not start on macOS 11, because it needs a library or a symbol that macOS 11 does not have. |  | The sentence was reworded: The name of the requirement, which was "The program for macOS starts on macOS 11 and later". It now speaks of the build, as its sentence and its two scenarios do; no scenario starts `vault` on macOS 11. |
 
 Asked:
 
@@ -463,5 +614,18 @@ Dropped:
 - `logins-that-ask-another-device`, `loginMinutes` of the settings file says for how long a login is held: and 15 without it (no scenario of this requirement (the presses at 14 and 16 minutes in "The process holds a given login for its minutes" show it)). Shown by: Presses within and after the minutes, of the requirement `The process holds a given login for its minutes`.
 - `commands-of-the-vault`, `vault` prints its help: WHEN `vault help` is run THEN it also prints a line for `part`. Rejected by: The help and the forms, of keys-for-commands. Read: no output holds `vault part`, `part agent`, `part asking-device` or `part login`.
 - `commands-of-the-vault`, `vault` refuses a command line that it does not know: WHEN `vault part` is run with no word after it, or with a word that is no part, THEN it writes nothing and ends with 0. Rejected by: `part` without a word that it takes, of keys-for-commands. Read: it asks for the line of an unknown command and for 64.
+- `keys-for-commands`, `vault` starts its own file with words that no person types: On macOS it takes `part presence` with `make`, `agree` and `sign` too. keys-for-commands, `vault part presence` does an act of the helper: "The acts that ask no person" runs `make-asking-keys`, `sign` and `open`, and "The acts for a presence" runs `make` and `agree`.
+- `keys-for-commands`, `vault part presence` does an act of the helper: It ends with 5 where the spec `connection-of-the-commands` says so for a locked screen. connection-of-the-commands, The keys of an asking device are used while the screen is not locked: "A locked screen"
+- `keys-for-commands`, `scripts/install.sh` takes away the files `vault-key` and `vault-key-presence` of an earlier install: With `VAULT_STAGE_ONLY` it deletes none. keys-for-commands, the same requirement: "The files of the signed update", which was moved back under it after the search
+- `keys-for-commands`, `scripts/install.sh` takes away the files `vault-key` and `vault-key-presence` of an earlier install: `vault update` deletes none of them. keys-for-commands, the same requirement: "An update without a script of the install", which was moved back under it after the search
+- `keys-for-commands`, `scripts/install.sh` takes away the files `vault-key` and `vault-key-presence` of an earlier install: `vault` starts none of them. keys-for-commands, the same requirement: "An update without a script of the install", which was moved back under it after the search
+- `keys-for-commands`, A process that an earlier install started serves the commands until it ends: A run that fails because the process of the earlier install finds its helper no more names no command that ends this state. Allowed by "A run for which such a process has to ask a presence after the file `vault-key-presence` of its install was deleted SHALL end as one does whose helper cannot be started." (keys-for-commands, A process that an earlier install started serves the commands until it ends)
+- `keys-for-commands`, `vault key` names the install on Linux when `vault-key-presence` is not beside `vault`: The refusal does not hold for `add` and `remove` with `--vault`. keys-for-commands, `--vault` makes a command of `vault key` one on the file of the vault: "Windows, and a computer without the program of the presence"
+- `keys-for-commands`, `--vault` makes a command of `vault key` one on the file of the vault: Without `--vault`, `add` and `remove` are the commands of the spec `keys-that-a-program-adds`. keys-for-commands, `vault key` does its act in the process of `vault`: "Each act"
+- `connection-of-the-commands`, The private keys of an asking device stay in the Secure Enclave of its Mac: The helper inside a `vault` that is not built for the tests makes the two private keys, and not a `vault-key-presence` that was left beside it. The acts of the helper on macOS, of the requirement "`vault` starts its own file with words that no person types" of keys-for-commands, and The step, of the requirement "The job that makes the files for macOS fails when their `vault` starts a program of a test" of checks-of-the-extension. Both show it at `vault key add`, whose act `make-asking-keys` is the one that makes the two keys of a connection; no scenario shows it at `asking-device-keys`.
+- `commands-of-the-vault`, `vault` refuses a command line that it does not know: `--vault` is an option that `vault` knows among the words after the act of `key list`. Wherever the word stands, of the requirement "`--vault` makes a command of `vault key` one on the file of the vault" of keys-for-commands
+- `commands-of-the-vault`, `vault` prints its help: `vault help` also prints a line for `part`. The help and the forms, of the requirement "`vault` starts its own file with words that no person types" of keys-for-commands: no output of `vault help` holds `vault part`, with which such a line of the help begins.
+- `commands-of-the-vault`, `vault` refuses a command line that it does not know: `vault part show`, or `vault part` with no further word, is refused with the line of an unknown command, which names `part`, and ends with 64. `part` without a word that it takes, of the requirement "`vault` starts its own file with words that no person types" of keys-for-commands, which states that line and that status
+- `commands-of-the-vault`, The old option `--key` ends with the option that took its place: `--key` after the words of the command of a run, or after another act of `key`, with `--vault` behind it ends with the line on `--scheme` and with 64, and no command starts. The words after `otp`, and those after an act of `key` on a command line without `--vault` after the act, are no words that this requirement reads. The main spec holds the same sentence, and the unit changes nothing of it.
 
-Not searched: the scenarios and the sentences that this review added, which the table above names.
+Not searched: the scenarios and the sentences that this review added in its two sortings, which the table above names.

@@ -6,6 +6,8 @@ A run asks at the Mac when it needs a presence for its keys, or a code. Every ru
 
 The process that holds the keys is one that `vault` started from its own file, or `vault-key-code part hold`, which a right code starts.
 
+The helper is the program that makes and uses the keys that no program can copy, and that has macOS ask for the presence of a person. On macOS it is a part of `vault`. On Linux it is `vault-key-presence` beside `vault`, which hands its act to the helper of Windows that the spec `key-program-under-wsl` describes. Where a scenario has the helper end or answer in a way that the scenario gives, a program of the test stands in its place, as the spec `checks-of-the-extension` says.
+
 The keys are open while the window of a presence or of a code goes on. A key that another device gave is an open key too, for its own minutes, and does not make the keys open.
 
 The process may also hold logins that another device gave. The spec `logins-that-ask-another-device` says how, and what a run, `vault key stand` and `vault-key-code part hold` do with a process that holds one.
@@ -13,7 +15,7 @@ The process may also hold logins that another device gave. The spec `logins-that
 ## RENAMED Requirements
 
 - FROM: `### Requirement: The presence is asked by the program beside `vault-key``
-- TO: `### Requirement: The presence is asked by the program beside `vault``
+- TO: `### Requirement: The presence is asked by the helper of `vault` alone`
 
 - FROM: `### Requirement: Nothing that `vault-key` prints or answers holds a secret`
 - TO: `### Requirement: Nothing that the commands of the keys print or answer holds a secret`
@@ -34,7 +36,7 @@ The process may also hold logins that another device gave. The spec `logins-that
 - TO: `### Requirement: `vault key` does its act in the process of `vault``
 
 - FROM: `### Requirement: `vault key` names the install when the file of `vault-key` cannot be started`
-- TO: `### Requirement: `vault key` names the install when `vault-key-presence` is not beside `vault``
+- TO: `### Requirement: `vault key` names the install on Linux when `vault-key-presence` is not beside `vault``
 
 - FROM: `### Requirement: `vault-key` takes no word that is no UTF-8`
 - TO: `### Requirement: `vault key` takes no word that is no UTF-8`
@@ -51,12 +53,17 @@ The process may also hold logins that another device gave. The spec `logins-that
 
 ### Requirement: `vault` starts its own file with words that no person types
 
-On macOS and on Linux `vault` SHALL take, as its first words, `part agent` for the process that holds the keys, `part asking-device` with one of `status`, `keys`, `connect` and `forget` for an act of the host on the connection of the commands, and `part login ask` for the asking of a login. Where it needs one of these it SHALL start its own file and no program that it finds by a name. Its own file is the one that stands, when the part is started, at the path that `vault` was started from, with each link to it followed, also when that file took the place of the one that `vault` was started as. `part` with no word after it, or with another word than `agent`, `asking-device` and `login`, SHALL end as a command that `vault` does not know, and so SHALL each `part` on Windows. A misuse after one of the three words SHALL end with 2 and write one line on the standard error, which is `login 뒤에는 ask 만 적습니다.` for `login` without `ask` after it. The help of `vault` and its messages SHALL hold none of these forms.
+On macOS and on Linux `vault` SHALL take, as its first words, `part agent` for the process that holds the keys, `part asking-device` with one of `status`, `keys`, `connect` and `forget` for an act of the host on the connection of the commands, and `part login ask` for the asking of a login. On macOS it SHALL also take `part presence` with one of `make`, `agree`, `make-asking-keys`, `sign` and `open` for an act of the helper. Where it needs one of these it SHALL start its own file and no program that it finds by a name. Its own file is the one that stands, when the part is started, at the path that `vault` was started from, with each link to it followed, also when that file took the place of the one that `vault` was started as. `part` with no word after it, or with another word than `agent`, `asking-device`, `login` and, on macOS, `presence`, SHALL end as a command that `vault` does not know, and so SHALL each `part` on Windows. A misuse after one of these words, which a word after an act of `presence` is not, SHALL end with 2 and write one line on the standard error, which is `login 뒤에는 ask 만 적습니다.` for `login` without `ask` after it, and which names the five acts for `presence` without one of them after it. The help of `vault` and its messages SHALL hold none of these forms.
 
 #### Scenario: The process that holds the keys
 
-- **WHEN** `vault` is started through a link in the folder that is first on the `PATH`, that folder holds other programs named `vault-key` and `vault-key-code`, no process holds the keys, `vault key run` names a key, and the person gives their presence
-- **THEN** the process that holds the keys is the file of `vault` itself with the words `part agent`, and none of the other programs was started
+- **WHEN** the folder that is first on the `PATH` holds a link `vault` to a link in a second folder, which leads to the file of `vault` in a third, the first two folders hold other programs named `vault-key` and `vault-key-code`, no process holds the keys, `vault key run` names a key, and the person gives their presence
+- **THEN** the process that holds the keys was started with the words `part agent` by the path of the file in the third folder, and none of the other programs was started
+
+#### Scenario: The acts of the helper on macOS
+
+- **WHEN** on a Mac without added keys `vault` is started through a link in the folder that is first on the `PATH`, that folder holds another program named `vault-key-presence`, one more stands beside the file of `vault`, and `vault key add records --scheme variable` is run with a value piped into it
+- **THEN** the file of `vault` itself was started with `part presence make-asking-keys` and then with `part presence open`, and neither of the two other programs was started
 
 #### Scenario: The acts of the host
 
@@ -65,32 +72,144 @@ On macOS and on Linux `vault` SHALL take, as its first words, `part agent` for t
 
 #### Scenario: A file that took the place of the first one
 
-- **WHEN** the host goes on, another file takes the place of the file of `vault` that it was started as, and the host gets `asking-device-status`
-- **THEN** the file that stands there now was started with `part asking-device status`, and the host answers with the connection that this file wrote
+- **WHEN** the host goes on, another file takes the place of the file of `vault` that it was started as, and in another case the link by which it was started is made to lead to another file, and the host gets `asking-device-status`
+- **THEN** each time the file that stands there now was started with `part asking-device status`, and the host answers with the connection that this file wrote
+
+#### Scenario: Each other part after the file was replaced
+
+- **WHEN** on macOS the host, a process that holds the keys open by a presence and `vault key stand` of a key of the vault go on, a file that writes down its words and then does as `vault` does takes the place of the file of `vault` that they were started as, the host gets `login-ask`, a run of an asked key without an approval is started, and after it `vault key lock` is run
+- **THEN** the file that stands there now was started with `part login ask` for the host, with `part presence agree` for the approval, and with `part agent` for the standing address, which needs a process again
 
 #### Scenario: `part` without a word that it takes
 
-- **WHEN** `vault part`, `vault part hold`, `vault part lock`, `vault part run records ADDRESS TOKEN -- true` and `vault part Agent` are run on macOS, and `vault part`, `vault part hold`, `vault part agent`, `vault part asking-device status` and `vault part login ask` on Windows
+- **WHEN** `vault part`, `vault part hold`, `vault part lock`, `vault part run records ADDRESS TOKEN -- true` and `vault part Agent` are run on macOS, `vault part presence` and `vault part presence make` on Linux, and `vault part`, `vault part hold`, `vault part agent`, `vault part asking-device status`, `vault part login ask` and `vault part presence make` on Windows
 - **THEN** each says `vault: 알 수 없는 명령 "part". vault help 를 보세요.` on the standard error, writes nothing on the standard output, ends with 64, and no process holds the keys after it
 
 #### Scenario: A misuse after a word that it takes
 
-- **WHEN** `vault part agent x`, `vault part asking-device`, `vault part asking-device show`, `vault part login`, `vault part login add` and `vault part login ask x` are run
+- **WHEN** `vault part agent x`, `vault part asking-device`, `vault part asking-device show`, `vault part asking-device status x`, `vault part login`, `vault part login add` and `vault part login ask x` are run
 - **THEN** each ends with 2, writes one line on the standard error, which is `login 뒤에는 ask 만 적습니다.` for `vault part login` and `vault part login add`, and nothing on the standard output, and no process holds the keys after it
+
+#### Scenario: A word that is no act of the helper
+
+- **WHEN** `vault part presence`, `vault part presence show` and `vault part presence Make` are run on macOS
+- **THEN** each ends with 2, writes nothing on the standard output and one line on the standard error, which names `make`, `agree`, `make-asking-keys`, `sign` and `open` and no `vault-key-presence`
 
 #### Scenario: The help and the forms
 
-- **WHEN** `vault help`, `vault part --help`, `vault key --help`, `vault key show`, `vault key run`, `vault part agent x`, `vault part asking-device show`, `vault part login` and `vault part login ask x` are run
-- **THEN** no output holds `vault part`, `part agent`, `part asking-device` or `part login`, and the standard error of the last four does not hold the word `part`
+- **WHEN** `vault help`, `vault part --help`, `vault key --help`, `vault key show`, `vault key run`, `vault part agent x`, `vault part asking-device show`, `vault part login`, `vault part login ask x` and, on macOS, `vault part presence show` are run
+- **THEN** no output holds `vault part`, `part agent`, `part asking-device`, `part login` or `part presence`, and the standard error of those from `vault part agent x` on does not hold the word `part`
+
+### Requirement: `vault part presence` does an act of the helper
+
+On macOS `vault part presence` with an act SHALL read what the act takes as one JSON object from its standard input, write its answer as one line of JSON on its standard output, and end with 0. It SHALL read no word after the act. Each value but `reason`, which is a text, is bytes in base64, in the alphabet with `+` and `/` and with its padding.
+
+| Act | It takes | It answers |
+| --- | --- | --- |
+| `make` | nothing | `key`, the handle of a new key of the Secure Enclave that asks for the presence of a person, and `publicKey`, its public key |
+| `agree` | the `key` of such a key, `publicKeyOfThePeer`, and `reason`, which the prompt shows | `secret`, which is derived from what the two keys agree on |
+| `make-asking-keys` | nothing | `encryption` and `signature`, each with the `key` and the `publicKey` of a new key that asks no person |
+| `sign` | the `key` of `signature`, and `text` | `signature` |
+| `open` | the `key` of `encryption`, `publicKeyOfThePeer`, `salt`, `info`, `sealed` and `associatedData` | `opened` |
+
+It SHALL end with 2 for a request that is not of this form and for a key of the peer that is no P-256 key, with 3 when the prompt was cancelled, by the person, by macOS or by a program, which macOS tells with `userCancel`, `systemCancel` or `appCancel` of LocalAuthentication or with `errSecUserCanceled`, with 4 when `sealed` does not open, with 5 where the spec `connection-of-the-commands` says so for a locked screen, and with 1 for each other failure, a prompt that failed without a cancel among them. A failure SHALL write a message on the standard error and nothing on the standard output.
+
+#### Scenario: The acts that ask no person
+
+- **WHEN** `make-asking-keys` is run, `sign` with a text and the handle of `signature`, and `open` with the handle of `encryption` and a text that was sealed to its public key
+- **THEN** each ends with 0 and writes one line, the signature holds under the public key of `signature`, `opened` is the text, and no presence was asked
+
+#### Scenario: The form of the values
+
+- **WHEN** `make-asking-keys` is run, and `sign` with the handle of `signature` once with the `text` `+/8=` and once with the `text` `-_8=`
+- **THEN** the first `sign` ends with 0, its `signature` is the 64 bytes of a signature in base64 and holds for the two bytes `fb ff`, and the second ends with 2
+
+#### Scenario: Keys that are new each time
+
+- **WHEN** `make` and `make-asking-keys` are each run twice on one Mac, and each handle that they gave is opened there as a key of the Secure Enclave
+- **THEN** each handle opens and has the public key that stands beside it, and no two of the six public keys are the same
+
+#### Scenario: A word after the act
+
+- **WHEN** `vault part presence make-asking-keys x` is run on macOS
+- **THEN** it ends with 0, writes the two keys on the standard output as without that word, and nothing on the standard error
+
+#### Scenario: The acts for a presence
+
+- **WHEN** `make` is run, `agree` with its handle, the public key of a peer and the reason `a reason of the test`, and the person gives their presence, and in another run cancels the prompt
+- **THEN** `make` ends with 0 and asks for no presence, each `agree` asked for it once with that reason, the first ends with 0 and its `secret` is the one that the private key of the peer gives with the public key of `make`, and the second ends with 3 and writes a message on the standard error and nothing on the standard output
+
+#### Scenario: A prompt that ends without a presence and without the person
+
+- **WHEN** the prompt of `agree` ends with the error `systemCancel`, in another run with `appCancel`, in a third with `errSecUserCanceled` and in a fourth with `authenticationFailed`
+- **THEN** the first three end with 3 and the fourth with 1, and each writes a message on the standard error and nothing on the standard output
+
+#### Scenario: A request that is not of the form
+
+- **WHEN** `agree`, `sign` and `open` are each run with an empty standard input, with a line that is no JSON and with an object without `key`, and `agree` with a handle of `make` and `open` with one of `encryption`, each with 65 bytes 0 as `publicKeyOfThePeer`
+- **THEN** each ends with 2, writes a message on the standard error and nothing on the standard output, and no presence was asked
+
+#### Scenario: A key and a ciphertext that do not fit
+
+- **WHEN** the screen is not locked, `sign` is run with bytes that are no handle of this Mac, and `open` with a text that was sealed to another key
+- **THEN** the first ends with 1 and the second with 4, and each writes a message on the standard error and nothing on the standard output
+
+### Requirement: A start of `vault` with other words does no act of the helper
+
+On macOS the helper SHALL do nothing at a start of `vault` whose first two words are not `part` and `presence`: it SHALL read no file and no input, write nothing and ask nothing, and the start SHALL end as the requirements of its words say.
+
+#### Scenario: Other words
+
+- **WHEN** `vault version`, `vault key state`, `vault presence make`, `vault part agent x` and `vault key run records VALUE -- echo part presence make` of an added key of the scheme `variable` are run on macOS, each with a text in a pipe as its standard input
+- **THEN** the first prints the version, the second prints that the keys are closed and ends with 3 while no process holds the keys, and the last prints `part presence make`, each as the one line of its standard output with nothing on the standard error, the third ends with 64 and the fourth with 2, each with one line on the standard error and nothing on the standard output, each of the first four leaves the whole text in the pipe, and no presence was asked
+
+#### Scenario: What the helper does before it knows the words
+
+- **WHEN** the function of `vault-key-presence/main.swift` that the loader of macOS runs before `main` is read
+- **THEN** it returns where the first two words of the start are not `part` and `presence`, and what it does before that opens no file, reads no input, writes nothing and asks nothing
+
+### Requirement: The build of `vault` for macOS puts the helper into it
+
+A build of the crate `vault` for macOS SHALL compile `vault-key-presence/main.swift` for the processor that it builds `vault` for and for the lowest macOS that the spec `install-of-the-vault` gives, whatever macOS the Mac has that builds it, with `-swift-version 6 -warnings-as-errors -strict-memory-safety`, and link the whole of it into `vault`. It SHALL fail when the Swift compiler cannot be started or refuses the code. A build for another system SHALL start no Swift compiler.
+
+#### Scenario: Both processors
+
+- **WHEN** the crate is built on a Mac for `aarch64-apple-darwin` and for `x86_64-apple-darwin`, each `vault` is copied into an empty folder, the folder of the build is deleted, each copy is started with `part presence` and with `part presence` and each of `agree`, `sign` and `open` with an empty standard input, and the copy for the processor of that Mac, which has a Secure Enclave, also with `part presence make` and `part presence make-asking-keys`
+- **THEN** without an act each ends with 2 and writes the line that names the five acts, with `agree`, `sign` and `open` each ends with 2 and says that the request is not the JSON that the act takes, and the last two end with 0 and write the keys that they made
+
+#### Scenario: The lowest version of the helper
+
+- **WHEN** the crate is built for both processors on a Mac whose macOS is newer than 11, and the load commands of the objects that the Swift compiler made are read
+- **THEN** each object names macOS 11.0 as its lowest version
+
+#### Scenario: Code that the compiler refuses
+
+- **WHEN** the crate is built on a Mac while `vault-key-presence/main.swift` holds an error of its language, in another run a variable that nothing reads, in a third a type with a `static var`, which version 6 of the language refuses and version 5 takes, and in a fourth a use of an unsafe pointer without the word `unsafe`
+- **THEN** each build ends with a status other than 0 and writes what the compiler says
+
+#### Scenario: No Swift compiler
+
+- **WHEN** the crate is built on a Mac where the Swift compiler cannot be started
+- **THEN** the build ends with a status other than 0, and its message names the Swift compiler
+
+#### Scenario: Another system
+
+- **WHEN** the crate is built on Linux and on Windows with a program named `swiftc` first on the `PATH`
+- **THEN** each build ends with 0, and that program was not started
 
 ### Requirement: The lines that a person reads name no program `vault-key`
 
-No text that `vault`, `vault-key-code`, the extension or a script of the install writes for a person, and no answer that the address of a run itself makes, SHALL name a program `vault-key`. In its place it SHALL name `vault`, the command of `vault` that the person types, or, where `vault-key-code` tells of the start of its own file, `vault-key-code` with the words of that start. The names of the files `vault-key-code`, `vault-key-presence` and `vault-key.json` stay in such a text.
+No text that `vault`, `vault-key-code`, the extension or a script of the install writes for a person, and no answer that the address of a run itself makes, SHALL name a program `vault-key`. In its place it SHALL name `vault`, the command of `vault` that the person types, or, where `vault-key-code` tells of the start of its own file, `vault-key-code` with the words of that start. The names of the files `vault-key-code` and `vault-key.json` stay in such a text, and that of `vault-key-presence` in one that Linux alone writes.
 
 #### Scenario: The texts of the programs
 
-- **WHEN** each line is read in the files under `vault/src`, `vault-key/src`, `vault-key-code/src` and `scripts`, in those under `src`, `account`, `content`, `options` and `popup` of `extension`, and in `extension/manifest.json`
+- **WHEN** each line is read in the files under `vault/src`, `vault-file/src`, `vault-update/src`, `vault-key/src`, `vault-key-code/src` and `scripts`, in `vault-key-presence/main.swift`, in the files under `src`, `account`, `content`, `options` and `popup` of `extension`, and in `extension/manifest.json`
 - **THEN** no line that holds a letter of Hangul holds `vault-key` other than in `vault-key-code`, `vault-key-presence` and `vault-key.json`, and each other line holds it in these alone, in the name of another file that the vault keeps, such as `vault-key-record.jsonl`, in the name of a purpose of the cryptography and in the path of a file that a script deletes
+
+#### Scenario: The texts that name `vault-key-presence`
+
+- **WHEN** the same lines are read
+- **THEN** outside `scripts/install-in-wsl.sh` no line with a letter of Hangul holds `vault-key-presence` but the one of `vault/src` that says on Linux that the file is not installed, and no line of the extension and none of `vault-key-presence/main.swift` holds that name
 
 #### Scenario: What a text names in its place
 
@@ -99,7 +218,7 @@ No text that `vault`, `vault-key-code`, the extension or a script of the install
 
 #### Scenario: The names of the files that stay
 
-- **WHEN** `vault key stand first` is started with a settings file without `standing`, `vault key list` is run where no file `vault-key-presence` is beside `vault`, and an ordinary user starts `vault-key-code open 123456` without `sudo`
+- **WHEN** `vault key stand first` is started with a settings file without `standing`, `vault key list` is run on Linux where no file `vault-key-presence` is beside `vault`, and an ordinary user starts `vault-key-code open 123456` without `sudo`
 - **THEN** the message of the first names `vault-key.json`, that of the second `vault-key-presence`, and that of the third `vault-key-code`
 
 #### Scenario: The first line of an answer of the address
@@ -107,43 +226,57 @@ No text that `vault`, `vault-key-code`, the extension or a script of the install
 - **WHEN** the command of a run sends a request with another token than that of the run, one with a full address as its target, one with `transfer-encoding: chunked` and one whose connection the service drops without an answer, and the command of a run of a key of the scheme `sigv4` one with a `content-length` over 64 MiB
 - **THEN** the first lines of the answers are `HTTP/1.1 403 vault`, `HTTP/1.1 400 vault`, `HTTP/1.1 411 vault`, `HTTP/1.1 502 vault` and `HTTP/1.1 413 vault`, in that order
 
-### Requirement: `scripts/install.sh` takes away the file `vault-key` of an earlier install
+### Requirement: `scripts/install.sh` takes away the files `vault-key` and `vault-key-presence` of an earlier install
 
-After `scripts/install.sh` put its programs in place, it SHALL delete a file or a link `vault-key` in the folder that it installs `vault` into and in the code folder. It SHALL delete no such file in another folder, end no process, and with `VAULT_STAGE_ONLY` delete none. When a program cannot be built, the files `vault-key` SHALL be as they were. `vault update` SHALL delete none of them, and `vault` SHALL start none.
+After `scripts/install.sh` put its programs in place, it SHALL delete a file or a link `vault-key` in the folder that it installs `vault` into and in the code folder, and a file or a link `vault-key-presence` in the folder that it installs `vault` into. It SHALL delete no file of these names in another folder, end no process, and with `VAULT_STAGE_ONLY` delete none. When a program cannot be built, these files SHALL be as they were. `vault update` SHALL delete none of them, and `vault` SHALL start none.
 
 #### Scenario: An install over an earlier one
 
-- **WHEN** `scripts/install.sh` is run where the folder of `vault` holds a file `vault-key`, from which a process that holds the keys was started, and the code folder holds another, and in another run each of the two folders holds a link of that name, and a folder of the `PATH` holds a program of that name of somebody else, to which the links lead
-- **THEN** each time the script ends with 0, neither the folder of `vault` nor the code folder holds a `vault-key`, the process goes on, and the program of the other folder is as it was
+- **WHEN** `scripts/install.sh` is run where the folder of `vault` holds a file `vault-key-presence` and a file `vault-key`, from which a process that holds the keys was started, and the code folder holds another `vault-key`, in another run a link stands in the place of each of the three files and leads to one of two programs of these names of somebody else in a folder of the `PATH`, and in a third a link whose target is gone stands in each of these places
+- **THEN** each time the script ends with 0, the folder of `vault` holds neither a `vault-key` nor a `vault-key-presence`, the code folder holds no `vault-key`, the process goes on, and the two programs of the other folder are as they were
 
 #### Scenario: An install where there is none
 
-- **WHEN** `scripts/install.sh` is run where neither folder holds a `vault-key`
+- **WHEN** `scripts/install.sh` is run where neither folder holds a file of these names
 - **THEN** the script ends with 0, and neither folder holds one after it
 
 #### Scenario: A program that does not build
 
-- **WHEN** the source of `vault`, in another run that of `vault-key-presence` and in a third that of `vault-key-code` holds an error of its language, and `scripts/install.sh` is run over an earlier install with the two files
+- **WHEN** the source of `vault`, in another run `vault-key-presence/main.swift` and in a third the source of `vault-key-code` holds an error of its language, and `scripts/install.sh` is run over an earlier install with the three files
 - **THEN** each time the script ends with a status other than 0, and `vault`, `vault-key-code`, `vault-key-presence` and the two files `vault-key` have the bytes that they had
 
 #### Scenario: A program that is not put in place
 
-- **WHEN** `scripts/install.sh` is run over an earlier install with the two files, and the program that `VAULT_SUDO` names ends with 1 when it is to install `vault-key-code`
-- **THEN** the script ends with a status other than 0, and the two files `vault-key` have the bytes that they had
+- **WHEN** `scripts/install.sh` is run over an earlier install with the three files, and the program that `VAULT_SUDO` names ends with 1 when it is to install `vault-key-code`
+- **THEN** the script ends with a status other than 0, and the two files `vault-key` and the file `vault-key-presence` have the bytes that they had
 
 #### Scenario: The files of the signed update
 
-- **WHEN** `scripts/install.sh` is run with `VAULT_STAGE_ONLY` where the folder of `vault` and the code folder each hold a `vault-key`
-- **THEN** both files are as they were
+- **WHEN** `scripts/install.sh` is run with `VAULT_STAGE_ONLY` where the folder of `vault` holds a `vault-key` and a `vault-key-presence` and the code folder a `vault-key`
+- **THEN** the three files are as they were
 
 #### Scenario: An update without a script of the install
 
-- **WHEN** `vault update` puts the `vault` of a signed update in the place of that of an earlier install, whose folder and code folder each hold a `vault-key`, and `vault key list` and a run of a key for which no process holds the keys are started with the new `vault`
-- **THEN** both files `vault-key` are as they were, and neither was started
+- **WHEN** `vault update` puts the `vault` of a signed update in the place of that of an earlier install, whose folder holds a `vault-key` and a `vault-key-presence` and whose code folder a `vault-key`, `vault key list` and a run of a key for which no process holds the keys are started with the new `vault`, and the person gives their presence
+- **THEN** the command of the run is started, the three files are as they were, and none of them was started
+
+### Requirement: `scripts/install.sh` says how the keys of an earlier install are closed when it took its helper away
+
+When a run of `scripts/install.sh` ended with 0 and deleted a file or a link `vault-key-presence`, its standard output SHALL hold, once and after the line `설치했습니다.`, the line `이전 설치가 연 키가 아직 열려 있으면 vault key lock 으로 닫으세요. 닫기 전에는 Touch ID 를 묻는 실행이 실패합니다.` When a run deleted none, its output SHALL hold no such line.
+
+#### Scenario: An install that took the helper away
+
+- **WHEN** `scripts/install.sh` is run where the folder of `vault` holds a file `vault-key-presence`, and in another run a link of that name
+- **THEN** each time the script ends with 0, and its standard output holds that line once, after the line `설치했습니다.`
+
+#### Scenario: An install that took no helper away
+
+- **WHEN** `scripts/install.sh` is run where the folder of `vault` holds no `vault-key-presence`, once where it holds a `vault-key` and once where it holds neither
+- **THEN** each time the script ends with 0, and no line of its output holds `vault key lock`
 
 ### Requirement: A process that an earlier install started serves the commands until it ends
 
-A process that holds the keys and that another file than that of `vault` started, such as the `vault-key` of an earlier install, SHALL serve each command of `vault key` as a process that `vault` started does, when it answers the same eight requests, also after its file was deleted. The next process SHALL be started from the file of `vault`.
+A process that holds the keys and that another file than that of `vault` started, such as the `vault-key` of an earlier install, SHALL serve each command of `vault key` as a process that `vault` started does, when it answers the same eight requests, also after its file was deleted. A run for which such a process has to ask a presence after the file `vault-key-presence` of its install was deleted SHALL end as one does whose helper cannot be started. The next process SHALL be started from the file of `vault`.
 
 #### Scenario: Keys that are open over an install
 
@@ -154,6 +287,11 @@ A process that holds the keys and that another file than that of `vault` started
 
 - **WHEN** `vault key lock` is run after that install, `vault key run` names a key, and the person gives their presence
 - **THEN** the lock ends with 0 and the process has ended, presence was asked once, the command is started, and the process that holds the keys was started from the file of `vault`
+
+#### Scenario: A presence that the process cannot ask
+
+- **WHEN** such a process holds the keys open by a presence, `scripts/install.sh` deletes `vault-key` and `vault-key-presence`, a run of an asked key without an approval is started, and another after `vault key lock`, for which the person gives their presence
+- **THEN** the first run ends with 1 and asks for no presence, its message holds `인증 도우미를 시작하지 못했습니다`, its command is not started and the keys stay open, and the second asks for presence once and starts its command
 
 ## MODIFIED Requirements
 
@@ -206,48 +344,63 @@ An entry of the vault is a key when its `kind` is `key`, its `url` is an `https`
 - **WHEN** the process that holds the keys reads a vault that holds two entries of the form of a key, `records` without a level and `records-maker` with `level: maker`
 - **THEN** a run finds a key by the title `records` and none by the title `records-maker`
 
-### Requirement: The presence is asked by the program beside `vault`
+### Requirement: The presence is asked by the helper of `vault` alone
 
-`vault` makes and uses the key that asks for presence through one program, `vault-key-presence` in the folder that holds the file of `vault` itself, which is the folder of that file and not of a link to it. It starts no program of that name from another folder. When that program ends with 3 the person cancelled the prompt, and with another status than 0 the keys are not opened. A message that tells a person to run `vault key enroll` gives the path of the file of `vault` itself, as the command to run: `이 vault 의 경로는 <path> 입니다. 그 경로로 실행하세요.` A presence file that an earlier install wrote opens the keys as one that `vault` writes does.
+`vault` makes and uses the key that asks for presence through its helper alone. On macOS the helper is the file of `vault` itself, started with `part presence` and the act, and `vault` starts no file `vault-key-presence`, wherever it stands. On Linux the helper is `vault-key-presence` in the folder that holds the file of `vault` itself, which is the folder of that file and not of a link to it, started with the act, and `vault` starts no program of that name from another folder. The prompt of macOS names `vault` as the program that asks. When the helper ends with 3 the prompt was cancelled, and with another status than 0 the keys are not opened. When it ends with another status than 0 at `vault key enroll`, the enrollment ends with 1 and leaves the presence file of an earlier enrollment as it was. A message that tells a person to run `vault key enroll` gives the path of the file of `vault` itself, as the command to run: `이 vault 의 경로는 <path> 입니다. 그 경로로 실행하세요.` A presence file that an earlier install wrote opens the keys as one that `vault` writes does.
 
 #### Scenario: The key is made
 
-- **WHEN** `vault key enroll` asks the program for a new key
-- **THEN** it starts the program with `make`, and the key is the handle and the public key that the program prints
+- **WHEN** `vault key enroll` asks the helper for a new key
+- **THEN** it starts the helper with `make`, and the key is the handle and the public key that the helper prints
 
 #### Scenario: A program of that name earlier in the path
 
-- **WHEN** a run is started on an enrolled Mac with a folder first in `PATH` that holds another program named `vault-key-presence`, and no such program is beside `vault`
-- **THEN** the run ends with 1, and the other program was not started
+- **WHEN** a folder first in `PATH` holds another program named `vault-key-presence`, a run is started on an enrolled Mac, where one more is beside `vault`, and the person gives their presence, and in another case a run is started on Linux, where none is beside `vault`
+- **THEN** on the Mac the command is started, on Linux the run ends with 1, and none of these programs was started
 
 #### Scenario: A link to `vault` in another folder
 
-- **WHEN** a run is started through a symbolic link to `vault`, in a folder that holds another program named `vault-key-presence`, and no such program is beside the file of `vault`
-- **THEN** the run ends with 1, and the other program was not started
+- **WHEN** a run is started through a symbolic link to `vault`, in a folder that holds another program named `vault-key-presence`, once on an enrolled Mac, where the person gives their presence, and once on Linux, where no such program is beside the file of `vault`
+- **THEN** on the Mac the command is started, on Linux the run ends with 1, and the other program was not started
+
+#### Scenario: The helper on Linux
+
+- **WHEN** on Linux without added keys `vault` is started through a link in the folder that is first on the `PATH`, that folder holds another program named `vault-key-presence`, one more stands beside the file of `vault`, and `vault key add records --scheme variable` is run with a value piped into it
+- **THEN** the add ends with 0, the program beside the file of `vault` was started with `make-asking-keys` and then with `open`, and the other program was not started
+
+#### Scenario: The program that the prompt names
+
+- **WHEN** a run is started on an enrolled Mac, no process holds the keys open, and macOS shows its prompt
+- **THEN** the prompt names `vault` and not `vault-key-presence` as the program that asks, and holds the reason of the run
 
 #### Scenario: The program fails without a word
 
-- **WHEN** `vault-key-presence` ends with 1 and writes nothing to its standard error
-- **THEN** the message of the failure gives the status of the program and says to install `vault` again
+- **WHEN** the helper ends with 1 and writes nothing to its standard error
+- **THEN** the message of the failure gives the status of the helper and says to install `vault` again
 
 #### Scenario: The program ends with 3
 
-- **WHEN** `vault-key-presence` ends with 3 when it is asked to use the key, and in another case when `vault key enroll` asks it to make one
+- **WHEN** the helper ends with 3 when it is asked to use the key, and in another case when `vault key enroll` asks it to make one
 - **THEN** in the first the keys are not opened, and the message of the run says that the keys were not opened, and in the second the enrollment ends with 1, says `등록하지 못했습니다. 인증을 받지 못했습니다.` and writes no presence file
 
 #### Scenario: The program fails
 
-- **WHEN** `vault-key-presence` ends with 1 when it is asked to use the key
+- **WHEN** the helper ends with 1 when it is asked to use the key
 - **THEN** the keys are not opened
+
+#### Scenario: An enrollment that fails over an earlier one
+
+- **WHEN** a presence file of an earlier enrollment is there, `vault key enroll` is run and the right master password is typed, the helper ends with 1 when it is asked for a new key, and a run of a key of the vault is started after it, for which the person gives their presence
+- **THEN** the enrollment ends with 1, its message begins with `등록하지 못했습니다. `, the presence file has the bytes that it had, and the command of the run is started
 
 #### Scenario: The path in a message that asks for an enrollment
 
-- **WHEN** a run is started through a symbolic link to `vault` in another folder, `vault-key-presence` is beside the file of `vault`, and no presence file holds the id of the vault in use
+- **WHEN** a run is started on a Mac through a symbolic link to `vault` in another folder, and no presence file holds the id of the vault in use
 - **THEN** the message of the run names `vault key enroll` and holds the line `이 vault 의 경로는 <path> 입니다. 그 경로로 실행하세요.` with the path of the file of `vault`, and not that of the link
 
 #### Scenario: A presence file of an earlier install
 
-- **WHEN** the presence file is a JSON object with `vaultId`, `enclaveKey`, `publicKeyOfTheWrapping` and `wrapped`, as an earlier install wrote it, whose `iv` and `ct` hold the key of the vault sealed for the purpose `vault-key/presence/v1`, a run is started, and the person gives their presence
+- **WHEN** the presence file is a JSON object with `vaultId`, `enclaveKey`, `publicKeyOfTheWrapping` and `wrapped`, as an earlier install wrote it, whose `enclaveKey` is a key that the `vault-key-presence` of that install made on this Mac and whose `iv` and `ct` hold the key of the vault sealed for the purpose `vault-key/presence/v1`, a run is started, and the person gives their presence
 - **THEN** presence was asked once, the command is started, and the presence file has the bytes that it had
 
 ### Requirement: A run asks for the presence of a person when the keys are not open
@@ -363,16 +516,31 @@ A request is sent on to the host of the address of the key, over TLS that is che
 
 ### Requirement: Nothing that the commands of the keys print or answer holds a secret
 
-No command of `vault key` without `--vault`, no part that `vault` starts with `part` and neither `vault-key-code part lock` nor `vault-key-code part hold` prints the value of a key, the key of the vault, the master password or the recovery key, to its standard output or its standard error. No answer that the address of a run itself makes to a command, and none that the process which holds the keys makes to a program that speaks to it, holds one of them. Where the user name and the password of a login that another device gave go is said in the spec `logins-that-ask-another-device`.
+No command of `vault key` without `--vault`, no part that `vault` starts with `part` and neither `vault-key-code part lock` nor `vault-key-code part hold` prints the value of a key, the key of the vault, the master password or the recovery key, or a part of one, to its standard output or its standard error. The one exception is the answer of the helper on its standard output, which goes to the program that started it alone and holds what `open` opened. No answer that the address of a run itself makes to a command, and none that the process which holds the keys makes to a program that speaks to it, holds one of them or a part of one. Where the user name and the password of a login that another device gave go is said in the spec `logins-that-ask-another-device`.
 
 #### Scenario: The output of the commands
 
 - **WHEN** a person runs `vault key enroll` and types the master password, a run of a key is started and ends, `vault key add` adds another key whose value is piped into it, `vault key list`, `vault key record` and `vault key state` are run, `vault key stand` serves the first key until it gets the signal 15, and `vault key remove` of the added key and `vault key lock` are run
 - **THEN** the output of each command holds no part of 8 characters or more of the master password, of the key of the vault in base64 or in hexadecimal, or of the value of either key
 
+#### Scenario: A short part of a value
+
+- **WHEN** the master password of the vault, the value of its key `records` and the value that is piped into `vault key add works --scheme bearer --url https://api.example.com/` are each a row of the letters `Q`, `X` and `Z`, `vault key enroll` with that password, that add, `vault key list`, a run of `records` whose command sends a request with the method `CONNECT` to its address, `vault key record`, `vault key state` and `vault key lock` are run, and a program asks the process that holds the keys for its state before the lock
+- **THEN** no output of the commands of `vault key` and none of the two answers holds two of these letters side by side
+
+#### Scenario: The answer of the helper
+
+- **WHEN** on macOS `vault key add records --scheme variable` with a value piped into it and `vault key run records VALUE -- true` are run in a terminal, each with its standard output and its standard error sent to a file
+- **THEN** each started the helper with `open`, whose answer holds the value, and neither the terminal nor one of the files holds a part of 8 characters or more of the value or of its base64
+
+#### Scenario: The output of a part that does its work
+
+- **WHEN** on a connected Mac `vault part presence make`, `agree` with its handle, for which the person gives their presence, `make-asking-keys` and `sign` are run, then `vault part login ask`, whose login is given, `vault part asking-device status`, `keys`, `connect` with a connection for those keys, and `forget` of its asking device, then `vault part agent`, which opens the keys for a run by a presence, `vault-key-code part lock`, which closes them, `vault-key-code part hold` with the key of the vault, and `vault-key-code part lock` once more
+- **THEN** each ends with 0, and no output of one of them holds a part of 8 characters or more of the key of the vault in base64 or in hexadecimal, of the value of a key, of the master password or of the recovery key
+
 #### Scenario: The output of a part that fails
 
-- **WHEN** `vault-key-code part hold` is started with the key of another vault, with the key of the vault less its last character, and with the key of the vault while the settings file holds `keyMinutes: 0`, `vault part agent` where the folder of its socket cannot be made, and `vault part asking-device connect` with a request that is no JSON
+- **WHEN** `vault-key-code part hold` is started with the key of another vault, with the key of the vault less its last character, and with the key of the vault while the settings file holds `keyMinutes: 0`, `vault part agent` where the folder of its socket cannot be made, `vault part asking-device connect` with a request that is no JSON, and, on macOS, `vault part presence open` with the sealed value of an added key and other authenticated data than it was sealed with
 - **THEN** each ends with a status other than 0, and its output holds no part of 8 characters or more of the line that `part hold` was given, of the key of the vault in base64 or in hexadecimal, or of the value of a key
 
 #### Scenario: The output of an enrollment with a recovery key
@@ -456,12 +624,12 @@ The process that holds the keys open answers a program that speaks to it eight r
 
 ### Requirement: `scripts/install.sh` installs the programs of the keys and signs them
 
-`scripts/install.sh` builds `vault-key-presence` and `vault-key-code` beside `vault`, signs each of the three with an ad hoc signature and the hardened runtime, and installs `vault-key-presence` into the folder that it installs `vault` into, with the owner and the mode that it gives `vault`: the mode 0755, owned by root, or by the user who runs the script when `VAULT_SUDO` is empty. The folder has the same owner and the mode 0755 after the script. It installs `vault-key-code` into the code folder, which is `/Library/Application Support/vault/code`, or the folder that `VAULT_CODE_DIR` names, with that owner and that mode for the file and for the folder. When `VAULT_CODE_DIR` is not set, it gives the folder `/Library/Application Support/vault` that owner and that mode too, whether the folder existed or not. It builds no file `vault-key`. With `VAULT_STAGE_ONLY`, which makes the files of the signed update, it signs `vault` in the same way, and builds neither `vault-key-presence` nor `vault-key-code`.
+`scripts/install.sh` builds `vault-key-code` beside `vault`, and signs each of the two with an ad hoc signature and the hardened runtime. `vault` and the folder that it installs `vault` into have the mode 0755 after the script, owned by root, or by the user who runs the script when `VAULT_SUDO` is empty. It installs `vault-key-code` into the code folder, which is `/Library/Application Support/vault/code`, or the folder that `VAULT_CODE_DIR` names, with that owner and that mode for the file and for the folder. When `VAULT_CODE_DIR` is not set, it gives the folder `/Library/Application Support/vault` that owner and that mode too, whether the folder existed or not. It builds and installs neither a file `vault-key` nor a file `vault-key-presence`. With `VAULT_STAGE_ONLY`, which makes the files of the signed update, it signs `vault` in the same way, and builds no `vault-key-code`.
 
 #### Scenario: An install
 
 - **WHEN** `scripts/install.sh` is run on a Mac with an empty folder of the build
-- **THEN** `vault`, `vault-key-presence` and the folder that holds the two are owned by root and have the mode 0755, `codesign -dv` of each of the two names `adhoc` and `runtime`, and neither that folder nor the folder of the build holds a file `vault-key`
+- **THEN** `vault` and the folder that holds it are owned by root and have the mode 0755, `codesign -dv` of `vault` names `adhoc` and `runtime`, and neither that folder nor the folder of the build holds a program `vault-key` or `vault-key-presence`
 
 #### Scenario: The code folder of an install
 
@@ -471,7 +639,7 @@ The process that holds the keys open answers a program that speaks to it eight r
 #### Scenario: An install without sudo
 
 - **WHEN** `scripts/install.sh` is run with `VAULT_SUDO` empty and `VAULT_BIN_DIR` set to a folder of the user
-- **THEN** `vault` and `vault-key-presence` are in that folder, the two and the folder are owned by that user and have the mode 0755, and `codesign -dv` of each of the two names `adhoc` and `runtime`
+- **THEN** `vault` is in that folder and no `vault-key-presence`, the file and the folder are owned by that user and have the mode 0755, and `codesign -dv` of `vault` names `adhoc` and `runtime`
 
 #### Scenario: The code folder
 
@@ -480,8 +648,8 @@ The process that holds the keys open answers a program that speaks to it eight r
 
 #### Scenario: The files of the signed update
 
-- **WHEN** `scripts/install.sh` is run with `VAULT_STAGE_ONLY` set to a folder, with an empty folder of the build and with another program named `swiftc` first on the `PATH`
-- **THEN** that folder holds `vault` and the extension, and neither `vault-key-presence` nor `vault-key-code`, the folder of the build holds no file `vault-key-code`, `swiftc` was not started, and `codesign -dv` of `vault` names `adhoc` and `runtime`
+- **WHEN** `scripts/install.sh` is run with `VAULT_STAGE_ONLY` set to a folder and with an empty folder of the build
+- **THEN** that folder holds `vault` and the extension, and neither `vault-key-presence` nor `vault-key-code`, the folder of the build holds no file `vault-key-code`, and `codesign -dv` of `vault` names `adhoc` and `runtime`
 
 ### Requirement: `vault-key-code part hold` opens the keys with the key of the vault from its standard input
 
@@ -745,7 +913,7 @@ A run has a current key, which is at its start the key named first. A request is
 
 ### Requirement: An asked key that was not approved ends its run and leaves the keys open
 
-When the keys are open and the person refuses the prompt for an asked key, no presence file holds the id of the vault in use, the presence file no longer opens the vault, or the program that asks for the presence fails, the run ends as a run does for the same when the keys are not open. The keys stay open, and an approval that was given before holds.
+When the keys are open and the person refuses the prompt for an asked key, no presence file holds the id of the vault in use, the presence file no longer opens the vault, or the helper fails, the run ends as a run does for the same when the keys are not open. The keys stay open, and an approval that was given before holds.
 
 #### Scenario: The person refuses
 
@@ -759,7 +927,7 @@ When the keys are open and the person refuses the prompt for an asked key, no pr
 
 #### Scenario: The program that asks for the presence fails
 
-- **WHEN** the keys are open, the asked key `first` was approved, a run of an asked key without an approval is started where the program that asks for the presence cannot be started, and another where it ends with a failure of its own
+- **WHEN** the keys are open, the asked key `first` was approved, a run of an asked key without an approval is started where the helper cannot be started, and another where it ends with a failure of its own
 - **THEN** each run ends with 1, its message says what failed, its command is not started, and after each a run of a key that is not asked and one of `first` start their commands without a presence
 
 ### Requirement: An asked key that a code opened is open for `askedMinutes` after the code
@@ -1011,66 +1179,71 @@ On Windows, `vault key <act>` SHALL write `vault key 는 macOS 와 Linux 에서 
 - **WHEN** `vault key`, `vault key --help` and `vault key run --help` are run on Windows
 - **THEN** each prints the lines of the group and ends with 0
 
-### Requirement: `vault key` names the install when `vault-key-presence` is not beside `vault`
+### Requirement: `vault key` names the install on Linux when `vault-key-presence` is not beside `vault`
 
-Where the folder that holds the file of `vault` itself holds no file `vault-key-presence`, or a link of that name whose target is gone, `vault key <act>` SHALL end with 1 before it reads a file, the terminal or its standard input and before it asks anything. It SHALL write nothing on the standard output, and on the standard error the one line `vault: vault-key-presence 가 설치되어 있지 않습니다. vault 저장소의 <script> 로 설치하세요`, in which the script is `scripts/install.sh` on macOS and `scripts/install-in-wsl.sh` on Linux. This holds for each of the nine acts, also for one that starts no `vault-key-presence` and for `add`, which leaves the value on its standard input unread, and not for `add`, `list` and `remove` with `--vault`. Where the file is there and the system does not start it, an act that starts it SHALL end with 1 and write on the standard error the reason that the system gives, and an act that does not start it SHALL go on.
+On Linux, where the folder that holds the file of `vault` itself holds no file `vault-key-presence`, or a link of that name whose target is gone, `vault key <act>` SHALL end with 1 before it reads a file, the terminal or its standard input and before it asks anything. It SHALL write nothing on the standard output, and on the standard error the one line `vault: vault-key-presence 가 설치되어 있지 않습니다. vault 저장소의 scripts/install-in-wsl.sh 로 설치하세요`. This holds for each of the nine acts, also for one that starts no `vault-key-presence` and for `add`, which leaves the value on its standard input unread, and not for `add`, `list` and `remove` with `--vault`. Where the file is there and the system does not start it, an act that starts it SHALL end with 1 and write on the standard error the reason that the system gives, and an act that does not start it SHALL go on. On macOS each act SHALL begin whether such a file is there or not.
 
 #### Scenario: No file on macOS
 
-- **WHEN** each of the nine acts is run as `vault key <act> records` on macOS and no file `vault-key-presence` is beside `vault`
-- **THEN** each ends with 1, writes nothing on the standard output, and writes on the standard error that line with `scripts/install.sh` and no other
+- **WHEN** no file `vault-key-presence` is beside `vault` on macOS, no process holds the keys and no key was added, and `vault key list`, `vault key state`, `vault key lock x`, `vault key enroll x`, `vault key add` and `vault key remove` without a name, `vault key stand` without a name, `vault key record x`, and `vault key run records ADDRESS TOKEN -- true` without a presence file are run
+- **THEN** the first ends with 0, the second with 3, the last with 1 and a message that names `vault key enroll`, and each other one with 2, and no output names `vault-key-presence` or a script of the install
+
+#### Scenario: A file on macOS
+
+- **WHEN** a program `vault-key-presence` that leaves a mark is beside `vault` on macOS, and the nine commands of the scenario "No file on macOS" are run in the same state
+- **THEN** each writes the same output and ends with the same status as without that file, and no mark is there
 
 #### Scenario: No file on Linux
 
-- **WHEN** `vault key list` is run on Linux, once with no file `vault-key-presence` beside `vault` and once with a link of that name whose target is gone
-- **THEN** each ends with 1 and writes on the standard error that line with `scripts/install-in-wsl.sh`
+- **WHEN** each of the nine acts is run as `vault key <act> records` on Linux, once with no file `vault-key-presence` beside `vault` and once with a link of that name whose target is gone
+- **THEN** each ends with 1, writes nothing on the standard output, and writes on the standard error that line and no other
 
 #### Scenario: A link to `vault`
 
-- **WHEN** `vault key list` is run through a link to `vault`, once where `vault-key-presence` is beside the file of `vault` and not beside the link, and once where it is beside the link and not beside the file
+- **WHEN** `vault key list` is run on Linux through a link to `vault`, once where `vault-key-presence` is beside the file of `vault` and not beside the link, and once where it is beside the link and not beside the file
 - **THEN** the first ends with 0, and the second ends with 1 and writes that line
 
 #### Scenario: A file that may not be run
 
-- **WHEN** the file `vault-key-presence` beside `vault` has the mode 644, no key was added, and `vault key list` and `vault key add records --scheme variable` with a value piped into it are run
+- **WHEN** on Linux the file `vault-key-presence` beside `vault` has the mode 644, no key was added, and `vault key list` and `vault key add records --scheme variable` with a value piped into it are run
 - **THEN** the list ends with 0, and the add ends with 1, adds no key, and its message on the standard error holds the words of the system for a file that may not be run
 
 #### Scenario: An act that asks for the master password
 
-- **WHEN** `vault key enroll` is run in a terminal, where `VAULT_FILE` names a named pipe into which nobody writes, and no file `vault-key-presence` is beside `vault`
+- **WHEN** `vault key enroll` is run on Linux in a terminal, where `VAULT_FILE` names a named pipe into which nobody writes, and no file `vault-key-presence` is beside `vault`
 - **THEN** it ends with 1 at once, the terminal shows that line and no prompt, and no presence file was written
 
 #### Scenario: Acts that ask nothing
 
-- **WHEN** a process holds the keys open, no file `vault-key-presence` is beside `vault`, and `vault key lock`, and `vault key add records --scheme variable`, once with a standard input into which nobody writes and once with a value in a pipe, are run
+- **WHEN** on Linux a process holds the keys open, no file `vault-key-presence` is beside `vault`, and `vault key lock`, and `vault key add records --scheme variable`, once with a standard input into which nobody writes and once with a value in a pipe, are run
 - **THEN** each ends with 1 at once and writes that line, the process still holds the keys open, no key was added, and the pipe still holds the whole value
 
 #### Scenario: An act with `--vault`
 
-- **WHEN** `vault key list --vault` is run in a terminal, no file `vault-key-presence` is beside `vault`, and the person types the master password
+- **WHEN** `vault key list --vault` is run on Linux in a terminal, no file `vault-key-presence` is beside `vault`, and the person types the master password
 - **THEN** it ends with 0 and names the keys of the file of the vault
 
 ### Requirement: The refusals of `vault key` come in one order
 
-Where more than one refusal of `vault key` holds, it gives the first of these: the word that is no act, the system that is Windows, `vault-key-presence` that is not beside `vault`, the words that the act does not take.
+Where more than one refusal of `vault key` holds, it gives the first of these: the word that is no act, the system that is Windows, `vault-key-presence` that is not beside `vault` on Linux, the words that the act does not take, a word that is no UTF-8.
 
 #### Scenario: Two refusals at once
 
-- **WHEN** `vault key show` is run on Windows, `vault key show` on macOS without `vault-key-presence` beside `vault`, `vault key list` on Windows without that file, and `vault key lock x` on macOS without it
-- **THEN** the first and the second end with 64, the third ends with 1 and the message of macOS and of Linux, and the fourth ends with 1 and names `scripts/install.sh`
+- **WHEN** `vault key show` is run on Windows, `vault key show` on Linux without `vault-key-presence` beside `vault`, `vault key lock x` on Windows, and on Linux without that file `vault key lock x` and `vault key run records ADDRESS TOKEN -- printf` with one more word that is the one byte `0xff`
+- **THEN** the first and the second end with 64, the third ends with 1 and the message of macOS and of Linux, and the fourth and the fifth end with 1 and write the line that names `scripts/install-in-wsl.sh` and no other
 
 ### Requirement: `vault key` takes no word that is no UTF-8
 
-`vault key <act>`, other than `add`, `list` and `remove` with `--vault`, with the words that the act takes, one of which is no UTF-8, wherever it stands, a word of the command of a run among them, SHALL do nothing, write `UTF-8 이 아닌 단어는 받지 않습니다.` on the standard error and end with 2. Words that the act does not take are refused as such, whether one of them is UTF-8 or not.
+On macOS, and on Linux where `vault-key-presence` is beside `vault`, `vault key <act>`, other than `add`, `list` and `remove` with `--vault`, with the words that the act takes, one of which is no UTF-8, wherever it stands, a word of the command of a run among them, SHALL do nothing, write `UTF-8 이 아닌 단어는 받지 않습니다.` on the standard error and end with 2. Words that the act does not take are refused as such, whether one of them is UTF-8 or not.
 
 #### Scenario: A word of a command that is no UTF-8
 
-- **WHEN** `vault key run records ADDRESS TOKEN -- printf` is run with one more word that is the one byte `0xff`, and `vault key run <name> ADDRESS TOKEN -- printf` and `vault key stand <name>` with that byte as the name
+- **WHEN** on macOS, and on Linux where `vault-key-presence` is beside `vault`, `vault key run records ADDRESS TOKEN -- printf` is run with one more word that is the one byte `0xff`, and `vault key run <name> ADDRESS TOKEN -- printf` and `vault key stand <name>` with that byte as the name
 - **THEN** each ends with 2, writes that sentence on the standard error and starts no command, and nothing listens at the port of the standing address
 
 #### Scenario: Such a word where the act takes no word
 
-- **WHEN** `vault key lock` is run with one more word that is the one byte `0xff`
+- **WHEN** on macOS, and on Linux where `vault-key-presence` is beside `vault`, `vault key lock` is run with one more word that is the one byte `0xff`
 - **THEN** it ends with 2 and writes the line of a misuse of `lock`, and not that sentence
 
 #### Scenario: Such a word at a command on the file of the vault
@@ -1099,16 +1272,16 @@ Where a message of `vault`, of `vault-key-code`, of the extension or of a script
 
 ### Requirement: `--vault` makes a command of `vault key` one on the file of the vault
 
-`vault key add`, `vault key list` and `vault key remove` with the word `--vault` among the words after the act, wherever it stands there, SHALL be commands on the file of the vault, on each system and also where the folder of `vault` holds no `vault-key-presence`: `vault` does their work as this spec and the spec `commands-of-the-vault` say of them, and reads and writes no added key of the computer. It SHALL read their options as those of its other commands, and end with 64 for one that it does not know, `--until` and `--access-key-id` among them. Without `--vault` the three are the commands of the spec `keys-that-a-program-adds`. `--vault` between `key` and the act SHALL count as a word that is no act.
+`vault key add`, `vault key list` and `vault key remove` with the word `--vault` among the words after the act, wherever it stands there, SHALL be commands on the file of the vault, on each system, and on Linux also where the folder of `vault` holds no `vault-key-presence`: `vault` does their work as this spec and the spec `commands-of-the-vault` say of them, and reads and writes no added key of the computer. It SHALL read their options as those of its other commands, and end with 64 for one that it does not know, `--until` and `--access-key-id` among them. Without `--vault` the three are the commands of the spec `keys-that-a-program-adds`. `--vault` between `key` and the act SHALL count as a word that is no act.
 
 #### Scenario: Wherever the word stands
 
-- **WHEN** a person runs `vault key add --vault records --scheme bearer --url https://api.example.com/`, `vault key add works --scheme bearer --vault --url https://api.example.com/`, `vault key list --vault` and `vault key remove records --vault` in a terminal on a computer with the added key `records`, and answers what each asks
-- **THEN** each asks for the master password and ends with 0, the list names `records` and `works`, the vault then holds the key `works` and no key `records`, and `vault key list` still names `records` alone
+- **WHEN** a person runs `vault key add --vault records --scheme bearer --url https://api.example.com/`, `vault key add works --scheme bearer --vault --url https://api.example.com/`, `vault key list --vault` and `vault key remove records --vault` in a terminal on a computer with the added keys `records` and `drafts`, and answers what each asks
+- **THEN** each asks for the master password and ends with 0, the list names `records` and `works` and no `drafts`, the vault then holds the key `works` and no key `records`, and `vault key list` still names `records` and `drafts` alone
 
 #### Scenario: Windows, and a computer without the program of the presence
 
-- **WHEN** a person runs `vault key add records --vault --scheme bearer --url https://api.example.com/`, `vault key list --vault` and `vault key remove records --vault` in a terminal on Windows, and on macOS and on Linux with no file `vault-key-presence` beside `vault`, and answers what each asks
+- **WHEN** a person runs `vault key add records --vault --scheme bearer --url https://api.example.com/`, `vault key list --vault` and `vault key remove records --vault` in a terminal on Windows, on macOS, and on Linux with no file `vault-key-presence` beside `vault`, and answers what each asks
 - **THEN** each ends with 0, the list names `records`, and none writes a message that names WSL or a script of the install
 
 #### Scenario: The word before the act

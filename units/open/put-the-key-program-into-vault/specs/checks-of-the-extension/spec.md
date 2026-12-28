@@ -3,6 +3,41 @@
 - FROM: `### Requirement: The tests of the two key programs run on Linux`
 - TO: `### Requirement: The tests of the keys run on Linux`
 
+## ADDED Requirements
+
+### Requirement: A test of `vault` puts a program of its own in the place of the helper
+
+The crate `vault` SHALL have a feature `stand-ins`, which is no default one. The helper of a `vault` that is built with it SHALL be the file `vault-key-presence` beside it, on macOS as on Linux. The tests of the crate SHALL be built with it. No `vault` that a script of the folder `scripts` builds SHALL be built with it.
+
+#### Scenario: The helper of a test
+
+- **WHEN** a `vault` that is built with the feature is run on macOS and on Linux as `vault key add records --scheme variable` with a value piped into it, beside a file `vault-key-presence` that answers as the helper does with keys of the test, and with another file of that name first on the `PATH`
+- **THEN** each time the add ends with 0, the file beside `vault` was started with `make-asking-keys` and then with `open`, and neither the other file nor `vault` itself was started for an act of the helper
+
+#### Scenario: Where the feature is named
+
+- **WHEN** `vault/Cargo.toml`, the files under `scripts`, `.github/workflows/ci.yml` and `.github/workflows/release.yml` are read
+- **THEN** the crate gives its own tests the feature and names it under no default feature, and none of the scripts and none of the workflows names `stand-ins` or `--all-features`
+
+### Requirement: The job that makes the files for macOS fails when their `vault` starts a program of a test
+
+The job of `.github/workflows/ci.yml` that runs `scripts/bundle-macos.sh` SHALL fail when the `vault` of a bundle starts a file `vault-key-presence` beside it, or when `vault part presence` of it does not end with 2 and the line that names the five acts of the helper. It SHALL NOT fail for a key that the runner does not make.
+
+#### Scenario: The step
+
+- **WHEN** `.github/workflows/ci.yml` is read
+- **THEN** a step of that job, after the one that makes the bundles, puts a program `vault-key-presence` that leaves a mark beside the `vault` of each bundle, runs `vault key add records --scheme variable` with a value piped into it, `vault part asking-device keys` and `vault part presence`, looks for the mark after each, for the status of the third and for its line, and does not continue on an error
+
+#### Scenario: A `vault` that holds the feature
+
+- **WHEN** the commands of that step are run with a `vault` that is built with the feature `stand-ins`, and with one that `scripts/install.sh` prepared with `VAULT_STAGE_ONLY`
+- **THEN** they end with a status other than 0 for the first and with 0 for the second
+
+#### Scenario: A runner that makes no key
+
+- **WHEN** the commands of that step are run with a program in the place of `vault` that starts no other program, ends with 1 at `vault key add`, and at `vault part presence` writes the line that names the five acts and ends with 2
+- **THEN** they end with 0
+
 ## MODIFIED Requirements
 
 ### Requirement: The tests of the keys run on Linux

@@ -21,7 +21,7 @@
 
 #### Scenario: The group of the keys
 
-- **WHEN** `vault key`, `vault key --help`, `vault key -h`, `vault key run --help` and `vault key lock -h` are run without a controlling terminal, on a computer without `vault-key-presence` beside `vault`
+- **WHEN** `vault key`, `vault key --help`, `vault key -h`, `vault --help key`, `vault -h key run records`, `vault key run --help` and `vault key lock -h` are run without a controlling terminal, on macOS, and on Linux without `vault-key-presence` beside `vault`
 - **THEN** each prints on the standard output the lines of the help for the nine commands of `key` and for the three with `--vault` and no line of another command, writes nothing on the standard error, and ends with 0
 
 #### Scenario: A `--help` among the words of an act
@@ -80,7 +80,7 @@ For a command that it does not know without `--help` and `-h`, an option that it
 
 #### Scenario: An option after an act of `key` without `--vault`
 
-- **WHEN** `vault key add records --url` and `vault key lock --bogus` are run on a computer with `vault-key-presence` beside `vault`
+- **WHEN** `vault key add records --url` and `vault key lock --bogus` are run on macOS, and on Linux with `vault-key-presence` beside `vault`
 - **THEN** each writes on the standard error the message of its act and no line that begins with `vault: `, the first message names `--url` as an option that needs a value, and each ends with 2
 
 #### Scenario: Neither the terminal nor the file is opened
@@ -95,7 +95,7 @@ For a command that it does not know without `--help` and `-h`, an option that it
 
 #### Scenario: `--vault` as a word of another command
 
-- **WHEN** `vault otp enroll --vault`, `vault key lock --vault` and `vault key run records VALUE -- <command> --vault` of an added key of the scheme `variable` are run on a computer with `vault-key-presence` beside `vault`
+- **WHEN** `vault otp enroll --vault`, `vault key lock --vault` and `vault key run records VALUE -- <command> --vault` of an added key of the scheme `variable` are run on macOS, and on Linux with `vault-key-presence` beside `vault`
 - **THEN** the first ends with 64 and writes the three forms that the spec `keys-by-a-code` gives, the second ends with 2, the command of the third gets `--vault` as its last word, and none says `알 수 없는 옵션: --vault`
 
 ### Requirement: The old option `--key` ends with the option that took its place
@@ -119,7 +119,7 @@ For a command that it does not know without `--help` and `-h`, an option that it
 
 #### Scenario: The old option after an act of `key` without `--vault`
 
-- **WHEN** `vault key add records --key bearer`, `vault key lock --key x` and `vault key run records VALUE -- <command> --key x` of an added key of the scheme `variable` are run on a computer with `vault-key-presence` beside `vault`
+- **WHEN** `vault key add records --key bearer`, `vault key lock --key x` and `vault key run records VALUE -- <command> --key x` of an added key of the scheme `variable` are run on macOS, and on Linux with `vault-key-presence` beside `vault`
 - **THEN** the first two end with 2, the command of the third gets `--key` and `x` as its last words, and none writes `vault: --key 는 --scheme 으로 바뀌었습니다`
 
 #### Scenario: The old option after an act of `otp`

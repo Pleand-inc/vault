@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use crate::home_of_the_user::Home;
+use crate::home_of_the_user::{parts_without_a_helper, Home};
 use crate::support::{
     base64_of, code_of, set_mode, text_of, World, SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
     VAULT_KEY_OF_A_WRITTEN_ENROLLMENT,
@@ -10,9 +10,13 @@ use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use vault_key::agent;
+use vault_key::client::{self, State};
 use vault_key::escapes::hex_of;
+use vault_key::hold;
+use vault_key::vault_file::VaultKey;
 use vault_key_code::code::base32_of;
 
 #[test]
@@ -51,6 +55,47 @@ fn the_built_program_opens_the_keys_of_the_user_when_they_are_closed_and_when_th
         assert!(home.keys_are_open());
         assert_eq!(home.status_of_a_run().unwrap(), 0);
     }
+}
+
+fn process_that_opened_the_keys_of(home: &Home, opened_at: SystemTime) -> JoinHandle<()> {
+    let places = home.places();
+    let listener = agent::listener_at(&places.socket).unwrap().unwrap();
+    let parts_at_the_opening = parts_without_a_helper(home.places(), move || opened_at);
+    let key = VaultKey::from_bytes(&VAULT_KEY_OF_A_WRITTEN_ENROLLMENT).unwrap();
+    let open = hold::opened_by(&key, &parts_at_the_opening).unwrap();
+    thread::spawn(move || {
+        let parts = parts_without_a_helper(places, SystemTime::now);
+        agent::hold(&listener, open, &parts).unwrap();
+    })
+}
+
+fn end_of_the_window(home: &Home) -> SystemTime {
+    let Ok(State::Open {
+        window: Some(window),
+        ..
+    }) = client::state(&home.places().socket)
+    else {
+        panic!("the keys are not open");
+    };
+    UNIX_EPOCH + Duration::from_secs(window.unix_time)
+}
+
+#[test]
+fn a_right_code_ends_a_process_of_400_minutes_and_opens_the_keys_for_more_than_470_minutes() {
+    let home = Home::with_a_vault();
+    let world = World::with_the_built_program_for(&home);
+    world.write_an_enrollment(0, 0);
+    let now = SystemTime::now();
+    let before = process_that_opened_the_keys_of(&home, now - Duration::from_mins(400));
+    let in_470_minutes = now + Duration::from_mins(470);
+    assert!(end_of_the_window(&home) < in_470_minutes);
+
+    let output = world.open_at(SECONDS_IN_THE_STEP_100, &code_of(SECRET, STEP_100));
+
+    assert_eq!(output.status.code(), Some(0), "{}", text_of(&output.stderr));
+    before.join().unwrap();
+    assert!(end_of_the_window(&home) > in_470_minutes);
+    assert_eq!(home.status_of_a_run().unwrap(), 0);
 }
 
 #[test]

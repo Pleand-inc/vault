@@ -231,6 +231,23 @@ test("다시 보인 페이지는 이어지는 물음의 상자만 받는다", as
   assert.equal(tab.boxes.length, before);
 });
 
+test("끝난 이유는 10분 동안 그대로 보이고, 같은 출처의 다음 로그인 화면에는 상자가 없다", async (t) => {
+  const { tab } = await tabThatWaitsForAnApproval();
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
+  await computer.says(refusal);
+  const before = tab.boxes.length;
+
+  t.mock.timers.tick(10 * 60 * 1000);
+  await quiet();
+
+  assert.equal(tab.boxes.length, before);
+  assert.deepEqual(tab.box, ended(refusal.message));
+
+  await tab.opens(`${shop}/member/login`);
+
+  assert.equal(tab.boxes.length, before);
+});
+
 test("금고가 열리면 모든 탭의 물음이 끝나고 상자가 없어진다", async () => {
   const first = await tabThatWaitsForAnApproval();
   const second = await tabThatWaitsForAnApproval();

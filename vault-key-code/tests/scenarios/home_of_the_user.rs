@@ -109,7 +109,7 @@ fn nothing_ends_it() -> bool {
     true
 }
 
-fn order_of(name: &str) -> Order {
+pub fn order_of(name: &str) -> Order {
     Order {
         names: Names {
             name: name.to_owned(),
@@ -207,7 +207,7 @@ impl Home {
         program
     }
 
-    fn mark_of_a_presence(&self) -> PathBuf {
+    pub fn mark_of_a_presence(&self) -> PathBuf {
         self.folder.join("presence-asked")
     }
 
@@ -283,12 +283,6 @@ impl Home {
             (&NoOtherProcess, &nothing_ends_it),
         )
         .unwrap();
-    }
-
-    pub fn holds_a_login_of(&self, page: &str) -> bool {
-        client::held_login(&self.places().socket, page, &nothing_ends_it)
-            .unwrap()
-            .is_some()
     }
 
     pub fn granted_run(&self) -> Result<GrantedRun, client::Failure> {

@@ -10,12 +10,14 @@ import { keyOfTheQuestionsOf } from "chrome-vault/src/asking-device-keys";
 import { base64UrlOf } from "chrome-vault/src/base64url";
 import { publicKeysOf } from "chrome-vault/src/device-keys";
 import { nameOfTheDeviceFrom } from "chrome-vault/src/name-of-a-device";
+import { z } from "chrome-vault/src/schemas";
 import {
   DeviceOfTheTests,
   addressOfTheTests,
   answeredWith,
   lostAfterActing,
 } from "chrome-vault/test/account-pages";
+import { AskingMac } from "chrome-vault/test/asking-mac";
 import {
   askingDevicesOn,
   connectedAgain,
@@ -34,12 +36,18 @@ import {
   pressToConnect,
   rowOfAMacOn,
 } from "chrome-vault/test/connected-macs";
-import { bytesAskedAs } from "chrome-vault/test/fake-server";
+import { bytesAskedAs, serverOfTheTests } from "chrome-vault/test/fake-server";
 import type { ServerOfTheTests } from "chrome-vault/test/fake-server";
 import {
   MacOfTheTests,
   failureOfTheHost,
 } from "chrome-vault/test/mac-of-the-tests";
+import { firstDevice } from "chrome-vault/test/match-devices";
+import {
+  answersOfACard,
+  keyOf,
+  popupOn,
+} from "chrome-vault/test/popup-of-a-device";
 import { writingsOfBytes } from "chrome-vault/test/service-of-the-tests";
 
 const notConnected = {
@@ -425,15 +433,58 @@ test("a page whose host says nothing of the connection ends no asking device and
   assert.deepEqual(endsOf(fake), []);
 });
 
+const infoOfADerivation = z.object({
+  info: z.instanceof(Uint8Array).default(new Uint8Array(0)),
+});
+
+const isForTheQuestions = (algorithm: unknown) =>
+  Buffer.from(infoOfADerivation.parse(algorithm).info)
+    .toString("latin1")
+    .startsWith("pleand-vault/account/question/v1");
+
+test("the key of the questions is derived once for the connection and once more for each opening of a question", async (t) => {
+  const { device } = await firstDevice(serverOfTheTests(), [
+    keyOf("first", "value of first"),
+  ]);
+  const mac = new MacOfTheTests();
+  device.pages.mac = mac;
+  const derivations = t.mock.method(crypto.subtle, "deriveBits");
+  const derivationsOfTheKey = () =>
+    derivations.mock.calls.filter(({ arguments: [algorithm] }) =>
+      isForTheQuestions(algorithm),
+    ).length;
+
+  await pressToConnect(device.pages);
+  assert.equal(derivationsOfTheKey(), 1);
+
+  const { held } = mac;
+  assert.ok(held);
+  new AskingMac({
+    fake: device.fake,
+    address: device.pages.address,
+    row: onlyOneOf(askingDevicesOn(device.fake)),
+    reader: held.keyPairs.encryption,
+    keyOfTheQuestions: bytesAskedAs(held.keyOfTheQuestions),
+  }).asksFor("first");
+  const { popup } = popupOn(device);
+  for (const derived of [2, 3]) {
+    await popup.open();
+
+    assert.deepEqual(popup.card().buttons(), answersOfACard);
+    assert.equal(derivationsOfTheKey(), derived);
+    popup.close();
+  }
+});
+
 test("no message between the extension and the host, and no storage of the extension, holds the key of the questions, and no message the key of the account", async () => {
   const { device, mac } = await connectedMac();
   const keyOfTheQuestions = bytesAskedAs(mac.held?.keyOfTheQuestions ?? "");
   const keyOfTheAccount = await device.keyOfTheAccount();
   const messages = JSON.stringify([...mac.asked, ...mac.answered]);
-  const storages = JSON.stringify([
-    ...device.storage.data.entries(),
-    ...device.session.data.entries(),
-  ]);
+  const storages = JSON.stringify(
+    [...device.storage.data.entries(), ...device.session.data.entries()],
+    (_, kept: unknown) => (kept instanceof Uint8Array ? [...kept] : kept),
+  );
 
   assert.equal(keyOfTheQuestions.length, 32);
   assert.equal(mac.askedFor("asking-device-connect").length, 1);

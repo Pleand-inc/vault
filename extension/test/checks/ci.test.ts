@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -267,15 +268,13 @@ test("the step on the program beside the vault of a bundle follows the one that 
   assert.doesNotMatch(stepOnTheHelper, /continue-on-error|\n {8}if:/u);
 });
 
-const statusOfTheStepWith = (vault: string) => {
+const statusOfTheStepOnABundle = (putVaultAt: (file: string) => void) => {
   const place = mkdtempSync(path.join(os.tmpdir(), "vault-bundle-"));
   try {
     const bundled = path.join(place, "bundled");
     mkdirSync(path.join(bundled, "extension"), { recursive: true });
     mkdirSync(path.join(place, "build"));
-    writeFileSync(path.join(bundled, "vault"), `#!/bin/sh\n${vault}\n`, {
-      mode: 0o755,
-    });
+    putVaultAt(path.join(bundled, "vault"));
     execFileSync("tar", [
       "-czf",
       path.join(place, "build", "vault-1.1.1-darwin-arm64.tar.gz"),
@@ -287,13 +286,32 @@ const statusOfTheStepWith = (vault: string) => {
     const [, commands = ""] = stepOnTheHelper.split("\n        run: |\n");
     return spawnSync("bash", ["-e", "-c", commands], {
       cwd: place,
-      env: { ...process.env, RUNNER_TEMP: place },
+      env: { ...process.env, VAULT_FILE: undefined, RUNNER_TEMP: place },
       stdio: "ignore",
     }).status;
   } finally {
     rmSync(place, { recursive: true, force: true });
   }
 };
+
+const statusOfTheStepWith = (vault: string) =>
+  statusOfTheStepOnABundle((file) =>
+    writeFileSync(file, `#!/bin/sh\n${vault}\n`, { mode: 0o755 }),
+  );
+
+const statusOfTheStepWithTheVaultBuiltWith = (...options: string[]) =>
+  statusOfTheStepOnABundle((file) => {
+    const target = path.join(repositoryFolder, "target/vault-of-a-bundle");
+    execFileSync(
+      "cargo",
+      ["build", "--quiet", "--locked", "--package", "vault", ...options],
+      {
+        cwd: repositoryFolder,
+        env: { ...process.env, CARGO_TARGET_DIR: target },
+      },
+    );
+    cpSync(path.join(target, "debug/vault"), file);
+  });
 
 const startsTheProgramBesideIt = '"$(dirname "$0")/vault-key-presence"';
 const refusesAnActThatIsNone =
@@ -343,6 +361,18 @@ for (const [name, fault] of [
       0,
     );
   });
+
+test(
+  "the step on the program beside the vault of a bundle fails for the vault that is built with the feature of the tests, and passes the one without it",
+  { skip: process.platform !== "darwin" },
+  () => {
+    assert.notEqual(
+      statusOfTheStepWithTheVaultBuiltWith("--features", "stand-ins"),
+      0,
+    );
+    assert.equal(statusOfTheStepWithTheVaultBuiltWith(), 0);
+  },
+);
 
 test("the files of a release are built and installed on a runner of their platform", () => {
   const [windows, macOS] = [jobNamed("installer"), jobNamed("bundle-macos")];

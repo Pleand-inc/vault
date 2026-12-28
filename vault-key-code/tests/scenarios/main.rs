@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 mod as_root;
+mod asking_a_device;
 mod code_folder;
 mod enrolled_user_alone;
 mod enrolling;
@@ -17,6 +18,7 @@ mod once;
 mod one_at_a_time;
 mod output;
 mod parts_of_the_user;
+mod presence_of_the_user;
 mod showing_the_secret;
 mod starting_hold;
 mod steps;

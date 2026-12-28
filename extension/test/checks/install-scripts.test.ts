@@ -3,6 +3,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
   appendFileSync,
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -285,11 +286,21 @@ test(
   },
 );
 
+const putTheHelperIntoTheVaultOf = (repository: string) => {
+  for (const file of [
+    ".cargo/config.toml",
+    "vault/build.rs",
+    "vault-key-presence/main.swift",
+  ])
+    cpSync(path.join(extensionFolder, "..", file), path.join(repository, file));
+};
+
 test(
   "install.sh changes nothing that is installed when a program does not build",
   { skip: !onAMac },
   () => {
     const { repository } = repositoryIn(newPlace());
+    putTheHelperIntoTheVaultOf(repository);
     const place = newPlace();
     const folders = foldersOfAnInstall(place);
     const install = () =>
@@ -299,13 +310,17 @@ test(
       writeAProgram(file, "exit 9");
     const before = contentOf(place);
 
-    for (const program of ["vault", "vault-key-code"]) {
-      const code = path.join(repository, program, "src", "main.rs");
+    for (const [source, error] of [
+      ["vault/src/main.rs", "fn main(\n"],
+      ["vault-key-presence/main.swift", "func act(\n"],
+      ["vault-key-code/src/main.rs", "fn main(\n"],
+    ] as const) {
+      const code = path.join(repository, source);
       const whole = readFileSync(code, "utf8");
-      appendFileSync(code, "fn main(\n");
+      appendFileSync(code, error);
 
-      assert.notEqual(install(), 0, program);
-      assert.deepEqual(contentOf(place), before, program);
+      assert.notEqual(install(), 0, source);
+      assert.deepEqual(contentOf(place), before, source);
       writeFileSync(code, whole);
     }
   },

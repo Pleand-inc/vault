@@ -605,8 +605,12 @@ async function saysWhyItEnded(device: Asked) {
   process.kill(Number(host.id), "SIGKILL");
   await untilTheBoxSays(page, noLoginCame);
   assert.equal(popupIsOpen(), false);
+  const before = requestsOf("POST");
   await pressInTheBox(page, "닫기");
   await untilTheBoxIsGone(page);
+  await sleep(milliseconds.of(oneSecond));
+  assert.deepEqual(processesOfTheAsking().hosts, []);
+  assert.equal(requestsOf("POST"), before);
   chromium.server.isAway = true;
   await pressTheIcon(page);
   await untilTheBoxSays(page, theServerIsAway);
@@ -692,9 +696,14 @@ async function keepsTheScriptAwakeWhileItWaits(device: Asked) {
   const box = await boxOf(unread.page);
   assert.equal(box?.text, theApprovalIsRefused);
   assert.equal(box.button, "닫기");
+  const shown = Math.round((Date.now() - refused) / oneSecond);
+  await unread.page.goto(`${shop.origin}/login`);
+  await untilTheIconSays(unread.page, titleThatAsks);
+  await sleep(milliseconds.of(oneSecond));
+  assert.equal(await boxOf(unread.page), null);
   await unread.page.close();
   log(
-    `아무도 누르지 않은 상자는 ${Math.round((Date.now() - refused) / oneSecond)}초 뒤에도 끝난 이유를 보임`,
+    `아무도 누르지 않은 상자는 ${shown}초 뒤에도 끝난 이유를 보이고, 같은 출처의 다음 로그인 화면에는 상자가 없음`,
   );
 }
 

@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use crate::asking_a_device::ServerThatRefusesEachApproval;
 use crate::home_of_the_user::{
     line_of, output_while_it_has_time, parts_without_a_helper, read_while_it_has_time, Holding,
     Home, BUILT_PROGRAM, LINE_OF_OPEN_KEYS, VALUE_OF_THE_KEY,
@@ -19,7 +20,9 @@ use std::process::Stdio;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 use vault_key::agent;
-use vault_key::client::{self, GrantedRun};
+use vault_key::asking;
+use vault_key::asking_a_device;
+use vault_key::client::GrantedRun;
 use vault_key::escapes::hex_of;
 use vault_key::hold;
 use vault_key::news::News;
@@ -75,6 +78,17 @@ fn a_line_that_is_not_the_key_of_the_vault_ends_with_1_and_no_process_holds_the_
         assert!(text_of(&held.stderr).contains(what_is_wrong));
         assert!(!home.has_a_process_that_holds_the_keys(), "{what_is_wrong}");
     }
+}
+
+#[test]
+fn a_run_after_a_hold_with_the_key_of_another_vault_asks_for_a_presence() {
+    let home = Home::with_a_vault();
+    home.enroll_a_presence();
+
+    let held = home.output_of_a_hold_given(&line_of(&KEY_OF_ANOTHER_VAULT));
+
+    assert_eq!(held.status.code(), Some(1));
+    assert!(home.a_run_asks_for_a_presence());
 }
 
 #[test]
@@ -294,18 +308,46 @@ fn a_hold_ends_a_process_with_a_key_of_a_device_alone_and_says_nothing_of_an_upd
 }
 
 #[test]
-fn a_lock_before_the_hold_ends_such_a_process_so_that_the_hold_says_nothing_of_an_update() {
+fn after_a_hold_on_a_connected_mac_a_run_of_the_key_that_the_ended_process_had_adds_an_approval() {
     let home = Home::with_a_vault();
+    let server = ServerThatRefusesEachApproval::new();
+    home.connect_the_commands_to(&server);
+    let program = home.copy_beside_a_helper_that_marks_a_presence();
+    let other = OlderProcess::that_ends_at_once(REQUESTS_WITH_A_KEY_OF_A_DEVICE)
+        .holds_the_keys_at(&home.places().socket);
+
+    let (_holding, line) = home.holding_at(&program);
+
+    assert_eq!(line, LINE_OF_OPEN_KEYS);
+    assert!(other.has_ended());
+    assert_eq!(home.status_of_a_run_on_a_connected_mac("first").unwrap(), 0);
+    assert!(!server.added_an_approval());
+    assert!(matches!(
+        home.status_of_a_run_on_a_connected_mac("third"),
+        Err(asking::Failure::Ended(asking::Ending::OfTheApproval(
+            asking_a_device::Ending::Refused
+        )))
+    ));
+    assert!(server.added_an_approval());
+    assert!(!home.presence_was_asked());
+}
+
+#[test]
+fn after_a_lock_that_ended_such_a_process_neither_the_hold_nor_a_run_says_a_word_of_an_update() {
+    let home = Home::with_a_vault();
+    let program = home.copy_beside_a_helper_that_marks_a_presence();
     let other = OlderProcess::that_ends_at_once(REQUESTS_BEFORE_THE_ENVIRONMENTS)
         .holds_the_keys_at(&home.places().socket);
 
     let locked = output_while_it_has_time(&mut home.command(&["part", "lock"]));
-    let (_holding, line) = home.holding();
+    let (_holding, line) = home.holding_at(&program);
 
     assert_eq!(locked.status.code(), Some(0), "{}", text_of(&locked.stderr));
     assert!(other.has_ended());
     assert_eq!(line, LINE_OF_OPEN_KEYS);
     assert_eq!(home.errors_of_the_hold(), "");
+    assert_eq!(home.status_of_a_run().unwrap(), 0);
+    assert!(!home.presence_was_asked());
 }
 
 #[test]
@@ -332,13 +374,13 @@ fn a_hold_gives_up_within_15_seconds_on_a_process_that_goes_on_after_it_was_told
         scope.spawn(|| {
             gives_up_on(
                 REQUESTS_WITH_A_KEY_OF_A_DEVICE,
-                &client::Failure::ProcessWithKeysOfDevicesGoesOn.to_string(),
+                "다른 기기가 준 키를 쥔 vault 프로세스가 아직 끝나지 않았습니다. 잠시 뒤에 다시 실행하세요.",
             );
         });
         scope.spawn(|| {
             gives_up_on(
                 REQUESTS_BEFORE_THE_ENVIRONMENTS,
-                &client::Failure::OlderProcessGoesOn.to_string(),
+                "업데이트하기 전의 vault 프로세스가 아직 키를 쥐고 있습니다. 잠시 뒤에 다시 실행하세요.",
             );
         });
     });

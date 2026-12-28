@@ -99,8 +99,9 @@ jobs:
             printf '#!/bin/sh\ntouch "%s"\nexit 1\n' "$RUNNER_TEMP/started" > "$folder/vault-key-presence"
             chmod 755 "$folder/vault-key-presence"
           done
+          ln -s "$RUNNER_TEMP/bin/vault" "$RUNNER_TEMP/first on the path/vault"
           export HOME="$RUNNER_TEMP/home" PATH="$RUNNER_TEMP/first on the path:$PATH"
-          printf 'the value of a test' | "$RUNNER_TEMP/bin/vault" key add records --scheme variable || echo "vault key add ended with $?"
+          printf 'the value of a test' | vault key add records --scheme variable || echo "vault key add ended with $?"
           status=0
           "$RUNNER_TEMP/bin/vault" part presence < /dev/null || status=$?
           test "$status" = 2

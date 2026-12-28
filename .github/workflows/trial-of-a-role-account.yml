@@ -1,0 +1,109 @@
+name: trial-of-a-role-account
+
+on:
+  push:
+    branches:
+      - feat/put-the-check-of-a-code-into-vault
+    paths:
+      - .github/workflows/trial-of-a-role-account.yml
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - name: Show the system
+        run: |
+          sw_vers
+          id -u
+          ls -ld /usr/local/bin /etc/sudoers.d
+
+      - name: Make a role account with sysadminctl
+        continue-on-error: true
+        run: |
+          sudo sysadminctl -addUser _vaulttrial -roleAccount -UID 460 -fullName "Trial of a role account"
+          echo "status of sysadminctl: $?"
+          id _vaulttrial
+
+      - name: Make a role account with dscl
+        continue-on-error: true
+        run: |
+          sudo dscl . -create /Users/_vaulttrial2
+          sudo dscl . -create /Users/_vaulttrial2 UniqueID 461
+          sudo dscl . -create /Users/_vaulttrial2 PrimaryGroupID 4294967294
+          sudo dscl . -create /Users/_vaulttrial2 UserShell /usr/bin/false
+          sudo dscl . -create /Users/_vaulttrial2 NFSHomeDirectory /var/empty
+          sudo dscl . -create /Users/_vaulttrial2 RealName "Trial of a role account"
+          sudo dscl . -create /Users/_vaulttrial2 IsHidden 1
+          sudo dscl . -create /Users/_vaulttrial2 Password "*"
+          id _vaulttrial2
+
+      - name: Make the account that stands for the user
+        run: |
+          sudo dscl . -create /Users/_vaultcaller
+          sudo dscl . -create /Users/_vaultcaller UniqueID 462
+          sudo dscl . -create /Users/_vaultcaller PrimaryGroupID 4294967294
+          sudo dscl . -create /Users/_vaultcaller UserShell /usr/bin/false
+          sudo dscl . -create /Users/_vaultcaller NFSHomeDirectory /var/empty
+          sudo dscl . -create /Users/_vaultcaller Password "*"
+          id _vaultcaller
+
+      - name: Read the accounts
+        run: |
+          for account in _vaulttrial _vaulttrial2; do
+            echo "== $account"
+            dscl . -read "/Users/$account" UniqueID PrimaryGroupID UserShell NFSHomeDirectory IsHidden || echo "no account $account"
+          done
+
+      - name: Try the rules of sudo with each account
+        run: |
+          caller=$(id -u _vaultcaller)
+          as_the_caller() {
+            sudo -n -u _vaultcaller "$@"
+          }
+          for account in _vaulttrial _vaulttrial2; do
+            if ! id "$account" > /dev/null 2>&1; then
+              echo "== $account: not there"
+              continue
+            fi
+            echo "== $account"
+            folder="/Library/Application Support/vault-trial-$account"
+            hop="/usr/local/bin/trial-hop-$account"
+            to_root="/usr/local/bin/trial-to-root-$account"
+            reader="/usr/local/bin/trial-reader-$account"
+            sudo install -d -m 0700 -o "$account" "$folder"
+            printf 'the secret of %s\n' "$account" | sudo tee "$folder/secret" > /dev/null
+            sudo chown "$account" "$folder/secret"
+            sudo chmod 0600 "$folder/secret"
+            printf '#!/bin/sh\nexec /usr/bin/sudo -n -u "#%s" /usr/bin/id -u\n' "$caller" | sudo tee "$hop" > /dev/null
+            printf '#!/bin/sh\nexec /usr/bin/sudo -n /usr/bin/id -u\n' | sudo tee "$to_root" > /dev/null
+            printf '#!/bin/sh\nexec /bin/cat "%s/secret"\n' "$folder" | sudo tee "$reader" > /dev/null
+            sudo chown root:wheel "$hop" "$to_root" "$reader"
+            sudo chmod 0755 "$hop" "$to_root" "$reader"
+            {
+              printf '#%s ALL = (%s) NOPASSWD: /usr/bin/id -u\n' "$caller" "$account"
+              printf '#%s ALL = (%s) NOPASSWD: %s\n' "$caller" "$account" "$hop"
+              printf '#%s ALL = (%s) NOPASSWD: %s\n' "$caller" "$account" "$to_root"
+              printf '#%s ALL = (%s) NOPASSWD: %s\n' "$caller" "$account" "$reader"
+              printf '%s ALL = (#%s) NOPASSWD: /usr/bin/id -u\n' "$account" "$caller"
+            } > "$RUNNER_TEMP/rule"
+            sudo visudo -c -f "$RUNNER_TEMP/rule"
+            sudo install -m 0440 -o root -g wheel "$RUNNER_TEMP/rule" "/etc/sudoers.d/trial-$account"
+            echo "-- the caller as the account, with the words of the rule (wanted: the id of the account)"
+            as_the_caller /usr/bin/sudo -n -u "$account" /usr/bin/id -u || echo "FAILED with $?"
+            echo "-- the caller as the account, with other words (wanted: refused)"
+            as_the_caller /usr/bin/sudo -n -u "$account" /usr/bin/id -un && echo "NOT REFUSED" || echo "refused with $?"
+            echo "-- the caller as root (wanted: refused)"
+            as_the_caller /usr/bin/sudo -n /usr/bin/id -u && echo "NOT REFUSED" || echo "refused with $?"
+            echo "-- the caller reads the secret (wanted: refused)"
+            as_the_caller /bin/cat "$folder/secret" && echo "NOT REFUSED" || echo "refused with $?"
+            echo "-- the account reads the secret (wanted: the secret)"
+            as_the_caller /usr/bin/sudo -n -u "$account" "$reader" || echo "FAILED with $?"
+            echo "-- the account as the caller (wanted: the id of the caller, $caller)"
+            as_the_caller /usr/bin/sudo -n -u "$account" "$hop" || echo "FAILED with $?"
+            echo "-- the account as root (wanted: refused)"
+            as_the_caller /usr/bin/sudo -n -u "$account" "$to_root" && echo "NOT REFUSED" || echo "refused with $?"
+          done

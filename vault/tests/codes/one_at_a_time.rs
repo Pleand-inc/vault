@@ -101,6 +101,20 @@ fn forget_waits_for_the_lock_and_then_deletes_the_enrollment() {
 }
 
 #[test]
+fn adopt_waits_for_the_lock_and_then_gives_the_enrollment_to_the_account() {
+    let mac = mac_with_7_wrong_codes();
+
+    let output = output_after_the_lock(
+        &mac,
+        mac.command(SECONDS_IN_THE_STEP_100, &["adopt"]),
+        || assert_eq!(mac.number_that_was_given(&mac.enrollment_file()), None),
+    );
+
+    assert_ended_with(0, &output);
+    assert_eq!(mac.number_that_was_given(&mac.enrollment_file()), Some(499));
+}
+
+#[test]
 fn an_enrollment_waits_for_the_lock_and_then_writes_the_new_enrollment_alone() {
     let mac = mac_with_7_wrong_codes();
 

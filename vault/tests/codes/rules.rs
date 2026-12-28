@@ -6,7 +6,7 @@ use crate::support::{
 };
 use std::fs;
 
-fn rules_for(id: u32, mac: &Mac) -> String {
+pub fn rules_for(id: u32, mac: &Mac) -> String {
     let (vault, vault_file) = (mac.vault.display(), mac.vault_file.display());
     format!(
         "#{id} ALL = (_vaultotp) NOPASSWD: {vault} part code open [0-9][0-9][0-9][0-9][0-9][0-9]\n\

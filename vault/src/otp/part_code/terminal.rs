@@ -39,6 +39,12 @@ pub struct TerminalPlace {
     pub hides_what_is_typed: bool,
 }
 
+impl TerminalPlace {
+    pub fn is_there(&self) -> bool {
+        File::open(&self.input).is_ok()
+    }
+}
+
 pub struct Terminal {
     input: BufReader<File>,
     output: File,

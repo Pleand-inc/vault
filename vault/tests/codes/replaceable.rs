@@ -125,6 +125,26 @@ fn open_after_a_file_or_a_folder_can_be_replaced_starts_nothing_and_counts_nothi
 }
 
 #[test]
+fn adopt_after_a_file_or_a_folder_can_be_replaced_gives_nothing_away() {
+    let mac = Mac::with_a_vault_of_its_own();
+    mac.write_an_enrollment(0, 0);
+    let places = places_that_the_script_gives_to_root(&mac)
+        .into_iter()
+        .chain(folders_further_above(&mac));
+
+    for path in places {
+        let output = while_others_can_write(&path, 0o775, || {
+            mac.run(SECONDS_IN_THE_STEP_100, &["adopt"])
+        });
+
+        assert_refused_with(&format!("{} 를 그룹이나", path.display()), &output);
+    }
+    assert_eq!(mac.account(), None);
+    assert_eq!(mac.number_that_was_given(&mac.enrollment_file()), None);
+    assert!(!mac.rule_file().exists());
+}
+
+#[test]
 fn an_access_control_list_that_lets_others_write_a_folder_does_not_end_an_enrollment() {
     let mac = Mac::new();
     let listed = Command::new("/bin/chmod")

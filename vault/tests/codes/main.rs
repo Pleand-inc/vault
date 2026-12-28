@@ -1,6 +1,7 @@
 #![cfg(target_os = "macos")]
 
 mod account;
+mod adopting;
 #[path = "../../src/otp/part_code/code.rs"]
 mod code;
 mod enrolled_user_alone;
@@ -29,6 +30,7 @@ mod user_of_each_act;
 mod user_of_sudo;
 #[path = "../../../vault-key/tests/scenarios/vault_on_disk.rs"]
 mod vault_on_disk;
+mod vault_otp;
 mod vaults_without_a_master_password;
 mod what_to_type;
 #[path = "../../../vault-key/tests/scenarios/written_program.rs"]

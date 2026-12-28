@@ -62,7 +62,12 @@ fn assert_each_act_is_refused(acts: &[(&str, &str)], as_another_user: impl Fn(&m
 #[test]
 fn each_act_of_an_ordinary_user_ends_with_1_names_its_vault_otp_and_reads_nothing() {
     assert_each_act_is_refused(
-        &[("enroll", ENROLL), ("open", OPEN), ("forget", FORGET)],
+        &[
+            ("enroll", ENROLL),
+            ("open", OPEN),
+            ("forget", FORGET),
+            ("adopt", ENROLL),
+        ],
         |command| {
             command.env_remove("VAULT_OTP_USER");
         },
@@ -78,7 +83,10 @@ fn an_open_of_root_ends_with_1_names_vault_otp_open_and_reads_nothing() {
 
 #[test]
 fn an_act_of_root_that_the_account_of_the_codes_starts_ends_with_1_and_reads_nothing() {
-    assert_each_act_is_refused(&[("enroll", ENROLL), ("forget", FORGET)], |command| {
-        command.env("VAULT_OTP_USER", "_vaultotp");
-    });
+    assert_each_act_is_refused(
+        &[("enroll", ENROLL), ("forget", FORGET), ("adopt", ENROLL)],
+        |command| {
+            command.env("VAULT_OTP_USER", "_vaultotp");
+        },
+    );
 }

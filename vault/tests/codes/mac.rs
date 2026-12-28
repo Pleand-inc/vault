@@ -19,6 +19,7 @@ use std::process::{Command, Output, Stdio};
 const BUILT_VAULT: &str = env!("CARGO_BIN_EXE_vault");
 const PLACE_OF_VAULT: &str = "usr/local/bin/vault";
 const NAME_OF_THE_VAULT_FILE: &str = "vault.json";
+const SUDO_ASKS_FOR_A_PASSWORD: &str = "sudo-asks-for-a-password";
 
 pub struct UserOfSudo {
     pub id: u32,
@@ -151,13 +152,20 @@ impl Mac {
         write_a_program(
             &self.path_of("sudo"),
             &format!(
-                "{{ printf 'args:'; printf ' %s' \"$@\"; printf '\\n'; /usr/bin/env | /usr/bin/sed 's/^/env: /'; }} >> '{log}'\n\
+                "case \"$*\" in\n\
+                 '-n -u _vaultotp '*) shift 3; exec /usr/bin/env VAULT_OTP_USER=_vaultotp \"$@\" ;;\n\
+                 '{vault} part code '*) exec /usr/bin/env VAULT_OTP_USER=root \"$@\" ;;\n\
+                 esac\n\
+                 {{ printf 'args:'; printf ' %s' \"$@\"; printf '\\n'; /usr/bin/env | /usr/bin/sed 's/^/env: /'; }} >> '{log}'\n\
                  [ \"$1\" = -n ] && [ \"$2\" = -H ] && [ \"$3\" = -u ] || exit 64\n\
                  shift 4\n\
+                 if [ -e '{asks_for_a_password}'\"-$3\" ]; then echo 'sudo: a password is required' >&2; exit 1; fi\n\
                  if [ -e '{home}' ]; then HOME=\"$(/bin/cat '{home}')\"; export HOME; exec \"$@\"; fi\n\
                  shift\n\
                  exec '{part}' \"$@\"",
+                vault = self.vault.display(),
                 log = self.at("sudo.log"),
+                asks_for_a_password = self.at(SUDO_ASKS_FOR_A_PASSWORD),
                 home = self.at("home-of-the-user"),
                 part = self.at("stand-in-of-a-part"),
             ),
@@ -319,17 +327,9 @@ impl Mac {
         .unwrap();
     }
 
-    pub fn command(&self, seconds: u64, words: &[&str]) -> Command {
-        let user_of_the_act = if words.first() == Some(&"open") {
-            "_vaultotp"
-        } else {
-            "root"
-        };
+    fn vault_at(&self, seconds: u64) -> Command {
         let mut command = Command::new(&self.vault);
         command
-            .args(["part", "code"])
-            .args(words)
-            .env("VAULT_OTP_USER", user_of_the_act)
             .env("VAULT_OTP_TRUSTED_OWNER", self.me.to_string())
             .env("VAULT_OTP_CODE_FOLDER", &self.code_folder)
             .env("VAULT_OTP_RULE_FOLDER", &self.rule_folder)
@@ -345,6 +345,29 @@ impl Mac {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         command
+    }
+
+    pub fn command(&self, seconds: u64, words: &[&str]) -> Command {
+        let user_of_the_act = if words.first() == Some(&"open") {
+            "_vaultotp"
+        } else {
+            "root"
+        };
+        let mut command = self.vault_at(seconds);
+        command
+            .args(["part", "code"])
+            .args(words)
+            .env("VAULT_OTP_USER", user_of_the_act);
+        command
+    }
+
+    pub fn vault_otp_at(&self, seconds: u64, words: &[&str]) -> Output {
+        self.vault_at(seconds)
+            .arg("otp")
+            .args(words)
+            .env("VAULT_FILE", &self.vault_file)
+            .output()
+            .unwrap()
     }
 
     pub fn run(&self, seconds: u64, words: &[&str]) -> Output {
@@ -426,6 +449,14 @@ impl Mac {
 
     pub fn key_given_to_hold(&self) -> String {
         self.log_of("key-given-to-hold").trim_end().to_owned()
+    }
+
+    pub fn makes_sudo_ask_for_a_password_at(&self, part: &str) {
+        fs::write(
+            self.path_of(&format!("{SUDO_ASKS_FOR_A_PASSWORD}-{part}")),
+            "",
+        )
+        .unwrap();
     }
 
     pub fn makes_it_refuse(&self, part: &str) {

@@ -2,12 +2,12 @@ use super::account::{self, NAME_OF_THE_ACCOUNT};
 use super::act::{Act, VaultOtp};
 use super::check::{check, step_of_a_right_code, Verdict, MOST_WRONG_CODES};
 use super::code::{self, base32_of, in_groups_of_four, is_a_code, step_at};
-use super::enrollment::{self, Enrollment};
-use super::machine::{Machine, Secret, UserOfSudo};
+use super::enrollment::{self, Enrollment, Lock};
+use super::machine::{self, Machine, Secret, UserOfSudo};
 use super::places::{places_in, Places};
 use super::qr::{self, drawing_of};
 use super::replaceable;
-use super::rule::{self, text_of_the_rules};
+use super::rule::{self, paths_of_the_rules, text_of_the_rules};
 use super::starter::{self, open_the_keys, Programs};
 use super::terminal::{self, Terminal};
 use std::ffi::{OsStr, OsString};
@@ -27,6 +27,7 @@ const ID_OF_ROOT: u32 = 0;
 
 #[derive(Debug)]
 pub enum Failure {
+    UserNotKnown(machine::Failure),
     OfAnotherUser(VaultOtp),
     NoUserOfSudo,
     UserOfSudoNotANumber(ParseIntError),
@@ -55,6 +56,7 @@ pub enum Failure {
 impl fmt::Display for Failure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::UserNotKnown(cause) => write!(formatter, "{cause}."),
             Self::OfAnotherUser(command) => write!(
                 formatter,
                 "이 명령은 직접 실행하지 않습니다. 이렇게 실행하세요: {command}"
@@ -148,7 +150,7 @@ fn as_the_user_of(command: VaultOtp, machine: &Machine) -> Result<(), Failure> {
         VaultOtp::Enroll | VaultOtp::Forget => NAME_OF_ROOT,
         VaultOtp::Open => NAME_OF_THE_ACCOUNT,
     };
-    if machine.name_of_the_user == user {
+    if (machine.name_of_the_user)().map_err(Failure::UserNotKnown)? == user {
         Ok(())
     } else {
         Err(Failure::OfAnotherUser(command))
@@ -176,12 +178,29 @@ fn is_the_enrolled_user(user_of_sudo: &UserOfSudo, enrollment: &Enrollment) -> b
     user_of_sudo.id.as_deref().and_then(OsStr::to_str) == Some(enrollment.user.to_string().as_str())
 }
 
-fn vault_that_root_alone_can_replace(machine: &Machine) -> Result<PathBuf, Failure> {
-    let vault = fs::canonicalize(&machine.vault).map_err(Failure::ItsOwnFileNotResolved)?;
+pub fn own_file_of(machine: &Machine) -> Result<PathBuf, Failure> {
+    fs::canonicalize(&machine.vault).map_err(Failure::ItsOwnFileNotResolved)
+}
+
+pub fn check_who_can_replace(vault: &Path, machine: &Machine) -> Result<(), Failure> {
     machine
         .trust
-        .check_the_program(&vault)
-        .and_then(|()| machine.trust.check_the_code_folder(&machine.code_folder))
+        .check_the_program(vault)
+        .map_err(Failure::Replaceable)
+}
+
+pub fn check_the_paths_of_the_rules(vault: &Path, vault_file: &Path) -> Result<(), Failure> {
+    paths_of_the_rules(vault, vault_file)
+        .map(drop)
+        .map_err(Failure::Rules)
+}
+
+fn vault_that_root_alone_can_replace(machine: &Machine) -> Result<PathBuf, Failure> {
+    let vault = own_file_of(machine)?;
+    check_who_can_replace(&vault, machine)?;
+    machine
+        .trust
+        .check_the_code_folder(&machine.code_folder)
         .map_err(Failure::Replaceable)?;
     Ok(vault)
 }
@@ -345,10 +364,46 @@ fn forget(machine: &Machine) -> Result<String, Failure> {
     ))
 }
 
-pub fn run(act: &Act, machine: &Machine) -> Result<String, Failure> {
+fn give_to_the_account(
+    enrollment: &Enrollment,
+    lock: &Lock,
+    machine: &Machine,
+) -> Result<(), Failure> {
+    if enrollment.user == ID_OF_ROOT {
+        return Err(Failure::NoUserOfSudo);
+    }
+    let rules = checked_rules(&enrollment.vault_file, enrollment.user, machine)?;
+    let number = account::make(&machine.dscl).map_err(Failure::AccountNotMade)?;
+    enrollment::give_with(
+        |file| (machine.give_to)(file, number),
+        &places_in(&machine.code_folder),
+        lock,
+    )
+    .map_err(Failure::Enrollment)?;
+    rule::write(&machine.folder_of_the_rules, &rules).map_err(Failure::Rules)
+}
+
+fn adopt(machine: &Machine) -> Result<(), Failure> {
+    as_the_user_of(VaultOtp::Enroll, machine)?;
+    let places = places_in(&machine.code_folder);
+    if !enrollment::is_there(&places).map_err(Failure::Enrollment)? {
+        return Ok(());
+    }
+    vault_that_root_alone_can_replace(machine)?;
+    let Some(lock) = enrollment::lock_if_enrolled(&places).map_err(Failure::Enrollment)? else {
+        return Ok(());
+    };
+    match enrollment::read(&places, &lock).map_err(Failure::Enrollment)? {
+        Some(enrollment) => give_to_the_account(&enrollment, &lock, machine),
+        None => Ok(()),
+    }
+}
+
+pub fn run(act: &Act, machine: &Machine) -> Result<Option<String>, Failure> {
     match act {
-        Act::Enroll(vault_file) => enroll(vault_file, machine),
-        Act::Open(code) => open(code, machine),
-        Act::Forget => forget(machine),
+        Act::Enroll(vault_file) => enroll(vault_file, machine).map(Some),
+        Act::Open(code) => open(code, machine).map(Some),
+        Act::Forget => forget(machine).map(Some),
+        Act::Adopt => adopt(machine).map(|()| None),
     }
 }

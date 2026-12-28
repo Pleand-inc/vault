@@ -31,7 +31,7 @@ pub struct UserOfSudo {
 }
 
 pub struct Machine {
-    pub name_of_the_user: String,
+    pub name_of_the_user: Box<dyn Fn() -> Result<String, Failure>>,
     pub trust: Trust,
     pub vault: PathBuf,
     pub code_folder: PathBuf,
@@ -84,7 +84,7 @@ fn give(file: &File, number: u32) -> io::Result<()> {
 fn machine_of_this_mac() -> Result<Machine, Failure> {
     let own_file = OwnFile::of_this_process();
     Ok(Machine {
-        name_of_the_user: name_of_the_user_it_runs_as()?,
+        name_of_the_user: Box::new(name_of_the_user_it_runs_as),
         trust: Trust {
             owner_beside_root: ID_OF_ROOT,
         },

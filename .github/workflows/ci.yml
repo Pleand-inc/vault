@@ -85,12 +85,10 @@ jobs:
           grep -q '"version_name"' "$RUNNER_TEMP/ext/manifest.json"
           test -f "$RUNNER_TEMP/hosts/com.pleand.vault.json"
           "$RUNNER_TEMP/bin/vault" file where
-          for program in bin/vault "code folder/vault-key-code"; do
-            for installed in "$(dirname "$RUNNER_TEMP/$program")" "$RUNNER_TEMP/$program"; do
-              test "$(stat -f %u:%Lp "$installed")" = "$(id -u):755"
-            done
-            codesign -dv "$RUNNER_TEMP/$program" 2>&1 | grep -q 'flags=0x10002(adhoc,runtime)'
+          for installed in bin bin/vault "code folder"; do
+            test "$(stat -f %u:%Lp "$RUNNER_TEMP/$installed")" = "$(id -u):755"
           done
+          codesign -dv "$RUNNER_TEMP/bin/vault" 2>&1 | grep -q 'flags=0x10002(adhoc,runtime)'
       - name: Fail when the installed vault starts another program for an act of its helper
         if: runner.os == 'macOS'
         run: |
@@ -115,7 +113,7 @@ jobs:
           sudo chown "$(id -un)" "$folder"
           for time in first second; do
             ./scripts/install.sh
-            for installed in /usr/local/bin /usr/local/bin/vault "$folder" "$folder/code" "$folder/code/vault-key-code"; do
+            for installed in /usr/local/bin /usr/local/bin/vault "$folder" "$folder/code"; do
               test "$(stat -f %Su:%Sg:%Lp "$installed")" = root:wheel:755
             done
             for earlier in "$folder/extension/src/earlier.js" "$folder/code/vault-key" /usr/local/bin/vault-key /usr/local/bin/vault-key-presence; do

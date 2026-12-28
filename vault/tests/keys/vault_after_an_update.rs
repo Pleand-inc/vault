@@ -17,7 +17,7 @@ fn starts_of(program: &Path) -> String {
     fs::read_to_string(notes).unwrap_or_default()
 }
 
-fn files_of_an_earlier_install_in(installed: &Path) -> [PathBuf; 3] {
+fn files_of_an_earlier_install_in(installed: &Path) -> [PathBuf; 4] {
     let code = installed.join("vault/code");
     fs::create_dir_all(&code).unwrap();
     let programs = installed.join("bin");
@@ -25,6 +25,7 @@ fn files_of_an_earlier_install_in(installed: &Path) -> [PathBuf; 3] {
         programs.join(NAME_OF_THE_HELPER),
         programs.join("vault-key"),
         code.join("vault-key"),
+        code.join("vault-key-code"),
     ];
     let [helper, others @ ..] = &files;
     write_a_program(
@@ -63,11 +64,11 @@ fn an_update_leaves_the_programs_of_an_earlier_install_and_the_new_vault_starts_
     assert_eq!(updated.status, 0, "{}", updated.error);
     assert!(fs::read(&vault).unwrap() == fs::read(PROGRAM).unwrap());
     assert_eq!(listed.status, 0, "{}", listed.error);
-    assert_eq!(starts_before_the_run, [""; 3]);
+    assert_eq!(starts_before_the_run, [""; 4]);
     assert_eq!((run.status, run.output.as_str()), (0, "started\n"));
     assert_eq!(contents(), before);
     assert_eq!(
         files.each_ref().map(|file| starts_of(file)),
-        ["agree\n", "", ""]
+        ["agree\n", "", "", ""]
     );
 }

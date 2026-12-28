@@ -1,5 +1,4 @@
 use std::process::ExitCode;
-use vault::ProgramsOfTheCodes;
 use vault_update::build::{Build, ValuesOfABuild};
 
 fn main() -> ExitCode {
@@ -7,7 +6,7 @@ fn main() -> ExitCode {
         version: option_env!("VAULT_BUILD_VERSION"),
         default_source: option_env!("VAULT_UPDATE_SOURCE"),
     });
-    match vault::run(build, &ProgramsOfTheCodes::of_a_mac()) {
+    match vault::run(build) {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
             if let Some(message) = failure.message() {

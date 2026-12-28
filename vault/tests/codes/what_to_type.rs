@@ -14,6 +14,7 @@ fn words_that_it_does_not_take_end_with_2_and_show_the_three_forms_of_vault_otp(
         vec!["hold"],
         vec!["open", "12345"],
         vec!["forget", "now"],
+        vec!["adopt", "now"],
     ] {
         let output = mac.run(SECONDS_IN_THE_STEP_100, &words);
 

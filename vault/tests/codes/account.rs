@@ -17,7 +17,7 @@ const OTHER_VALUES: [(&str, &str); 6] = [
 ];
 const NOT_KEPT: &str = "다른 사용자도 쓰거나, 그 번호가 450부터 499 사이가 아닙니다";
 
-fn assert_has_the_account_with_the_number(number: &str, mac: &Mac) {
+pub fn assert_has_the_account_with_the_number(number: &str, mac: &Mac) {
     let whole: BTreeMap<String, String> = OTHER_VALUES
         .into_iter()
         .chain([("UniqueID", number)])

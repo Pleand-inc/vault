@@ -4,7 +4,7 @@ use rustix::fs::{Mode, OFlags};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::fs::{self, DirBuilder, File, Metadata, OpenOptions, Permissions};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use vault_key::vault_file::KEY_BYTES;
@@ -160,12 +160,22 @@ pub fn lock_for_writing(places: &Places) -> Result<Lock, Failure> {
     }
 }
 
+pub fn is_there(places: &Places) -> Result<bool, Failure> {
+    none_when_missing(fs::symlink_metadata(&places.enrollment_file))
+        .map(|found| found.is_some())
+        .map_err(Failure::NotRead)
+}
+
+fn bytes_of(file: &Path) -> io::Result<Zeroizing<Vec<u8>>> {
+    let mut bytes = Zeroizing::new(Vec::new());
+    opened_without_following_a_link(file, OFlags::RDONLY)?.read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
 pub fn read(places: &Places, _lock: &Lock) -> Result<Option<Enrollment>, Failure> {
-    none_when_missing(fs::read(&places.enrollment_file))
+    none_when_missing(bytes_of(&places.enrollment_file))
         .map_err(Failure::NotRead)?
-        .map(|bytes| {
-            serde_json::from_slice(&Zeroizing::new(bytes)).map_err(Failure::NotAnEnrollment)
-        })
+        .map(|bytes| serde_json::from_slice(&bytes).map_err(Failure::NotAnEnrollment))
         .transpose()
 }
 

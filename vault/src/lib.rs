@@ -25,7 +25,6 @@ mod updating;
 use command_line::{act_of, Act, CommandOfTheVault, Group};
 use host::{Host, Network};
 use on_the_terminal::until_the_end_or_a_signal;
-pub use otp::ProgramsOfTheCodes;
 use own_file::OwnFile;
 use source_of_updates::SourceOfUpdates;
 use std::env;
@@ -186,7 +185,7 @@ fn updating(build: Build) -> Updating<io::Stdout> {
     }
 }
 
-fn do_the_act(act: Act, build: Build, programs: &ProgramsOfTheCodes) -> Result<(), Failure> {
+fn do_the_act(act: Act, build: Build) -> Result<(), Failure> {
     match act {
         Act::PrintTheHelp => print(help::TEXT),
         Act::PrintTheHelpOf(group) => print(&help_of(group)),
@@ -217,14 +216,12 @@ fn do_the_act(act: Act, build: Build, programs: &ProgramsOfTheCodes) -> Result<(
         .change_and_tell(&change)
         .map_err(Failure::SourceOfUpdates),
         Act::OnTheVault(command) => run_on_the_vault(command),
-        Act::OnTheCodes(command) => {
-            otp::run(&command, programs, &surroundings()).map_err(Failure::Otp)
-        }
+        Act::OnTheCodes(command) => otp::run(&command, &surroundings()).map_err(Failure::Otp),
         Act::OnTheKeys(command) => key::run(&command).map_err(Failure::Key),
     }
 }
 
-fn do_what_a_person_wrote(build: Build, programs: &ProgramsOfTheCodes) -> Result<(), Failure> {
+fn do_what_a_person_wrote(build: Build) -> Result<(), Failure> {
     let arguments: Vec<OsString> = env::args_os().skip(1).collect();
     if let Some(done) = key::run_a_part(&arguments) {
         return done.map_err(Failure::Key);
@@ -233,7 +230,7 @@ fn do_what_a_person_wrote(build: Build, programs: &ProgramsOfTheCodes) -> Result
         return done.map_err(Failure::Otp);
     }
     let act = act_of(arguments.into_iter()).map_err(Failure::Misuse)?;
-    do_the_act(act, build, programs)
+    do_the_act(act, build)
 }
 
 fn serve_as_a_host(origin: OsString, build: Build) -> Result<(), Failure> {
@@ -246,12 +243,12 @@ fn serve_as_a_host(origin: OsString, build: Build) -> Result<(), Failure> {
     host::serve_the_caller(origin, host).map_err(Failure::Host)
 }
 
-pub fn run(build: Build, programs: &ProgramsOfTheCodes) -> Result<(), Failure> {
+pub fn run(build: Build) -> Result<(), Failure> {
     let origin = env::args_os()
         .nth(1)
         .filter(|argument| host::is_an_origin(argument));
     match origin {
         Some(origin) => serve_as_a_host(origin, build),
-        None => do_what_a_person_wrote(build, programs),
+        None => do_what_a_person_wrote(build),
     }
 }

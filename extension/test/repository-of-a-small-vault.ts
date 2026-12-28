@@ -63,18 +63,13 @@ export function repositoryIn(place: string, dependencies = "") {
   mkdirSync(repository, { recursive: true });
   writeFileSync(
     path.join(repository, "Cargo.toml"),
-    '[workspace]\nmembers = ["vault", "vault-key-code"]\nresolver = "3"\n',
+    '[workspace]\nmembers = ["vault"]\nresolver = "3"\n',
   );
   writeFileSync(path.join(repository, ".gitignore"), "target\ndist\nbuild\n");
   writeAProgram(
     path.join(repository, "vault"),
     manifestOf("vault", dependencies),
     programOfTheVault,
-  );
-  writeAProgram(
-    path.join(repository, "vault-key-code"),
-    manifestOf("vault-key-code"),
-    "fn main() {}\n",
   );
   cpSync(
     path.join(extensionFolder, "..", "scripts"),

@@ -1,16 +1,22 @@
 #![cfg(test)]
 
-use crate::mac_with_codes::{MacWithCodes, FORMS};
+use crate::mac_with_codes::{set_mode, MacWithCodes, FORMS};
 use crate::support::{refusal, Said};
 use crate::terminal::CTRL_C;
 use crate::written_program::write_a_program;
 use std::env;
 use std::fs;
+use std::os::unix::fs::symlink;
+use std::path::Path;
 
 const NO_TERMINAL: &str = "터미널에서 직접 실행하세요. 비밀번호는 제어 터미널로만 입력받습니다";
-const NOT_INSTALLED: &str = "코드로 키를 여는 프로그램이 설치되어 있지 않습니다";
-const INSTALL: &str = "scripts/install.sh";
+const SCRIPT_OF_THE_INSTALL: &str = "scripts/install.sh";
+const FOR_ROOT_ALONE: &str = "이 폴더는 root 만 쓸 수 있어야 합니다";
+const VAULT_THAT_NO_RULE_HOLDS: &str = "vault 의 경로에 sudo 규칙에 쓸 수 없는 글자가 있습니다";
+const VAULT_FILE_THAT_NO_RULE_HOLDS: &str =
+    "금고 파일의 경로에 sudo 규칙에 쓸 수 없는 글자가 있습니다. 파일을 옮긴 뒤";
 const ON_THE_DEFAULT_FILE: &str = r#"unset VAULT_FILE; "$0" otp "$@""#;
+const PASSWORD_IS_REQUIRED: &str = "sudo: a password is required";
 
 fn assert_holds_the_forms(text: &str, words: &[&str]) {
     for form in FORMS {
@@ -18,22 +24,38 @@ fn assert_holds_the_forms(text: &str, words: &[&str]) {
     }
 }
 
-fn assert_names_the_install(text: &str, words: &[&str]) {
-    for part in [NOT_INSTALLED, INSTALL] {
-        assert!(text.contains(part), "{words:?}: {text}");
-    }
-}
-
-fn words_after_the_program(mac: &MacWithCodes, words: &[&str]) -> Vec<String> {
-    let program = mac.vault_key_code().to_str().unwrap().to_owned();
-    [program]
+fn words_with_the_program(before: &[&str], program: &Path, after: &[&str]) -> Vec<String> {
+    [before, &[program.to_str().unwrap()], after]
+        .concat()
         .into_iter()
-        .chain(words.iter().map(|word| (*word).to_owned()))
+        .map(ToOwned::to_owned)
         .collect()
 }
 
+fn words_of_open(program: &Path) -> Vec<String> {
+    words_with_the_program(
+        &["-n", "-u", "_vaultotp"],
+        program,
+        &["part", "code", "open", "123456"],
+    )
+}
+
+fn words_of_enroll(program: &Path, vault_file: &str) -> Vec<String> {
+    words_with_the_program(&[], program, &["part", "code", "enroll", vault_file])
+}
+
+fn assert_enroll_is_refused(mac: &MacWithCodes, said: &str) -> String {
+    let mut terminal = mac.runs(&["enroll"]);
+    terminal.ends_with(1);
+
+    let screen = terminal.screen();
+    assert!(screen.contains(said), "{said} in {screen}");
+    assert_eq!(mac.words_of_sudo(), None, "{screen}");
+    screen
+}
+
 #[test]
-fn enroll_gives_sudo_the_program_and_the_file_of_the_vault() {
+fn enroll_gives_sudo_the_file_of_vault_and_the_file_of_the_vault() {
     let mac = MacWithCodes::new();
 
     mac.runs_in_a_shell(
@@ -44,15 +66,26 @@ fn enroll_gives_sudo_the_program_and_the_file_of_the_vault() {
 
     assert_eq!(
         mac.words_of_sudo(),
-        Some(words_after_the_program(
-            &mac,
-            &["enroll", "/Volumes/safe/vault.json"]
-        ))
+        Some(words_of_enroll(&mac.program, "/Volumes/safe/vault.json"))
     );
 }
 
 #[test]
-fn open_gives_sudo_the_program_and_the_code_after_the_word_that_asks_nothing() {
+fn enroll_gives_sudo_the_absolute_path_of_a_relative_one() {
+    let mac = MacWithCodes::new();
+
+    mac.runs_in_a_shell(r#"VAULT_FILE=vault.json "$0" otp enroll"#, &[])
+        .ends_with(0);
+
+    let vault_file = mac.world.folder.join("vault.json");
+    assert_eq!(
+        mac.words_of_sudo(),
+        Some(words_of_enroll(&mac.program, vault_file.to_str().unwrap()))
+    );
+}
+
+#[test]
+fn open_gives_sudo_the_account_the_file_of_vault_and_the_code_without_a_question() {
     let mac = MacWithCodes::new();
 
     let said = mac.said_without_a_terminal(&["open", "123456"]);
@@ -65,22 +98,43 @@ fn open_gives_sudo_the_program_and_the_code_after_the_word_that_asks_nothing() {
             error: String::new(),
         }
     );
-    let after_the_first = words_after_the_program(&mac, &["open", "123456"]);
-    assert_eq!(
-        mac.words_of_sudo(),
-        Some([vec!["-n".to_owned()], after_the_first].concat())
-    );
+    assert_eq!(mac.words_of_sudo(), Some(words_of_open(&mac.program)));
 }
 
 #[test]
-fn forget_gives_sudo_the_program_alone() {
+fn forget_gives_sudo_the_file_of_vault_also_when_others_can_write_it() {
     let mac = MacWithCodes::new();
+    set_mode(&mac.program, 0o775);
 
     mac.runs(&["forget"]).ends_with(0);
 
     assert_eq!(
         mac.words_of_sudo(),
-        Some(words_after_the_program(&mac, &["forget"]))
+        Some(words_with_the_program(
+            &[],
+            &mac.program,
+            &["part", "code", "forget"]
+        ))
+    );
+}
+
+#[test]
+fn a_link_to_vault_gives_sudo_the_file_that_it_leads_to() {
+    let mut mac = MacWithCodes::new();
+    let link = mac.world.folder.join("a link to vault");
+    symlink(&mac.program, &link).unwrap();
+    let file = std::mem::replace(&mut mac.program, link);
+
+    assert_eq!(mac.said(&["open", "123456"]).status, 0);
+    assert_eq!(mac.words_of_sudo(), Some(words_of_open(&file)));
+
+    mac.runs(&["enroll"]).ends_with(0);
+    assert_eq!(
+        mac.words_of_sudo(),
+        Some(words_of_enroll(
+            &file,
+            mac.world.vault_file().to_str().unwrap()
+        ))
     );
 }
 
@@ -100,23 +154,81 @@ fn enroll_names_a_configuration_file_that_it_cannot_read() {
 }
 
 #[test]
-fn a_program_on_the_search_path_or_beside_vault_is_not_started() {
+fn enroll_starts_nothing_from_a_file_that_the_user_owns() {
     let mut mac = MacWithCodes::new();
+    mac.trusted_owner = 0;
+
+    let screen = assert_enroll_is_refused(&mac, SCRIPT_OF_THE_INSTALL);
+
+    let named = format!("{} 가 root 가 아닌 사용자", mac.program.display());
+    assert!(screen.contains(&named), "{screen}");
+}
+
+#[test]
+fn enroll_starts_nothing_from_a_file_that_others_can_write_or_replace() {
+    let mac = MacWithCodes::new();
+    let of_the_install = [mac.program.clone(), mac.folder_above_vault(1)]
+        .map(|path| (path, SCRIPT_OF_THE_INSTALL, FOR_ROOT_ALONE));
+    let further_above = [mac.folder_above_vault(2), mac.folder_above_vault(3)]
+        .map(|path| (path, FOR_ROOT_ALONE, SCRIPT_OF_THE_INSTALL));
+
+    for (path, what_to_do, not_said) in of_the_install.into_iter().chain(further_above) {
+        for mode in [0o775, 0o757] {
+            set_mode(&path, mode);
+            let screen = assert_enroll_is_refused(&mac, what_to_do);
+            set_mode(&path, 0o755);
+
+            let named = format!("{} 를 그룹이나 다른 사용자가 쓸 수", path.display());
+            assert!(screen.contains(&named), "{screen}");
+            assert!(!screen.contains(not_said), "{screen}");
+        }
+    }
+}
+
+#[test]
+fn enroll_starts_nothing_from_a_vault_whose_path_no_rule_can_hold() {
+    for folder in ["tools*", "tools?", "tools[1]", r"tools\1", "a\tline"] {
+        let mac = MacWithCodes::whose_vault_is_in(folder);
+
+        let screen = assert_enroll_is_refused(&mac, VAULT_THAT_NO_RULE_HOLDS);
+
+        assert!(screen.contains(SCRIPT_OF_THE_INSTALL), "{screen}");
+        assert!(!screen.contains("금고 파일"), "{screen}");
+    }
+}
+
+#[test]
+fn enroll_starts_nothing_for_a_vault_file_whose_path_no_rule_can_hold() {
+    let mac = MacWithCodes::new();
+
+    let mut terminal = mac.runs_in_a_shell(
+        "VAULT_FILE='/Volumes/safe/a\nline.json' \"$0\" otp enroll",
+        &[],
+    );
+    terminal.ends_with(1);
+
+    let screen = terminal.screen();
+    assert!(screen.contains(VAULT_FILE_THAT_NO_RULE_HOLDS), "{screen}");
+    assert_eq!(mac.words_of_sudo(), None);
+}
+
+#[test]
+fn a_program_on_the_search_path_or_beside_vault_is_not_started() {
+    let mac = MacWithCodes::new();
     let started = mac.world.folder.join("started");
-    let folders = ["on the path", "beside vault"].map(|name| mac.world.folder.join(name));
-    for folder in &folders {
-        fs::create_dir(folder).unwrap();
-        for name in ["sudo", "vault-key-code"] {
+    let on_the_path = mac.world.folder.join("on the path");
+    fs::create_dir(&on_the_path).unwrap();
+    for (folder, names) in [
+        (&on_the_path, &["sudo", "vault-key-code", "vault"][..]),
+        (&mac.folder_above_vault(1), &["sudo", "vault-key-code"]),
+    ] {
+        for name in names {
             write_a_program(
                 &folder.join(name),
                 &format!("echo \"$0\" >> '{}'", started.display()),
             );
         }
     }
-    let [on_the_path, beside_vault] = folders;
-    let program = beside_vault.join("vault");
-    fs::copy(&mac.program, &program).unwrap();
-    mac.program = program;
     let search_path = env::join_paths(
         [on_the_path]
             .into_iter()
@@ -132,10 +244,7 @@ fn a_program_on_the_search_path_or_beside_vault_is_not_started() {
 
     assert!(status.success());
     assert!(!started.exists());
-    assert_eq!(
-        mac.words_of_sudo().unwrap()[1],
-        mac.vault_key_code().to_str().unwrap()
-    );
+    assert_eq!(mac.words_of_sudo(), Some(words_of_open(&mac.program)));
 }
 
 #[test]
@@ -257,26 +366,9 @@ fn enroll_and_forget_need_a_terminal() {
 }
 
 #[test]
-fn a_missing_program_of_the_codes_names_the_install() {
-    let mac = MacWithCodes::new().without_vault_key_code();
-    for act in ["enroll", "forget"] {
-        let mut terminal = mac.runs(&[act]);
-        terminal.ends_with(1);
-
-        assert_names_the_install(&terminal.screen(), &[act]);
-    }
-
-    let open = ["open", "123456"];
-    let said = mac.said_without_a_terminal(&open);
-
-    assert_eq!(said.status, 1);
-    assert_names_the_install(&said.error, &open);
-    assert_eq!(mac.words_of_sudo(), None);
-}
-
-#[test]
-fn wrong_words_come_before_a_missing_terminal_and_that_before_a_missing_program() {
-    let mac = MacWithCodes::new().without_vault_key_code();
+fn wrong_words_come_before_a_missing_terminal_and_that_before_a_file_that_can_be_replaced() {
+    let mac = MacWithCodes::new();
+    set_mode(&mac.folder_above_vault(1), 0o775);
 
     let wrong = ["enroll", "now"];
     let said = mac.said_without_a_terminal(&wrong);
@@ -290,50 +382,62 @@ fn wrong_words_come_before_a_missing_terminal_and_that_before_a_missing_program(
 }
 
 #[test]
-fn a_missing_program_comes_before_a_configuration_file_that_cannot_be_read() {
-    let mac = MacWithCodes::new().without_vault_key_code();
+fn a_file_that_can_be_replaced_comes_before_a_configuration_file_that_cannot_be_read() {
+    let mac = MacWithCodes::new();
+    set_mode(&mac.folder_above_vault(1), 0o775);
     mac.world.write_the_configuration("{");
 
     let mut terminal = mac.runs_in_a_shell(ON_THE_DEFAULT_FILE, &["enroll"]);
     terminal.ends_with(1);
 
-    assert_names_the_install(&terminal.screen(), &["enroll"]);
+    let screen = terminal.screen();
+    assert!(screen.contains(SCRIPT_OF_THE_INSTALL), "{screen}");
+    assert!(!screen.contains("설정 파일"), "{screen}");
 }
 
 #[test]
-fn open_says_that_the_user_is_not_enrolled_when_sudo_asks_for_a_password() {
-    let mac = MacWithCodes::whose_sudo_does("echo 'sudo: a password is required' >&2\nexit 1");
+fn open_says_that_the_user_is_not_enrolled_when_sudo_starts_nothing_for_want_of_it() {
+    for written_by_sudo in [
+        PASSWORD_IS_REQUIRED,
+        "sudo: unknown user _vaultotp",
+        "sudo: unknown user: _vaultotp\nsudo: error initializing audit plugin sudoers_audit",
+    ] {
+        let mac = MacWithCodes::whose_sudo_does(&format!("echo '{written_by_sudo}' >&2\nexit 1"));
 
-    let said = mac.said(&["open", "123456"]);
+        let said = mac.said(&["open", "123456"]);
 
-    assert_eq!(said.status, 1);
-    let (line_of_sudo, line_of_vault) = said.error.split_once('\n').unwrap();
-    assert_eq!(line_of_sudo, "sudo: a password is required");
-    assert!(
-        line_of_vault.contains("등록되어 있지 않습니다"),
-        "{line_of_vault}"
-    );
-    assert!(
-        line_of_vault.contains("vault otp enroll"),
-        "{line_of_vault}"
-    );
-    assert_eq!(line_of_vault.lines().count(), 1);
+        assert_eq!(said.status, 1);
+        let line_of_vault = said
+            .error
+            .strip_prefix(&format!("{written_by_sudo}\n"))
+            .unwrap();
+        assert!(
+            line_of_vault.contains("등록되어 있지 않습니다"),
+            "{line_of_vault}"
+        );
+        assert!(
+            line_of_vault.contains("vault otp enroll"),
+            "{line_of_vault}"
+        );
+        assert_eq!(line_of_vault.lines().count(), 1);
+    }
 }
 
 #[test]
 fn open_adds_nothing_to_another_refusal() {
-    for line in [
-        "sudo: unable to open /etc/sudoers",
-        "코드가 맞지 않습니다. 틀린 코드는 19번 더 받습니다.",
+    for lines in [
+        "sudo: unable to open /etc/sudoers".to_owned(),
+        "코드가 맞지 않습니다. 틀린 코드는 19번 더 받습니다.".to_owned(),
+        format!("키를 열지 못했습니다. sudo: a line before\n{PASSWORD_IS_REQUIRED}\n고치세요."),
     ] {
-        let mac = MacWithCodes::whose_sudo_does(&format!("echo '{line}' >&2\nexit 1"));
+        let mac = MacWithCodes::whose_sudo_does(&format!("echo '{lines}' >&2\nexit 1"));
 
         assert_eq!(
             mac.said(&["open", "123456"]),
             Said {
                 status: 1,
                 output: String::new(),
-                error: format!("{line}\n"),
+                error: format!("{lines}\n"),
             }
         );
     }

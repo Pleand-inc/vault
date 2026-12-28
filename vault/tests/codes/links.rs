@@ -7,14 +7,14 @@ use std::io;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-fn file_of_root(mac: &Mac) -> PathBuf {
+pub fn file_of_root(mac: &Mac) -> PathBuf {
     let file = mac.path_of("a-file-of-root");
     fs::write(&file, "the text of root").unwrap();
     set_mode(&file, 0o644);
     file
 }
 
-fn assert_is_as_it_was(mac: &Mac, file_of_root: &Path) {
+pub fn assert_is_as_it_was(mac: &Mac, file_of_root: &Path) {
     assert_eq!(
         fs::read_to_string(file_of_root).unwrap(),
         "the text of root"

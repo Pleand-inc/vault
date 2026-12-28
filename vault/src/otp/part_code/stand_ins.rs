@@ -69,6 +69,10 @@ fn write_down_what_is_given(beside: &Path, file: &File, number: u32) -> io::Resu
 }
 
 pub fn over(machine: Machine) -> Result<Machine, Failure> {
+    let name_of_the_user: Box<dyn Fn() -> _> = match text_given("USER")? {
+        Some(name) => Box::new(move || Ok(name.clone())),
+        None => machine.name_of_the_user,
+    };
     let new_secret: Box<dyn Fn() -> _> = match secret_given()? {
         Some(secret) => Box::new(move || Ok(secret)),
         None => machine.new_secret,
@@ -84,7 +88,7 @@ pub fn over(machine: Machine) -> Result<Machine, Failure> {
         None => machine.give_to,
     };
     Ok(Machine {
-        name_of_the_user: text_given("USER")?.unwrap_or(machine.name_of_the_user),
+        name_of_the_user,
         trust: number_given("TRUSTED_OWNER")?.map_or(machine.trust, |owner_beside_root| Trust {
             owner_beside_root,
         }),

@@ -6,6 +6,7 @@ BIN_DIR=${VAULT_BIN_DIR:-/usr/local/bin}
 EXT_DIR=${VAULT_EXT_DIR:-"/Library/Application Support/vault/extension"}
 CODE_PARENT="/Library/Application Support/vault"
 CODE_DIR=${VAULT_CODE_DIR:-"$CODE_PARENT/code"}
+RULES_OF_THE_CODES=/etc/sudoers.d/vault-key-code
 SUDO=${VAULT_SUDO-sudo}
 if [ -n "$SUDO" ]; then OWNER="-o root -g wheel"; else OWNER=""; fi
 
@@ -62,10 +63,6 @@ if [ -n "${VAULT_STAGE_ONLY:-}" ]; then
   exit 0
 fi
 
-cargo build --release --locked --package vault-key-code
-cp "$built/release/vault-key-code" "$stage/vault-key-code"
-codesign --force --sign - --options runtime "$stage/vault-key-code"
-
 # shellcheck disable=SC2086
 $SUDO install -d -m 0755 $OWNER "$BIN_DIR"
 # shellcheck disable=SC2086
@@ -76,8 +73,6 @@ if [ -z "${VAULT_CODE_DIR:-}" ]; then
 fi
 # shellcheck disable=SC2086
 $SUDO install -d -m 0755 $OWNER "$CODE_DIR"
-# shellcheck disable=SC2086
-$SUDO install -m 0755 $OWNER "$stage/vault-key-code" "$CODE_DIR/vault-key-code"
 $SUDO mkdir -p "$EXT_DIR"
 $SUDO rsync -a --delete --exclude manifest.json "$stage/extension/" "$EXT_DIR/"
 # shellcheck disable=SC2086
@@ -93,20 +88,28 @@ else
   "$BIN_DIR/vault" chrome connect >/dev/null
 fi
 
+earlier_codes="$CODE_DIR/vault-key-code"
+lost_an_enrollment=no
+if [ -n "$SUDO" ] && [ -z "${VAULT_CODE_DIR:-}" ]; then
+  if [ -L "$earlier_codes" ]; then
+    $SUDO rm -f "$RULES_OF_THE_CODES"
+    if $SUDO test -e "$CODE_DIR/enrollment/enrollment.json"; then lost_an_enrollment=yes; fi
+  elif [ -f "$earlier_codes" ] && ! $SUDO "$BIN_DIR/vault" part code adopt; then
+    $SUDO rm -f "$RULES_OF_THE_CODES"
+    lost_an_enrollment=yes
+  fi
+fi
+
 earlier_helper="$BIN_DIR/vault-key-presence"
 had_a_helper=no
 if [ -e "$earlier_helper" ] || [ -L "$earlier_helper" ]; then had_a_helper=yes; fi
-$SUDO rm -f "$BIN_DIR/vault-key" "$CODE_DIR/vault-key" "$earlier_helper"
+$SUDO rm -f "$BIN_DIR/vault-key" "$CODE_DIR/vault-key" "$earlier_codes" "$earlier_helper"
 
 echo
 echo "설치했습니다."
 echo "  CLI:  $BIN_DIR/vault"
 echo "  키:   $BIN_DIR/vault key"
-if [ -z "${VAULT_CODE_DIR:-}" ]; then
-  echo "  코드: $BIN_DIR/vault otp"
-else
-  echo "  코드: $CODE_DIR/vault-key-code"
-fi
+echo "  코드: $BIN_DIR/vault otp"
 echo "  확장: $EXT_DIR ($VERSION_NAME)"
 found=$(command -v vault || true)
 if [ "$found" != "$BIN_DIR/vault" ]; then
@@ -114,6 +117,9 @@ if [ "$found" != "$BIN_DIR/vault" ]; then
 fi
 if [ "$had_a_helper" = yes ]; then
   echo "이전 설치가 연 키가 아직 열려 있으면 vault key lock 으로 닫으세요. 닫기 전에는 Touch ID 를 묻는 실행이 실패합니다."
+fi
+if [ "$lost_an_enrollment" = yes ]; then
+  echo "이전 등록을 옮기지 못했습니다. vault otp enroll 로 다시 등록하세요."
 fi
 
 prefs_loaded=no

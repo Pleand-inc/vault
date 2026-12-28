@@ -91,9 +91,23 @@ fn as_a_word(vault_file: &Path) -> Option<String> {
         .map(|text| with_a_backslash_before(ESCAPED_IN_A_WORD, &text))
 }
 
+pub struct PathsOfTheRules {
+    program: String,
+    vault_file: String,
+}
+
+pub fn paths_of_the_rules(program: &Path, vault_file: &Path) -> Result<PathsOfTheRules, Failure> {
+    Ok(PathsOfTheRules {
+        program: as_the_name_of_a_program(program).ok_or(Failure::ProgramThatNoRuleHolds)?,
+        vault_file: as_a_word(vault_file).ok_or(Failure::VaultFileThatNoRuleHolds)?,
+    })
+}
+
 pub fn text_of_the_rules(user: u32, program: &Path, vault_file: &Path) -> Result<String, Failure> {
-    let program = as_the_name_of_a_program(program).ok_or(Failure::ProgramThatNoRuleHolds)?;
-    let vault_file = as_a_word(vault_file).ok_or(Failure::VaultFileThatNoRuleHolds)?;
+    let PathsOfTheRules {
+        program,
+        vault_file,
+    } = paths_of_the_rules(program, vault_file)?;
     Ok(format!(
         "#{user} ALL = ({NAME_OF_THE_ACCOUNT}) NOPASSWD: {program} part code open [0-9][0-9][0-9][0-9][0-9][0-9]\n\
          {NAME_OF_THE_ACCOUNT} ALL = (#{user}) NOPASSWD: {program} part lock, {program} part hold {vault_file}\n"

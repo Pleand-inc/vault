@@ -39,6 +39,7 @@ pub enum Failure {
     EnrollWithoutOneVaultFile,
     OpenWithoutOneCode,
     WordsAfterForget,
+    WordsAfterAdopt,
 }
 
 impl fmt::Display for Failure {
@@ -53,6 +54,7 @@ impl fmt::Display for Failure {
                 formatter.write_str("open 뒤에는 6자리 숫자 코드 하나만 적습니다")
             }
             Self::WordsAfterForget => formatter.write_str("forget 뒤에는 아무것도 적지 않습니다"),
+            Self::WordsAfterAdopt => formatter.write_str("adopt 뒤에는 아무것도 적지 않습니다"),
         }
     }
 }
@@ -62,6 +64,7 @@ pub enum Act {
     Enroll(PathBuf),
     Open(String),
     Forget,
+    Adopt,
 }
 
 pub fn act_from(arguments: &[OsString]) -> Result<Act, Failure> {
@@ -79,6 +82,8 @@ pub fn act_from(arguments: &[OsString]) -> Result<Act, Failure> {
         (Some("open"), _) => Err(Failure::OpenWithoutOneCode),
         (Some("forget"), []) => Ok(Act::Forget),
         (Some("forget"), _) => Err(Failure::WordsAfterForget),
+        (Some("adopt"), []) => Ok(Act::Adopt),
+        (Some("adopt"), _) => Err(Failure::WordsAfterAdopt),
         (Some(_) | None, _) => Err(Failure::UnknownAct(act.display().to_string())),
     }
 }
@@ -95,13 +100,14 @@ mod tests {
 
     #[test]
     fn reads_each_act_with_its_word() {
-        let acts: [(&[&str], Act); 3] = [
+        let acts: [(&[&str], Act); 4] = [
             (
                 &["enroll", "/Users/dana/vault.json"],
                 Act::Enroll(PathBuf::from("/Users/dana/vault.json")),
             ),
             (&["open", "012345"], Act::Open(String::from("012345"))),
             (&["forget"], Act::Forget),
+            (&["adopt"], Act::Adopt),
         ];
 
         for (words, act) in acts {
@@ -111,7 +117,7 @@ mod tests {
 
     #[test]
     fn refuses_each_act_with_other_words() {
-        let misuses: [(&[&str], Failure); 12] = [
+        let misuses: [(&[&str], Failure); 13] = [
             (&[], Failure::NoAct),
             (&["show"], Failure::UnknownAct(String::from("show"))),
             (&["hold"], Failure::UnknownAct(String::from("hold"))),
@@ -123,6 +129,7 @@ mod tests {
             (&["open", "12345a"], Failure::OpenWithoutOneCode),
             (&["open", "123456", "123456"], Failure::OpenWithoutOneCode),
             (&["forget", "now"], Failure::WordsAfterForget),
+            (&["adopt", "now"], Failure::WordsAfterAdopt),
             (&["Forget"], Failure::UnknownAct(String::from("Forget"))),
         ];
 

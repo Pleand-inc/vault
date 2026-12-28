@@ -12,32 +12,35 @@ use std::process::Output;
 
 struct PathOnDiskAndInTheRules(&'static str, &'static str);
 
-fn assert_enrolled_and_opened_with(
+fn assert_enrolled_adopted_and_opened_with(
     PathOnDiskAndInTheRules(vault_on_disk, vault_in_the_rules): PathOnDiskAndInTheRules,
     PathOnDiskAndInTheRules(file_on_disk, file_in_the_rules): PathOnDiskAndInTheRules,
 ) {
-    let mac = Mac::with_the_paths(vault_on_disk, file_on_disk);
+    let enrolled = Mac::with_the_paths(vault_on_disk, file_on_disk);
+    assert_ended_with(0, &enrolled.enroll_at(SECONDS_IN_THE_STEP_100));
+    let adopted = Mac::with_the_paths(vault_on_disk, file_on_disk);
+    adopted.write_an_enrollment(0, 0);
+    assert_ended_with(0, &adopted.run(SECONDS_IN_THE_STEP_100, &["adopt"]));
 
-    let enrolled = mac.enroll_at(SECONDS_IN_THE_STEP_100);
-    let opened = mac.open_at(SECONDS_IN_THE_STEP_100 + 30, &code_of(SECRET, STEP_100 + 1));
-
-    assert_ended_with(0, &enrolled);
-    let folder = mac.folder.display();
-    let vault = format!("{folder}/{vault_in_the_rules}");
-    assert_eq!(
-        fs::read_to_string(mac.rule_file()).unwrap(),
-        format!(
-            "#501 ALL = (_vaultotp) NOPASSWD: {vault} part code open [0-9][0-9][0-9][0-9][0-9][0-9]\n\
-             _vaultotp ALL = (#501) NOPASSWD: {vault} part lock, {vault} part hold {folder}/{file_in_the_rules}\n"
-        )
-    );
-    assert_ended_with(0, &opened);
-    assert_eq!(mac.started(), mac.lock_and_hold());
+    for mac in [enrolled, adopted] {
+        let folder = mac.folder.display();
+        let vault = format!("{folder}/{vault_in_the_rules}");
+        assert_eq!(
+            fs::read_to_string(mac.rule_file()).unwrap(),
+            format!(
+                "#501 ALL = (_vaultotp) NOPASSWD: {vault} part code open [0-9][0-9][0-9][0-9][0-9][0-9]\n\
+                 _vaultotp ALL = (#501) NOPASSWD: {vault} part lock, {vault} part hold {folder}/{file_in_the_rules}\n"
+            )
+        );
+        let opened = mac.open_at(SECONDS_IN_THE_STEP_100 + 30, &code_of(SECRET, STEP_100 + 1));
+        assert_ended_with(0, &opened);
+        assert_eq!(mac.started(), mac.lock_and_hold());
+    }
 }
 
 #[test]
 fn a_vault_with_characters_of_a_rule_stands_in_the_rules_with_a_backslash_before_some() {
-    assert_enrolled_and_opened_with(
+    assert_enrolled_adopted_and_opened_with(
         PathOnDiskAndInTheRules(
             r#"my tools #1,:=!^"/vault"#,
             r#"my\ tools\ \#1\,\:\=!^"/vault"#,
@@ -48,7 +51,7 @@ fn a_vault_with_characters_of_a_rule_stands_in_the_rules_with_a_backslash_before
 
 #[test]
 fn a_vault_file_with_characters_of_a_rule_stands_in_the_rules_with_a_backslash_before_each() {
-    assert_enrolled_and_opened_with(
+    assert_enrolled_adopted_and_opened_with(
         PathOnDiskAndInTheRules("vault", "vault"),
         PathOnDiskAndInTheRules(
             r#"My Vault, [a]*?:=!#^"\.json"#,
@@ -59,7 +62,7 @@ fn a_vault_file_with_characters_of_a_rule_stands_in_the_rules_with_a_backslash_b
 
 #[test]
 fn letters_outside_ascii_stand_in_the_rules_as_they_are() {
-    assert_enrolled_and_opened_with(
+    assert_enrolled_adopted_and_opened_with(
         PathOnDiskAndInTheRules("도구/vault", "도구/vault"),
         PathOnDiskAndInTheRules("금고/vault.json", "금고/vault.json"),
     );

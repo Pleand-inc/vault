@@ -2,13 +2,13 @@
 
 ## Purpose
 
-`vault` in a Linux under WSL keeps the keys that a program adds under a key of the TPM of the computer: what the helper of Windows, `vault-key-presence/main.ps1`, keeps and answers, when it refuses, how `scripts/install-in-wsl.sh` installs `vault` and the helper, and where the tests of the helper run. The spec `keys-that-a-program-adds` states what `vault` does with the helper, and holds for this helper as for the one of the Mac.
+`vault` in a Linux under WSL keeps the keys that a program adds under a key of the TPM of the computer: what the helper of Windows, `crates/vault/presence/main.ps1`, keeps and answers, when it refuses, how `scripts/install-in-wsl.sh` installs `vault` and the helper, and where the tests of the helper run. The spec `keys-that-a-program-adds` states what `vault` does with the helper, and holds for this helper as for the one of the Mac.
 
 ## Requirements
 
 ### Requirement: The helper of Windows makes two keys in the TPM that cannot be exported
 
-`vault-key-presence/main.ps1`, started with the act `make-asking-keys`, SHALL make two P-256 keys in the key storage provider of the TPM, `Microsoft Platform Crypto Provider`: the key of `encryption`, which opens, and the key of `signature`, which signs. It SHALL give each a name that no earlier making gave: `vault-key-encryption-` or `vault-key-signature-` followed by 32 hexadecimal digits. It SHALL write one line of JSON with `encryption` and `signature`, each an object with `key`, the name in base64, and `publicKey`, the 65 bytes of the uncompressed public key in base64, and end with 0. The private half of a key SHALL NOT be exported.
+`crates/vault/presence/main.ps1`, started with the act `make-asking-keys`, SHALL make two P-256 keys in the key storage provider of the TPM, `Microsoft Platform Crypto Provider`: the key of `encryption`, which opens, and the key of `signature`, which signs. It SHALL give each a name that no earlier making gave: `vault-key-encryption-` or `vault-key-signature-` followed by 32 hexadecimal digits. It SHALL write one line of JSON with `encryption` and `signature`, each an object with `key`, the name in base64, and `publicKey`, the 65 bytes of the uncompressed public key in base64, and end with 0. The private half of a key SHALL NOT be exported.
 
 #### Scenario: The answer
 
@@ -141,12 +141,12 @@ After it found its one act and before it reads its input or asks the provider, t
 
 ### Requirement: `scripts/install-in-wsl.sh` installs `vault` and the helper without an administrator
 
-`scripts/install-in-wsl.sh`, run in a Linux under WSL from a checkout, SHALL build `vault` with `cargo build --release --locked --package vault` and put it into `~/.local/bin`, or into the folder that `VAULT_KEY_BIN_DIR` names. It SHALL copy `vault-key-presence/main.ps1` to `vault\vault-key-presence.ps1` in the folder that `%LOCALAPPDATA%` names on Windows. It SHALL write beside `vault` the program `vault-key-presence`, which starts `System32\WindowsPowerShell\v1.0\powershell.exe` of the folder that `%SystemRoot%` names with the copied helper, gives it the act and the standard input, and ends with its status. It SHALL say when the folder of the programs is not on the `PATH`. It SHALL say, with the path of that file, when the `vault` that the `PATH` gives first is another file than the one it installed. It SHALL put its files in the place of files of those names that are there. When that PowerShell is not there, it SHALL end with 1 and build and install nothing. When the build fails, it SHALL end with the status of the build and install nothing. It SHALL NOT ask for an administrator: when it may not write to the folder of the programs or to that of the copied helper, it ends with a status other than 0 and leaves the files of both as they were. The script and the programs that it starts SHALL read nothing of the standard input of the script.
+`scripts/install-in-wsl.sh`, run in a Linux under WSL from a checkout, SHALL build `vault` with `cargo build --release --locked --package vault` and put it into `~/.local/bin`, or into the folder that `VAULT_KEY_BIN_DIR` names. It SHALL copy `crates/vault/presence/main.ps1` to `vault\vault-key-presence.ps1` in the folder that `%LOCALAPPDATA%` names on Windows. It SHALL write beside `vault` the program `vault-key-presence`, which starts `System32\WindowsPowerShell\v1.0\powershell.exe` of the folder that `%SystemRoot%` names with the copied helper, gives it the act and the standard input, and ends with its status. It SHALL say when the folder of the programs is not on the `PATH`. It SHALL say, with the path of that file, when the `vault` that the `PATH` gives first is another file than the one it installed. It SHALL put its files in the place of files of those names that are there. When that PowerShell is not there, it SHALL end with 1 and build and install nothing. When the build fails, it SHALL end with the status of the build and install nothing. It SHALL NOT ask for an administrator: when it may not write to the folder of the programs or to that of the copied helper, it ends with a status other than 0 and leaves the files of both as they were. The script and the programs that it starts SHALL read nothing of the standard input of the script.
 
 #### Scenario: The files of an install
 
 - **WHEN** the script runs in a checkout with a `cargo` that builds, on a computer whose `%LOCALAPPDATA%` names a folder with a space and a quote in its name
-- **THEN** it ends with 0, `cargo` was asked for `build --release --locked --package vault`, `~/.local/bin/vault` is the built program with the mode 755, `~/.local/bin` holds no `vault-key`, `vault/vault-key-presence.ps1` of that folder is `vault-key-presence/main.ps1`, and the output says that the folder is not on the `PATH`
+- **THEN** it ends with 0, `cargo` was asked for `build --release --locked --package vault`, `~/.local/bin/vault` is the built program with the mode 755, `~/.local/bin` holds no `vault-key`, `vault/vault-key-presence.ps1` of that folder is `crates/vault/presence/main.ps1`, and the output says that the folder is not on the `PATH`
 
 #### Scenario: The installed helper
 
@@ -161,7 +161,7 @@ After it found its one act and before it reads its input or asks the provider, t
 #### Scenario: Files of those names that are there
 
 - **WHEN** `VAULT_KEY_BIN_DIR` names a folder that holds files named `vault` and `vault-key-presence` of another content, and the folder that `%LOCALAPPDATA%` names holds a `vault\vault-key-presence.ps1` of another content
-- **THEN** the script ends with 0, the first two files are the built program and the program that the script writes, and the third is `vault-key-presence/main.ps1`
+- **THEN** the script ends with 0, the first two files are the built program and the program that the script writes, and the third is `crates/vault/presence/main.ps1`
 
 #### Scenario: Another `vault` earlier on the `PATH`
 
@@ -200,12 +200,12 @@ After it found its one act and before it reads its input or asks the provider, t
 
 ### Requirement: The tests of the helper run on Windows in the CI
 
-The job of `.github/workflows/ci.yml` that runs `cargo test` on `windows-latest` SHALL run `vault-key-presence/main.test.ps1` with Windows PowerShell. The tests SHALL use the provider `Microsoft Software Key Storage Provider` unless another one is named, because that runner has no TPM, and SHALL delete each key that they made. The script SHALL end with 1, and name each test that did not hold, unless each test of its file ran and held.
+The job of `.github/workflows/ci.yml` that runs `cargo test` on `windows-latest` SHALL run `crates/vault/presence/main.test.ps1` with Windows PowerShell. The tests SHALL use the provider `Microsoft Software Key Storage Provider` unless another one is named, because that runner has no TPM, and SHALL delete each key that they made. The script SHALL end with 1, and name each test that did not hold, unless each test of its file ran and held.
 
 #### Scenario: The step
 
 - **WHEN** `.github/workflows/ci.yml` is read
-- **THEN** the job that tests on `windows-latest` has a step for Windows alone with the shell `powershell` that runs `vault-key-presence/main.test.ps1` with no argument, and the step does not continue on an error
+- **THEN** the job that tests on `windows-latest` has a step for Windows alone with the shell `powershell` that runs `crates/vault/presence/main.test.ps1` with no argument, and the step does not continue on an error
 
 #### Scenario: Tests that do not hold
 

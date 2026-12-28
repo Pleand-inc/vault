@@ -2396,7 +2396,7 @@ Where a message of `vault`, of the extension or of a script of the install, or `
 
 #### Scenario: The texts of the programs and of the two documents
 
-- **WHEN** the files under `vault/src`, `vault-file/src`, `vault-update/src`, `vault-key/src` and `scripts`, `vault-key-presence/main.swift`, the files under `src`, `account`, `content`, `options` and `popup` of `extension`, `README.md` and `extension/README.md` are read
+- **WHEN** the files under `crates/vault/src`, `crates/vault-file/src`, `crates/vault-update/src`, `crates/vault-key/src` and `scripts`, `crates/vault/presence/main.swift`, the files under `src`, `account`, `content`, `options` and `popup` of `extension`, `README.md` and `extension/README.md` are read
 - **THEN** none holds `vault-key add`, `vault-key added`, `vault-key list`, `vault-key remove`, `vault-key run`, `vault-key stand`, `vault-key record`, `vault-key state`, `vault-key lock` or `vault-key enroll`, none holds `--in <`, `--in ` or `--key` after `vault key`, and none holds a command `vault key add`, `vault key list` or `vault key remove` with `--asked`, `--open` or `--maker` and without `--vault`
 
 #### Scenario: The forms of a refusal of `vault key`
@@ -2614,12 +2614,12 @@ On macOS the helper SHALL do nothing at a start of `vault` whose first two words
 
 #### Scenario: What the helper does before it knows the words
 
-- **WHEN** the function of `vault-key-presence/main.swift` that the loader of macOS runs before `main` is read
+- **WHEN** the function of `crates/vault/presence/main.swift` that the loader of macOS runs before `main` is read
 - **THEN** it returns where the first two words of the start are not `part` and `presence`, and what it does before that opens no file, reads no input, writes nothing and asks nothing
 
 ### Requirement: The build of `vault` for macOS puts the helper into it
 
-A build of the crate `vault` for macOS SHALL compile `vault-key-presence/main.swift` for the processor that it builds `vault` for and for the lowest macOS that the spec `install-of-the-vault` gives, whatever macOS the Mac has that builds it, with `-swift-version 6 -warnings-as-errors -strict-memory-safety`, and link the whole of it into `vault`. It SHALL fail when the Swift compiler cannot be started or refuses the code. A build for another system SHALL start no Swift compiler.
+A build of the crate `vault` for macOS SHALL compile `crates/vault/presence/main.swift` for the processor that it builds `vault` for and for the lowest macOS that the spec `install-of-the-vault` gives, whatever macOS the Mac has that builds it, with `-swift-version 6 -warnings-as-errors -strict-memory-safety`, and link the whole of it into `vault`. It SHALL fail when the Swift compiler cannot be started or refuses the code. A build for another system SHALL start no Swift compiler.
 
 #### Scenario: Both processors
 
@@ -2633,7 +2633,7 @@ A build of the crate `vault` for macOS SHALL compile `vault-key-presence/main.sw
 
 #### Scenario: Code that the compiler refuses
 
-- **WHEN** the crate is built on a Mac while `vault-key-presence/main.swift` holds an error of its language, in another run a variable that nothing reads, in a third a type with a `static var`, which version 6 of the language refuses and version 5 takes, and in a fourth a use of an unsafe pointer without the word `unsafe`
+- **WHEN** the crate is built on a Mac while `crates/vault/presence/main.swift` holds an error of its language, in another run a variable that nothing reads, in a third a type with a `static var`, which version 6 of the language refuses and version 5 takes, and in a fourth a use of an unsafe pointer without the word `unsafe`
 - **THEN** each build ends with a status other than 0 and writes what the compiler says
 
 #### Scenario: No Swift compiler
@@ -2652,13 +2652,13 @@ No text that `vault`, the extension or a script of the install writes for a pers
 
 #### Scenario: The texts of the programs
 
-- **WHEN** each line is read in the files under `vault/src`, `vault-file/src`, `vault-update/src`, `vault-key/src` and `scripts`, in `vault-key-presence/main.swift`, in the files under `src`, `account`, `content`, `options` and `popup` of `extension`, and in `extension/manifest.json`
+- **WHEN** each line is read in the files under `crates/vault/src`, `crates/vault-file/src`, `crates/vault-update/src`, `crates/vault-key/src` and `scripts`, in `crates/vault/presence/main.swift`, in the files under `src`, `account`, `content`, `options` and `popup` of `extension`, and in `extension/manifest.json`
 - **THEN** no line that holds a letter of Hangul holds `vault-key` other than in `vault-key-presence`, `vault-key.json` and `/etc/sudoers.d/vault-key-code`, and each other line holds it in these alone, in the name `vault-key-code` of the file of the rules, in the name of another file that the vault keeps, such as `vault-key-record.jsonl`, in the name of a purpose of the cryptography and in the path of a file that a script looks for or deletes
 
 #### Scenario: The texts that name `vault-key-presence`
 
 - **WHEN** the same lines are read
-- **THEN** outside `scripts/install-in-wsl.sh` no line with a letter of Hangul holds `vault-key-presence` but the one of `vault/src` that says on Linux that the file is not installed, and no line of the extension and none of `vault-key-presence/main.swift` holds that name
+- **THEN** outside `scripts/install-in-wsl.sh` no line with a letter of Hangul holds `vault-key-presence` but the one of `crates/vault/src` that says on Linux that the file is not installed, and no line of the extension and none of `crates/vault/presence/main.swift` holds that name
 
 #### Scenario: What a text names in its place
 
@@ -2691,7 +2691,7 @@ After `scripts/install.sh` put `vault` in place, it SHALL delete a file or a lin
 
 #### Scenario: A program that does not build
 
-- **WHEN** the source of `vault`, and in another run `vault-key-presence/main.swift` holds an error of its language, and `scripts/install.sh` is run over an earlier install with the four files
+- **WHEN** the source of `vault`, and in another run `crates/vault/presence/main.swift` holds an error of its language, and `scripts/install.sh` is run over an earlier install with the four files
 - **THEN** each time the script ends with a status other than 0, and `vault`, `vault-key-code`, `vault-key-presence` and the two files `vault-key` have the bytes that they had
 
 #### Scenario: A program that is not put in place

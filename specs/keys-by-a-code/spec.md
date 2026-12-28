@@ -706,7 +706,7 @@ Where a message of `enroll`, `open`, `forget` or `adopt` tells a person to enrol
 
 #### Scenario: The messages of the programs
 
-- **WHEN** each line with a letter of Hangul in the Rust files of `vault/src` and `vault-key/src` is read
+- **WHEN** each line with a letter of Hangul in the Rust files of `crates/vault/src` and `crates/vault-key/src` is read
 - **THEN** none holds `part lock`, `part hold` or `part code`
 
 ### Requirement: The account of the codes is made at the enrollment

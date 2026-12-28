@@ -347,7 +347,7 @@ The two paths in the rules of the codes are that of the file of `vault` and that
 
 ### Requirement: `vault` enrolls and opens by a code only from a file that root alone can replace
 
-`enroll`, `adopt` and `open` end, before a password is asked and before a code is checked, when the file of `vault`, a folder above it up to the root of the disk, the code folder or a folder above that one belongs to another user than root, or can be written by its group or by others. The file of `vault` is the file itself, with each link of the path that it was started by resolved. The three read the owner and the mode of these, no access control list of macOS, and nothing of another file. The message names what can be replaced. For the file of `vault`, the folder that holds it, the code folder and the folder `vault` that holds the code folder it names `scripts/install.sh`, which gives these to root. For a folder further above it says that root alone has to be able to write that folder, and does not name the script. `forget` does its work whoever can replace these.
+`enroll`, `adopt` and `open` end, before a password is asked and before a code is checked, when the file of `vault`, a folder above it up to the root of the disk, the code folder or a folder above that one belongs to another user than root, or can be written by its group or by others. The file of `vault` is the file itself, with each link of the path that it was started by resolved. The code folder is the folder itself, with each link of its path resolved, and where it is not there yet, the nearest folder above its place that is. The three read the owner and the mode of these, no access control list of macOS, and nothing of another file. The message names what can be replaced. Where more than one can be replaced, it names the first that the look meets, from the file of `vault` up to the root of the disk and then from the code folder up. For the file of `vault`, the folder that holds it, the code folder and the folder `vault` that holds the code folder it names `scripts/install.sh`, which gives these to root. For a folder further above it says that root alone has to be able to write that folder, and does not name the script. `forget` does its work whoever can replace these. An `adopt` on a Mac without an enrollment file ends with 0 before this look, and writes nothing.
 
 #### Scenario: A file or a folder that another user can replace
 
@@ -379,10 +379,45 @@ The two paths in the rules of the codes are that of the file of `vault` and that
 - **WHEN** the code folder holds a file `vault-key` with the mode 0777, which its group and others can write, and an enrollment, in another run an `adopt` of an enrollment that `vault-key-code` wrote, and each time then an `open` with a right code are run
 - **THEN** each ends with 0, and the keys are open
 
+#### Scenario: An `adopt` without an enrollment, from a file that another user can replace
+
+- **WHEN** `adopt` is run as root on a Mac without an enrollment file, from a file of `vault` that belongs to an ordinary user, and in another run with a code folder that belongs to one
+- **THEN** each time it ends with 0, its output and its error output are empty, the code folder is as it was, and the Mac has neither a user `_vaultotp` nor a rule of the codes
+
+#### Scenario: A folder near the root of the disk
+
+- **WHEN** a folder three above the file of `vault`, and in other runs a folder three above the code folder, belongs to an ordinary user, belongs to `_vaultotp`, or has the mode 0775, and `enroll`, and on an enrolled Mac `open`, is run
+- **THEN** each ends with 1, and the message names that folder, says that root alone has to be able to write it, and does not name the script
+
+#### Scenario: A Mac without a code folder
+
+- **WHEN** the code folder is not there, the folder `vault` in which it would be made belongs to an ordinary user, and `enroll` is run
+- **THEN** it ends with 1 before a password is asked, the message names that folder and `scripts/install.sh`, and no code folder, user or rule is made
+
+#### Scenario: A wrong code where the code folder can be replaced
+
+- **WHEN** a Mac is enrolled, the code folder then gets the mode 0775, and `open` is run with a wrong code
+- **THEN** it ends with 1 with the message that names the code folder, and the count of wrong codes is as it was
+
+#### Scenario: A link of root that leads into a folder of a user
+
+- **WHEN** `vault` is started by a link in a folder of root that names a file in a folder of an ordinary user, and in another run the folder `vault` that holds the code folder is a link of root to a folder of root below a folder of an ordinary user, and `enroll` is run
+- **THEN** each time it ends with 1, and the message names the folder of that user
+
+#### Scenario: The messages of `adopt` and of `open`
+
+- **WHEN** the folder that holds the file of `vault` has the mode 0775, and in other runs the folder two above the file, and `adopt` of an enrollment of an earlier install, and on an enrolled Mac `open`, is run
+- **THEN** each ends with 1; for the folder that holds the file the message names `scripts/install.sh`, and for the folder two above it says that root alone has to be able to write that folder and does not name the script
+
+#### Scenario: Two that can be replaced at once
+
+- **WHEN** the folder that holds the file of `vault` and the folder above it both belong to an ordinary user, and `enroll` is run
+- **THEN** the message names the folder that holds the file with `scripts/install.sh`, and does not name the folder above it
+
 #### Scenario: `forget` from a folder of the user
 
-- **WHEN** a Mac is enrolled, one of these then belongs to the enrolled user: the folder that holds the file of `vault`, the file itself, the code folder, the folder two above the file, or the folder two above the code folder, and `vault otp forget` is run
-- **THEN** each time it ends with 0, and neither a rule nor the enrollment file exists
+- **WHEN** a Mac is enrolled, one of these then belongs to the enrolled user or gets the mode 0777: the folder that holds the file of `vault`, the file itself, the code folder, the folder `vault` that holds the code folder, the folder two above the file, or the folder two above the code folder, and `vault otp forget` is run
+- **THEN** each time it ends with 0, and neither a rule, nor the enrollment file, nor the user `_vaultotp` exists
 
 ### Requirement: The enrollment file is read by its owner alone
 

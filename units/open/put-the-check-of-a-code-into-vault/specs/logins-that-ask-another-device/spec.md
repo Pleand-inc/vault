@@ -50,7 +50,7 @@ A run that asks at the Mac, `vault key stand` and `vault part hold` SHALL treat 
 - **WHEN** a login is held and no key is open, `vault key stand` is started with a key, the person gives their presence, and then presses the icon
 - **THEN** the address serves, and the form is filled without a device
 
-#### Scenario: `vault-key-code part hold`
+#### Scenario: `vault part hold`
 
 - **WHEN** a login is held and no key is open, and `vault part hold` is started with the path of the vault file and the key of the vault
 - **THEN** the keys are open, and a press of the icon adds an approval

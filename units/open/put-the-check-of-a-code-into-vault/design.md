@@ -264,6 +264,9 @@ The feature `stand-ins` of `vault`, with which its tests are built, gives `vault
 - A process that a code started finds the helper of the presence now, because it is in `vault`. Until now an installed one found none. The scenario "A process that holds keys of another device alone" of `keys-for-commands` then holds on an installed Mac too.
 - A process that `vault-key-code` started before the install goes on until its window ends or `vault key lock`.
 - A process of the user can use up the 20 wrong codes and so end the enrollment, as before.
+- With `VAULT_SUDO` empty, `scripts/install.sh` carries no enrollment over and leaves the rule, also when root runs it over an enrolled install. It deletes the old `vault-key-code` all the same, so the rule then names a file that is not there, in a folder that root alone can write. `vault otp open` says that the user is not enrolled, and `vault otp enroll` enrolls again.
+- A run of `scripts/install.sh` that ends with an error after it put `vault` in place, such as at the connection of Chrome, has carried nothing over and deleted none of the old programs. The next run that ends with 0 does both.
+- Where two of the file of `vault` and the folders can be replaced, the message names one, and the person meets the second after the first is mended.
 
 ## Risks / Trade-offs
 
@@ -320,9 +323,13 @@ Two runs searched 56 requirements with 256 scenarios: one the 29 of `keys-by-a-c
 
 A third run searched "A path in a rule of `sudo` allows itself alone" alone, after the trial on the runners changed it: 9 clauses, 5 of them shown in part, and 1 behavior.
 
+A fourth run searched "`vault` enrolls and opens by a code only from a file that root alone can replace" and "`scripts/install.sh` takes away the other programs of an earlier install", after a reading of the built code against the deltas gave each of them one more sentence: 26 clauses, 15 of them not shown or shown in part, and 4 behaviors.
+
 Ended: 2026-12-28T10:59:21Z
 
 Ended: 2026-12-28T11:40:31Z
+
+Ended: 2026-12-28T13:34:39Z
 
 Cut:
 
@@ -380,6 +387,17 @@ Added:
 | Clause, third run: the paths that `adopt` writes and refuses, a relative one among them | | "An `adopt` with a path that an enrollment refuses", "An `adopt` with characters of a rule" |
 | Clause, third run: a vault file that no rule can hold, before `vault otp enroll` starts `sudo` | | "A vault file that no rule can hold, at `vault otp enroll`" |
 | Clause, third run: the message says that the path is that of `vault` | | "A file of `vault` that no rule can hold", "A file of `vault` in a folder whose name a rule reads as a pattern" |
+| Clause, fourth run: a folder more than two above, an owner such as `_vaultotp`, and the folder above the place of a code folder that is not there | | "A folder near the root of the disk", "A Mac without a code folder" |
+| Clause, fourth run: the three end before a code is checked, for a wrong code | | "A wrong code where the code folder can be replaced" |
+| Clause, fourth run: a link in a folder of root that leads to a file in a folder of a user | | "A link of root that leads into a folder of a user" |
+| Clause, fourth run: what the messages of `adopt` and of `open` say to do, and a mode as the cause | | "The messages of `adopt` and of `open`" |
+| Clause, fourth run: `forget` where a mode lets others write, from the folder `vault`, and the user `_vaultotp` after it | | "`forget` from a folder of the user" |
+| Clause, fourth run: an `adopt` without an enrollment where a folder can be replaced, and what it writes | | "An `adopt` without an enrollment, from a file that another user can replace" |
+| Behavior, fourth run: a link in the path of the code folder hides the folder of a user above its target | The code folder is the folder itself, with each link of its path resolved | "A link of root that leads into a folder of a user" |
+| Behavior, fourth run: of two that can be replaced the message names one, and nothing says which | It names the first that the look meets, from the file of `vault` up and then from the code folder up | "Two that can be replaced at once" |
+| Clause, fourth run: a run of the script that ends with an error leaves the rule | The run leaves the files and that rule as they were, and the next run deletes the files | "A run that ends at the connection of Chrome" |
+| Behavior, fourth run: the script deletes `vault-key-code`, is ended before `adopt`, and the next run carries nothing over | The script deletes that file after it did what is said of the enrollment | "The program of the codes is there while its enrollment is carried over" |
+| Clause, fourth run: no file of these names in another folder, for `vault-key-code` beside `vault` and `vault-key-presence` in the code folder | | "Files of these names in another folder" |
 
 Asked:
 
@@ -390,8 +408,11 @@ Dropped:
 - Behavior: an access control list on a folder of root lets the user replace `vault`, and the look passes. The sentence that the look reads the owner and the mode, and no access control list, allows it; "An access control list on a folder" shows it, and "What is accepted" holds the limit.
 - Behavior: a run gets the value of a key from another vault file than the one in use. It was so before this unit, and the sentence that the process is told the name of a key and no vault file allows it; "A run while the process holds the keys of another vault file" shows it.
 - Behavior: after `vault update` or the installer alone, the rule of an earlier install stays. The sentence of `scripts/install.sh` takes away the other programs of an earlier install allows it until an enrollment, a `forget` or the script; "An update without a script of the install" names the rule, and "What is accepted" holds the limit.
-- Clause: "before it deletes that file" of the script that carries over, and "after the enrollment of an earlier install was carried over" of the script that takes the other programs away. The order shows in nothing that can be seen, so the sentences state none.
 - Clause: a part of a secret shorter than 8 characters. The clause and "A short part of a value" are as the main spec has them.
 - Clause: the login is taken away by the end of the connection and by `vault part hold`. The sentence points to the requirements that show them, and the unit changes only the name of the program in it.
+- Clause, fourth run: `sudo` starts the `vault-key-code` of an earlier install until the next enrollment, `vault otp forget` or the script. The scenarios "An enrollment that cannot be carried over", "The rule of an earlier install" and "An enrollment of an earlier install that was not carried over" of `keys-by-a-code` show the ends.
+- Behavior, fourth run: root runs the script with `VAULT_SUDO` empty over an enrolled earlier install, and nothing is carried over or said. The sentence of "`scripts/install.sh` carries the enrollment of an earlier install over" that the script does none of this when `VAULT_SUDO` is empty allows it, and "What is accepted" holds the limit.
+- Clause, fourth run, left shown in part: the three read no access control list, for `adopt`, for `open` and for a list on another folder than the one that holds the file. "An access control list on a folder" shows `enroll` and that folder; the three share one look, by a reading of the code.
+- Clause, fourth run, left shown in part: `vault` starts none of the files of an earlier install, for other commands than `vault key list` and a run of a key; and the script deletes nothing in the default folders when `VAULT_BIN_DIR` or `VAULT_CODE_DIR` names others. Both sentences are as the main spec has them, and the unit adds the name `vault-key-code` to their list.
 
 Not searched: the scenarios and the sentences that this review added, which the table and the list above name.

@@ -532,7 +532,7 @@ Where a message of `vault`, of the extension or of a script of the install, or `
 - **WHEN** `vault key run records ADDRESS TOKEN -- true` is run and no key `records` is there, `vault key add records` is run without a scheme and with a value piped into it, and `vault key run records` is run without a command
 - **THEN** each message that names a command names it with `vault key`, the forms that the add and the run show hold `--scheme` and `--environment`, and none holds `--key` or `--in`
 
-#### Scenario: A message of `vault` and one of `vault-key-code`
+#### Scenario: A message of `vault key` and one after `vault otp open`
 
 - **WHEN** `vault key add --vault` changes the level of a key, `vault key list --vault` is run on a vault without a key, `vault otp open` opened the keys, and the edit screen of a key at Neon is opened in a vault without a maker
 - **THEN** the first message names `vault key lock`, the second `vault key add <이름> --vault`, the third `vault key state`, and the sentence of the screen names `vault key add --vault --maker`
@@ -627,7 +627,7 @@ No text that `vault`, the extension or a script of the install writes for a pers
 
 ### Requirement: `scripts/install.sh` takes away the other programs of an earlier install
 
-After `scripts/install.sh` put `vault` in place, it SHALL delete a file or a link `vault-key` in the folder that it installs `vault` into and in the code folder, a file or a link `vault-key-code` in the code folder, and a file or a link `vault-key-presence` in the folder that it installs `vault` into. It SHALL delete no file of these names in another folder, end no process, and with `VAULT_STAGE_ONLY` delete none. When a program cannot be built, these files SHALL be as they were. What the script does with the enrollment and the rule of `sudo` of an earlier install is said in the spec `keys-by-a-code`. `vault update` and the installer for macOS SHALL delete none of these files and leave that rule, so that `sudo` starts that `vault-key-code` as root without a password until the next enrollment, `vault otp forget` or `scripts/install.sh`. `vault` SHALL start none of these files.
+After `scripts/install.sh` put `vault` in place, it SHALL delete a file or a link `vault-key` in the folder that it installs `vault` into and in the code folder, a file or a link `vault-key-code` in the code folder, and a file or a link `vault-key-presence` in the folder that it installs `vault` into. It SHALL delete no file of these names in another folder, end no process, and with `VAULT_STAGE_ONLY` delete none. When a program cannot be built, these files SHALL be as they were. What the script does with the enrollment and the rule of `sudo` of an earlier install is said in the spec `keys-by-a-code`. `vault update` and the installer for macOS SHALL delete none of these files and leave that rule, so that `sudo` starts that `vault-key-code` as root without a password until the next enrollment, `vault otp forget` or `scripts/install.sh`. `vault` SHALL start none of these files. A run of the script that ends with an error after it put `vault` in place and before the deletion, such as at the connection of Chrome, leaves these files and that rule as they were, and the next run that ends with 0 deletes the files. The script deletes the file `vault-key-code` of the code folder after it did what the spec `keys-by-a-code` says of the enrollment of an earlier install.
 
 #### Scenario: An install over an earlier one
 
@@ -653,6 +653,21 @@ After `scripts/install.sh` put `vault` in place, it SHALL delete a file or a lin
 
 - **WHEN** `scripts/install.sh` is run with `VAULT_STAGE_ONLY` where the folder of `vault` holds a `vault-key` and a `vault-key-presence` and the code folder a `vault-key` and a `vault-key-code`
 - **THEN** the four files are as they were
+
+#### Scenario: A run that ends at the connection of Chrome
+
+- **WHEN** `scripts/install.sh` is run over an earlier install with a `vault-key` and a `vault-key-presence` beside `vault` and a `vault-key` and a `vault-key-code` in the code folder, the connection of Chrome fails, and the script is then run again and the connection succeeds
+- **THEN** the first run ends with another status than 0 and the four files and the file of the rule are as they were, and after the second run, which ends with 0, none of the four exists
+
+#### Scenario: The program of the codes is there while its enrollment is carried over
+
+- **WHEN** `scripts/install.sh` is run by an administrator over an earlier install whose code folder holds a file `vault-key-code` and an enrollment
+- **THEN** at the moment at which `adopt` is started, the file `vault-key-code` of the code folder exists, and when the script ended with 0 it does not
+
+#### Scenario: Files of these names in another folder
+
+- **WHEN** `scripts/install.sh` is run where the folder that it installs `vault` into holds a file `vault-key-code`, and the code folder a file `vault-key-presence`
+- **THEN** it ends with 0, and both files are as they were
 
 #### Scenario: An update without a script of the install
 

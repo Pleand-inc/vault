@@ -2,7 +2,8 @@
 
 use crate::home_of_the_user::{parts_without_a_helper, Home};
 use crate::support::{
-    base64_of, code_of, set_mode, text_of, World, SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
+    base64_of, code_of, set_mode, text_of, write_the_entries_of_the_vault_in, World,
+    FIXTURE_OF_THE_VAULT, SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
     VAULT_KEY_OF_A_WRITTEN_ENROLLMENT,
 };
 use crate::written_program::write_a_program;
@@ -18,6 +19,8 @@ use vault_key::escapes::hex_of;
 use vault_key::hold;
 use vault_key::vault_file::VaultKey;
 use vault_key_code::code::base32_of;
+
+const A_LOGIN_WITH_A_PASSKEY_AND_A_KEY: &str = r#"[{"id":"1","title":"first","url":"https://a.example/","username":"alice@example.com","password":"secret-1","passkey":{"credential":"Y3JlZGVudGlhbA==","rpId":"a.example","userHandle":"dXNlcg==","userName":"alice@example.com","privateKey":"cHJpdmF0ZSBrZXk=","addedAt":"2026-12-22T00:00:00.000Z"}},{"id":"2","title":"first","url":"https://localhost:1/","username":"","password":"the-value-of-first","kind":"key","scheme":"bearer"}]"#;
 
 #[test]
 fn a_right_code_runs_lock_and_then_hold_with_the_key_of_the_vault_on_its_input() {
@@ -55,6 +58,30 @@ fn the_built_program_opens_the_keys_of_the_user_when_they_are_closed_and_when_th
         assert!(home.keys_are_open());
         assert_eq!(home.status_of_a_run().unwrap(), 0);
     }
+}
+
+#[test]
+fn a_code_opens_a_key_of_an_enrolled_vault_that_holds_a_login_with_a_passkey() {
+    let home = Home::with_a_vault();
+    fs::copy(FIXTURE_OF_THE_VAULT, &home.vault_file).unwrap();
+    write_the_entries_of_the_vault_in(
+        home.vault_file.to_str().unwrap(),
+        A_LOGIN_WITH_A_PASSKEY_AND_A_KEY,
+    );
+    let world = World::with_the_built_program_for(&home);
+    let enrolled = world.enroll_at(SECONDS_IN_THE_STEP_100);
+    assert_eq!(
+        enrolled.status.code(),
+        Some(0),
+        "{}",
+        text_of(&enrolled.stderr)
+    );
+    assert!(!home.has_a_process_that_holds_the_keys());
+
+    let opened = world.open_at(SECONDS_IN_THE_STEP_100 + 30, &code_of(SECRET, STEP_100 + 1));
+
+    assert_eq!(opened.status.code(), Some(0), "{}", text_of(&opened.stderr));
+    assert_eq!(home.status_of_a_run().unwrap(), 0);
 }
 
 fn process_that_opened_the_keys_of(home: &Home, opened_at: SystemTime) -> JoinHandle<()> {

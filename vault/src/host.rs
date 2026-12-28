@@ -8,8 +8,10 @@ mod sending;
 mod tests;
 mod update;
 
+use crate::own_file::OwnFile;
 use crate::registration::ORIGIN_OF_THE_EXTENSION;
 use crate::surroundings::Surroundings;
+use commands_of_the_mac::CommandsHere;
 use login_of_another_device::Askings;
 use messages::{next_request, write_each, Message};
 use request::Request;
@@ -63,12 +65,14 @@ impl fmt::Display for Failure {
 }
 
 pub struct Host {
+    pub own_file: OwnFile,
     pub surroundings: Surroundings,
     pub network: Network,
     pub build: Build,
 }
 
 struct Answering {
+    commands: CommandsHere,
     surroundings: Surroundings,
     update: UpdateOfTheHost,
     sending: Sending,
@@ -107,10 +111,10 @@ impl Answering {
             "share-send" => self.sending.send(&request),
             "share-disconnect" => self.sending.disconnect(),
             "share-close" => self.sending.close(),
-            "asking-device-status" => commands_of_the_mac::status(),
-            "asking-device-keys" => commands_of_the_mac::new_keys(),
-            "asking-device-connect" => commands_of_the_mac::connect(request),
-            "asking-device-forget" => commands_of_the_mac::forget(request),
+            "asking-device-status" => self.commands.status(),
+            "asking-device-keys" => self.commands.new_keys(),
+            "asking-device-connect" => self.commands.connect(request),
+            "asking-device-forget" => self.commands.forget(request),
             _ => self.on_the_file(request),
         }
     }
@@ -156,10 +160,13 @@ pub fn serve(
     let (said, messages) = mpsc::sync_channel(MESSAGES_THAT_MAY_WAIT);
     let writer = thread::spawn(move || write_each(&messages, output));
     let mut answering = Answering {
+        commands: CommandsHere {
+            own_file: host.own_file.clone(),
+        },
         surroundings: host.surroundings,
         update: UpdateOfTheHost { build: host.build },
         sending: Sending::over(host.network, said.clone()),
-        askings: Askings::that_say_over(said.clone()),
+        askings: Askings::of(host.own_file, said.clone()),
         said,
     };
     let answered = answering.answer_each(&mut input);

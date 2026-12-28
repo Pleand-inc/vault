@@ -24,11 +24,17 @@ fn said_in(world: &World, words: &[&str]) -> Said {
 }
 
 #[test]
-fn each_act_names_wsl_and_starts_no_vault_key_beside_vault() {
-    let world = world_with_programs(&["vault.exe", "vault-key.exe"]);
+fn each_act_names_wsl_and_starts_neither_the_helper_beside_vault_nor_the_first_wsl() {
+    let world = world_with_programs(&["vault.exe", "vault-key-presence.exe", "wsl.exe"]);
     for act in ACTS_ON_THE_KEYS {
+        let mut command = Command::new(world.folder.join("vault.exe"));
+        world.surround(&mut command);
+        command
+            .env("PATH", &world.folder)
+            .args(["key", act, "records"]);
+
         assert_eq!(
-            said_in(&world, &[act, "records"]),
+            said_by(&mut command),
             refusal(1, OF_MACOS_AND_LINUX),
             "{act}"
         );
@@ -72,8 +78,11 @@ fn a_word_that_is_no_act_comes_before_the_system() {
 }
 
 #[test]
-fn the_system_comes_before_a_missing_vault_key() {
+fn the_system_comes_before_a_missing_helper_and_before_a_word_that_the_act_does_not_take() {
     let world = world_with_programs(&["vault.exe"]);
 
-    assert_eq!(said_in(&world, &["list"]), refusal(1, OF_MACOS_AND_LINUX));
+    assert_eq!(
+        said_in(&world, &["lock", "x"]),
+        refusal(1, OF_MACOS_AND_LINUX)
+    );
 }

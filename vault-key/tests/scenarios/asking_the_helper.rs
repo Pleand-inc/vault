@@ -7,6 +7,7 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use p256::{PublicKey, SecretKey};
 use std::fs;
+use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use vault_key::asking_keys::{AskingKey, Ciphertext};
 use vault_key::enclave::{
@@ -52,7 +53,10 @@ fn helper() -> Helper {
     write_a_program(&program, HELPER);
     Helper {
         world,
-        program: HelperProgram { program },
+        program: HelperProgram {
+            program,
+            words: Vec::new(),
+        },
     }
 }
 
@@ -189,9 +193,37 @@ fn an_answer_of_another_form_is_a_failure() {
 }
 
 #[test]
+fn each_act_starts_the_file_that_the_link_leads_to_then_with_the_words_before_the_act() {
+    let world = World::new();
+    let link = world.folder.join("link");
+    let helper = HelperProgram {
+        program: link.clone(),
+        words: vec![String::from("part"), String::from("presence")],
+    };
+
+    for name in ["first", "second"] {
+        let file = world.folder.join(name);
+        write_a_program(
+            &file,
+            r#"echo "${0##*/} $*" >> "${0%/*}/started"; printf '{"key":"","publicKey":""}'"#,
+        );
+        let next = world.folder.join("next");
+        symlink(file, &next).unwrap();
+        fs::rename(next, &link).unwrap();
+        helper.new_key().unwrap();
+    }
+
+    assert_eq!(
+        fs::read_to_string(world.folder.join("started")).unwrap(),
+        "first part presence make\nsecond part presence make\n"
+    );
+}
+
+#[test]
 fn a_helper_that_is_not_there_is_a_failure() {
     let program = HelperProgram {
         program: PathBuf::from("/no/such/helper"),
+        words: Vec::new(),
     };
 
     assert!(matches!(

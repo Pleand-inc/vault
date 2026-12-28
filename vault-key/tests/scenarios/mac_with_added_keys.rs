@@ -126,6 +126,7 @@ pub fn script_that_marks(file: &Path) -> String {
 fn helper_in(folder: &Path) -> HelperProgram {
     HelperProgram {
         program: folder.join(NAME_OF_THE_HELPER),
+        words: Vec::new(),
     }
 }
 

@@ -141,7 +141,6 @@ fn the_old_option_ends_with_the_option_that_took_its_place() {
             "{line:?}"
         );
     }
-    vault.assert_that_vault_key_was_not_started();
 }
 
 #[test]

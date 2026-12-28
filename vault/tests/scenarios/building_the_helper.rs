@@ -85,6 +85,34 @@ fn a_build_for_macos_without_the_swift_compiler_fails_and_names_it() {
     );
 }
 
+#[test]
+fn the_tests_alone_are_built_with_a_program_in_the_place_of_the_helper() {
+    let crate_of_vault = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let text_of = |file: PathBuf| fs::read_to_string(file).unwrap();
+    let manifest = text_of(crate_of_vault.join("Cargo.toml"));
+    let (_before, tests) = manifest.split_once("[dev-dependencies]").unwrap();
+    let mut files = vec![
+        crate_of_vault.join("../.github/workflows/ci.yml"),
+        crate_of_vault.join("../.github/workflows/release.yml"),
+    ];
+    files.extend(
+        fs::read_dir(crate_of_vault.join("../scripts"))
+            .unwrap()
+            .map(|found| found.unwrap().path())
+            .filter(|path| path.is_file()),
+    );
+
+    assert!(tests.contains(r#"vault = { path = ".", features = ["stand-ins"] }"#));
+    assert_eq!(manifest.matches("stand-ins").count(), 2);
+    assert!(manifest.contains("stand-ins = []"));
+    for file in files {
+        let text = text_of(file.clone());
+        for name in ["stand-ins", "--all-features"] {
+            assert!(!text.contains(name), "{}: {name}", file.display());
+        }
+    }
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 fn each_object_of_the_helper_names_macos_11_for_both_processors() {

@@ -27,6 +27,19 @@ const ACTS_OF_THE_GROUPS: [(&str, &[&str]); 7] = [
     ("key", &ACTS_ON_THE_KEYS),
     ("update", &["check", "install", "source"]),
 ];
+const PARTS_OF_NO_SYSTEM: [&[&str]; 5] = [
+    &["part"],
+    &["part", "hold"],
+    &["part", "lock"],
+    &["part", "run", "records", "ADDRESS", "TOKEN", "--", "true"],
+    &["part", "Agent"],
+];
+const PARTS_OF_MACOS: [&[&str]; 2] = [&["part", "presence"], &["part", "presence", "make"]];
+const PARTS_OF_MACOS_AND_LINUX: [&[&str]; 3] = [
+    &["part", "agent"],
+    &["part", "asking-device", "status"],
+    &["part", "login", "ask"],
+];
 const COMMAND_OF_VAULT_KEY: &str = include_str!("../../../vault-key/src/command.rs");
 const START_OF_THE_FORMS: &str = "pub const FORMS_OF_VAULT_KEY: &str = \"\\";
 const LINES_BEFORE_THE_FORMS: usize = 3;
@@ -101,6 +114,25 @@ fn each_way_to_the_help_prints_a_line_for_each_command() {
             assert_holds_the_forms_of(group, &said.output);
         }
         assert_holds_the_forms_of_the_keys(&said.output);
+    }
+}
+
+#[test]
+fn a_part_that_the_system_does_not_have_is_a_command_that_vault_does_not_know() {
+    let world = World::new();
+    let mut lines = PARTS_OF_NO_SYSTEM.to_vec();
+    if !cfg!(target_os = "macos") {
+        lines.extend(PARTS_OF_MACOS);
+    }
+    if cfg!(windows) {
+        lines.extend(PARTS_OF_MACOS_AND_LINUX);
+    }
+    for line in lines {
+        assert_eq!(
+            said_by(&mut world.command(line)),
+            refusal(64, "알 수 없는 명령 \"part\". vault help 를 보세요."),
+            "{line:?}"
+        );
     }
 }
 

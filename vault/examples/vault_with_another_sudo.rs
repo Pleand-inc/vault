@@ -25,8 +25,8 @@ fn main() -> ExitCode {
     match vault::run(build, &programs) {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
-            if !failure.is_told_already() {
-                eprintln!("vault: {failure}");
+            if let Some(message) = failure.message() {
+                eprintln!("{message}");
             }
             ExitCode::from(failure.status())
         }

@@ -1,16 +1,11 @@
 #![cfg(test)]
 
+use crate::computer_with_keys::pipe_that_holds;
 use crate::support::{output_of, refusal, said_by, said_with, Said, World, PROGRAM};
-use std::io::{pipe, PipeReader, Read, Write};
+use std::io::Read;
 use std::process::Command;
 
 const LINE_OF_A_MISUSE: &str = "usage: make | agree | make-asking-keys | sign | open\n";
-
-fn pipe_that_holds(text: &str) -> PipeReader {
-    let (reader, mut writer) = pipe().unwrap();
-    writer.write_all(text.as_bytes()).unwrap();
-    reader
-}
 
 fn said_of(option: &str) -> String {
     let output = output_of(Command::new("/usr/bin/otool").arg(option).arg(PROGRAM));

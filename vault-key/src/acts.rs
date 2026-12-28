@@ -42,7 +42,6 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 use zeroize::Zeroizing;
 
-const NAME_OF_VAULT: &str = "vault";
 pub const STATUS_OF_A_FAILURE: u8 = 1;
 const STATUS_OF_A_MISUSE: u8 = 2;
 const STATUS_OF_CLOSED_KEYS: u8 = 3;
@@ -208,7 +207,7 @@ fn write_each_while_it_is_read(lines: Receiver<Line>) {
 }
 
 fn start_an_agent_that_is_waited_for(program: &Program) -> io::Result<()> {
-    let mut agent = Command::new(&program.file)
+    let mut agent = Command::new(fs::canonicalize(&program.file)?)
         .args(&program.words_of_the_agent)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -426,7 +425,8 @@ fn failure_of_a_run(failure: client::Failure, program: &Program) -> Failure {
             | client::Failure::Refused(Why::NotEnrolled | Why::PresenceStale)
     );
     if asks_for_an_enrollment {
-        Failure::EnrollmentAsked(failure, program.file.with_file_name(NAME_OF_VAULT))
+        let file = fs::canonicalize(&program.file).unwrap_or_else(|_gone| program.file.clone());
+        Failure::EnrollmentAsked(failure, file)
     } else {
         Failure::Client(failure)
     }

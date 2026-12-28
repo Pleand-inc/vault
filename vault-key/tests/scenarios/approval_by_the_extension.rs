@@ -39,6 +39,7 @@ fn an_answer_that_the_extension_sealed_opens_to_the_keys_of_the_question() {
     let key_of_the_questions = URL_SAFE_NO_PAD.decode(device.key_of_the_questions).unwrap();
     let helper = HelperProgram {
         program: presence_of_the_tests(),
+        words: Vec::new(),
     };
 
     let ciphertext = ciphertext_of(

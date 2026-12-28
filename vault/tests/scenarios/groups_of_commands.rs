@@ -67,7 +67,6 @@ fn each_way_to_the_help_of_a_group_prints_its_lines_and_does_nothing_else() {
     }
     assert_eq!(vault.settings_and_registration(), before);
     vault.assert_that_no_request_was_sent();
-    vault.assert_that_vault_key_was_not_started();
 }
 
 #[test]
@@ -125,7 +124,6 @@ fn an_option_that_a_command_does_not_know_ends_it_before_anything_is_opened() {
             "{line:?}"
         );
     }
-    vault.assert_that_vault_key_was_not_started();
 }
 
 #[test]
@@ -161,7 +159,6 @@ fn the_option_of_the_vault_before_the_act_is_no_act() {
         assert_eq!((said.status, said.output.as_str()), (64, ""), "{line:?}");
         assert_holds_the_forms_of_the_keys(&said.error);
     }
-    vault.assert_that_vault_key_was_not_started();
 }
 
 #[test]

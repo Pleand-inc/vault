@@ -63,6 +63,7 @@ impl ScreenOfAMac {
     pub fn presence(&self) -> HelperProgram {
         HelperProgram {
             program: self.folder.join("vault-key-presence"),
+            words: Vec::new(),
         }
     }
 

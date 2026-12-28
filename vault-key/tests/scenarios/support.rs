@@ -906,6 +906,7 @@ pub fn asker_in(folder: &Path) -> Asker {
         places: places_in(folder),
         helper: HelperProgram {
             program: presence_of_the_tests(),
+            words: Vec::new(),
         },
         sender: no_service(),
         clock: Box::new(move || time_in(&of_the_clock)),

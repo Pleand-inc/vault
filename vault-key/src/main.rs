@@ -8,6 +8,7 @@ use vault_key::acts::{self, Program, STATUS_OF_A_FAILURE};
 use vault_key::command::act_from;
 use vault_key::enclave::HelperProgram;
 
+const NAME_OF_VAULT: &str = "vault";
 const NAME_OF_THE_HELPER: &str = "vault-key-presence";
 const WORD_OF_THE_AGENT: &str = "agent";
 
@@ -21,10 +22,19 @@ fn this_program() -> io::Result<Program> {
     Ok(Program {
         helper: HelperProgram {
             program: file.with_file_name(NAME_OF_THE_HELPER),
+            words: Vec::new(),
         },
         words_of_the_agent: vec![WORD_OF_THE_AGENT.to_owned()],
         file,
     })
+}
+
+fn naming_the_vault_beside_this_program(failure: acts::Failure) -> acts::Failure {
+    if let acts::Failure::EnrollmentAsked(cause, file) = failure {
+        acts::Failure::EnrollmentAsked(cause, file.with_file_name(NAME_OF_VAULT))
+    } else {
+        failure
+    }
 }
 
 fn status_of_the_act(arguments: &[OsString]) -> Result<u8, Failure> {
@@ -32,7 +42,9 @@ fn status_of_the_act(arguments: &[OsString]) -> Result<u8, Failure> {
         .map_err(acts::Failure::Misuse)
         .map_err(Failure::Act)?;
     let program = this_program().map_err(Failure::ItsOwnPathNotRead)?;
-    acts::status_of_the_act(act, &program).map_err(Failure::Act)
+    acts::status_of_the_act(act, &program)
+        .map_err(naming_the_vault_beside_this_program)
+        .map_err(Failure::Act)
 }
 
 fn main() -> ExitCode {

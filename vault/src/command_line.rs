@@ -3,6 +3,7 @@ use crate::old_words::{
     self, old_option_in, OldOption, LINE_OF_THE_OLD_CHECK, LINE_OF_THE_OLD_OPTION,
     LINE_OF_THE_OLD_YES,
 };
+use crate::own_file::PART;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{OsStr, OsString};
 use std::fmt;
@@ -754,6 +755,7 @@ pub fn act_of(mut arguments: impl Iterator<Item = OsString>) -> Result<Act, Fail
     let written = Written::read_as_far_as_a_group_that_reads_its_own_words(&mut arguments);
     let rest: Vec<OsString> = arguments.collect();
     match written.group() {
+        None if written.command == PART => written.act_without_a_group(),
         None => written.unless_refused()?.act_without_a_group(),
         Some(Group::Codes) => act_of_the_codes(&written.unless_refused()?, &rest),
         Some(Group::Keys) => act_on_the_keys(written, &rest),

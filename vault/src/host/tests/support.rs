@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 use crate::host::{serve, Failure, Host, Network};
+use crate::own_file::OwnFile;
 use crate::surroundings::Surroundings;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -66,6 +67,7 @@ impl HostHere {
         thread::spawn(move || tell_each_message(output, &told));
         let serving = thread::spawn(move || {
             let host = Host {
+                own_file: OwnFile::of_this_process().unwrap(),
                 surroundings: Surroundings { value_of: |_| None },
                 network: Network {
                     own_address: Ipv4Addr::LOCALHOST,

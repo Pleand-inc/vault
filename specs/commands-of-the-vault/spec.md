@@ -24,7 +24,7 @@ In the scenarios V is a vault with the master password `correct horse battery` t
 
 ### Requirement: `vault` prints its help
 
-`vault` SHALL print the list of its commands with their options on the standard output and end with 0 for no command, for `help`, and for a command that it does not know that is given `--help` or `-h`. For a group of commands without an act, and for a group with `--help` or `-h`, it SHALL print the lines of that group alone and end with 0. For the group `otp` that holds with or without an act and whatever other words follow. For the groups `file`, `login`, `master`, `chrome` and `update` it holds with or without an act and wherever `--help` or `-h` stands on the command line, before the group too, other than for `vault update` with an old option, which the requirement of the old words takes, and for a command line with `--key` or with an option that `vault` does not know, which their requirements take. For the group `key` it holds for `--help` or `-h` before `key`, as the first word after `key`, as the first word after an act of the group, and wherever it stands after `add`, `list` or `remove` when `--vault` stands there too: any other one is a word of the act, and is handed on with the others. It SHALL ask nothing then, send no request, and open neither the terminal nor the file of the vault.
+`vault` SHALL print the list of its commands with their options on the standard output and end with 0 for no command, for `help`, and for a command that it does not know that is given `--help` or `-h`. For a group of commands without an act, and for a group with `--help` or `-h`, it SHALL print the lines of that group alone and end with 0. For the group `otp` that holds with or without an act and whatever other words follow. For the groups `file`, `login`, `master`, `chrome` and `update` it holds with or without an act and wherever `--help` or `-h` stands on the command line, before the group too, other than for `vault update` with an old option, which the requirement of the old words takes, and for a command line with `--key` or with an option that `vault` does not know, which their requirements take. For the group `key` it holds for `--help` or `-h` before `key`, as the first word after `key`, as the first word after an act of the group, and wherever it stands after `add`, `list` or `remove` when `--vault` stands there too: any other one is a word of the act, which gets it with the others. It SHALL ask nothing then, send no request, and open neither the terminal nor the file of the vault.
 
 #### Scenario: Each way to the help
 
@@ -43,13 +43,13 @@ In the scenarios V is a vault with the master password `correct horse battery` t
 
 #### Scenario: The group of the keys
 
-- **WHEN** `vault key`, `vault key --help`, `vault key -h`, `vault key run --help` and `vault key lock -h` are run without a controlling terminal, on a computer without the file of `vault-key`
+- **WHEN** `vault key`, `vault key --help`, `vault key -h`, `vault --help key`, `vault -h key run records`, `vault key run --help` and `vault key lock -h` are run without a controlling terminal, on macOS, and on Linux without `vault-key-presence` beside `vault`
 - **THEN** each prints on the standard output the lines of the help for the nine commands of `key` and for the three with `--vault` and no line of another command, writes nothing on the standard error, and ends with 0
 
 #### Scenario: A `--help` among the words of an act
 
-- **WHEN** `vault key run records ADDRESS TOKEN -- curl --help`, `vault key remove records --help` and `vault key remove records -h` are run
-- **THEN** `vault` prints no help, and `vault-key` is started and gets that word as its last word
+- **WHEN** `vault key run records VALUE -- <command> --help` of an added key of the scheme `variable`, `vault key remove records --help` and `vault key remove records -h` are run
+- **THEN** `vault` prints no help, the command of the run gets `--help` as its last word, and each of the two removals ends with 2
 
 #### Scenario: Each of the four groups
 
@@ -68,13 +68,18 @@ In the scenarios V is a vault with the master password `correct horse battery` t
 
 #### Scenario: A word of the help beside `--vault`
 
-- **WHEN** `vault key add records --vault --help`, `vault key list --vault -h`, `vault key remove records --help --vault` and `vault --help key remove records --vault` are run on macOS without a controlling terminal, with a file `vault-key` beside `vault`, where `VAULT_FILE` names a named pipe into which nobody writes
-- **THEN** each prints on the standard output the lines of the help for the group `key` and no line of another group, writes nothing on the standard error, and ends with 0 at once, and `vault-key` is not started
+- **WHEN** `vault key add records --vault --help`, `vault key list --vault -h`, `vault key remove records --help --vault` and `vault --help key remove records --vault` are run on macOS without a controlling terminal, where `VAULT_FILE` names a named pipe into which nobody writes
+- **THEN** each prints on the standard output the lines of the help for the group `key` and no line of another group, writes nothing on the standard error, and ends with 0 at once
 
 #### Scenario: A word of the help beside an option that `vault` does not know
 
 - **WHEN** `vault login --bogus --help` is run
 - **THEN** it says `vault: 알 수 없는 옵션: --bogus` on the standard error, writes no line of the help, and ends with 64
+
+#### Scenario: A word of the help beside an old option
+
+- **WHEN** `vault update --check --help` and `vault login --key bearer --help` are run
+- **THEN** the first says `vault: vault update --check 는 vault update check 로 바뀌었습니다` and the second `vault: --key 는 --scheme 으로 바뀌었습니다` on the standard error, and each writes no line of the help and ends with 64
 
 ### Requirement: `vault` refuses a command line that it does not know
 
@@ -92,8 +97,13 @@ For a command that it does not know without `--help` and `-h`, an option that it
 
 #### Scenario: An option without its value
 
-- **WHEN** a command line ends with `--url`, `--scheme`, `--environment`, `--dir` or `--key-file`
-- **THEN** `vault` names that option on the standard error as one that needs a value and ends with 64
+- **WHEN** `vault login add Mail --url`, `vault key add records --vault --scheme`, `vault key remove records --vault --environment`, `vault chrome connect --dir` and `vault master recover --key-file` are run
+- **THEN** each names its last word on the standard error as an option that needs a value and ends with 64
+
+#### Scenario: An option after an act of `key` without `--vault`
+
+- **WHEN** `vault key add records --url` and `vault key lock --bogus` are run on macOS, and on Linux with `vault-key-presence` beside `vault`
+- **THEN** each writes on the standard error the message of its act and no line that begins with `vault: `, the first message names `--url` as an option that needs a value, and each ends with 2
 
 #### Scenario: Neither the terminal nor the file is opened
 
@@ -102,8 +112,13 @@ For a command that it does not know without `--help` and `-h`, an option that it
 
 #### Scenario: `--vault` at a command that does not take it
 
-- **WHEN** `vault login list --vault`, `vault login add Mail --vault`, `vault master change --vault`, `vault file where --vault` and `vault --vault key list` are run on macOS without a controlling terminal, with a file `vault-key` beside `vault`, where `VAULT_FILE` names a named pipe into which nobody writes
-- **THEN** each says `vault: 알 수 없는 옵션: --vault` on the standard error, writes nothing on the standard output, and ends with 64 at once, and `vault-key` is not started
+- **WHEN** `vault login list --vault`, `vault login add Mail --vault`, `vault master change --vault`, `vault file where --vault` and `vault --vault key list` are run on macOS without a controlling terminal, where `VAULT_FILE` names a named pipe into which nobody writes
+- **THEN** each says `vault: 알 수 없는 옵션: --vault` on the standard error, writes nothing on the standard output, and ends with 64 at once
+
+#### Scenario: `--vault` as a word of another command
+
+- **WHEN** `vault otp enroll --vault`, `vault key lock --vault` and `vault key run records VALUE -- <command> --vault` of an added key of the scheme `variable` are run on macOS, and on Linux with `vault-key-presence` beside `vault`
+- **THEN** the first ends with 64 and writes the three forms that the spec `keys-by-a-code` gives, the second ends with 2, the command of the third gets `--vault` as its last word, and none says `알 수 없는 옵션: --vault`
 
 ### Requirement: A word or an option that a command does not use counts for nothing
 
@@ -764,13 +779,23 @@ Where a message of a program of the repository, a text of the extension or of a 
 
 #### Scenario: The old option at each kind of command
 
-- **WHEN** `vault login add Mail --key bearer`, `vault login add Mail --key bearer --help`, `vault key add records --vault --key bearer --url https://api.example.com/`, `vault key remove records --vault --key bearer`, `vault file where --key bearer`, `vault --key bearer key list`, `vault login add Mail --bogus --key bearer` and `vault login show --key bearer` are run on macOS without a controlling terminal, with a file `vault-key` beside `vault`, where `VAULT_FILE` names a named pipe into which nobody writes
-- **THEN** each writes on the standard error `vault: --key 는 --scheme 으로 바뀌었습니다` and no other line, writes nothing on the standard output, and ends with 64 at once, and `vault-key` is not started
+- **WHEN** `vault login add Mail --key bearer`, `vault login add Mail --key bearer --help`, `vault key add records --vault --key bearer --url https://api.example.com/`, `vault key remove records --vault --key bearer`, `vault file where --key bearer`, `vault --key bearer key list`, `vault login add Mail --bogus --key bearer` and `vault login show --key bearer` are run on macOS without a controlling terminal, where `VAULT_FILE` names a named pipe into which nobody writes
+- **THEN** each writes on the standard error `vault: --key 는 --scheme 으로 바뀌었습니다` and no other line, writes nothing on the standard output, and ends with 64 at once
 
 #### Scenario: The old option in one word and as the last word
 
 - **WHEN** `vault login add Mail --key=bearer`, `vault key add records --vault --key=bearer`, `vault login add Mail --key` and `vault key add records --vault --key` are run on macOS without a controlling terminal, where `VAULT_FILE` names a named pipe into which nobody writes
 - **THEN** each writes that line on the standard error and no other line, writes nothing on the standard output, and ends with 64 at once
+
+#### Scenario: The old option beside an old word
+
+- **WHEN** `vault add Mail --key bearer`, `vault --key bearer list` and `vault passwd --key` are run
+- **THEN** each writes on the standard error the line of its old word and no line on `--scheme`, writes nothing on the standard output, and ends with 64
+
+#### Scenario: The old option after an act of `key` without `--vault`
+
+- **WHEN** `vault key add records --key bearer`, `vault key lock --key x` and `vault key run records VALUE -- <command> --key x` of an added key of the scheme `variable` are run on macOS, and on Linux with `vault-key-presence` beside `vault`
+- **THEN** the first two end with 2, the command of the third gets `--key` and `x` as its last words, and none writes `vault: --key 는 --scheme 으로 바뀌었습니다`
 
 #### Scenario: The old option after an act of `otp`
 

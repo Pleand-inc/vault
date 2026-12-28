@@ -339,10 +339,10 @@ The device SHALL then write the new value as `password`, `passwordChangedAt` wit
 - **WHEN** a match gives K a `passwordToChangeSince` that is later than the beginning of the change that goes on
 - **THEN** K holds the new value and that mark, and the next alarm changes it again
 
-#### Scenario: The file as `vault-key` reads it
+#### Scenario: The file as `vault key run` uses it
 
-- **WHEN** `vault-key` reads the file that a change wrote
-- **THEN** a run that names `db-dev` finds one key, with the new value, and the values in `keysAtTheIssuer` are in nothing that it answers or prints
+- **WHEN** the process that holds the keys reads the file that a change wrote
+- **THEN** a run that names `db-dev` finds one key, with the new value, and the values in `keysAtTheIssuer` are in nothing that the process answers or `vault key run` prints
 
 ### Requirement: A replaced key ends seven days after the change
 

@@ -22,12 +22,14 @@ HOST_DIR=/Library/Google/Chrome/NativeMessagingHosts
 install -m 0755 -o root -g wheel "$here/vault" "$BIN_DIR/vault"
 
 mkdir -p "$EXT_DIR"
+chown root:wheel "$APP_DIR"
+chmod 0755 "$APP_DIR"
 # manifest.json(버전)은 빼고 먼저 맞춘 뒤 마지막에 쓴다. 이미 로드된 확장은 버전이 바뀐 것을 보고 스스로 다시
 # 로드하므로(extension/src/update.ts), 반쯤 복사된 상태로 다시 로드되지 않게 한다.
 rsync -a --delete --exclude manifest.json "$here/extension/" "$EXT_DIR/"
 install -m 0644 -o root -g wheel "$here/extension/manifest.json" "$EXT_DIR/manifest.json"
-chown -R root:wheel "$APP_DIR"
-chmod -R go-w,a+rX "$APP_DIR"
+chown -R root:wheel "$EXT_DIR"
+chmod -R go-w,a+rX "$EXT_DIR"
 
 install -d -m 0755 -o root -g wheel "$HOST_DIR"
 install -m 0644 -o root -g wheel "$here/com.pleand.vault.json" "$HOST_DIR/com.pleand.vault.json"

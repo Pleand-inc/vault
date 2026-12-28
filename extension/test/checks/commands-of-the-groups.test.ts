@@ -7,15 +7,19 @@ import {
   textOfTheFile,
 } from "chrome-vault/test/checks/files-of-the-repository";
 
-const fileThatReadsTheOldWords = path.join("vault", "src", "old_words.rs");
+const fileThatReadsTheOldWords = path.join(
+  "crates",
+  "vault",
+  "src",
+  "old_words.rs",
+);
 
 const sources = [
-  "vault/src",
-  "vault-file/src",
-  "vault-key/src",
-  "vault-key-code/src",
-  "vault-release/src",
-  "vault-update/src",
+  "crates/vault/src",
+  "crates/vault-file/src",
+  "crates/vault-key/src",
+  "crates/vault-release/src",
+  "crates/vault-update/src",
   "extension/src",
   "extension/popup",
   "extension/options",
@@ -81,8 +85,9 @@ test("no text between backticks of the two documents starts with an old word tha
 });
 
 test("no script and no job of a workflow starts vault with an old word, in a line of a shell or in a list of words", () => {
+  const variableOfAProgram = "\\$(?!\\{?SUDO\\b)\\{?\\w+\\}?[\"']?";
   const programInALine =
-    "(?:vault(?:\\.exe)?[\"']|\\$\\{?\\w+\\}?[\"']?)[^\\S\\n]+";
+    `(?:vault(?:\\.exe)?["']|${variableOfAProgram})[^\\S\\n]+` as const;
 
   assert.deepEqual(
     placesOf(

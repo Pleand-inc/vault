@@ -339,25 +339,178 @@ The job of `.github/workflows/ci.yml` that runs `npm test` SHALL run the tests o
 - **WHEN** `.github/workflows/ci.yml` is read
 - **THEN** that job runs `cargo test --locked` on `macos-latest` for the whole workspace and on `windows-latest` for the crates of `vault`, and neither such a step nor the one that runs `npm test` continues on an error or hides the status of its command behind another one
 
-### Requirement: The tests of the two key programs run on Linux
+### Requirement: The tests of the keys run on Linux
 
-A job of `.github/workflows/ci.yml` on `ubuntu-latest` SHALL run `cargo test --locked -p vault-key`, and `cargo test --locked -p vault-key-code` with `TMPDIR` set to a folder of the home of the runner that it makes with the mode 700. A step of it that fails SHALL fail the job, and the job SHALL have no condition. No test of those two crates SHALL be compiled for one system alone or marked as ignored.
+A job of `.github/workflows/ci.yml` on `ubuntu-latest` SHALL run `cargo test --locked -p vault-key`, which is the library of the commands of the keys. A step of it that fails SHALL fail the job, and the job SHALL have no condition. The package `vault-key` SHALL have a library and no program. The tests that start `vault` for a command of the keys without `--vault` SHALL stand in the folder `crates/vault/tests/keys`, but for those that are compiled for Windows alone and those of the acts of the codes, which stand in `crates/vault/tests/codes`. No test of that crate SHALL be compiled for one system alone or marked as ignored, none of `crates/vault/tests/keys` SHALL be marked as ignored or compiled for less than macOS and Linux, and none of `crates/vault/tests/codes` SHALL be marked as ignored.
 
 #### Scenario: The job on Linux
 
 - **WHEN** `.github/workflows/ci.yml` is read
-- **THEN** one job runs on `ubuntu-latest`, runs `cargo test --locked -p vault-key`, makes a folder of the home with the mode 700 and runs `cargo test --locked -p vault-key-code` with `TMPDIR` set to that folder only when the folder was made, and no step of it continues on an error or hides the status of its command behind another one, and the job has no `if`
+- **THEN** one job runs on `ubuntu-latest`, runs `cargo test --locked -p vault-key`, and no step of it continues on an error or hides the status of its command behind another one, and the job has no `if`
 
 #### Scenario: A test that one system leaves out
 
-- **WHEN** the Rust files under `vault-key/tests` and `vault-key-code/tests` are read
-- **THEN** none holds the attribute `ignore`, or an attribute `cfg` or `cfg_attr` other than `cfg(test)`
+- **WHEN** the Rust files under `crates/vault-key/tests`, `crates/vault/tests/keys` and `crates/vault-key/src` are read
+- **THEN** none holds the attribute `ignore`, none under the first holds an attribute `cfg` or `cfg_attr` other than `cfg(test)`, and in `crates/vault/tests/keys` other than `cfg(unix)`, and in `crates/vault-key/src` no attribute `cfg` or `cfg_attr` at a test, or at a module that holds one, names a system
+
+#### Scenario: A test of the codes that no job runs
+
+- **WHEN** the Rust files under `crates/vault/tests/codes` are read
+- **THEN** none holds the attribute `ignore`, alone or in a `cfg_attr`
+
+#### Scenario: The folder of the tests that start `vault`
+
+- **WHEN** the Rust files under `crates/vault/tests` outside `crates/vault/tests/keys` are read
+- **THEN** none starts `vault` with `key` and one of the nine acts as its first words and with neither `--vault` nor a word of the help after them, but one that is compiled for Windows alone and those of `crates/vault/tests/codes`
+
+#### Scenario: The programs of the packages
+
+- **WHEN** `cargo metadata --no-deps` is run in the repository
+- **THEN** the package `vault-key` has a target of the kind `lib` and none of the kind `bin`, and no package has a target of the kind `bin` with the name `vault-key` or `vault-key-code`
 
 ### Requirement: The tests of `vault` run on Linux
 
-The job of `.github/workflows/ci.yml` on `ubuntu-latest` that tests the two key programs SHALL also run `cargo test --locked -p vault`. That step SHALL fail the job when it fails.
+The job of `.github/workflows/ci.yml` on `ubuntu-latest` that tests the crate `vault-key` SHALL also run `cargo test --locked -p vault`. That step SHALL fail the job when it fails. It SHALL run the tests of each file of `crates/vault/tests/keys`.
 
 #### Scenario: The step on Linux
 
 - **WHEN** `.github/workflows/ci.yml` is read
 - **THEN** the job on `ubuntu-latest` that runs `cargo test --locked -p vault-key` also runs `cargo test --locked -p vault`, in a step that neither continues on an error nor hides the status of its command behind another one
+
+#### Scenario: The files that the step runs
+
+- **WHEN** `.github/workflows/ci.yml`, the targets that `cargo metadata --no-deps` gives for the package `vault`, and the Rust files under `crates/vault/tests/keys` are read
+- **THEN** each of these files is the root of a target of the kind `test` or a module that such a root names, each of these targets is tested and requires no feature, and the command of the step names no target and leaves out no test
+
+### Requirement: A test of `vault` puts a program of its own in the place of the helper
+
+The crate `vault` SHALL have a feature `stand-ins`, which is no default one. The helper of a `vault` that is built with it SHALL be the file `vault-key-presence` beside it, on macOS as on Linux. The tests of the crate SHALL be built with it. No `vault` that a script of the folder `scripts` builds SHALL be built with it.
+
+#### Scenario: The helper of a test
+
+- **WHEN** a `vault` that is built with the feature is run on macOS and on Linux as `vault key add records --scheme variable` with a value piped into it, beside a file `vault-key-presence` that answers as the helper does with keys of the test, and with another file of that name first on the `PATH`
+- **THEN** each time the add ends with 0, the file beside `vault` was started with `make-asking-keys` and then with `open`, and neither the other file nor `vault` itself was started for an act of the helper
+
+#### Scenario: Where the feature is named
+
+- **WHEN** `crates/vault/Cargo.toml`, the files under `scripts`, `.github/workflows/ci.yml` and `.github/workflows/release.yml` are read
+- **THEN** the crate gives its own tests the feature and names it under no default feature, and none of the scripts and none of the workflows names `stand-ins` or `--all-features`
+
+### Requirement: The job that makes the files for macOS fails when their `vault` starts a program of a test
+
+The job of `.github/workflows/ci.yml` that runs `scripts/bundle-macos.sh` SHALL fail when the `vault` of a bundle starts a file `vault-key-presence` beside it, or when `vault part presence` of it does not end with 2 and the line that names the five acts of the helper. It SHALL NOT fail for a key that the runner does not make.
+
+#### Scenario: The step
+
+- **WHEN** `.github/workflows/ci.yml` is read
+- **THEN** a step of that job, after the one that makes the bundles, puts a program `vault-key-presence` that leaves a mark beside the `vault` of each bundle, runs `vault key add records --scheme variable` with a value piped into it, `vault part asking-device keys` and `vault part presence`, looks for the mark after each, for the status of the third and for its line, and does not continue on an error
+
+#### Scenario: A `vault` that holds the feature
+
+- **WHEN** the commands of that step are run with a `vault` that is built with the feature `stand-ins`, and with one that `scripts/install.sh` prepared with `VAULT_STAGE_ONLY`
+- **THEN** they end with a status other than 0 for the first and with 0 for the second
+
+#### Scenario: A runner that makes no key
+
+- **WHEN** the commands of that step are run with a program in the place of `vault` that starts no other program, ends with 1 at `vault key add`, and at `vault part presence` writes the line that names the five acts and ends with 2
+- **THEN** they end with 0
+
+### Requirement: The tests of the acts of the codes stand in a folder of their own for macOS alone
+
+The tests of the acts of `vault part code` SHALL stand in the folder `crates/vault/tests/codes` and be compiled for macOS alone. That folder SHALL hold tests of these acts and no other.
+
+#### Scenario: The folder of the tests of the codes
+
+- **WHEN** the Rust files under `crates/vault/tests`, and the test modules under `crates/vault/src`, such as one in `crates/vault/src/otp`, are read
+- **THEN** none outside `crates/vault/tests/codes` starts `vault` on macOS with `part code` and words that one of its acts takes, and the tests of that folder are compiled for macOS alone
+
+#### Scenario: A test of another command in that folder
+
+- **WHEN** the Rust files under `crates/vault/tests/codes` are read
+- **THEN** each test that starts `vault key` with one of the nine acts also starts an act of the codes, by `vault otp` or by `vault part code`
+
+### Requirement: `vault` takes the programs and the places of a test of the codes only when it is built with `stand-ins`
+
+In a `vault` that is built with the feature `stand-ins`, the acts of `vault part code` and `vault otp` SHALL take from variables whose names start with `VAULT_OTP_` the programs that stand in the place of `sudo`, `visudo` and `dscl`, the user that they run as, the owner that is trusted beside root, the files and folders that are taken as those of another owner, the code folder, the folder of the rules, the terminal, the clock and the secret. A `vault` that is built without the feature SHALL take none of these from a variable, whatever its name.
+
+#### Scenario: An enrollment and a code of a test
+
+- **WHEN** a `vault` that is built with the feature enrolls and opens the keys with a code, with programs of the test in the place of `sudo`, `visudo` and `dscl` and folders of the test for the enrollment and the rules
+- **THEN** each of the programs of the test was started, and the enrollment and the rules are in the folders of the test
+
+#### Scenario: Each variable of a test
+
+- **WHEN** a `vault` that is built with the feature enrolls and opens the keys with `VAULT_OTP_SUDO`, `VAULT_OTP_VISUDO`, `VAULT_OTP_DSCL`, `VAULT_OTP_CODE_FOLDER`, `VAULT_OTP_RULE_FOLDER`, `VAULT_OTP_USER`, `VAULT_OTP_TRUSTED_OWNER`, `VAULT_OTP_TERMINAL_INPUT`, `VAULT_OTP_TERMINAL_OUTPUT`, `VAULT_OTP_SECONDS` and `VAULT_OTP_SECRET` set, from a file and folders that belong to the user of the test
+- **THEN** it started the three programs that the first three name and wrote into the two folders that the next two name, `enroll` took the user of `VAULT_OTP_USER` as the one that it runs as and refused no file or folder of the owner of `VAULT_OTP_TRUSTED_OWNER`, it read the password and the first code from the file of `VAULT_OTP_TERMINAL_INPUT` and wrote the QR code into that of `VAULT_OTP_TERMINAL_OUTPUT`, and it took the code that the secret of `VAULT_OTP_SECRET` gives for the time of `VAULT_OTP_SECONDS`
+
+#### Scenario: A folder that a test takes as that of another owner
+
+- **WHEN** a `vault` that is built with the feature enrolls with `VAULT_OTP_OWNER_OF_PLACES` set to the number of another user and the path of the file of `vault`, and in another run that of a folder above it, where both belong to the user of the test and have the mode 0755
+- **THEN** each time it ends with 1, and the message names that file or folder as one of the user with that number
+
+#### Scenario: An `adopt` and a `forget` of a test
+
+- **WHEN** a `vault` that is built with the feature runs `vault part code adopt` on an enrollment of an earlier install, and `vault otp forget` on a Mac that the test enrolled, with programs of the test in the place of `sudo`, `visudo` and `dscl` and folders of the test for the enrollment and the rules
+- **THEN** the programs of the test were started, the rules were written into and deleted from the folder of the test, and each ends with 0
+
+#### Scenario: The `vault` that the script installs
+
+- **WHEN** the bytes of the `vault` that `scripts/install.sh` installed are read
+- **THEN** they hold no text `VAULT_OTP_`, and no text `VAULT_SUDO`, the variable by which the script takes another program for `sudo`
+
+#### Scenario: The files of a release
+
+- **WHEN** the bytes of the `vault` of each bundle that `scripts/bundle-macos.sh` makes are read
+- **THEN** they hold no text `VAULT_OTP_`
+
+### Requirement: The tests of the codes start no program of the system that changes the Mac
+
+No test SHALL start `/usr/bin/sudo`, `/usr/sbin/visudo` or `/usr/bin/dscl`. Each test that starts `vault otp` or `vault part code` on macOS, with words that one of its acts takes, SHALL set `VAULT_OTP_SUDO`, `VAULT_OTP_VISUDO` and `VAULT_OTP_DSCL`, so that `vault` starts none of the three either.
+
+#### Scenario: The programs that a test names
+
+- **WHEN** the Rust files under `crates/vault/tests` are read
+- **THEN** none starts `/usr/bin/sudo`, `/usr/sbin/visudo` or `/usr/bin/dscl`
+
+#### Scenario: The programs that `vault` starts in a test
+
+- **WHEN** the Rust files under `crates/vault/tests` are read
+- **THEN** each start of `vault` on macOS with `otp` or `part code`, and words that one of its acts takes, is given `VAULT_OTP_SUDO`, `VAULT_OTP_VISUDO` and `VAULT_OTP_DSCL`
+
+### Requirement: The root of the repository holds the folders of one list
+
+The folders at the root of the repository that git tracks, a submodule among them, SHALL be `.cargo`, `.github`, `code-checks`, `crates`, `docs`, `extension`, `ios`, `scripts`, `spec-units`, `specs`, `test-vectors` and `units`, and no other. git SHALL track no symbolic link at the root.
+
+#### Scenario: The folders at the root
+
+- **WHEN** the paths that git tracks in the repository are read
+- **THEN** the folders at its root are those twelve, and none of them is missing
+
+#### Scenario: A link at the root
+
+- **WHEN** the paths that git tracks at the root are read with their kinds
+- **THEN** none is a symbolic link
+
+### Requirement: A crate of the workspace is the folder of `crates/` with the name of its package
+
+`Cargo.toml` at the root SHALL name `crates/*` as the members of the workspace and no other member, and its `exclude` SHALL name no path under `crates/`. Each folder of `crates/` in which git tracks a file SHALL hold a `Cargo.toml` whose package has the name of the folder, and git SHALL track no file that lies in `crates/` itself. A `Cargo.toml` of a crate SHALL name by a path no package but its own and one of another folder of `crates/`.
+
+#### Scenario: The members of the workspace
+
+- **WHEN** `Cargo.toml` at the root is read
+- **THEN** its `members` are the one entry `crates/*`
+
+#### Scenario: A folder that the workspace leaves out
+
+- **WHEN** `exclude` of `Cargo.toml` at the root is read
+- **THEN** no entry of it names `crates` or a path under it
+
+#### Scenario: The folders of `crates/`
+
+- **WHEN** the paths that git tracks under `crates/` are read
+- **THEN** each lies in a folder of `crates/`, and each such folder holds a `Cargo.toml` whose `name` under `[package]` is the name of the folder
+
+#### Scenario: A package that a crate names by a path
+
+- **WHEN** each `path` of a dependency in the `Cargo.toml` files of the folders of `crates/` is read
+- **THEN** each is `.`, or `../` followed by the name of a folder of `crates/`

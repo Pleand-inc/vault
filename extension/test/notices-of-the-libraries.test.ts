@@ -44,8 +44,8 @@ function noticesWrittenIn(extension: string, targets: string[]) {
   return { status, stderr, file };
 }
 
-function noticesOf(targets: string[]) {
-  const { status, stderr, file } = noticesWrittenIn(extensionFolder, targets);
+function noticesOf(targets: string[], extension = extensionFolder) {
+  const { status, stderr, file } = noticesWrittenIn(extension, targets);
   assert.equal(status, 0, stderr);
   const [, ...notices] = readFileSync(file, "utf8").split(lineBetweenLibraries);
   return new Map(
@@ -129,6 +129,24 @@ test("the notices hold the standard library of Rust with its two licenses", () =
   assert.match(notice, /TERMS AND CONDITIONS FOR USE, REPRODUCTION/u);
 });
 
+test("the notices for macOS hold the crate of the QR code with the license that the repository keeps", () => {
+  const notice = noticesOf(platforms.macOS).get("qrcodegen 1.8.0") ?? "";
+
+  assert.match(notice, /^라이선스: MIT$/mu);
+  assert.match(notice, /^Copyright \(c\) Project Nayuki\. \(MIT License\)$/mu);
+  assert.ok(
+    notice.includes(
+      readFileSync(
+        path.join(
+          extensionFolder,
+          "scripts/licenses-of-libraries/qrcodegen-1.8.0/LICENSE",
+        ),
+        "utf8",
+      ).trimEnd(),
+    ),
+  );
+});
+
 test("the notices hold the libraries of the extension and none of its tools", () => {
   const notices = noticesOf([macWithAnAppleProcessor]);
   const packages = path.join(extensionFolder, "node_modules");
@@ -209,24 +227,10 @@ function repositoryWhoseProgramUses(dependencies: string) {
   return { extension };
 }
 
-test("a crate without a file of a license is named, and no notices are written", () => {
-  const { extension } = repositoryWhoseProgramUses(
-    'nameless = { path = "../../nameless" }\n',
-  );
+const repositoryWithANamelessCrate = () =>
+  repositoryWhoseProgramUses('nameless = { path = "../../nameless" }\n');
 
-  const { status, stderr, file } = noticesWrittenIn(extension, [
-    macWithAnAppleProcessor,
-  ]);
-
-  assert.equal(status, 1);
-  assert.match(
-    stderr,
-    /라이선스 파일이 없는 라이브러리: nameless 0\.1\.0\r?\n/u,
-  );
-  assert.ok(!existsSync(file));
-});
-
-test("a package of the extension without a file of a license is named, and no notices are written", () => {
+function repositoryWithANamelessPackage() {
   const { extension } = repositoryWhoseProgramUses("");
   const packages = path.join(extension, "node_modules");
   rmSync(packages);
@@ -249,15 +253,49 @@ test("a package of the extension without a file of a license is named, and no no
       '"dependencies": { "nameless": "1.2.3",',
     ),
   );
+  return { extension };
+}
 
-  const { status, stderr, file } = noticesWrittenIn(extension, [
-    macWithAnAppleProcessor,
-  ]);
+const keptLicense = "The license of nameless that the repository keeps";
 
-  assert.equal(status, 1);
-  assert.match(
-    stderr,
-    /라이선스 파일이 없는 라이브러리: nameless 1\.2\.3\r?\n/u,
-  );
-  assert.ok(!existsSync(file));
-});
+function keepALicenseOf(library: string, extension: string) {
+  const folder = path.join(extension, "scripts/licenses-of-libraries", library);
+  mkdirSync(folder);
+  writeFileSync(path.join(folder, "LICENSE"), `${keptLicense}\n`);
+}
+
+for (const [kind, repositoryWithIt, version] of [
+  ["crate", repositoryWithANamelessCrate, "0.1.0"],
+  ["package of the extension", repositoryWithANamelessPackage, "1.2.3"],
+] as const) {
+  for (const [name, keptVersions] of [
+    ["no license", []],
+    ["one of another version alone", ["0.1.1", "1.2.30"]],
+  ] as const)
+    test(`a ${kind} without a file of a license, for which the repository keeps ${name}, is named, and no notices are written`, () => {
+      const { extension } = repositoryWithIt();
+      for (const kept of keptVersions)
+        keepALicenseOf(`nameless-${kept}`, extension);
+
+      const { status, stderr, file } = noticesWrittenIn(extension, [
+        macWithAnAppleProcessor,
+      ]);
+
+      assert.equal(status, 1);
+      const [, named] =
+        /라이선스 파일이 없는 라이브러리: (.*?)\r?\n/u.exec(stderr) ?? [];
+      assert.equal(named, `nameless ${version}`);
+      assert.ok(!existsSync(file));
+    });
+
+  test(`a ${kind} without a file of a license stands on each platform with the text that the repository keeps for its version`, () => {
+    const { extension } = repositoryWithIt();
+    keepALicenseOf(`nameless-${version}`, extension);
+
+    for (const targets of Object.values(platforms))
+      assert.equal(
+        noticesOf(targets, extension).get(`nameless ${version}`)?.trimEnd(),
+        `nameless ${version}\n라이선스: MIT\n\n--- LICENSE ---\n\n${keptLicense}`,
+      );
+  });
+}

@@ -15,6 +15,7 @@ import {
   deviceWithAPopup,
   keyOf,
   keysOfTheVault,
+  reasonsOfACard,
 } from "chrome-vault/test/popup-of-a-device";
 
 const bytes32 = () => new Uint8Array(randomBytes(32));
@@ -73,6 +74,25 @@ test("a maker is no key for an approval, and a key that is being changed is give
   assert.equal(answer.includes("present value"), true);
   for (const absent of ["value that is made", "replaced value", "test-issuer"])
     assert.equal(answer.includes(absent), false);
+});
+
+test("a card for a maker says that the vault has no such key, and the answer that it sends holds the reason alone", async () => {
+  const { mac, popup } = await deviceWithAPopup([
+    keyOf("records-maker", "value of the maker", { level: "maker" }),
+  ]);
+  const approval = mac.asksFor("records-maker");
+  await popup.openForAPress();
+  const card = popup.card();
+  assert.ok(
+    card.texts().includes("이 기기의 금고에 records-maker 키가 없어요"),
+  );
+  assert.deepEqual(card.buttons(), reasonsOfACard);
+
+  await card.press("이유 보내기");
+
+  assert.deepEqual(mac.opened(approval), {
+    notGiven: [{ ...keyAsked("records-maker"), reason: "no-key" }],
+  });
 });
 
 test("an answer with a changed byte, and one in another place, does not open", async () => {

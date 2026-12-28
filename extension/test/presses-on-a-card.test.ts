@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 
 import {
@@ -157,6 +158,21 @@ for (const [name, places, marks] of [
       ["new value"],
     );
   });
+
+test("`승인` gives a key whose mark of a move names no entry of the vault", async () => {
+  const { mac, popup, approval } = await openedAtACard(
+    [keyOf("first", "value of first", { movedTo: randomUUID() })],
+    "first",
+  );
+  assert.deepEqual(popup.card().buttons(), answersOfACard);
+
+  await popup.card().press("승인");
+
+  assert.deepEqual(
+    mac.keysGivenTo(approval).map((key) => [key["name"], key["password"]]),
+    [["first", "value of first"]],
+  );
+});
 
 test("two keys that name each other as the one that they moved to count as two", async () => {
   const one = keyOf("first", "one");

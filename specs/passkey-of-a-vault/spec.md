@@ -659,13 +659,13 @@ On a vault without a master password `vault master change` SHALL, after the righ
 - **WHEN** a person runs `vault master change` on a vault without a master password, types its recovery key and a new master password twice
 - **THEN** the command says `마스터 비밀번호를 만들었습니다.` and ends with 0, and the new master password, the same recovery key and each passkey open the file
 
-### Requirement: `vault-key` opens the keys of a vault without a master password on a Mac that is enrolled
+### Requirement: The keys of a vault without a master password open on a Mac that is enrolled
 
-`vault-key` and the process that holds the keys SHALL read a file of a vault without the field `password`. A Mac that was enrolled with `vault key enroll` or with `vault-key-code enroll` SHALL open the keys of its vault after a passkey was added and after the master password was taken out, without a new enrollment.
+`vault key`, `vault otp` and the process that holds the keys SHALL read a file of a vault without the field `password`. A Mac that was enrolled with `vault key enroll` or with `vault otp enroll` SHALL open the keys of its vault after a passkey was added and after the master password was taken out, without a new enrollment.
 
 #### Scenario: A vault with a passkey and its master password
 
-- **WHEN** a Mac is enrolled with `vault key enroll` and another with `vault-key-code enroll`, a passkey is added to the vault of each, and `vault key run` is started with the presence of the person on the first and `vault-key-code open` is run with a right code on the second
+- **WHEN** a Mac is enrolled with `vault key enroll` and another with `vault otp enroll`, a passkey is added to the vault of each, and `vault key run` is started with the presence of the person on the first and `vault otp open` is run with a right code on the second
 - **THEN** the keys are open on each
 
 #### Scenario: A run after the master password was taken out
@@ -673,9 +673,14 @@ On a vault without a master password `vault master change` SHALL, after the righ
 - **WHEN** a Mac is enrolled with the master password, a passkey is added, the master password is taken out, and `vault key run` is started and the person gives their presence
 - **THEN** the command of the run is started, and a request of it is sent on with the value of the key
 
+#### Scenario: Other acts on a file without a master password
+
+- **WHEN** the file of the vault has no field `password`, `vault key enroll` is run and the person types the recovery key, and `vault key stand` is started with a key of that vault and the person gives their presence
+- **THEN** the enrollment ends with 0, and a request to the standing address is sent on with the value of the key
+
 #### Scenario: A code after the master password was taken out
 
-- **WHEN** the same is done on a Mac that is enrolled with `vault-key-code`, and `vault-key-code open` is run with a right code
+- **WHEN** the same is done on a Mac that is enrolled with `vault otp enroll`, and `vault otp open` is run with a right code
 - **THEN** the keys are open
 
 ### Requirement: A connected device leaves a wrapping of the key of the account with the server for a new passkey

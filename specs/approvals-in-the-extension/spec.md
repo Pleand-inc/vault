@@ -263,7 +263,7 @@ When the asking device of an approval is not in the list of `GET /api/asking-dev
 
 ### Requirement: `승인` gives the keys of the question from the vault of the device
 
-On a press of `승인` at an approval of a run the device SHALL take each key of the question that the card showed from its vault, by its name and its environment, and send one `PUT /api/approvals/<id>` with the answer that holds them. It SHALL give no other key and no entry that is no key. It SHALL give a key of a company as one of the person, as `vault key run` uses one by the requirement "The fill, `vault` and `vault-key` use an entry of a company as one of the person" of the spec `entries-of-a-company`. After the answer 200 the card SHALL show `승인했어요`.
+On a press of `승인` at an approval of a run the device SHALL take each key of the question that the card showed from its vault, by its name and its environment, and send one `PUT /api/approvals/<id>` with the answer that holds them. It SHALL give no other key and no entry that is no key. It SHALL give a key of a company as one of the person, as `vault key run` uses one by the requirement "The fill and `vault` use an entry of a company as one of the person" of the spec `entries-of-a-company`. After the answer 200 the card SHALL show `승인했어요`.
 
 #### Scenario: What an answer holds
 
@@ -287,7 +287,7 @@ On a press of `승인` at an approval of a run the device SHALL take each key of
 
 ### Requirement: The card and the answer pass over the old entry of a move
 
-For what a card shows and for what an answer holds, the device SHALL pass over an entry of its vault that moved, in the cases in which `vault` does not list it and `vault-key` opens no key from it by the requirement "`vault` and `vault-key` pass over the old entry of a move" of the spec `entries-of-a-company`, and count the entry that it moved to alone.
+For what a card shows and for what an answer holds, the device SHALL pass over an entry of its vault that moved, in the cases in which `vault` neither lists it nor opens a key from it by the requirement "`vault` passes over the old entry of a move" of the spec `entries-of-a-company`, and count the entry that it moved to alone.
 
 #### Scenario: A key that moved before a match
 
@@ -298,6 +298,11 @@ For what a card shows and for what an answer holds, the device SHALL pass over a
 
 - **WHEN** the vault of D2 holds two keys `first` of which the field `movedTo` of each names the other, and A asks for `first`
 - **THEN** the card shows `이 기기의 금고에 first 키가 여러 개예요`
+
+#### Scenario: A mark that names no entry of the vault
+
+- **WHEN** the field `movedTo` of `first` in the vault of D2 names an identifier that no entry has, A asks for `first`, and the person presses `승인`
+- **THEN** the card had `승인`, and the answer holds `first` with its value
 
 #### Scenario: A login that moved before a match
 

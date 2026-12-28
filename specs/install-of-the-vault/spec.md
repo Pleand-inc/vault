@@ -8,7 +8,7 @@ The install scripts are `scripts/install.sh` on macOS and `scripts/install.ps1` 
 
 The version of a build is the first two numbers of `version` in `extension/manifest.json` and the count of the commits of the clone. The name of a build is its version with the commit, `-dirty` when a file differs from it, and the time.
 
-The spec `keys-for-commands` states what `scripts/install.sh` does with `vault-key`, the spec `checks-of-the-extension` how an install script brings the submodule, and the spec `host-of-the-extension` what the registration of the host holds.
+The spec `keys-for-commands` states what the build puts into the `vault` of macOS, how `scripts/install.sh` signs `vault`, and what it does with the files `vault-key`, `vault-key-code` and `vault-key-presence` of an earlier install, the spec `keys-by-a-code` what it does with an enrollment of an earlier install, the spec `checks-of-the-extension` how an install script brings the submodule, and the spec `host-of-the-extension` what the registration of the host holds.
 
 ## Requirements
 
@@ -178,7 +178,7 @@ The removal SHALL take away what the installer put on the computer and the folde
 
 ### Requirement: The build of an installer writes the notices of the libraries
 
-`scripts/bundle-macos.sh` and `scripts/build-installer.ps1` SHALL write a file `THIRD-PARTY-NOTICES.txt`. For each library whose code is in the program or in the extension that they pack it SHALL hold the name, the version, the license and the whole text of each file of a license or of a notice that the library carries. For a library that names no version its commit SHALL stand in the place of the version. A library that a test or a build alone uses SHALL not stand in it.
+`scripts/bundle-macos.sh` and `scripts/build-installer.ps1` SHALL write a file `THIRD-PARTY-NOTICES.txt`. For each library whose code is in the program or in the extension that they pack it SHALL hold the name, the version, the license and the whole text of each file of a license or of a notice that the library carries. For a library that carries no file of a license it SHALL hold the text that the repository keeps for that library and that version. For a library that names no version its commit SHALL stand in the place of the version. A library that a test or a build alone uses SHALL not stand in it.
 
 #### Scenario: The libraries of the program
 
@@ -190,19 +190,34 @@ The removal SHALL take away what the installer put on the computer and the folde
 - **WHEN** the file of either script is read
 - **THEN** it holds `zod` with its version and `code-checks` with its commit, each with its license and the whole text of each file of a license or of a notice in its folder, and `public_suffix_list.dat` with the Mozilla Public License 2.0 and the address of its source, and no package of `devDependencies` of the extension
 
+#### Scenario: A crate whose license stands in its code alone
+
+- **WHEN** `scripts/bundle-macos.sh` runs, and `vault` for macOS holds the crate `qrcodegen`, whose package holds no file of a license
+- **THEN** the file holds `qrcodegen` with its version, the license `MIT` and the text that the repository keeps for that version, with the line of its copyright
+
+#### Scenario: A kept text at each script and for the extension
+
+- **WHEN** the `vault` of Windows depends on a crate whose package holds no file of a license, `dependencies` of `extension/package.json` names a package whose folder holds none, the repository keeps a text for the version of each, `scripts/build-installer.ps1` runs, and in another run `scripts/bundle-macos.sh`
+- **THEN** the file of the first holds the crate and the package, and that of the second the package, each with its name, its version, its license and the text that the repository keeps for that version
+
 ### Requirement: A library without a text of its license stops the build of an installer
 
-The build of an installer SHALL end with a status other than 0, name the library and write no installer when a library whose code it packs carries no file of a license.
+The build of an installer SHALL end with a status other than 0, name the library and write no installer when a library whose code it packs carries no file of a license and the repository keeps no text for that library and that version.
 
 #### Scenario: A crate without such a file
 
-- **WHEN** the program depends on a crate whose package holds no file of a license, and each of the two scripts runs
+- **WHEN** the program depends on a crate whose package holds no file of a license, for which the repository keeps no text, and each of the two scripts runs
 - **THEN** each names that crate, ends with a status other than 0, and leaves no installer and no bundle in its folder
 
 #### Scenario: A package of the extension without such a file
 
-- **WHEN** `dependencies` of `extension/package.json` names a package whose folder holds no file of a license, and each of the two scripts runs
+- **WHEN** `dependencies` of `extension/package.json` names a package whose folder holds no file of a license, for which the repository keeps no text, and each of the two scripts runs
 - **THEN** each names that package, ends with a status other than 0, and leaves no installer and no bundle in its folder
+
+#### Scenario: Another version of a library whose text the repository keeps
+
+- **WHEN** the program depends on a version of a crate, and in another run `dependencies` of `extension/package.json` names a version of a package, that holds no file of a license and for which the repository keeps a text of another version alone, and each of the two scripts runs
+- **THEN** each names that library with the version that it packs, ends with a status other than 0, and leaves no installer and no bundle in its folder
 
 ### Requirement: The notices of the libraries are installed with the program
 
@@ -236,3 +251,17 @@ The installer for Windows SHALL put `THIRD-PARTY-NOTICES.txt` beside `vault.exe`
 
 - **WHEN** the installer runs
 - **THEN** each file and each folder of the extension is owned by root, each user reads each of them and enters each folder, and no other user writes one
+
+### Requirement: The program for macOS is built for macOS 11 and later
+
+`vault` for macOS SHALL be built for macOS 11 as the lowest version, for both processors, the part that is written in Swift and the part that is written in Rust alike.
+
+#### Scenario: The lowest version of both processors
+
+- **WHEN** `scripts/bundle-macos.sh build` ran, and the load commands of the `vault` of each bundle, and of each processor of the `vault` that the installer holds, are read
+- **THEN** each names macOS 11.0 as the lowest version
+
+#### Scenario: The lowest version of the part in Swift
+
+- **WHEN** `scripts/bundle-macos.sh build` ran, and the load commands of each object file that the Swift compiler made of `crates/vault/presence/main.swift`, for the one processor and for the other, are read
+- **THEN** each names macOS 11.0 as the lowest version

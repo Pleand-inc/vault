@@ -83,6 +83,7 @@ import { takeTheServerOutOfTheConnection } from "chrome-vault/test/connections-o
 import { folderOfTheBuild } from "chrome-vault/test/copied-extension";
 import { waitUntil } from "chrome-vault/test/e2e/changing-browser";
 import { cliTerminalOf } from "chrome-vault/test/e2e/cli-terminal";
+import { giveTheHostsAHome } from "chrome-vault/test/e2e/home-of-a-host";
 import { MacWithCommands } from "chrome-vault/test/e2e/mac-with-commands";
 import {
   buildTheProgramIn,
@@ -340,11 +341,10 @@ async function deviceOf(name: string) {
       await settled(page);
       return page;
     },
-    connectTheHost: () =>
-      execFileSync(VAULT_BIN, ["chrome", "connect", "--dir", hosts], {
-        env,
-        encoding: "utf8",
-      }),
+    connectTheHost: () => {
+      execFileSync(VAULT_BIN, ["chrome", "connect", "--dir", hosts], { env });
+      giveTheHostsAHome(hosts, VAULT_BIN, path.join(folder, "home"));
+    },
     standsOn: (mac: MacWithCommands) => mac.answersTheBrowserOf(hosts),
   };
 }
@@ -1048,9 +1048,6 @@ async function connectsTheCommandsOfAMac() {
   mac.build();
   const connected = await connectedDeviceOf("d7", ADDRESS_WITH_A_MAC);
   const { device, page } = connected;
-  assert.deepEqual(await macsOn(page), []);
-  log("vault-key 가 없는 Mac: 명령을 연결한 Mac 의 제목도 버튼도 없음");
-
   await page.evaluate(
     (deviceName: string) =>
       chrome.storage.local.set({

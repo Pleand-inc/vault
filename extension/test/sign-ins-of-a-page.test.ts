@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { beforeEach, test } from "node:test";
 
+import { bytesToB64 } from "chrome-vault/src/crypto";
 import { saveEntry } from "chrome-vault/src/entry-screens";
 import { withoutTheEntry } from "chrome-vault/src/moves";
 import type { PasskeyOfAService } from "chrome-vault/src/passkey-of-a-service";
@@ -26,6 +27,9 @@ import {
   nameOfTheCompany,
   signIn,
 } from "chrome-vault/test/calls-of-pages";
+import { serverOfTheTests } from "chrome-vault/test/fake-server";
+import { twoDevices } from "chrome-vault/test/match-devices";
+import type { MatchingDevice } from "chrome-vault/test/match-devices";
 import { publicKeyOf } from "chrome-vault/test/service-of-the-tests";
 
 beforeEach(() => extension.beginAnew());
@@ -195,6 +199,26 @@ test("the service accepts each of three sign-ins with a kept passkey, with and w
     await (await call.question()).signInWith(0);
     assert.deepEqual(await call.signedInBy(registered), handleOfAlice);
   }
+});
+
+const showThePagesTo = (device: MatchingDevice) => {
+  extension.vault = device.file();
+  extension.session.data.set("dek", bytesToB64(device.dek));
+};
+
+test("the service accepts the assertion that another device of the person gives with a passkey that came to it by a match", async () => {
+  const { one, two } = await twoDevices(serverOfTheTests());
+  showThePagesTo(one);
+  const registered = await keptBy(creation());
+  one.vault = extension.vault;
+  await one.match();
+  await two.match();
+  showThePagesTo(two);
+
+  const call = callOf(signIn());
+  await (await call.question()).signInWith(0);
+
+  assert.deepEqual(await call.signedInBy(registered), handleOfAlice);
 });
 
 test("a passkey signs in when the file holds it in another entry at the press", async () => {

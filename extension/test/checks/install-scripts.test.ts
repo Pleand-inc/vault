@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   appendFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -17,9 +19,14 @@ import path from "node:path";
 import { after, test } from "node:test";
 
 import {
-  extensionFolder,
-  noVariableOfABuild,
-} from "chrome-vault/test/copied-extension";
+  foldersOfAnInstall,
+  isThere,
+  placesOfAnEarlierInstall,
+  scriptIn,
+  type Variables,
+  writeAProgram,
+} from "chrome-vault/test/checks/scripts-of-an-install";
+import { extensionFolder } from "chrome-vault/test/copied-extension";
 import {
   repositoryIn,
   versionOfTheRepository,
@@ -45,30 +52,6 @@ const manifestIn = (extension: string) =>
   manifest.parse(
     JSON.parse(readFileSync(path.join(extension, "manifest.json"), "utf8")),
   );
-
-const noVariableOfAScript = {
-  ...noVariableOfABuild,
-  CARGO_TARGET_DIR: undefined,
-  VAULT_BUILD_VERSION: undefined,
-  VAULT_GOARCH: undefined,
-  VAULT_INSTALL_DIR: undefined,
-  VAULT_STAGE_ONLY: undefined,
-  VAULT_VERSION_NAME: undefined,
-  GIT_CONFIG_COUNT: "1",
-  GIT_CONFIG_KEY_0: "protocol.file.allow",
-  GIT_CONFIG_VALUE_0: "always",
-};
-
-type Variables = Partial<Record<string, string>>;
-
-const scriptIn = (repository: string, line: string[], variables: Variables) => {
-  const [command = "", ...words] = line;
-  return spawnSync(command, words, {
-    cwd: repository,
-    encoding: "utf8",
-    env: { ...process.env, ...noVariableOfAScript, ...variables },
-  });
-};
 
 const prepared = (
   repository: string,
@@ -145,7 +128,10 @@ test("a prepared folder holds the program and the extension with the version of 
 
 test("the name of a build says that a file of the clone differs from its commit, and is the one that is given", () => {
   const { repository, commit } = repositoryIn(newPlace());
-  appendFileSync(path.join(repository, "vault", "src", "main.rs"), "\n");
+  appendFileSync(
+    path.join(repository, "crates", "vault", "src", "main.rs"),
+    "\n",
+  );
   const [changed, named] = [newPlace(), newPlace()];
 
   assert.equal(prepared(repository, changed).status, 0);
@@ -170,7 +156,7 @@ for (const [name, breakIt] of [
     "program",
     (repository: string) =>
       appendFileSync(
-        path.join(repository, "vault", "src", "main.rs"),
+        path.join(repository, "crates", "vault", "src", "main.rs"),
         "fn main(\n",
       ),
   ],
@@ -196,19 +182,19 @@ for (const [name, breakIt] of [
     assert.deepEqual(contentOf(folder), before);
   });
 
-const foldersOfAnInstall = (place: string) => ({
-  VAULT_SUDO: "",
-  VAULT_BIN_DIR: path.join(place, "bin"),
-  VAULT_EXT_DIR: path.join(place, "extension"),
-  VAULT_CODE_DIR: path.join(place, "code"),
-  VAULT_HOST_DIR: path.join(place, "hosts"),
-});
-
 const timeOfTheLastChange = (file: string) =>
   statSync(file, { bigint: true }).ctimeNs;
 
+const lineOnTheKeysOfAnEarlierInstall =
+  "이전 설치가 연 키가 아직 열려 있으면 vault key lock 으로 닫으세요. 닫기 전에는 Touch ID 를 묻는 실행이 실패합니다.";
+
+const isSignedForTheHardenedRuntime = (program: string) =>
+  spawnSync("codesign", ["-dv", program], {
+    encoding: "utf8",
+  }).stderr.includes("flags=0x10002(adhoc,runtime)");
+
 test(
-  "install.sh installs into the folders that it is given, names vault key as the command of the keys, and writes the manifest of the extension last",
+  "install.sh installs into the folders that it is given, names vault key and vault otp as the commands of the keys and of the codes, and writes the manifest of the extension last",
   { skip: !onAMac },
   () => {
     const { repository, extension } = repositoryIn(newPlace());
@@ -225,10 +211,9 @@ test(
     );
 
     assert.equal(status, 0, stderr);
+    const program = path.join(folders.VAULT_BIN_DIR, "vault");
     assert.ok(
-      stdout
-        .split("\n")
-        .includes(`  키:   ${path.join(folders.VAULT_BIN_DIR, "vault")} key`),
+      stdout.includes(`\n  키:   ${program} key\n  코드: ${program} otp\n`),
       stdout,
     );
     assert.equal(
@@ -258,27 +243,229 @@ test(
   },
 );
 
+const putTheHelperIntoTheVaultOf = (repository: string) => {
+  for (const file of [
+    ".cargo/config.toml",
+    "crates/vault/build.rs",
+    "crates/vault/presence/main.swift",
+  ])
+    cpSync(path.join(extensionFolder, "..", file), path.join(repository, file));
+};
+
 test(
   "install.sh changes nothing that is installed when a program does not build",
   { skip: !onAMac },
   () => {
     const { repository } = repositoryIn(newPlace());
+    putTheHelperIntoTheVaultOf(repository);
     const place = newPlace();
     const folders = foldersOfAnInstall(place);
     const install = () =>
       scriptIn(repository, ["scripts/install.sh"], folders).status;
     assert.equal(install(), 0);
+    for (const file of placesOfAnEarlierInstall(folders))
+      writeAProgram(file, "exit 9");
     const before = contentOf(place);
 
-    for (const program of ["vault", "vault-key-code"]) {
-      const code = path.join(repository, program, "src", "main.rs");
+    for (const [source, error] of [
+      ["crates/vault/src/main.rs", "fn main(\n"],
+      ["crates/vault/presence/main.swift", "func act(\n"],
+    ] as const) {
+      const code = path.join(repository, source);
       const whole = readFileSync(code, "utf8");
-      appendFileSync(code, "fn main(\n");
+      appendFileSync(code, error);
 
-      assert.notEqual(install(), 0, program);
-      assert.deepEqual(contentOf(place), before, program);
+      assert.notEqual(install(), 0, source);
+      assert.deepEqual(contentOf(place), before, source);
       writeFileSync(code, whole);
     }
+  },
+);
+
+test(
+  "install.sh leaves a vault-key-code beside vault and a vault-key-presence in the folder of the codes",
+  { skip: !onAMac },
+  () => {
+    const { repository } = repositoryIn(newPlace());
+    const folders = foldersOfAnInstall(newPlace());
+    const files = [
+      path.join(folders.VAULT_BIN_DIR, "vault-key-code"),
+      path.join(folders.VAULT_CODE_DIR, "vault-key-presence"),
+    ];
+    for (const file of files) writeAProgram(file, "exit 9");
+    const state = () =>
+      files.map((file) => [readFileSync(file, "utf8"), statSync(file).mode]);
+    const before = state();
+
+    const { status, stderr } = scriptIn(
+      repository,
+      ["scripts/install.sh"],
+      folders,
+    );
+
+    assert.equal(status, 0, stderr);
+    assert.deepEqual(state(), before);
+  },
+);
+
+test(
+  "install.sh gives vault, its folder and the folder of the codes the mode 755, signs vault for the hardened runtime, and installs no other program",
+  { skip: !onAMac },
+  () => {
+    const { repository } = repositoryIn(newPlace());
+    const folders = foldersOfAnInstall(newPlace());
+
+    const { status, stderr } = scriptIn(
+      repository,
+      ["scripts/install.sh"],
+      folders,
+    );
+
+    assert.equal(status, 0, stderr);
+    assert.deepEqual(readdirSync(folders.VAULT_BIN_DIR), ["vault"]);
+    assert.deepEqual(readdirSync(folders.VAULT_CODE_DIR), []);
+    const program = path.join(folders.VAULT_BIN_DIR, "vault");
+    for (const installed of [
+      folders.VAULT_BIN_DIR,
+      program,
+      folders.VAULT_CODE_DIR,
+    ]) {
+      const { mode, uid } = statSync(installed);
+      assert.equal(mode & 0o777, 0o755, installed);
+      assert.equal(uid, os.userInfo().uid, installed);
+    }
+    assert.ok(isSignedForTheHardenedRuntime(program), program);
+  },
+);
+
+for (const [name, putThere] of [
+  ["files", (file: string) => writeAProgram(file, "cat")],
+  [
+    "links to the programs of somebody else",
+    (file: string, ofSomebodyElse: string) => symlinkSync(ofSomebodyElse, file),
+  ],
+  [
+    "links that lead nowhere",
+    (file: string) => symlinkSync(path.join(temporary, "gone"), file),
+  ],
+] as const)
+  test(
+    `install.sh deletes vault-key, vault-key-code and vault-key-presence of an earlier install that are ${name}, and says once how its keys are closed`,
+    { skip: !onAMac },
+    () => {
+      const { repository } = repositoryIn(newPlace());
+      const folders = foldersOfAnInstall(newPlace());
+      const folderOfSomebodyElse = newPlace();
+      const places = placesOfAnEarlierInstall(folders);
+      for (const file of places) {
+        const ofSomebodyElse = path.join(
+          folderOfSomebodyElse,
+          path.basename(file),
+        );
+        writeAProgram(ofSomebodyElse, "cat");
+        mkdirSync(path.dirname(file), { recursive: true });
+        putThere(file, ofSomebodyElse);
+      }
+      const before = contentOf(folderOfSomebodyElse);
+
+      const { status, stdout, stderr } = scriptIn(
+        repository,
+        ["scripts/install.sh"],
+        {
+          ...folders,
+          PATH: `${process.env.PATH}:${folderOfSomebodyElse}`,
+        },
+      );
+
+      assert.equal(status, 0, stderr);
+      assert.deepEqual(places.filter(isThere), []);
+      assert.deepEqual(contentOf(folderOfSomebodyElse), before);
+      const [, afterTheInstall = ""] = stdout.split("\n설치했습니다.\n");
+      assert.deepEqual(
+        [stdout, afterTheInstall].map(
+          (text) =>
+            text
+              .split("\n")
+              .filter((line) => line === lineOnTheKeysOfAnEarlierInstall)
+              .length,
+        ),
+        [1, 1],
+      );
+    },
+  );
+
+test(
+  "install.sh ends no process that the vault-key of an earlier install started",
+  { skip: !onAMac },
+  async (context) => {
+    const { repository } = repositoryIn(newPlace());
+    const folders = foldersOfAnInstall(newPlace());
+    const [program = ""] = placesOfAnEarlierInstall(folders);
+    writeAProgram(program, "cat");
+    const started = spawn(program);
+    context.after(() => started.kill());
+
+    const { status, stderr } = scriptIn(
+      repository,
+      ["scripts/install.sh"],
+      folders,
+    );
+
+    assert.equal(status, 0, stderr);
+    assert.ok(!isThere(program));
+    const answered = once(started.stdout, "data");
+    started.stdin.end("it goes on");
+    assert.equal(String(await answered), "it goes on");
+  },
+);
+
+test(
+  "install.sh speaks of no key of an earlier install when it deleted no vault-key-presence",
+  { skip: !onAMac },
+  () => {
+    const { repository } = repositoryIn(newPlace());
+    const folders = foldersOfAnInstall(newPlace());
+    const places = placesOfAnEarlierInstall(folders);
+    const [program = ""] = places;
+    writeAProgram(program, "exit 9");
+
+    for (const time of ["over a vault-key", "over none"]) {
+      const { status, stdout, stderr } = scriptIn(
+        repository,
+        ["scripts/install.sh"],
+        folders,
+      );
+
+      assert.equal(status, 0, stderr);
+      assert.deepEqual(places.filter(isThere), [], time);
+      assert.doesNotMatch(stdout, /vault key lock/u, time);
+    }
+  },
+);
+
+test(
+  "install.sh signs the vault of a prepared folder, builds no other program for it, and leaves the files of an earlier install",
+  { skip: !onAMac },
+  () => {
+    const { repository } = repositoryIn(newPlace());
+    const place = newPlace();
+    const folders = foldersOfAnInstall(place);
+    for (const file of placesOfAnEarlierInstall(folders))
+      writeAProgram(file, "exit 9");
+    const before = contentOf(place);
+    const folder = newPlace();
+
+    const { status, stderr } = prepared(repository, folder, folders);
+
+    assert.equal(status, 0, stderr);
+    assert.deepEqual(readdirSync(folder), ["extension", "vault"]);
+    assert.ok(isSignedForTheHardenedRuntime(path.join(folder, "vault")));
+    assert.ok(
+      !namesIn(path.join(repository, "target")).some((name) =>
+        path.basename(name).startsWith("vault-key"),
+      ),
+    );
+    assert.deepEqual(contentOf(place), before);
   },
 );
 
@@ -339,7 +526,7 @@ for (const [name, repositoryWithIt] of [
     "crate",
     (place: string) => {
       writeANamelessCrateBeside(place);
-      return repositoryIn(place, 'nameless = { path = "../../nameless" }\n');
+      return repositoryIn(place, 'nameless = { path = "../../../nameless" }\n');
     },
   ],
   [

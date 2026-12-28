@@ -2,22 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  filesUnder,
+  filesWithTextsOfThePrograms,
   textOfTheFile,
 } from "chrome-vault/test/checks/files-of-the-repository";
-
-const foldersOfTexts = [
-  "vault/src",
-  "vault-key/src",
-  "vault-key-code/src",
-  "extension/src",
-  "scripts",
-];
 
 const documents = ["README.md", "extension/README.md"];
 
 const oldCommand =
-  /vault-key (?:add|added|remove|run|stand|record|state|lock|enroll)(?![\w-])/u;
+  /vault-key (?:add|added|list|remove|run|stand|record|state|lock|enroll)(?![\w-])/u;
 
 const oldOptionOfACommand =
   /vault key.*--in[ =<`]|vault key [^`]*--key(?![\w-])/u;
@@ -30,7 +22,7 @@ const addressWithoutAScheme = /vault key add(?![^`]*--scheme)[^`]*--url/u;
 const addOfAPersonWithoutTheVault = /^vault key add(?!.*--vault)/u;
 
 const linesThatHold = (pattern: RegExp) =>
-  [...foldersOfTexts.flatMap(filesUnder), ...documents].flatMap((file) =>
+  [...filesWithTextsOfThePrograms, ...documents].flatMap((file) =>
     textOfTheFile(file)
       .split("\n")
       .flatMap((line, index) =>

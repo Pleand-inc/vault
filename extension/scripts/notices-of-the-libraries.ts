@@ -10,7 +10,10 @@ import {
   librariesOfTheExtension,
   listOfPublicSuffixes,
 } from "chrome-vault/scripts/packages-of-the-extension";
-import { holdsNoLicense } from "chrome-vault/scripts/texts-of-a-library";
+import {
+  holdsNoLicense,
+  withTheKeptLicense,
+} from "chrome-vault/scripts/texts-of-a-library";
 import type { Library } from "chrome-vault/scripts/texts-of-a-library";
 
 const scripts = path.dirname(fileURLToPath(import.meta.url));
@@ -56,7 +59,9 @@ const libraries = [
     path.join(scripts, "licenses-of-the-standard-library"),
   ),
   ...librariesOfTheProgram(repository, targets),
-];
+].map((library) =>
+  withTheKeptLicense(library, path.join(scripts, "licenses-of-libraries")),
+);
 stopWithoutALicense(libraries);
 
 writeFileSync(

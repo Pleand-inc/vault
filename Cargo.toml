@@ -1,5 +1,5 @@
 [workspace]
-members = ["vault", "vault-file", "vault-key", "vault-key-code", "vault-release", "vault-update"]
+members = ["crates/*"]
 exclude = ["spec-units"]
 resolver = "3"
 

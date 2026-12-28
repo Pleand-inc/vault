@@ -169,9 +169,10 @@ The name `vault-key-code` in `/etc/sudoers.d` stays.
 
 ### A path is written into a rule so that it means itself alone
 
-A space and each of `,` `:` `=` `#` `!` `^` `*` `?` `[` `]` gets a backslash before it, and a backslash is written as four. A path with a control character or one that is no UTF-8 is refused before a password is asked, and so is a path of the vault file that is not absolute. `vault otp enroll` makes that path absolute before it starts `sudo`.
+In the path of the vault file, which is a word of the rule, a space and each of `,` `:` `=` `#` `!` `^` `*` `?` `[` `]` gets a backslash before it, and a backslash is written as four. In the path of the file of `vault`, which is the name of the program of the rule, a space and each of `,` `:` `=` `#` gets a backslash before it, `!` and `^` stand as they are, and a path that holds `*`, `?`, `[`, `]` or a backslash is refused. A path with a control character or one that is no UTF-8 is refused before a password is asked, and so is a path of the vault file that is not absolute. `vault otp enroll` makes that path absolute before it starts `sudo`.
 
 - Reason: `sudo` reads the words of a command as a pattern. A `*` in the name of the vault file would allow other files, and a line break would begin another rule, which could name root. With a relative path `hold` would open whatever file of that name lies in the folder in which `open` is run.
+- Reason of the two ways: `sudo` reads the name of a program by another grammar than its words. On the runners, with `sudo` 1.9.13p2 and 1.9.17p2, `visudo` refused a backslash before `!`, `^`, `*`, `?`, `[`, `]` and a backslash in the name of a program, and a rule that held `*`, `?` or `[a]` there as they are allowed another folder too.
 - Rejected: leaving it to `visudo`. It says whether a text is a rule, and not whether it is the rule that was meant.
 
 ### Root follows no link in the folder of the enrollment
@@ -294,7 +295,7 @@ Each step leaves the tree building and its tests passing.
 1. **What the trial did not show.** A workflow of the branch, which is taken out before the pull request, on two images of GitHub with different versions of macOS, one of them for Intel. It uses programs of its own, and no test of the repository. It shows, and the build stops with a report when one of them fails:
    - `dscl . -delete` takes the account away, and `sudo` then starts nothing as it.
    - `visudo` takes a rule that names an account that is not there yet.
-   - A rule with an escaped path that holds a space, Hangul, `,`, `:`, `=`, `#`, `!`, `^`, `*`, `?`, `[`, `]`, `"` and a backslash allows that path and refuses one that differs in one character.
+   - A rule with an escaped word that holds a space, Hangul, `,`, `:`, `=`, `#`, `!`, `^`, `*`, `?`, `[`, `]`, `"` and a backslash allows that word and refuses one that differs in one character, and which of those characters the name of a program can hold.
    - What `sudo -n -u` writes for an unknown user with `LC_ALL=C`.
    - A program of the second hop reads its standard input from a pipe, and goes on after the program that started it ended.
    - That program goes on after the terminal in which the first `sudo` ran was closed.
@@ -316,7 +317,11 @@ Each step leaves the tree building and its tests passing.
 
 Two runs searched 56 requirements with 256 scenarios: one the 29 of `keys-by-a-code` that have a text, the other the 27 of the other deltas. They returned 273 clauses, 35 of them not shown or shown in part, and 12 behaviors that every scenario passed. The searches are readings, and no code ran.
 
+A third run searched "A path in a rule of `sudo` allows itself alone" alone, after the trial on the runners changed it: 9 clauses, 5 of them shown in part, and 1 behavior.
+
 Ended: 2026-12-28T10:59:21Z
+
+Ended: 2026-12-28T11:40:31Z
 
 Cut:
 
@@ -370,6 +375,10 @@ Added:
 | Clause: a test that starts `vault otp` without the variable of a program | | "The programs that `vault` starts in a test" |
 | Clause: a test of another command in `vault/tests/codes`, and a test for Windows alone | | "A test of another command in that folder" |
 | Clause: a kept text at the script for Windows and for the extension, and one of another version | | "A kept text at each script and for the extension", "Another version of a library whose text the repository keeps" |
+| Behavior, third run: a path with a letter outside ASCII is refused | Each other character, a letter outside ASCII among them, stands as it is | "Paths with letters outside ASCII" |
+| Clause, third run: the paths that `adopt` writes and refuses, a relative one among them | | "An `adopt` with a path that an enrollment refuses", "An `adopt` with characters of a rule" |
+| Clause, third run: a vault file that no rule can hold, before `vault otp enroll` starts `sudo` | | "A vault file that no rule can hold, at `vault otp enroll`" |
+| Clause, third run: the message says that the path is that of `vault` | | "A file of `vault` that no rule can hold", "A file of `vault` in a folder whose name a rule reads as a pattern" |
 
 Asked:
 

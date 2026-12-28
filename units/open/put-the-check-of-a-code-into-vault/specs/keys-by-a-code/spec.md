@@ -199,17 +199,42 @@ Root SHALL follow no link in the folder of the enrollment when it writes the enr
 
 ### Requirement: A path in a rule of `sudo` allows itself alone
 
-The two paths in the rules of the codes are that of the file of `vault` and that of the enrolled vault file. Each character of them that has a meaning in a rule SHALL be written so that the rule allows that one path and no other. A path that holds a control character or is no UTF-8 SHALL be refused with 1 before a password is asked, with a message that says which of the two paths it is and what the person does: move the vault file, or install `vault` again with `scripts/install.sh`. The path of the vault file SHALL be an absolute one. `vault otp enroll` SHALL give `sudo` the absolute path of the vault file also when `VAULT_FILE` holds a relative one, and `vault part code enroll` SHALL end with 1 for a path that is not absolute, before a password is asked and with the message of a vault file that cannot be read.
+The two paths in the rules of the codes are that of the file of `vault` and that of the enrolled vault file. Each character of them that has a meaning in a rule SHALL be written so that the rule allows that one path and no other, and each other character, a letter outside ASCII among them, SHALL stand as it is. A path that holds a control character or is no UTF-8, and a path of the file of `vault` that holds one of `*`, `?`, `[`, `]` and a backslash, which a rule cannot hold as the name of a program without allowing another path, SHALL be refused with 1 before a password is asked, with a message that says which of the two paths it is and what the person does: move the vault file, or install `vault` again with `scripts/install.sh`. `vault otp enroll` SHALL refuse such a path before it starts `sudo`. The path of the vault file SHALL be an absolute one. `vault otp enroll` SHALL give `sudo` the absolute path of the vault file also when `VAULT_FILE` holds a relative one, and `vault part code enroll` SHALL end with 1 for a path that is not absolute, before a password is asked and with the message of a vault file that cannot be read. `adopt` SHALL write the two paths as an enrollment does, and end with 1, with nothing written, for a path that an enrollment refuses.
 
 #### Scenario: A file of `vault` that no rule can hold
 
 - **WHEN** `vault otp enroll` is run in a terminal from a file of `vault` whose path holds a control character, and in another run from one whose path is no UTF-8
-- **THEN** each time it ends with 1, no password is asked, its message names `scripts/install.sh` and not the vault file, and neither the rules nor the enrollment file is written or changed
+- **THEN** each time it ends with 1, `sudo` is not started, its message says that the path of `vault` holds a character that a rule of `sudo` cannot hold, names `scripts/install.sh` and not the vault file, and neither the rules nor the enrollment file is written or changed
+
+#### Scenario: A file of `vault` in a folder whose name a rule reads as a pattern
+
+- **WHEN** `vault otp enroll` is run in a terminal from the file of `vault` `/opt/tools*/vault`, and in other runs from `/opt/tools?/vault`, `/opt/tools[1]/vault` and `/opt/tools\1/vault`, each of which root alone can replace
+- **THEN** each time it ends with 1, `sudo` is not started, its message says that the path of `vault` holds a character that a rule of `sudo` cannot hold, names `scripts/install.sh` and not the vault file, and neither the rules nor the enrollment file is written or changed
+
+#### Scenario: A vault file that no rule can hold, at `vault otp enroll`
+
+- **WHEN** `vault otp enroll` is run in a terminal with `VAULT_FILE` set to a path that holds a line break
+- **THEN** it ends with 1, `sudo` is not started, and its message names the vault file and that it is to be moved
+
+#### Scenario: Paths with letters outside ASCII
+
+- **WHEN** a person enrolls with the file of `vault` `/opt/도구/vault`, which root alone can replace, and the vault file `/Users/dana/금고/vault.json`
+- **THEN** the rules hold `/opt/도구/vault` and `/Users/dana/금고/vault.json` as they are, and an `open` with a right code opens the keys
+
+#### Scenario: An `adopt` with a path that an enrollment refuses
+
+- **WHEN** `adopt` is run where the enrollment file of an earlier install names the vault file `vault.json`, in another run one whose path holds a line break, and in a third run from a file of `vault` in the folder `/opt/tools*`
+- **THEN** each time it ends with 1, the enrollment file has the bytes and the owner that it had, and no rule and no account is made
+
+#### Scenario: An `adopt` with characters of a rule
+
+- **WHEN** `adopt` is run where the enrollment file of an earlier install names the vault file `/Users/dana/My Vault, [a]*.json`
+- **THEN** the second rule holds `part hold /Users/dana/My\ Vault\,\ \[a\]\*.json`, and an `open` with a right code opens the keys
 
 #### Scenario: A file of `vault` with characters of a rule
 
-- **WHEN** a person enrolls with the file of `vault` `/opt/my tools #1/vault`, which root alone can replace
-- **THEN** the first rule holds `/opt/my\ tools\ \#1/vault part code open`, the second holds `/opt/my\ tools\ \#1/vault part lock` and `/opt/my\ tools\ \#1/vault part hold`, and an `open` with a right code opens the keys
+- **WHEN** a person enrolls with the file of `vault` `/opt/my tools #1,:=!^"/vault`, which root alone can replace
+- **THEN** the first rule holds `/opt/my\ tools\ \#1\,\:\=!^"/vault part code open`, the second holds `/opt/my\ tools\ \#1\,\:\=!^"/vault part lock` and `/opt/my\ tools\ \#1\,\:\=!^"/vault part hold`, and an `open` with a right code opens the keys
 
 #### Scenario: A vault file with characters of a rule
 

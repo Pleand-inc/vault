@@ -1,16 +1,18 @@
 use super::machine::{Failure, GiveTo, Machine, Secret};
-use super::replaceable::Trust;
+use super::replaceable::{OwnerOf, Trust};
 use super::terminal::TerminalPlace;
 use std::env;
 use std::fmt::Display;
 use std::fs::{File, OpenOptions};
 use std::io::{self, Write};
+use std::num::ParseIntError;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::time::{Duration, UNIX_EPOCH};
 
 const EXTENSION_OF_THE_FILE_OF_WHAT_WAS_GIVEN: &str = "given";
+const OWNER_OF_PLACES: &str = "OWNER_OF_PLACES";
 
 fn name_of(part: &str) -> String {
     format!("VAULT_OTP_{part}")
@@ -59,6 +61,26 @@ fn secret_given() -> Result<Option<Secret>, Failure> {
         .transpose()
 }
 
+fn owner_of_places_or(real: Box<OwnerOf>) -> Result<Box<OwnerOf>, Failure> {
+    let Some(text) = text_given(OWNER_OF_PLACES)? else {
+        return Ok(real);
+    };
+    let (owner, places) = text
+        .split_once(' ')
+        .ok_or_else(|| not_read(OWNER_OF_PLACES, "no space after the number"))?;
+    let owner = owner
+        .parse()
+        .map_err(|cause: ParseIntError| not_read(OWNER_OF_PLACES, cause))?;
+    let places: Vec<PathBuf> = env::split_paths(places).collect();
+    Ok(Box::new(move |path, metadata| {
+        if places.iter().any(|place| place == path) {
+            owner
+        } else {
+            real(path, metadata)
+        }
+    }))
+}
+
 fn write_down_what_is_given(beside: &Path, file: &File, number: u32) -> io::Result<()> {
     let inode = file.metadata()?.ino();
     OpenOptions::new()
@@ -89,9 +111,11 @@ pub fn over(machine: Machine) -> Result<Machine, Failure> {
     };
     Ok(Machine {
         name_of_the_user,
-        trust: number_given("TRUSTED_OWNER")?.map_or(machine.trust, |owner_beside_root| Trust {
-            owner_beside_root,
-        }),
+        trust: Trust {
+            owner_beside_root: number_given("TRUSTED_OWNER")?
+                .unwrap_or(machine.trust.owner_beside_root),
+            owner_of: owner_of_places_or(machine.trust.owner_of)?,
+        },
         code_folder: path_or("CODE_FOLDER", machine.code_folder),
         folder_of_the_rules: path_or("RULE_FOLDER", machine.folder_of_the_rules),
         sudo: path_or("SUDO", machine.sudo),

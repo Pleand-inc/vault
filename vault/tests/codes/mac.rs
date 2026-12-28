@@ -35,6 +35,14 @@ impl UserOfSudo {
     }
 }
 
+pub fn owned_by(owner: u32, places: &[&Path]) -> (&'static str, String) {
+    let places = env::join_paths(places).unwrap();
+    (
+        "VAULT_OTP_OWNER_OF_PLACES",
+        format!("{owner} {}", places.display()),
+    )
+}
+
 pub const DANA: UserOfSudo = UserOfSudo {
     id: 501,
     name: "dana",
@@ -42,6 +50,10 @@ pub const DANA: UserOfSudo = UserOfSudo {
 pub const EVE: UserOfSudo = UserOfSudo {
     id: 502,
     name: "eve",
+};
+pub const USER_WHO_RUNS_NO_TEST: UserOfSudo = UserOfSudo {
+    id: 7001,
+    name: "mina",
 };
 
 #[derive(Debug, Deserialize, PartialEq, Serialize)]
@@ -89,7 +101,7 @@ impl Mac {
             folder_of_a_test::new_folder_in(&env::temp_dir().canonicalize().unwrap(), "vault-");
         let mac = Self {
             vault: folder.join(vault),
-            code_folder: folder.join("Application Support/vault/code"),
+            code_folder: folder.join("Library/Application Support/vault/code"),
             rule_folder: folder.join("sudoers.d"),
             vault_file: folder.join(vault_file),
             me: fs::metadata(&folder).unwrap().uid(),
@@ -361,13 +373,17 @@ impl Mac {
         command
     }
 
-    pub fn vault_otp_at(&self, seconds: u64, words: &[&str]) -> Output {
-        self.vault_at(seconds)
+    pub fn vault_otp_command(&self, seconds: u64, words: &[&str]) -> Command {
+        let mut command = self.vault_at(seconds);
+        command
             .arg("otp")
             .args(words)
-            .env("VAULT_FILE", &self.vault_file)
-            .output()
-            .unwrap()
+            .env("VAULT_FILE", &self.vault_file);
+        command
+    }
+
+    pub fn vault_otp_at(&self, seconds: u64, words: &[&str]) -> Output {
+        self.vault_otp_command(seconds, words).output().unwrap()
     }
 
     pub fn run(&self, seconds: u64, words: &[&str]) -> Output {

@@ -1,5 +1,5 @@
 use std::fmt;
-use std::fs;
+use std::fs::{self, Metadata};
 use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -53,21 +53,20 @@ impl fmt::Display for Failure {
     }
 }
 
-#[derive(Clone, Copy)]
+pub type OwnerOf = dyn Fn(&Path, &Metadata) -> u32;
+
 pub struct Trust {
     pub owner_beside_root: u32,
+    pub owner_of: Box<OwnerOf>,
 }
 
 impl Trust {
-    fn check_one(self, path: &Path, remedy: Remedy) -> Result<(), Failure> {
+    fn check_one(&self, path: &Path, remedy: Remedy) -> Result<(), Failure> {
         let metadata =
             fs::symlink_metadata(path).map_err(|cause| Failure::NotRead(path.to_owned(), cause))?;
-        if metadata.uid() != ID_OF_ROOT && metadata.uid() != self.owner_beside_root {
-            return Err(Failure::OfAnotherOwner(
-                path.to_owned(),
-                metadata.uid(),
-                remedy,
-            ));
+        let owner = (self.owner_of)(path, &metadata);
+        if owner != ID_OF_ROOT && owner != self.owner_beside_root {
+            return Err(Failure::OfAnotherOwner(path.to_owned(), owner, remedy));
         }
         if metadata.mode() & BITS_OF_WRITING_BY_GROUP_AND_OTHERS != 0 {
             return Err(Failure::WritableByOthers(
@@ -79,7 +78,7 @@ impl Trust {
         Ok(())
     }
 
-    fn check_up_to_the_root(self, path: &Path, of_the_script: usize) -> Result<(), Failure> {
+    fn check_up_to_the_root(&self, path: &Path, of_the_script: usize) -> Result<(), Failure> {
         path.ancestors()
             .enumerate()
             .try_for_each(|(above, file_or_folder)| {
@@ -92,11 +91,11 @@ impl Trust {
             })
     }
 
-    pub fn check_the_program(self, program: &Path) -> Result<(), Failure> {
+    pub fn check_the_program(&self, program: &Path) -> Result<(), Failure> {
         self.check_up_to_the_root(program, PLACES_THAT_THE_SCRIPT_GIVES_TO_ROOT)
     }
 
-    pub fn check_the_code_folder(self, code_folder: &Path) -> Result<(), Failure> {
+    pub fn check_the_code_folder(&self, code_folder: &Path) -> Result<(), Failure> {
         for (missing, folder) in code_folder.ancestors().enumerate() {
             match fs::canonicalize(folder) {
                 Ok(folder) => {

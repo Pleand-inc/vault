@@ -6,11 +6,15 @@ use crate::support::{
     SECRET, STEP_100,
 };
 use std::fs::{self, File, OpenOptions};
+use std::io::Write;
+use std::path::Path;
 use std::process::{Child, Command, Output};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const TIME_TO_REACH_THE_LOCK: Duration = Duration::from_millis(1500);
+const TIME_TO_START_VISUDO: Duration = Duration::from_secs(60);
+const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(20);
 
 #[test]
 fn of_two_opens_with_the_same_right_code_at_one_time_one_takes_it() {
@@ -136,6 +140,47 @@ fn an_open_waits_for_the_lock_of_an_enrollment_and_then_checks_the_code_against_
     assert_refused_with("틀린 코드는 19번 더 받습니다", &output);
     assert_eq!(mac.enrollment().wrong_codes, 1);
     assert!(mac.has_started_no_part());
+}
+
+fn make_a_pipe_at(path: &Path) {
+    let made = Command::new("/usr/bin/mkfifo").arg(path).status().unwrap();
+    assert!(made.success());
+}
+
+fn wait_until_it_is_there(path: &Path) {
+    let deadline = Instant::now() + TIME_TO_START_VISUDO;
+    while !path.exists() {
+        assert!(Instant::now() < deadline, "{} is missing", path.display());
+        thread::sleep(PAUSE_BETWEEN_LOOKS);
+    }
+}
+
+#[test]
+fn an_open_waits_for_an_adopt_that_holds_the_lock_and_then_opens_the_keys() {
+    let mac = mac_with_7_wrong_codes();
+    let status_of_visudo = mac.path_of("status-of-visudo");
+    make_a_pipe_at(&status_of_visudo);
+    let adopt = mac
+        .command(SECONDS_IN_THE_STEP_100, &["adopt"])
+        .spawn()
+        .unwrap();
+    wait_until_it_is_there(&mac.path_of("visudo.args"));
+    let mut visudo_goes_on = OpenOptions::new()
+        .write(true)
+        .open(status_of_visudo)
+        .unwrap();
+
+    let mut open = open_with_a_right_code(&mac).spawn().unwrap();
+    assert_still_waits(&mut open);
+    assert_eq!(mac.enrollment().last_step, 0);
+    visudo_goes_on.write_all(b"0").unwrap();
+    drop(visudo_goes_on);
+
+    assert_ended_with(0, &adopt.wait_with_output().unwrap());
+    assert_ended_with(0, &open.wait_with_output().unwrap());
+    assert_eq!(mac.number_that_was_given(&mac.lock()), Some(499));
+    assert_eq!(mac.enrollment().last_step, STEP_100);
+    assert_eq!(mac.started(), mac.lock_and_hold());
 }
 
 #[test]

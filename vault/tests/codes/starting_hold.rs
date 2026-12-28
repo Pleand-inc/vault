@@ -5,7 +5,7 @@ use crate::home_of_the_user::{parts_without_a_helper, Home};
 use crate::mac::Mac;
 use crate::support::{
     assert_ended_with, assert_refused_with, base64_of, code_of, started_by_a_shell_after, text_of,
-    write_entries_sealed_with, SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
+    write_entries_sealed_with, FIXTURE_OF_ANOTHER_VAULT, SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
     VAULT_KEY_OF_A_WRITTEN_ENROLLMENT,
 };
 use crate::written_program::write_a_program;
@@ -19,6 +19,7 @@ use vault_key::agent;
 use vault_key::client::State;
 use vault_key::escapes::hex_of;
 use vault_key::hold;
+use vault_key::places::places;
 use vault_key::vault_file::VaultKey;
 
 const A_LOGIN_WITH_A_PASSKEY_AND_A_KEY: &str = r#"[{"id":"1","title":"first","url":"https://a.example/","username":"alice@example.com","password":"secret-1","passkey":{"credential":"Y3JlZGVudGlhbA==","rpId":"a.example","userHandle":"dXNlcg==","userName":"alice@example.com","privateKey":"cHJpdmF0ZSBrZXk=","addedAt":"2026-12-22T00:00:00.000Z"}},{"id":"2","title":"first","url":"https://localhost:1/","username":"","password":"the-value-of-first","kind":"key","scheme":"bearer"}]"#;
@@ -84,6 +85,38 @@ fn a_right_code_opens_the_keys_from_a_folder_that_cannot_be_read() {
         .unwrap();
 
     assert_ended_with(0, &output);
+    home.assert_a_run_starts_with_no_presence();
+}
+
+#[test]
+fn a_right_code_opens_the_enrolled_vault_after_vault_file_use_named_another_one() {
+    let home = Home::with_a_vault();
+    let mac = mac_enrolled_with_the_vault_of(&home);
+    let another = home.folder.join("another-vault.json");
+    fs::copy(FIXTURE_OF_ANOTHER_VAULT, &another).unwrap();
+    let named = Command::new(&mac.vault)
+        .args(["file", "use"])
+        .arg(&another)
+        .env("HOME", &home.folder)
+        .output()
+        .unwrap();
+    assert_ended_with(0, &named);
+    assert_eq!(places(&home.folder, None).unwrap().vault_file, another);
+
+    let output = mac
+        .command(
+            SECONDS_IN_THE_STEP_100,
+            &["open", &code_of(SECRET, STEP_100)],
+        )
+        .env("HOME", &home.folder)
+        .env_remove("VAULT_FILE")
+        .output()
+        .unwrap();
+
+    assert_ended_with(0, &output);
+    let [_lock, hold] = mac.lock_and_hold();
+    let sudo = mac.log_of("sudo.log");
+    assert!(sudo.lines().any(|line| line.ends_with(&hold)), "{hold}");
     home.assert_a_run_starts_with_no_presence();
 }
 

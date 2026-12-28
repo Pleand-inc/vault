@@ -280,6 +280,32 @@ test(
 );
 
 test(
+  "install.sh leaves a vault-key-code beside vault and a vault-key-presence in the folder of the codes",
+  { skip: !onAMac },
+  () => {
+    const { repository } = repositoryIn(newPlace());
+    const folders = foldersOfAnInstall(newPlace());
+    const files = [
+      path.join(folders.VAULT_BIN_DIR, "vault-key-code"),
+      path.join(folders.VAULT_CODE_DIR, "vault-key-presence"),
+    ];
+    for (const file of files) writeAProgram(file, "exit 9");
+    const state = () =>
+      files.map((file) => [readFileSync(file, "utf8"), statSync(file).mode]);
+    const before = state();
+
+    const { status, stderr } = scriptIn(
+      repository,
+      ["scripts/install.sh"],
+      folders,
+    );
+
+    assert.equal(status, 0, stderr);
+    assert.deepEqual(state(), before);
+  },
+);
+
+test(
   "install.sh gives vault, its folder and the folder of the codes the mode 755, signs vault for the hardened runtime, and installs no other program",
   { skip: !onAMac },
   () => {

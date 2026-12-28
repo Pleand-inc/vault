@@ -14,6 +14,7 @@ pub const FORMS: [&str; 3] = [
     "vault otp open <6자리 코드>",
     "vault otp forget",
 ];
+pub const ID_OF_THE_USER: u32 = 7001;
 const FOLDER_OF_VAULT: &str = "usr/local/bin";
 const WRITES_ITS_WORDS: &str = r#"printf '%s\n' "$@" > "${0%/*}/words""#;
 
@@ -25,6 +26,7 @@ pub struct MacWithCodes {
     pub world: World,
     pub program: PathBuf,
     pub trusted_owner: u32,
+    pub place_of_the_user: Option<PathBuf>,
     root: PathBuf,
 }
 
@@ -47,6 +49,7 @@ impl MacWithCodes {
         set_mode(&program, 0o755);
         Self {
             trusted_owner: fs::metadata(&program).unwrap().uid(),
+            place_of_the_user: None,
             world,
             program,
             root,
@@ -84,14 +87,23 @@ impl MacWithCodes {
         fs::read_to_string(self.root.join(name)).unwrap()
     }
 
-    fn variables(&self) -> [(&'static str, String); 4] {
+    fn variables(&self) -> Vec<(&'static str, String)> {
         let path_of = |name: &str| self.root.join(name).display().to_string();
+        let place_of_the_user = self.place_of_the_user.as_ref().map(|place| {
+            (
+                "VAULT_OTP_OWNER_OF_PLACES",
+                format!("{ID_OF_THE_USER} {}", place.display()),
+            )
+        });
         [
             ("VAULT_OTP_SUDO", path_of("sudo")),
             ("VAULT_OTP_VISUDO", path_of("visudo")),
             ("VAULT_OTP_DSCL", path_of("dscl")),
             ("VAULT_OTP_TRUSTED_OWNER", self.trusted_owner.to_string()),
         ]
+        .into_iter()
+        .chain(place_of_the_user)
+        .collect()
     }
 
     pub fn command(&self, words: &[&str]) -> Command {
@@ -122,9 +134,11 @@ impl MacWithCodes {
     }
 
     pub fn runs_in_a_shell(&self, script: &str, words: &[&str]) -> Terminal {
-        let variables = self
+        let variables: Vec<String> = self
             .variables()
-            .map(|(name, value)| format!("{name}={value}"));
+            .into_iter()
+            .map(|(name, value)| format!("{name}={value}"))
+            .collect();
         let line: Vec<&str> = ["/usr/bin/env"]
             .into_iter()
             .chain(variables.iter().map(String::as_str))

@@ -9,6 +9,7 @@ use std::ffi::OsString;
 use std::fmt;
 use std::fs::File;
 use std::io;
+use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::SystemTime;
@@ -87,6 +88,7 @@ fn machine_of_this_mac() -> Result<Machine, Failure> {
         name_of_the_user: Box::new(name_of_the_user_it_runs_as),
         trust: Trust {
             owner_beside_root: ID_OF_ROOT,
+            owner_of: Box::new(|_path, metadata| metadata.uid()),
         },
         vault: own_file
             .path()

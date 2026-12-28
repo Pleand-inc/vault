@@ -323,7 +323,7 @@ A build for macOS fails when the Swift compiler is missing or refuses the code. 
 
 ### `../vault/Cargo.toml` `stand-ins` The tests put programs in the place of the helper and of `sudo`, `visudo` and `dscl` by a feature of the build
 
-With the feature, `vault` on macOS asks the file `vault-key-presence` beside it, and `vault otp` and `vault part code` read variables whose names start with `VAULT_OTP_`. These name the programs in the place of the three of the system, and the folders, the users, the terminal, the clock and the secret of the test. No `vault` that is installed or released is built with the feature.
+With the feature, `vault` on macOS asks the file `vault-key-presence` beside it, and `vault otp` and `vault part code` read variables whose names start with `VAULT_OTP_`. These name the programs in the place of the three of the system, and the folders, the users, the files and folders that are taken as those of another owner, the terminal, the clock and the secret of the test. No `vault` that is installed or released is built with the feature.
 
 - Reason: a test needs a helper that answers without a person and that fails when the test wants it to, and it changes no account and no rule of `sudo` of the Mac that runs it. A `vault` that a person uses must start no file that another program could put beside it.
 - Rejected: variables that each build reads. They would be in the program that people use, and any program of the user could set them.

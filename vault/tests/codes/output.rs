@@ -3,9 +3,9 @@
 use crate::code::base32_of;
 use crate::mac::Mac;
 use crate::support::{
-    assert_ended_with, assert_hold_none, base64_of, code_of, key_of_the_vault_in,
-    parts_of_8_characters, PASSWORD, SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
-    VAULT_KEY_OF_A_WRITTEN_ENROLLMENT,
+    assert_ended_with, assert_hold_none, assert_refused_with, base64_of, code_of,
+    key_of_the_vault_in, parts_of_8_characters, set_mode, PASSWORD, SECONDS_IN_THE_STEP_100,
+    SECRET, STEP_100, VAULT_KEY_OF_A_WRITTEN_ENROLLMENT,
 };
 use std::fs;
 use std::process::Output;
@@ -58,6 +58,9 @@ fn the_output_of_acts_that_fail_holds_no_secret_and_no_code() {
     mac.write_an_enrollment(0, 0);
     mac.makes_it_refuse("hold");
     let after_hold_refused = mac.open_at(SECONDS_IN_THE_STEP_100, right);
+    set_mode(&mac.rule_folder, 0o500);
+    let after_no_rules_were_written = mac.run(SECONDS_IN_THE_STEP_100, &["adopt"]);
+    set_mode(&mac.rule_folder, 0o755);
     let text = fs::read(mac.enrollment_file()).unwrap();
     fs::write(mac.enrollment_file(), &text[..text.len() - 1]).unwrap();
     let after_half_an_enrollment = mac.run(SECONDS_IN_THE_STEP_100, &["adopt"]);
@@ -66,11 +69,13 @@ fn the_output_of_acts_that_fail_holds_no_secret_and_no_code() {
         after_a_wrong_password,
         after_a_wrong_first_code,
         after_hold_refused,
+        after_no_rules_were_written,
         after_half_an_enrollment,
     ];
 
     for output in &outputs {
         assert_ended_with(1, output);
     }
+    assert_refused_with(mac.rule_folder.to_str().unwrap(), &outputs[3]);
     assert_hold_no_secret_and_none_of(&codes, &mac, &outputs);
 }

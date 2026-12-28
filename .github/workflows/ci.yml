@@ -109,6 +109,9 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           folder="/Library/Application Support/vault"
+          above="$(id -un):775"
+          sudo chown "$(id -un)" /usr/local
+          sudo chmod 775 /usr/local
           sudo mkdir -p "$folder/extension/src" "$folder/code" /usr/local/bin
           sudo touch "$folder/extension/src/earlier.js" "$folder/code/vault-key" "$folder/code/vault-key-code" /usr/local/bin/vault-key /usr/local/bin/vault-key-presence
           sudo chown "$(id -un)" "$folder"
@@ -117,6 +120,7 @@ jobs:
             for installed in /usr/local/bin /usr/local/bin/vault "$folder" "$folder/code"; do
               test "$(stat -f %Su:%Sg:%Lp "$installed")" = root:wheel:755
             done
+            test "$(stat -f %Su:%Lp /usr/local)" = "$above"
             for earlier in "$folder/extension/src/earlier.js" "$folder/code/vault-key" "$folder/code/vault-key-code" /usr/local/bin/vault-key /usr/local/bin/vault-key-presence; do
               test ! -e "$earlier"
             done

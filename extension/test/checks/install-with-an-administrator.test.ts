@@ -57,7 +57,8 @@ const administratorThatFailsAt = (refused: string) => `
 printf '%s\\n' "$*" >> "\${0%/*}/commands"
 case "$*" in
   ${refused}) exit 1 ;;
-  ${adoptOfTheVault} | chown*) exit 0 ;;
+  ${adoptOfTheVault}) ls "\${0%/*}/of the system/code" > "\${0%/*}/code folder at adopt"; exit 0 ;;
+  chown*) exit 0 ;;
 esac
 case "$1" in
   install | mkdir | rsync | chmod | rm | test) ;;
@@ -122,6 +123,18 @@ const linesOnALostEnrollmentIn = (stdout: string) =>
 
 const textOf = (file: string) => readFileSync(file, "utf8");
 
+const namesInTheCodeFolderAtAdoptOf = ({ place }: Mac) =>
+  textOf(path.join(place, "code folder at adopt")).trimEnd().split("\n");
+
+function programsOfAnEarlierInstallOn(mac: Mac) {
+  const programs = placesOfAnEarlierInstall({
+    VAULT_BIN_DIR: path.dirname(mac.vault),
+    VAULT_CODE_DIR: mac.codeFolder,
+  });
+  for (const file of programs) writeAProgram(file, "exit 9");
+  return programs;
+}
+
 test(
   "install.sh starts adopt of the vault that it installed before it deletes vault-key-code, and leaves the enrollment and the rules to it",
   onAMacAlone,
@@ -144,6 +157,10 @@ test(
     );
     assert.ok(Number(installed) < Number(adopted));
     assert.ok(Number(adopted) < Number(deleted));
+    assert.deepEqual(namesInTheCodeFolderAtAdoptOf(mac), [
+      "enrollment",
+      "vault-key-code",
+    ]);
     assert.equal(linesOnALostEnrollmentIn(stdout), 0);
     assert.ok(!isThere(mac.codes));
     assert.equal(textOf(mac.rules), ruleOfAnEarlierInstall);
@@ -187,6 +204,14 @@ test(
   },
 );
 
+const commandsOnTheEnrollmentOf = (mac: Mac) =>
+  commandsOf(mac).filter((line) => line.includes(path.dirname(mac.enrollment)));
+
+const foldersGivenAwayOn = (mac: Mac) =>
+  commandsOf(mac).flatMap(
+    (line) => /^chown -R root:wheel (.*)$/u.exec(line)?.slice(1) ?? [],
+  );
+
 for (const [name, withAnEnrollment] of [
   ["says to enroll again beside an enrollment", true],
   ["says nothing without one", false],
@@ -211,6 +236,12 @@ for (const [name, withAnEnrollment] of [
       assert.ok(!isThere(mac.codes));
       assert.ok(isThere(ofSomebodyElse));
       assert.equal(isThere(mac.enrollment), withAnEnrollment);
+      assert.deepEqual(commandsOnTheEnrollmentOf(mac), [
+        `test -e ${mac.enrollment}`,
+      ]);
+      assert.deepEqual(foldersGivenAwayOn(mac), [
+        path.join(path.dirname(mac.codeFolder), "extension"),
+      ]);
     },
   );
 
@@ -270,11 +301,7 @@ test(
   onAMacAlone,
   () => {
     const mac = macWhoseAdministratorFailsAt(installOfTheVault);
-    const programs = placesOfAnEarlierInstall({
-      VAULT_BIN_DIR: path.dirname(mac.vault),
-      VAULT_CODE_DIR: mac.codeFolder,
-    });
-    for (const file of programs) writeAProgram(file, "exit 9");
+    const programs = programsOfAnEarlierInstallOn(mac);
     const before = programs.map(textOf);
 
     const { status } = installOn(mac);
@@ -283,5 +310,30 @@ test(
     assert.ok(!isThere(mac.vault));
     assert.deepEqual(programs.map(textOf), before);
     assert.equal(textOf(mac.rules), ruleOfAnEarlierInstall);
+  },
+);
+
+test(
+  "install.sh that ends at the connection of Chrome leaves the programs and the rules of an earlier install, and the next run that connects it deletes the programs",
+  onAMacAlone,
+  () => {
+    const mac = macWhoseAdministratorFailsAt(adoptOfTheVault);
+    const programs = programsOfAnEarlierInstallOn(mac);
+    const before = programs.map(textOf);
+    const fileInThePlaceOfTheFolder = path.join(mac.place, "hosts");
+    writeFileSync(fileInThePlaceOfTheFolder, "");
+
+    const unconnected = installOn(mac);
+
+    assert.notEqual(unconnected.status, 0);
+    assert.ok(isThere(mac.vault));
+    assert.deepEqual(programs.map(textOf), before);
+    assert.equal(textOf(mac.rules), ruleOfAnEarlierInstall);
+
+    rmSync(fileInThePlaceOfTheFolder);
+    const connected = installOn(mac);
+
+    assert.equal(connected.status, 0, connected.stderr);
+    assert.deepEqual(programs.filter(isThere), []);
   },
 );

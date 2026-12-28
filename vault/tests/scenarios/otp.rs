@@ -1,13 +1,13 @@
 #![cfg(test)]
 
-use crate::mac_with_codes::{set_mode, MacWithCodes, FORMS};
+use crate::mac_with_codes::{set_mode, MacWithCodes, FORMS, ID_OF_THE_USER};
 use crate::support::{refusal, Said};
 use crate::terminal::CTRL_C;
 use crate::written_program::write_a_program;
 use std::env;
 use std::fs;
 use std::os::unix::fs::symlink;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const NO_TERMINAL: &str = "터미널에서 직접 실행하세요. 비밀번호는 제어 터미널로만 입력받습니다";
 const SCRIPT_OF_THE_INSTALL: &str = "scripts/install.sh";
@@ -164,15 +164,54 @@ fn enroll_starts_nothing_from_a_file_that_the_user_owns() {
     assert!(screen.contains(&named), "{screen}");
 }
 
+fn places_with_what_to_do_and_what_is_not_said(
+    mac: &MacWithCodes,
+) -> [(PathBuf, &'static str, &'static str); 4] {
+    [
+        (mac.program.clone(), SCRIPT_OF_THE_INSTALL, FOR_ROOT_ALONE),
+        (
+            mac.folder_above_vault(1),
+            SCRIPT_OF_THE_INSTALL,
+            FOR_ROOT_ALONE,
+        ),
+        (
+            mac.folder_above_vault(2),
+            FOR_ROOT_ALONE,
+            SCRIPT_OF_THE_INSTALL,
+        ),
+        (
+            mac.folder_above_vault(3),
+            FOR_ROOT_ALONE,
+            SCRIPT_OF_THE_INSTALL,
+        ),
+    ]
+}
+
+#[test]
+fn enroll_starts_nothing_and_asks_no_password_where_the_file_or_a_folder_above_belongs_to_the_user()
+{
+    let mut mac = MacWithCodes::new();
+
+    for (path, what_to_do, not_said) in places_with_what_to_do_and_what_is_not_said(&mac) {
+        mac.place_of_the_user = Some(path.clone());
+
+        let screen = assert_enroll_is_refused(&mac, what_to_do);
+
+        let named = format!(
+            "{} 가 root 가 아닌 사용자(id {ID_OF_THE_USER})의 것이어서",
+            path.display()
+        );
+        assert!(screen.contains(&named), "{screen}");
+        assert!(!screen.contains(not_said), "{screen}");
+        assert_eq!(screen.lines().count(), 1, "{screen}");
+    }
+}
+
 #[test]
 fn enroll_starts_nothing_from_a_file_that_others_can_write_or_replace() {
     let mac = MacWithCodes::new();
-    let of_the_install = [mac.program.clone(), mac.folder_above_vault(1)]
-        .map(|path| (path, SCRIPT_OF_THE_INSTALL, FOR_ROOT_ALONE));
-    let further_above = [mac.folder_above_vault(2), mac.folder_above_vault(3)]
-        .map(|path| (path, FOR_ROOT_ALONE, SCRIPT_OF_THE_INSTALL));
 
-    for (path, what_to_do, not_said) in of_the_install.into_iter().chain(further_above) {
+    for (path, what_to_do, not_said) in places_with_what_to_do_and_what_is_not_said(&mac) {
         for mode in [0o775, 0o757] {
             set_mode(&path, mode);
             let screen = assert_enroll_is_refused(&mac, what_to_do);

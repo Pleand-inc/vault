@@ -119,20 +119,48 @@ jobs:
           closed=/usr/local/trial-closed
           sudo install -d -m 0755 -o _vaultcaller "$markers"
           sudo install -d -m 0700 -o _vaultcaller "$closed"
-          odd="$markers/"'odd 한글,:=#!^*?[a]"\name'
-          odd_program_folder='/usr/local/trial dir #1,[a]*'
-          other_program_folder='/usr/local/trial dir #2,[a]*'
-          sudo install -d -m 0755 -o root -g wheel "$odd_program_folder" "$other_program_folder"
           printf '#!/bin/sh\necho the program in the odd folder\n' > "$RUNNER_TEMP/trial-odd"
-          sudo install -m 0755 -o root -g wheel "$RUNNER_TEMP/trial-odd" "$odd_program_folder/trial-odd"
-          sudo install -m 0755 -o root -g wheel "$RUNNER_TEMP/trial-odd" "$other_program_folder/trial-odd"
+
+          paths=0
+          try_path() {
+            paths=$((paths + 1))
+            local folder="/usr/local/trial-paths/$1" sibling="/usr/local/trial-paths/$3" rule="$RUNNER_TEMP/path-rule-$paths"
+            sudo install -d -m 0755 -o root -g wheel "$folder" "$sibling"
+            sudo install -m 0755 -o root -g wheel "$RUNNER_TEMP/trial-odd" "$folder/trial-odd"
+            sudo install -m 0755 -o root -g wheel "$RUNNER_TEMP/trial-odd" "$sibling/trial-odd"
+            printf '#%s ALL = (_vaulttrial) NOPASSWD: /usr/local/trial-paths/%s/trial-odd\n' "$caller" "$2" > "$rule"
+            if ! out=$(sudo visudo -c -f "$rule" 2>&1); then
+              echo "path [$2]: visudo refuses it: $(printf '%s' "$out" | sed -n 1p)"
+              return 0
+            fi
+            sudo install -m 0440 -o root -g wheel "$rule" "/etc/sudoers.d/trial-path-$paths"
+            local exact=refused other=refused
+            if through_the_account "$folder/trial-odd" > /dev/null 2>&1; then exact=runs; fi
+            if through_the_account "$sibling/trial-odd" > /dev/null 2>&1; then other=runs; fi
+            echo "path [$2]: visudo takes it; the path itself: $exact; the path that differs: $other"
+          }
+          words=0
+          made=()
+          try_word() {
+            words=$((words + 1))
+            local word="$markers/$1" other="$markers/$2" rule="$RUNNER_TEMP/word-rule-$words"
+            printf '_vaulttrial ALL = (#%s) NOPASSWD: /usr/local/bin/trial-hold %s\n' "$caller" "$(escaped "$word")" > "$rule"
+            if ! out=$(sudo visudo -c -f "$rule" 2>&1); then
+              echo "FAILED: word [$1]: visudo refuses $(cat "$rule"): $(printf '%s' "$out" | sed -n 1p)"
+              failures=$((failures + 1))
+              return 0
+            fi
+            sudo install -m 0440 -o root -g wheel "$rule" "/etc/sudoers.d/trial-word-$words"
+            made+=("$word")
+            passes "the word [$1]" through_the_account /usr/local/bin/trial-hop "#$caller" /usr/local/bin/trial-hold "$word"
+            refused "the word that differs [$2]" through_the_account /usr/local/bin/trial-hop "#$caller" /usr/local/bin/trial-hold "$other"
+          }
 
           {
             printf '#%s ALL = (_vaulttrial) NOPASSWD: /usr/local/bin/trial-hop\n' "$caller"
             printf '#%s ALL = (_vaulttrial) NOPASSWD: /bin/echo [0-9][0-9][0-9][0-9][0-9][0-9]\n' "$caller"
-            printf '#%s ALL = (_vaulttrial) NOPASSWD: %s\n' "$caller" "$(escaped "$odd_program_folder/trial-odd")"
-            printf '_vaulttrial ALL = (#%s) NOPASSWD: /usr/local/bin/trial-hold %s, /usr/local/bin/trial-hold %s, /usr/local/bin/trial-hold %s, /usr/local/bin/trial-hold %s\n' \
-              "$caller" "$(escaped "$odd")" "$markers/without-a-terminal" "$markers/closed-terminal" "$markers/closed-folder"
+            printf '_vaulttrial ALL = (#%s) NOPASSWD: /usr/local/bin/trial-hold %s, /usr/local/bin/trial-hold %s, /usr/local/bin/trial-hold %s\n' \
+              "$caller" "$markers/without-a-terminal" "$markers/closed-terminal" "$markers/closed-folder"
           } > "$RUNNER_TEMP/rules"
           echo "== the rules"
           cat "$RUNNER_TEMP/rules"
@@ -164,12 +192,43 @@ jobs:
           refused "no word" through_the_account /bin/echo
           refused "as root" as_the_caller /usr/bin/sudo -n /bin/echo 123456
 
-          echo "== a program in a folder with characters of a rule"
-          passes "the program of the rule" through_the_account "$odd_program_folder/trial-odd"
-          refused "the same program in another folder" through_the_account "$other_program_folder/trial-odd"
+          echo "== a program in a folder with a character of a rule, as the rule writes the folder"
+          try_path 'p space' 'p\ space' 'pxspace'
+          try_path 'p#hash' 'p\#hash' 'pxhash'
+          try_path 'p,comma' 'p\,comma' 'pxcomma'
+          try_path 'p:colon' 'p\:colon' 'pxcolon'
+          try_path 'p=equals' 'p\=equals' 'pxequals'
+          try_path 'p한글' 'p한글' 'p한굴'
+          try_path 'p"quote' 'p"quote' 'pquote'
+          try_path 'p!bang' 'p!bang' 'pxbang'
+          try_path 'p!bang2' 'p\!bang2' 'pxbang2'
+          try_path 'p^caret' 'p^caret' 'pxcaret'
+          try_path 'p^caret2' 'p\^caret2' 'pxcaret2'
+          try_path 'p*star' 'p\*star' 'pxstar'
+          try_path 'p*star2' 'p*star2' 'pxstar2'
+          try_path 'p?mark' 'p\?mark' 'pxmark'
+          try_path 'p?mark2' 'p?mark2' 'pxmark2'
+          try_path 'p[a]set' 'p\[a\]set' 'paset'
+          try_path 'p[a]set2' 'p[a]set2' 'paset2'
+          try_path 'p\back' 'p\\back' 'pback'
+          try_path 'p\back2' 'p\\\\back2' 'pback2'
 
-          echo "== a word with characters of a rule"
-          passes "the path of the rule" through_the_account /usr/local/bin/trial-hop "#$caller" /usr/local/bin/trial-hold "$odd"
+          echo "== a word with a character of a rule"
+          try_word 'w space' 'wxspace'
+          try_word 'w한글' 'w한굴'
+          try_word 'w,comma' 'wxcomma'
+          try_word 'w:colon' 'wxcolon'
+          try_word 'w=equals' 'wxequals'
+          try_word 'w#hash' 'wxhash'
+          try_word 'w!bang' 'wxbang'
+          try_word 'w^caret' 'wxcaret'
+          try_word 'w*star' 'wxstar'
+          try_word 'w?mark' 'wxmark'
+          try_word 'w[a]set' 'waset'
+          try_word 'w"quote' 'wquote'
+          try_word 'w\back' 'wback'
+          odd="$markers/"'odd 한글,:=#!^*?[a]"\name'
+          try_word 'odd 한글,:=#!^*?[a]"\name' 'odd'
           for other in \
             "$markers/"'odd 한글,:=#!^x?[a]"\name' \
             "$markers/"'odd 한글,:=#!^*y[a]"\name' \
@@ -200,11 +259,13 @@ jobs:
           sleep 14
           echo "== what went on"
           ls -la "$markers"
-          holds test -e "$odd"
+          for word in "${made[@]}"; do
+            holds test -e "$word"
+          done
           holds test -e "$markers/without-a-terminal"
           holds test -e "$markers/closed-terminal"
           holds test -e "$markers/closed-folder"
-          echo "files in the folder of the markers (wanted: 4): $(ls "$markers" | wc -l)"
+          echo "files in the folder of the markers (wanted: $((${#made[@]} + 3))): $(ls "$markers" | wc -l)"
 
           echo "== the account is deleted"
           passes "dscl deletes the account" sudo dscl . -delete /Users/_vaulttrial

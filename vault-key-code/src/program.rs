@@ -1,4 +1,4 @@
-use crate::act::{self, act_from, Act, VaultOtp, USAGE};
+use crate::act::{ActOfRoot, VaultOtp};
 use crate::check::{check, step_of_a_right_code, Verdict, MOST_WRONG_CODES};
 use crate::code::{self, base32_of, in_groups_of_four, is_a_code, step_at};
 use crate::code_folder;
@@ -25,7 +25,6 @@ const ID_OF_ROOT: u32 = 0;
 
 #[derive(Debug)]
 pub enum Failure {
-    Misuse(act::Failure),
     NotRoot(VaultOtp),
     NoUserOfSudo,
     UserOfSudoNotANumber(ParseIntError),
@@ -52,7 +51,6 @@ pub enum Failure {
 impl fmt::Display for Failure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Misuse(cause) => write!(formatter, "{cause}.\n\n{USAGE}"),
             Self::NotRoot(command) => write!(
                 formatter,
                 "vault-key-code 는 root 로만 일합니다. 이렇게 실행하세요: {command}"
@@ -129,7 +127,7 @@ impl fmt::Display for Failure {
 #[must_use]
 pub fn is_a_misuse(failure: &Failure) -> bool {
     match failure {
-        Failure::Misuse(_) | Failure::NoTerminal(_) => true,
+        Failure::NoTerminal(_) => true,
         Failure::NotRoot(_)
         | Failure::NoUserOfSudo
         | Failure::UserOfSudoNotANumber(_)
@@ -195,7 +193,7 @@ fn places_of_the_program(machine: &Machine) -> Result<Places, Failure> {
 
 fn checked_places(machine: &Machine) -> Result<Places, Failure> {
     let places = places_of_the_program(machine)?;
-    code_folder::check(&places, machine.trusted_owner).map_err(Failure::Replaceable)?;
+    code_folder::check(&places.program, machine.trusted_owner).map_err(Failure::Replaceable)?;
     Ok(places)
 }
 
@@ -339,7 +337,7 @@ fn open(code: &str, machine: &Machine) -> Result<String, Failure> {
     let enrollment = enrollment_that_took_the_code(&places, code, machine)?;
     let programs = Programs {
         sudo: machine.sudo.clone(),
-        vault_key: places.vault_key,
+        own_file: places.program,
     };
     open_the_keys(&programs, &enrollment).map_err(Failure::Starter)?;
     Ok(String::from(
@@ -359,10 +357,10 @@ fn forget(machine: &Machine) -> Result<String, Failure> {
     ))
 }
 
-pub fn run(arguments: &[OsString], machine: &Machine) -> Result<String, Failure> {
-    match act_from(arguments).map_err(Failure::Misuse)? {
-        Act::Enroll(vault_file) => enroll(&vault_file, machine),
-        Act::Open(code) => open(&code, machine),
-        Act::Forget => forget(machine),
+pub fn run(act: &ActOfRoot, machine: &Machine) -> Result<String, Failure> {
+    match act {
+        ActOfRoot::Enroll(vault_file) => enroll(vault_file, machine),
+        ActOfRoot::Open(code) => open(code, machine),
+        ActOfRoot::Forget => forget(machine),
     }
 }

@@ -1,9 +1,8 @@
 #![cfg(test)]
 
 use crate::folder_of_a_test;
-use crate::vault_on_disk::{
-    RECOVERY_KEY_OF_THE_VAULT_THAT_GO_WROTE, VAULT_THAT_GO_WROTE_WITHOUT_A_MASTER_PASSWORD,
-};
+use crate::home_of_the_user::{copy_the_built_program_to, Home};
+use crate::vault_on_disk::VAULT_THAT_GO_WROTE_WITHOUT_A_MASTER_PASSWORD;
 use crate::written_program::write_a_program;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -23,6 +22,7 @@ use vault_key_code::rule::NAME_OF_THE_RULE;
 use zeroize::Zeroizing;
 
 pub const PASSWORD: &str = "correct horse battery";
+pub const RECOVERY_KEY_OF_THE_VAULT_THAT_GO_WROTE: &str = "QD50-5XKP-EEWD-RV2C-QJHE-M8HJ-9N7N-98E2";
 pub const RECOVERY_KEY_OF_ANOTHER_VAULT: &str = "0123-4567-89AB-CDEF-GHJK-MNPQ-RSTV-WXYZ";
 pub const SECRET: &[u8; 20] = b"12345678901234567890";
 pub const ANOTHER_SECRET: &[u8; 20] = b"abcdefghijabcdefghij";
@@ -30,7 +30,7 @@ pub const SECONDS_IN_THE_STEP_100: u64 = 3000;
 pub const STEP_100: u64 = 100;
 pub const VAULT_KEY_OF_A_WRITTEN_ENROLLMENT: [u8; 32] = [42; 32];
 
-const FIXTURE_OF_THE_VAULT: &str =
+pub const FIXTURE_OF_THE_VAULT: &str =
     concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/a-vault.json");
 pub const FIXTURE_OF_ANOTHER_VAULT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -41,7 +41,6 @@ pub struct World {
     pub folder: PathBuf,
     pub code_folder: PathBuf,
     pub program: PathBuf,
-    pub vault_key: PathBuf,
     pub rule_folder: PathBuf,
     pub vault_file: PathBuf,
     pub me: u32,
@@ -101,8 +100,12 @@ struct FileWithItsEntries {
 }
 
 pub fn write_the_entries_of_the_vault_in(path: &str, entries: &str) {
+    write_entries_sealed_with(&key_of_the_vault_in(path), path, entries);
+}
+
+pub fn write_entries_sealed_with(vault_key: &[u8; 32], path: &str, entries: &str) {
     let aad = format!("chrome-vault/v1/{}/data", id_of_the_vault_in(path));
-    let new = seal(&key_of_the_vault_in(path), entries.as_bytes(), &aad).unwrap();
+    let new = seal(vault_key, entries.as_bytes(), &aad).unwrap();
     let text = fs::read_to_string(path).unwrap();
     let FileWithItsEntries { data: old } = serde_json::from_str(&text).unwrap();
     fs::write(
@@ -210,16 +213,26 @@ impl World {
         fs::create_dir(&rule_folder).unwrap();
         let world = Self {
             program: code_folder.join("vault-key-code"),
-            vault_key: code_folder.join("vault-key"),
             vault_file: folder.join("vault.json"),
             me: fs::metadata(&folder).unwrap().uid(),
             folder,
             code_folder,
             rule_folder,
         };
-        write_a_program(&world.program, "exit 0");
         world.write_the_stand_ins();
         fs::copy(FIXTURE_OF_THE_VAULT, &world.vault_file).unwrap();
+        world
+    }
+
+    pub fn with_the_built_program_for(home: &Home) -> Self {
+        let mut world = Self::new();
+        copy_the_built_program_to(&world.program);
+        fs::write(
+            world.path_of("home-of-the-user"),
+            home.folder.display().to_string(),
+        )
+        .unwrap();
+        world.vault_file.clone_from(&home.vault_file);
         world
     }
 
@@ -244,26 +257,32 @@ impl World {
                 "{{ printf 'args:'; printf ' %s' \"$@\"; printf '\\n'; /usr/bin/env | /usr/bin/sed 's/^/env: /'; }} >> '{log}'\n\
                  [ \"$1\" = -n ] && [ \"$2\" = -H ] && [ \"$3\" = -u ] || exit 64\n\
                  shift 4\n\
+                 if [ -e '{home}' ]; then HOME=\"$(/bin/cat '{home}')\"; export HOME; fi\n\
                  exec /usr/bin/env \"$@\"",
                 log = self.at("sudo.log"),
+                home = self.at("home-of-the-user"),
             ),
         );
         write_a_program(
-            &self.vault_key,
+            &self.program,
             &format!(
                 "{{ printf 'act: %s\\n' \"$*\"; /usr/bin/env | /usr/bin/sed 's/^/env: /'; }} >> '{log}'\n\
                  printf '%s %s\\n' \"$*\" \"$VAULT_FILE\" >> '{started}'\n\
-                 if [ \"$1\" = hold ]; then\n\
+                 if [ \"$*\" = 'part lock' ]; then /bin/cat > '{input}'; fi\n\
+                 if [ \"$*\" = 'part hold' ]; then\n\
                  IFS= read -r key\n\
                  printf '%s\\n' \"$key\" > '{key}'\n\
+                 /bin/sleep \"$(/bin/cat '{silence}' 2>/dev/null || echo 0)\"\n\
                  if [ -e '{refuses}' ]; then echo '금고 파일을 읽지 못해 키를 열지 않았습니다' >&2; exit 1; fi\n\
                  echo $$ > '{pid}'\n\
                  echo '키를 열었습니다'\n\
                  exec /bin/sleep \"$(/bin/cat '{seconds}' 2>/dev/null || echo 0)\"\n\
                  fi",
-                log = self.at("vault-key.log"),
+                log = self.at("parts.log"),
                 started = self.at("started"),
+                input = self.at("input-of-lock"),
                 key = self.at("key-given-to-hold"),
+                silence = self.at("seconds-before-the-answer-of-hold"),
                 refuses = self.at("hold-refuses"),
                 pid = self.at("hold.pid"),
                 seconds = self.at("seconds-of-hold"),

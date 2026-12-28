@@ -2,12 +2,10 @@
 
 use crate::support::{
     base64_of, code_of, dana, key_of_the_vault_in, parts_of_8_characters, text_of, World, PASSWORD,
-    RECOVERY_KEY_OF_ANOTHER_VAULT, SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
+    RECOVERY_KEY_OF_ANOTHER_VAULT, RECOVERY_KEY_OF_THE_VAULT_THAT_GO_WROTE as RECOVERY_KEY,
+    SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
 };
-use crate::vault_on_disk::{
-    add_a_passkey_to, take_the_master_password_out_of,
-    RECOVERY_KEY_OF_THE_VAULT_THAT_GO_WROTE as RECOVERY_KEY,
-};
+use crate::vault_on_disk::{add_a_passkey_to, take_the_master_password_out_of};
 use std::fs::{self, File};
 use std::io::Seek;
 use std::process::{Output, Stdio};

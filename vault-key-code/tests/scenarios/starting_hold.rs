@@ -1,13 +1,17 @@
 #![cfg(test)]
 
+use crate::home_of_the_user::Home;
 use crate::support::{
     base64_of, code_of, set_mode, text_of, World, SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
     VAULT_KEY_OF_A_WRITTEN_ENROLLMENT,
 };
 use crate::written_program::write_a_program;
-use std::fs;
+use std::fs::{self, File};
 use std::io::Read;
+use std::path::Path;
 use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
 use vault_key::escapes::hex_of;
 use vault_key_code::code::base32_of;
 
@@ -25,7 +29,7 @@ fn a_right_code_runs_lock_and_then_hold_with_the_key_of_the_vault_on_its_input()
         world.started(),
         [
             format!("part lock {}", world.vault_file.display()),
-            format!("hold {}", world.vault_file.display()),
+            format!("part hold {}", world.vault_file.display()),
         ]
     );
     assert_eq!(
@@ -35,33 +39,105 @@ fn a_right_code_runs_lock_and_then_hold_with_the_key_of_the_vault_on_its_input()
 }
 
 #[test]
-fn when_hold_does_not_open_the_keys_open_gives_its_message_and_the_code_stays_used() {
-    let world = World::new();
+fn the_built_program_opens_the_keys_of_the_user_when_they_are_closed_and_when_they_are_open() {
+    let home = Home::with_a_vault();
+    let world = World::with_the_built_program_for(&home);
     world.write_an_enrollment(0, 0);
-    world.make_hold_refuse();
+
+    for step in [STEP_100, STEP_100 + 1] {
+        let output = world.open_at(SECONDS_IN_THE_STEP_100, &code_of(SECRET, step));
+
+        assert_eq!(output.status.code(), Some(0), "{}", text_of(&output.stderr));
+        assert!(home.keys_are_open());
+        assert_eq!(home.status_of_a_run().unwrap(), 0);
+    }
+}
+
+#[test]
+fn when_the_vault_file_is_gone_open_gives_the_message_of_hold_and_the_code_stays_used() {
+    let home = Home::with_a_vault();
+    let world = World::with_the_built_program_for(&home);
+    world.write_an_enrollment(0, 0);
+    fs::remove_file(&home.vault_file).unwrap();
     let code = code_of(SECRET, STEP_100);
 
     let first = world.open_at(SECONDS_IN_THE_STEP_100, &code);
     let second = world.open_at(SECONDS_IN_THE_STEP_100, &code);
 
     assert_eq!(first.status.code(), Some(1));
-    assert!(text_of(&first.stderr).contains("금고 파일을 읽지 못해 키를 열지 않았습니다"));
+    assert!(
+        text_of(&first.stderr).contains(
+            "vault-key-code part hold 가 키를 열지 못했습니다: 키를 열지 못했습니다. 금고 파일을 읽지 못했습니다"
+        ),
+        "{}",
+        text_of(&first.stderr)
+    );
+    assert!(!home.has_a_process_that_holds_the_keys());
     assert_eq!(second.status.code(), Some(1));
     assert!(text_of(&second.stderr).contains("이미 쓴 코드입니다"));
 }
 
 #[test]
-fn when_lock_fails_open_ends_with_1_and_starts_no_hold() {
+fn when_lock_fails_open_gives_its_reason_starts_no_hold_and_the_code_stays_used() {
     let world = World::new();
     world.write_an_enrollment(0, 0);
-    write_a_program(&world.vault_key, "echo 'lock refused' >&2\nexit 1");
+    write_a_program(&world.program, "echo 'lock refused' >&2\nexit 1");
+    let code = code_of(SECRET, STEP_100);
+
+    let first = world.open_at(SECONDS_IN_THE_STEP_100, &code);
+    let second = world.open_at(SECONDS_IN_THE_STEP_100, &code);
+
+    assert_eq!(first.status.code(), Some(1));
+    assert!(text_of(&first.stderr)
+        .contains("열려 있던 키를 vault key lock 으로 닫지 못했습니다: lock refused"));
+    assert_eq!(world.log_of("sudo.log").matches("args:").count(), 1);
+    assert_eq!(second.status.code(), Some(1));
+    assert!(text_of(&second.stderr).contains("이미 쓴 코드입니다"));
+}
+
+#[test]
+fn open_still_waits_for_a_hold_that_answers_or_ends_after_30_seconds() {
+    let status_after_the_silence_of = |world: &World| {
+        world.write_an_enrollment(0, 0);
+        fs::write(world.path_of("seconds-before-the-answer-of-hold"), "31").unwrap();
+        let started_at = Instant::now();
+        let output = world.open_at(SECONDS_IN_THE_STEP_100, &code_of(SECRET, STEP_100));
+        assert!(started_at.elapsed() > Duration::from_secs(30));
+        output.status.code()
+    };
+    let answering = World::new();
+    let refusing = World::new();
+    refusing.make_hold_refuse();
+
+    let statuses = thread::scope(|scope| {
+        [&answering, &refusing]
+            .map(|world| scope.spawn(|| status_after_the_silence_of(world)))
+            .map(|status| status.join().unwrap())
+    });
+
+    assert_eq!(statuses, [Some(0), Some(1)]);
+}
+
+#[test]
+fn an_enrollment_that_an_earlier_install_wrote_opens_the_keys() {
+    let home = Home::with_a_vault();
+    let world = World::with_the_built_program_for(&home);
+    let places = world.places();
+    fs::create_dir(&places.enrollment_folder).unwrap();
+    fs::write(&places.lock, "").unwrap();
+    fs::write(
+        places.enrollment_file,
+        format!(
+            r#"{{"user":501,"vaultFile":"{}","vaultId":"the id of the vault","vaultKey":{VAULT_KEY_OF_A_WRITTEN_ENROLLMENT:?},"secret":{SECRET:?},"lastStep":0,"wrongCodes":0}}"#,
+            home.vault_file.display()
+        ),
+    )
+    .unwrap();
 
     let output = world.open_at(SECONDS_IN_THE_STEP_100, &code_of(SECRET, STEP_100));
 
-    assert_eq!(output.status.code(), Some(1));
-    assert!(text_of(&output.stderr).contains("lock refused"));
-    assert!(text_of(&output.stderr).contains("vault key lock"));
-    assert_eq!(world.log_of("sudo.log").matches("args:").count(), 1);
+    assert_eq!(output.status.code(), Some(0), "{}", text_of(&output.stderr));
+    assert!(home.keys_are_open());
 }
 
 #[test]
@@ -79,18 +155,21 @@ fn when_the_step_cannot_be_written_open_starts_nothing() {
 }
 
 #[test]
-fn programs_named_vault_key_in_the_path_and_in_the_folder_of_vault_are_not_started() {
+fn programs_of_the_vault_in_other_folders_and_a_vault_key_beside_it_are_not_started() {
     let world = World::new();
     world.write_an_enrollment(0, 0);
+    let another_started = world.path_of("another-program-started");
+    let put_another = |program: &Path| {
+        write_a_program(program, &format!("touch '{}'", another_started.display()));
+    };
+    put_another(&world.code_folder.join("vault-key"));
     let mut folders = Vec::new();
     for name in ["first-in-the-path", "folder-of-vault"] {
         let folder = world.path_of(name);
         fs::create_dir(&folder).unwrap();
-        let started = world.path_of(&format!("{name}-started"));
-        write_a_program(
-            &folder.join("vault-key"),
-            &format!("touch '{}'", started.display()),
-        );
+        for program in ["vault-key", "vault-key-code"] {
+            put_another(&folder.join(program));
+        }
         folders.push(folder.display().to_string());
     }
     let path = format!("{}:{}", folders.join(":"), std::env::var("PATH").unwrap());
@@ -106,8 +185,7 @@ fn programs_named_vault_key_in_the_path_and_in_the_folder_of_vault_are_not_start
 
     assert_eq!(output.status.code(), Some(0), "{}", text_of(&output.stderr));
     assert_eq!(world.started().len(), 2);
-    assert!(!world.path_of("first-in-the-path-started").exists());
-    assert!(!world.path_of("folder-of-vault-started").exists());
+    assert!(!another_started.exists());
 }
 
 #[test]
@@ -115,6 +193,8 @@ fn sudo_starts_lock_and_hold_as_the_enrolled_user_and_nothing_given_holds_a_secr
     let world = World::new();
     world.write_an_enrollment(0, 0);
     let code = code_of(SECRET, STEP_100);
+    let input = world.path_of("input-of-open");
+    fs::write(&input, "a line of the test\n").unwrap();
 
     let output = world
         .command(SECONDS_IN_THE_STEP_100, &["open", &code])
@@ -122,21 +202,27 @@ fn sudo_starts_lock_and_hold_as_the_enrolled_user_and_nothing_given_holds_a_secr
             "SUDO_COMMAND",
             format!("{} open {code}", world.program.display()),
         )
+        .stdin(File::open(input).unwrap())
         .output()
         .unwrap();
 
     assert_eq!(output.status.code(), Some(0), "{}", text_of(&output.stderr));
+    assert_eq!(world.log_of("input-of-lock"), "");
+    assert_eq!(
+        world.key_given_to_hold(),
+        base64_of(&VAULT_KEY_OF_A_WRITTEN_ENROLLMENT)
+    );
     let sudo = world.log_of("sudo.log");
-    for words in ["part lock", "hold"] {
+    for words in ["part lock", "part hold"] {
         assert!(sudo.contains(&format!(
             "args: -n -H -u #501 VAULT_FILE={} {} {words}\n",
             world.vault_file.display(),
-            world.vault_key.display()
+            world.program.display()
         )));
     }
-    let vault_key = world.log_of("vault-key.log");
-    assert!(vault_key.contains(&format!("env: VAULT_FILE={}\n", world.vault_file.display())));
-    for given in [sudo, vault_key] {
+    let parts = world.log_of("parts.log");
+    assert!(parts.contains(&format!("env: VAULT_FILE={}\n", world.vault_file.display())));
+    for given in [sudo, parts] {
         for secret in [
             base64_of(&VAULT_KEY_OF_A_WRITTEN_ENROLLMENT),
             hex_of(&VAULT_KEY_OF_A_WRITTEN_ENROLLMENT),
@@ -146,7 +232,7 @@ fn sudo_starts_lock_and_hold_as_the_enrolled_user_and_nothing_given_holds_a_secr
             String::from_utf8_lossy(SECRET).into_owned(),
             code.clone(),
         ] {
-            assert!(!given.contains(&secret), "{secret} in {given}");
+            assert!(!given.contains(&secret), "{secret} was given");
         }
     }
 }

@@ -1,4 +1,3 @@
-use crate::places::Places;
 use std::fmt;
 use std::fs;
 use std::io;
@@ -12,7 +11,6 @@ const BITS_OF_A_MODE: u32 = 0o7777;
 #[derive(Debug)]
 pub enum Failure {
     NotRead(PathBuf, io::Error),
-    NotAFile(PathBuf),
     OfAnotherOwner(PathBuf, u32),
     WritableByOthers(PathBuf, u32),
 }
@@ -24,11 +22,6 @@ impl fmt::Display for Failure {
             Self::NotRead(path, cause) => {
                 write!(formatter, "{} 를 확인하지 못했습니다: {cause}", path.display())
             }
-            Self::NotAFile(path) => write!(
-                formatter,
-                "{} 가 파일이 아니라 링크나 폴더여서 아무것도 하지 않았습니다. {what_to_do}",
-                path.display()
-            ),
             Self::OfAnotherOwner(path, owner) => write!(
                 formatter,
                 "{} 가 root 가 아닌 사용자(id {owner})의 것이어서 바꿔치기될 수 있어, 아무것도 하지 않았습니다. {what_to_do}",
@@ -43,12 +36,9 @@ impl fmt::Display for Failure {
     }
 }
 
-fn checked(path: &Path, trusted_owner: u32, is_a_file: bool) -> Result<(), Failure> {
+fn checked(path: &Path, trusted_owner: u32) -> Result<(), Failure> {
     let metadata =
         fs::symlink_metadata(path).map_err(|cause| Failure::NotRead(path.to_owned(), cause))?;
-    if is_a_file && !metadata.is_file() {
-        return Err(Failure::NotAFile(path.to_owned()));
-    }
     if metadata.uid() != ID_OF_ROOT && metadata.uid() != trusted_owner {
         return Err(Failure::OfAnotherOwner(path.to_owned(), metadata.uid()));
     }
@@ -61,12 +51,8 @@ fn checked(path: &Path, trusted_owner: u32, is_a_file: bool) -> Result<(), Failu
     Ok(())
 }
 
-pub fn check(places: &Places, trusted_owner: u32) -> Result<(), Failure> {
-    checked(&places.program, trusted_owner, true)?;
-    checked(&places.vault_key, trusted_owner, true)?;
-    places
-        .program
+pub fn check(program: &Path, trusted_owner: u32) -> Result<(), Failure> {
+    program
         .ancestors()
-        .skip(1)
-        .try_for_each(|folder| checked(folder, trusted_owner, false))
+        .try_for_each(|file_or_folder| checked(file_or_folder, trusted_owner))
 }

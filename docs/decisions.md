@@ -290,8 +290,10 @@ What an act writes has no `vault: ` before it, and a misuse of an act ends with 
 
 ### `../vault-key/` The code of the keys is a library of its own
 
-- Reason: `vault` and `vault-key-code` need it, and `vault-key-code` runs as root and should not hold the code of `vault`. It does not build on Windows, where `vault` is built without it.
-- Rejected: a module of `vault`. `vault-key-code` would depend on all of `vault`.
+It holds `part lock` and `part hold` too, and knows nothing of the codes of an authenticator app. The module of the codes in `vault` starts the two as programs.
+
+- Reason: it does not build on Windows, where `vault` is built without it.
+- Reason for the two parts: they are of the keys, and are tested on Linux with the others.
 
 ### `../vault/src/key/in_this_process.rs` `helper_of` On macOS the helper is a part of the file `vault`
 
@@ -319,12 +321,14 @@ A build for macOS fails when the Swift compiler is missing or refuses the code. 
 - Rejected: `../scripts/install.sh` compiles the helper and joins it to `vault`. `cargo build` alone would give a `vault` without a helper, and each script that builds one would need the same lines.
 - Cost: a `cargo` that is started outside the repository does not read `../.cargo/config.toml`, and its build fails when the variable is not set.
 
-### `../vault/Cargo.toml` `stand-ins` The tests put a program in the place of the helper by a feature of the build
+### `../vault/Cargo.toml` `stand-ins` The tests put programs in the place of the helper and of `sudo`, `visudo` and `dscl` by a feature of the build
 
-With the feature, `vault` on macOS asks the file `vault-key-presence` beside it. No `vault` that is installed or released is built with it.
+With the feature, `vault` on macOS asks the file `vault-key-presence` beside it, and `vault otp` and `vault part code` read variables whose names start with `VAULT_OTP_`. These name the programs in the place of the three of the system, and the folders, the users, the files and folders that are taken as those of another owner, the terminal, the clock and the secret of the test. No `vault` that is installed or released is built with the feature.
 
-- Reason: a test needs a helper that answers without a person and that fails when the test wants it to. A `vault` that a person uses must start no file that another program could put beside it.
-- Rejected: a variable of the environment that names the helper. It would be in the program that people use, and any program of the user could set it.
+- Reason: a test needs a helper that answers without a person and that fails when the test wants it to, and it changes no account and no rule of `sudo` of the Mac that runs it. A `vault` that a person uses must start no file that another program could put beside it.
+- Rejected: variables that each build reads. They would be in the program that people use, and any program of the user could set them.
+- Rejected: an example of `vault` that puts another `sudo` in, for the acts of the codes too. A part starts the file of `vault` itself, so that the start of `open` and that of `part hold` after it need one program that knows the places of the test.
+- Cost: what the real `sudo`, `visudo` and `dscl` do is shown by no test.
 
 ### `../vault/src/key.rs` `is_installed` On Linux the helper is a file beside `vault`, and no act of `vault key` begins without it
 
@@ -336,11 +340,12 @@ With the feature, `vault` on macOS asks the file `vault-key-presence` beside it.
 
 ### `../vault/src/own_file.rs` `PART` The words by which `vault` starts itself begin with `part`
 
-`part agent` is the process that holds the keys, `part asking-device` and `part login ask` do what the host asks, and `part presence` is the helper of macOS. No help names them.
+`part agent` is the process that holds the keys, `part asking-device` and `part login ask` do what the host asks, and `part presence` is the helper of macOS. `part lock` and `part hold` close and open the keys after a code of an authenticator app. `part code` does the acts of `vault otp`, and macOS alone has it. No help names them.
 
-- Reason: `login` is a group of commands that a person types. One word is taken from the names that a command can have, and not four.
+- Reason: `login` is a group of commands that a person types. One word is taken from the names that a command can have, and not one for each part.
 - Rejected: a variable of the environment in the place of the word. The command of a run would inherit it.
 - Cost: a person can type these words. They tell programs apart and keep nobody out.
+- Cost: the tests of `part code` run on macOS alone.
 
 ### `../vault/src/own_file.rs` `as_the_part` A part is started from the file that stands at the path of `vault` at that moment
 
@@ -348,13 +353,35 @@ The path is read when `vault` starts, and its links are followed when a part is 
 
 - Reason: a process that goes on over an install, such as a standing address, starts the new program.
 
-### `../vault-key-code/src/starter.rs`, `../vault-key-code/src/code_folder.rs` `vault-key-code` starts its own file as the enrolled user
+### `../vault/src/otp/` `vault` checks a code itself, through a rule of `sudo` to an account that is not root
 
-After a right code it starts `vault-key-code part lock` and `vault-key-code part hold` through `sudo`. It looks at the owner and the mode of its own file and of the folders above it, and of no other file.
+A rule lets the enrolled user start `vault part code open` with six digits as the hidden user `_vaultotp`, and nothing else without a password. That user owns the file of the enrollment, which holds the key of the vault and the secret of the codes.
 
-- Reason: one copy of each program lies on the computer, and the file that is started is the one that root has checked already.
+- Reason: the file of the enrollment has to be closed to each process of the user. That needs another account, and not root. A rule that fixes the words and names an account that is not root does not let the user run all of `vault` as root.
+- Rejected: a program of its own for the check, which a rule runs as root. A release and `vault update` would not carry it, so that a Mac has no codes or an old check beside a new `vault`.
+- Rejected: a daemon of launchd. It takes its socket by `launch_activate_socket`, a call of C, and the lints of the repository forbid `unsafe`. With a socket of its own a process would run all the time.
+- Rejected: a copy of `vault` with the set-user-ID bit. It is a second installed file, which an update does not reach.
+- Cost: `vault` runs as root as a whole at the enrollment and at `vault otp forget`, as it does at the last step of an update.
+
+### `../vault/src/otp/` After a code the process of the user holds the keys, and the vault file is a word of the rule
+
+`vault part code open` starts `vault part lock` and `vault part hold` with the path of the enrolled vault file as the enrolled user, through a second rule of `sudo`. It writes the key of the vault to the standard input of `part hold`.
+
+- Reason: the runs, the presence and the address of a run are the same after a code as after a presence. A user that is not root passes no variable through `sudo` without the tag `SETENV`, which would let it pass others too. A word is fixed by the rule.
+- Rejected: `open` gives the key of the vault to its caller, which starts `part hold`. The caller is any process of the user, and it would then hold the key of the whole vault.
+- Rejected: `_vaultotp` holds the open keys. It would keep them out of the memory of every process of the user, and would change who asks for a presence, who reads the vault file and who serves the address of a run.
+- Cost: whoever gets to run code as `_vaultotp` reads the enrollment, and can start these two commands as the enrolled user, no other one and nothing as root.
+
+### `../vault/src/otp/` `vault` enrolls and opens by a code only from a file that root alone can replace
+
+It looks at the owner and the mode of the file of `vault`, of the code folder and of each folder above the two. `vault otp enroll` looks at its own file and the folders above it before `sudo` asks for a password, and the process that writes the rules looks again.
+
+- Reason: the rules name a path. Who can put another file there runs it as the account that reads the enrollment. `/usr/local/bin`, where `vault` lies, belongs to the user where Homebrew for Intel made it.
+- Reason for looking twice: the first look saves a password that would be typed for nothing, and the second one is made by the process that writes the rules.
 - Rejected: a second `vault` in the code folder. The two copies would have to be kept equal.
-- Rejected: `/usr/local/bin/vault`. That folder belongs to the user where Homebrew for Intel made it, and `vault-key-code` starts no file that another user than root can replace.
+- Rejected: a look at `vault otp forget`. A Mac whose folder a user took over must be able to end its enrollment.
+- Cost: where `/usr/local/bin` belongs to the user, the enrollment ends with the line that names `../scripts/install.sh`, which gives the folder to root. Where a folder further above belongs to the user, the person gives it to root by hand.
+- Cost: the folder that holds `vault` can be given to a user after the enrollment. The look at a code ends the `vault` of the install, and does not stop a file that was put in its place.
 
 ### `../scripts/install.sh` `vault` is signed with the hardened runtime, also for the files of a release
 
@@ -362,13 +389,25 @@ After a right code it starts `vault-key-code part lock` and `vault-key-code part
 
 ### `../scripts/install.sh`, `../scripts/install-in-wsl.sh` An install deletes the programs of an earlier version last, and ends no process
 
-Both scripts delete a file `vault-key`, and `../scripts/install.sh` a file `vault-key-presence` too.
+Both scripts delete a file `vault-key`, and `../scripts/install.sh` the files `vault-key-presence` and `vault-key-code` too.
 
-- Reason: a file `vault-key` that stays would answer with old code, and no installed `vault` on a Mac starts a file `vault-key-presence`. They go last, so that an install that ends early leaves a computer whose old programs still find each other.
+- Reason: a file `vault-key` that stays would answer with old code, and no installed `vault` on a Mac starts a file `vault-key-presence` or `vault-key-code`. They go last, so that an install that ends early leaves a computer whose old programs still find each other.
 - A process of the earlier version that holds the keys goes on, because the new `vault` uses it with the same requests. To close the keys would ask the person for a presence, or for a new code, that nothing needs.
 - An install that deleted the helper of that process says to run `vault key lock`, because the process gives the keys that are open and can ask for no presence any more.
 - Rejected: a file `vault-key` that stays and says the new command. It would be one more program to build, to install and to ship.
-- Cost: a script that starts `vault-key` gets the line of its shell, and not the name of the new command. `vault update` and the installer for macOS delete no such file, so that it stays until an install script runs.
+- Cost: a script that starts `vault-key` gets the line of its shell, and not the name of the new command. `vault update` and the installer for macOS delete none of the three files, so that they stay until an install script runs.
+
+### `../scripts/install.sh` An install gives the enrollment of `vault-key-code` to the account of the codes
+
+Where the code folder held a file `vault-key-code` when the script began, the script starts `vault part code adopt` as root, which makes `_vaultotp`, gives it the enrollment and writes the two rules. Where that fails, or a link stood in the place of that file, the script deletes the file of the rules.
+
+- Reason: the person scans no new QR code and types nothing. The file of the enrollment has the form that `vault-key-code` wrote.
+- Reason for deleting the rules: the old one lets `sudo` start a program as root without a password, and the script deletes that program.
+- Rejected: a new enrollment on each such Mac. It needs no act of its own, and asks the person once for the master password, a scan and a code.
+- Rejected: `vault update` carries the enrollment over. An update is applied by the version that is replaced, which does not know the act.
+- Rejected: the installer for macOS carries it over. Of it no reason beyond the size of the change was recorded.
+- Cost: one act that each Mac needs once.
+- Cost: after `vault update` or the installer for macOS alone the person enrolls once more. Until then, or until `vault otp forget` or `../scripts/install.sh`, `sudo` still starts the old program as root without a password.
 
 ## Commands of a Mac
 
@@ -460,7 +499,7 @@ The file stands beside `vault-key.json`. The handles of the keys that wait for a
 
 ### `../vault-key/src/login_of_a_device.rs` `LoginsOfDevices` The process that holds the keys holds a login for its minutes
 
-A held login is no open key. It ends with its minutes, at `vault key lock`, at a `vault-key-code part hold` that opens the keys, and with the connection through which it came.
+A held login is no open key. It ends with its minutes, at `vault key lock`, at a `vault part hold` that opens the keys, and with the connection through which it came.
 
 - Reason: that process holds what an approval gave already, with a lock and a record. A storage of the extension would outlive the window that asked.
 - The login is given only while the Mac holds the connection that asked for it. A Mac that another person connected would otherwise fill the login of the one before.

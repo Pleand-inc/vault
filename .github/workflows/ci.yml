@@ -66,31 +66,30 @@ jobs:
         run: |
           export VAULT_SUDO= VAULT_BIN_DIR="$RUNNER_TEMP/bin" VAULT_EXT_DIR="$RUNNER_TEMP/ext" VAULT_HOST_DIR="$RUNNER_TEMP/hosts" VAULT_CODE_DIR="$RUNNER_TEMP/code folder"
           mkdir "$RUNNER_TEMP/bin" "$RUNNER_TEMP/code folder"
-          touch "$RUNNER_TEMP/bin/vault-key" "$RUNNER_TEMP/bin/vault-key-presence" "$RUNNER_TEMP/code folder/vault-key"
+          touch "$RUNNER_TEMP/bin/vault-key" "$RUNNER_TEMP/bin/vault-key-presence" "$RUNNER_TEMP/code folder/vault-key" "$RUNNER_TEMP/code folder/vault-key-code"
           VAULT_STAGE_ONLY="$RUNNER_TEMP/stage" ./scripts/install.sh
           codesign -dv "$RUNNER_TEMP/stage/vault" 2>&1 | grep -q 'flags=0x10002(adhoc,runtime)'
           for program in vault-key vault-key-code vault-key-presence; do
             test ! -e "$RUNNER_TEMP/stage/$program"
-            test ! -e "target/release/$program"
           done
-          for earlier in bin/vault-key bin/vault-key-presence "code folder/vault-key"; do
+          for earlier in bin/vault-key bin/vault-key-presence "code folder/vault-key" "code folder/vault-key-code"; do
             test -f "$RUNNER_TEMP/$earlier"
           done
           ./scripts/install.sh
-          for earlier in bin/vault-key bin/vault-key-presence "code folder/vault-key"; do
+          for earlier in bin/vault-key bin/vault-key-presence "code folder/vault-key" "code folder/vault-key-code"; do
             test ! -e "$RUNNER_TEMP/$earlier"
           done
-          test ! -e target/release/vault-key
-          test ! -e target/release/vault-key-presence
+          for program in vault-key vault-key-code vault-key-presence; do
+            test ! -e "target/release/$program"
+          done
           grep -q '"version_name"' "$RUNNER_TEMP/ext/manifest.json"
           test -f "$RUNNER_TEMP/hosts/com.pleand.vault.json"
           "$RUNNER_TEMP/bin/vault" file where
-          for program in bin/vault "code folder/vault-key-code"; do
-            for installed in "$(dirname "$RUNNER_TEMP/$program")" "$RUNNER_TEMP/$program"; do
-              test "$(stat -f %u:%Lp "$installed")" = "$(id -u):755"
-            done
-            codesign -dv "$RUNNER_TEMP/$program" 2>&1 | grep -q 'flags=0x10002(adhoc,runtime)'
+          for installed in bin bin/vault "code folder"; do
+            test "$(stat -f %u:%Lp "$RUNNER_TEMP/$installed")" = "$(id -u):755"
           done
+          codesign -dv "$RUNNER_TEMP/bin/vault" 2>&1 | grep -q 'flags=0x10002(adhoc,runtime)'
+          if LC_ALL=C grep -aq VAULT_OTP_ "$RUNNER_TEMP/bin/vault"; then echo "the installed vault holds a variable of the tests of the codes"; exit 1; fi
       - name: Fail when the installed vault starts another program for an act of its helper
         if: runner.os == 'macOS'
         run: |
@@ -110,15 +109,19 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           folder="/Library/Application Support/vault"
+          above="$(id -un):775"
+          sudo chown "$(id -un)" /usr/local
+          sudo chmod 775 /usr/local
           sudo mkdir -p "$folder/extension/src" "$folder/code" /usr/local/bin
-          sudo touch "$folder/extension/src/earlier.js" "$folder/code/vault-key" /usr/local/bin/vault-key /usr/local/bin/vault-key-presence
+          sudo touch "$folder/extension/src/earlier.js" "$folder/code/vault-key" "$folder/code/vault-key-code" /usr/local/bin/vault-key /usr/local/bin/vault-key-presence
           sudo chown "$(id -un)" "$folder"
           for time in first second; do
             ./scripts/install.sh
-            for installed in /usr/local/bin /usr/local/bin/vault "$folder" "$folder/code" "$folder/code/vault-key-code"; do
+            for installed in /usr/local/bin /usr/local/bin/vault "$folder" "$folder/code"; do
               test "$(stat -f %Su:%Sg:%Lp "$installed")" = root:wheel:755
             done
-            for earlier in "$folder/extension/src/earlier.js" "$folder/code/vault-key" /usr/local/bin/vault-key /usr/local/bin/vault-key-presence; do
+            test "$(stat -f %Su:%Lp /usr/local)" = "$above"
+            for earlier in "$folder/extension/src/earlier.js" "$folder/code/vault-key" "$folder/code/vault-key-code" /usr/local/bin/vault-key /usr/local/bin/vault-key-presence; do
               test ! -e "$earlier"
             done
             test -f "$folder/extension/manifest.json"
@@ -126,6 +129,7 @@ jobs:
             if [ "$time" = first ]; then sudo rm -r "$folder"; fi
           done
           codesign -dv /usr/local/bin/vault 2>&1 | grep -q 'flags=0x10002(adhoc,runtime)'
+          if LC_ALL=C grep -aqE 'VAULT_OTP_|VAULT_SUDO' /usr/local/bin/vault; then echo "the installed vault holds a variable of the tests of the codes or of the script"; exit 1; fi
           grep -q '"path": "/usr/local/bin/vault"' "$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json"
       - name: Install into a folder of the runner with install.ps1
         if: runner.os == 'Windows'
@@ -199,7 +203,6 @@ jobs:
       - run: node code-checks/scripts/find-comments.ts --root vault
       - run: node code-checks/scripts/find-comments.ts --root vault-file
       - run: node code-checks/scripts/find-comments.ts --root vault-key
-      - run: node code-checks/scripts/find-comments.ts --root vault-key-code
       - run: node code-checks/scripts/find-comments.ts --root vault-key-presence
       - run: node code-checks/scripts/find-comments.ts --root vault-release
       - run: node code-checks/scripts/find-comments.ts --root vault-update
@@ -215,8 +218,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cargo test --locked -p vault-key
-      - name: Test the program of the codes with a folder of temporary files that the runner alone can write
-        run: mkdir -m 700 "$HOME/temporary" && TMPDIR="$HOME/temporary" cargo test --locked -p vault-key-code
       - run: cargo test --locked -p vault
 
   iphone:
@@ -391,6 +392,13 @@ jobs:
             test ! -e "$mark"
             test "$status" = 2
             grep -qxF 'usage: make | agree | make-asking-keys | sign | open' "$folder/said"
+          done
+      - name: Fail when the vault of a bundle holds a variable of the tests of the codes
+        run: |
+          for bundle in build/vault-*-darwin-*.tar.gz; do
+            folder=$(mktemp -d "$RUNNER_TEMP/bundle.XXXXXX")
+            tar -xzf "$bundle" -C "$folder"
+            if LC_ALL=C grep -aq VAULT_OTP_ "$folder/vault"; then echo "$bundle"; exit 1; fi
           done
       - name: Fail when a vault for macOS is not signed with the hardened runtime, or names another lowest version than macOS 11
         run: |

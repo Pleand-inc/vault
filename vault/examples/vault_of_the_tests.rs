@@ -1,6 +1,5 @@
 use std::process::ExitCode;
 use std::{env, fs};
-use vault::ProgramsOfTheCodes;
 use vault_update::build::Build;
 
 const VARIABLE_OF_THE_BUILD: &str = "VAULT_BUILD_OF_A_TEST";
@@ -15,7 +14,7 @@ fn main() -> ExitCode {
         eprintln!("{VARIABLE_OF_THE_BUILD} names no build of a test");
         return ExitCode::FAILURE;
     };
-    match vault::run(build, &ProgramsOfTheCodes::of_a_mac()) {
+    match vault::run(build) {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
             if let Some(message) = failure.message() {

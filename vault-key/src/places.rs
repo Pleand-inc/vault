@@ -118,11 +118,14 @@ pub fn presence_file_of(vault_file: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
-pub fn places(home: &Path, variable_of_the_vault_file: Option<&str>) -> Result<Places, Failure> {
-    let folder = home
-        .join("Library")
+fn folder_of_the_vault_in(home: &Path) -> PathBuf {
+    home.join("Library")
         .join("Application Support")
-        .join("vault");
+        .join("vault")
+}
+
+pub fn places(home: &Path, variable_of_the_vault_file: Option<&str>) -> Result<Places, Failure> {
+    let folder = folder_of_the_vault_in(home);
     let configured: NameOfTheVaultFile = configuration::read_in(&folder)?;
     let vault_file = match named(variable_of_the_vault_file, configured.vault_file) {
         Named::ByTheVariable(written) | Named::ByTheConfiguration(written) => {
@@ -130,7 +133,13 @@ pub fn places(home: &Path, variable_of_the_vault_file: Option<&str>) -> Result<P
         }
         Named::ByNobody => default_file_in(&folder),
     };
-    Ok(Places {
+    Ok(places_with(vault_file, home))
+}
+
+#[must_use]
+pub fn places_with(vault_file: PathBuf, home: &Path) -> Places {
+    let folder = folder_of_the_vault_in(home);
+    Places {
         presence_file: presence_file_of(&vault_file),
         vault_file,
         settings_file: folder.join("vault-key.json"),
@@ -140,7 +149,7 @@ pub fn places(home: &Path, variable_of_the_vault_file: Option<&str>) -> Result<P
         turn_file: folder.join("vault-key-turn-to-ask.lock"),
         added_keys_file: folder.join(NAME_OF_THE_FILE),
         socket: folder.join("key").join("agent.sock"),
-    })
+    }
 }
 
 fn settings_in(settings_file: &Path) -> Result<Settings, Failure> {

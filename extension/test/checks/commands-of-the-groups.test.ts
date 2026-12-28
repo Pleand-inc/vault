@@ -13,7 +13,6 @@ const sources = [
   "vault/src",
   "vault-file/src",
   "vault-key/src",
-  "vault-key-code/src",
   "vault-release/src",
   "vault-update/src",
   "extension/src",

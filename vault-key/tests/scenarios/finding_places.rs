@@ -4,7 +4,7 @@ use crate::support::World;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use vault_key::places::{places, window, Failure};
+use vault_key::places::{places, places_with, window, Failure};
 
 fn folder_of_vault_in(home: &Path) -> PathBuf {
     home.join("Library/Application Support/vault")
@@ -92,6 +92,23 @@ fn a_config_that_is_no_json_is_a_failure() {
     let failure = places(&world.folder, None).err().unwrap();
 
     assert!(matches!(failure, Failure::NotAConfig(_)));
+}
+
+#[test]
+fn a_vault_file_that_is_given_is_taken_as_it_is_written_and_no_config_is_read() {
+    let world = world_with_the_config("not json");
+    let vault_file = PathBuf::from("~/a vault.json");
+
+    let found = places_with(vault_file.clone(), &world.folder);
+
+    let folder = folder_of_vault_in(&world.folder);
+    assert_eq!(found.vault_file, vault_file);
+    assert_eq!(
+        found.presence_file,
+        PathBuf::from("~/a vault.json.presence")
+    );
+    assert_eq!(found.settings_file, folder.join("vault-key.json"));
+    assert_eq!(found.socket, folder.join("key/agent.sock"));
 }
 
 #[test]

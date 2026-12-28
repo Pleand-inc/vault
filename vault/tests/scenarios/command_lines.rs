@@ -27,18 +27,22 @@ const ACTS_OF_THE_GROUPS: [(&str, &[&str]); 7] = [
     ("key", &ACTS_ON_THE_KEYS),
     ("update", &["check", "install", "source"]),
 ];
-const PARTS_OF_NO_SYSTEM: [&[&str]; 5] = [
+const PARTS_OF_NO_SYSTEM: [&[&str]; 3] = [
     &["part"],
-    &["part", "hold"],
-    &["part", "lock"],
     &["part", "run", "records", "ADDRESS", "TOKEN", "--", "true"],
     &["part", "Agent"],
 ];
-const PARTS_OF_MACOS: [&[&str]; 2] = [&["part", "presence"], &["part", "presence", "make"]];
-const PARTS_OF_MACOS_AND_LINUX: [&[&str]; 3] = [
+const PARTS_OF_MACOS: [&[&str]; 3] = [
+    &["part", "presence"],
+    &["part", "presence", "make"],
+    &["part", "code", "forget"],
+];
+const PARTS_OF_MACOS_AND_LINUX: [&[&str]; 5] = [
     &["part", "agent"],
     &["part", "asking-device", "status"],
     &["part", "login", "ask"],
+    &["part", "lock"],
+    &["part", "hold"],
 ];
 pub const WAYS_TO_THE_HELP_OF_THE_CODES: [&[&str]; 9] = [
     &["otp"],

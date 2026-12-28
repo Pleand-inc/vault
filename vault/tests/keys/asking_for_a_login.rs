@@ -616,6 +616,26 @@ fn the_state_says_that_the_keys_are_closed_and_nothing_of_a_held_login() {
     assert_eq!(of_a_held_login, of_no_process);
 }
 
+#[test]
+fn a_hold_beside_a_held_login_opens_the_keys_and_the_next_asking_adds_an_approval() {
+    let mac = Mac::new();
+    mac.is_given_the_login();
+    let of_the_held_login = mac.asks_for_the_login_of(PAGE).ended();
+    let approvals_before = mac.server.count_of("POST");
+
+    let holding = mac.home.holds_its_keys();
+    let keys_are_open = mac.home.keys_are_open();
+    let after = mac.asks_for_the_login_of(PAGE);
+    mac.server.until_an_approval_of(&[PAGE]);
+    mac.server.with(Kept::refuse);
+
+    assert_eq!(of_the_held_login.lines, [LINE_WITH_THE_LOGIN]);
+    assert_eq!(approvals_before, 1);
+    assert_eq!(holding.errors(), "");
+    assert!(keys_are_open);
+    assert_eq!(after.ended().status, Some(1));
+}
+
 fn answers_of_the_process_beside_a_held_login(mac: &Mac) -> String {
     let lines = [
         r#"{"ask":"run-without-a-person","names":{"name":"first","then":[],"environment":null},"program":null}"#,

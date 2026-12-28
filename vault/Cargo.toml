@@ -25,6 +25,13 @@ rustix = { version = "1", default-features = false, features = ["param", "std", 
 signal-hook = { version = "0.4", default-features = false, features = ["iterator"] }
 vault-key = { path = "../vault-key" }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+hmac = "0.13"
+qrcodegen = "1.8"
+rustix = { version = "1", default-features = false, features = ["fs"] }
+sha1 = { version = "0.11", default-features = false }
+zeroize = { version = "1", features = ["serde"] }
+
 [target.'cfg(windows)'.dependencies]
 crossterm_winapi = "0.9"
 ctrlc = "3.5"

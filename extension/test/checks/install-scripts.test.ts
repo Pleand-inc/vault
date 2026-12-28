@@ -5,7 +5,6 @@ import {
   appendFileSync,
   cpSync,
   existsSync,
-  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -20,9 +19,14 @@ import path from "node:path";
 import { after, test } from "node:test";
 
 import {
-  extensionFolder,
-  noVariableOfABuild,
-} from "chrome-vault/test/copied-extension";
+  foldersOfAnInstall,
+  isThere,
+  placesOfAnEarlierInstall,
+  scriptIn,
+  type Variables,
+  writeAProgram,
+} from "chrome-vault/test/checks/scripts-of-an-install";
+import { extensionFolder } from "chrome-vault/test/copied-extension";
 import {
   repositoryIn,
   versionOfTheRepository,
@@ -48,30 +52,6 @@ const manifestIn = (extension: string) =>
   manifest.parse(
     JSON.parse(readFileSync(path.join(extension, "manifest.json"), "utf8")),
   );
-
-const noVariableOfAScript = {
-  ...noVariableOfABuild,
-  CARGO_TARGET_DIR: undefined,
-  VAULT_BUILD_VERSION: undefined,
-  VAULT_GOARCH: undefined,
-  VAULT_INSTALL_DIR: undefined,
-  VAULT_STAGE_ONLY: undefined,
-  VAULT_VERSION_NAME: undefined,
-  GIT_CONFIG_COUNT: "1",
-  GIT_CONFIG_KEY_0: "protocol.file.allow",
-  GIT_CONFIG_VALUE_0: "always",
-};
-
-type Variables = Partial<Record<string, string>>;
-
-const scriptIn = (repository: string, line: string[], variables: Variables) => {
-  const [command = "", ...words] = line;
-  return spawnSync(command, words, {
-    cwd: repository,
-    encoding: "utf8",
-    env: { ...process.env, ...noVariableOfAScript, ...variables },
-  });
-};
 
 const prepared = (
   repository: string,
@@ -199,36 +179,11 @@ for (const [name, breakIt] of [
     assert.deepEqual(contentOf(folder), before);
   });
 
-const foldersOfAnInstall = (place: string) => ({
-  VAULT_SUDO: "",
-  VAULT_BIN_DIR: path.join(place, "bin"),
-  VAULT_EXT_DIR: path.join(place, "extension"),
-  VAULT_CODE_DIR: path.join(place, "code"),
-  VAULT_HOST_DIR: path.join(place, "hosts"),
-});
-
 const timeOfTheLastChange = (file: string) =>
   statSync(file, { bigint: true }).ctimeNs;
 
 const lineOnTheKeysOfAnEarlierInstall =
   "이전 설치가 연 키가 아직 열려 있으면 vault key lock 으로 닫으세요. 닫기 전에는 Touch ID 를 묻는 실행이 실패합니다.";
-
-const writeAProgram = (file: string, script: string) => {
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
-};
-
-const placesOfAnEarlierInstall = ({
-  VAULT_BIN_DIR,
-  VAULT_CODE_DIR,
-}: ReturnType<typeof foldersOfAnInstall>) => [
-  path.join(VAULT_BIN_DIR, "vault-key"),
-  path.join(VAULT_BIN_DIR, "vault-key-presence"),
-  path.join(VAULT_CODE_DIR, "vault-key"),
-];
-
-const isThere = (file: string) =>
-  lstatSync(file, { throwIfNoEntry: false }) !== undefined;
 
 const isSignedForTheHardenedRuntime = (program: string) =>
   spawnSync("codesign", ["-dv", program], {
@@ -236,7 +191,7 @@ const isSignedForTheHardenedRuntime = (program: string) =>
   }).stderr.includes("flags=0x10002(adhoc,runtime)");
 
 test(
-  "install.sh installs into the folders that it is given, names vault key as the command of the keys, and writes the manifest of the extension last",
+  "install.sh installs into the folders that it is given, names vault key and vault otp as the commands of the keys and of the codes, and writes the manifest of the extension last",
   { skip: !onAMac },
   () => {
     const { repository, extension } = repositoryIn(newPlace());
@@ -253,10 +208,9 @@ test(
     );
 
     assert.equal(status, 0, stderr);
+    const program = path.join(folders.VAULT_BIN_DIR, "vault");
     assert.ok(
-      stdout
-        .split("\n")
-        .includes(`  키:   ${path.join(folders.VAULT_BIN_DIR, "vault")} key`),
+      stdout.includes(`\n  키:   ${program} key\n  코드: ${program} otp\n`),
       stdout,
     );
     assert.equal(
@@ -313,7 +267,6 @@ test(
     for (const [source, error] of [
       ["vault/src/main.rs", "fn main(\n"],
       ["vault-key-presence/main.swift", "func act(\n"],
-      ["vault-key-code/src/main.rs", "fn main(\n"],
     ] as const) {
       const code = path.join(repository, source);
       const whole = readFileSync(code, "utf8");
@@ -327,7 +280,33 @@ test(
 );
 
 test(
-  "install.sh gives vault and vault-key-code and their folders the mode 755, signs the two for the hardened runtime, and installs no other program",
+  "install.sh leaves a vault-key-code beside vault and a vault-key-presence in the folder of the codes",
+  { skip: !onAMac },
+  () => {
+    const { repository } = repositoryIn(newPlace());
+    const folders = foldersOfAnInstall(newPlace());
+    const files = [
+      path.join(folders.VAULT_BIN_DIR, "vault-key-code"),
+      path.join(folders.VAULT_CODE_DIR, "vault-key-presence"),
+    ];
+    for (const file of files) writeAProgram(file, "exit 9");
+    const state = () =>
+      files.map((file) => [readFileSync(file, "utf8"), statSync(file).mode]);
+    const before = state();
+
+    const { status, stderr } = scriptIn(
+      repository,
+      ["scripts/install.sh"],
+      folders,
+    );
+
+    assert.equal(status, 0, stderr);
+    assert.deepEqual(state(), before);
+  },
+);
+
+test(
+  "install.sh gives vault, its folder and the folder of the codes the mode 755, signs vault for the hardened runtime, and installs no other program",
   { skip: !onAMac },
   () => {
     const { repository } = repositoryIn(newPlace());
@@ -340,19 +319,19 @@ test(
     );
 
     assert.equal(status, 0, stderr);
-    for (const [folder, name] of [
-      [folders.VAULT_BIN_DIR, "vault"],
-      [folders.VAULT_CODE_DIR, "vault-key-code"],
-    ] as const) {
-      const program = path.join(folder, name);
-      assert.deepEqual(readdirSync(folder), [name]);
-      for (const installed of [folder, program]) {
-        const { mode, uid } = statSync(installed);
-        assert.equal(mode & 0o777, 0o755, installed);
-        assert.equal(uid, os.userInfo().uid, installed);
-      }
-      assert.ok(isSignedForTheHardenedRuntime(program), program);
+    assert.deepEqual(readdirSync(folders.VAULT_BIN_DIR), ["vault"]);
+    assert.deepEqual(readdirSync(folders.VAULT_CODE_DIR), []);
+    const program = path.join(folders.VAULT_BIN_DIR, "vault");
+    for (const installed of [
+      folders.VAULT_BIN_DIR,
+      program,
+      folders.VAULT_CODE_DIR,
+    ]) {
+      const { mode, uid } = statSync(installed);
+      assert.equal(mode & 0o777, 0o755, installed);
+      assert.equal(uid, os.userInfo().uid, installed);
     }
+    assert.ok(isSignedForTheHardenedRuntime(program), program);
   },
 );
 
@@ -368,7 +347,7 @@ for (const [name, putThere] of [
   ],
 ] as const)
   test(
-    `install.sh deletes vault-key and vault-key-presence of an earlier install that are ${name}, and says once how its keys are closed`,
+    `install.sh deletes vault-key, vault-key-code and vault-key-presence of an earlier install that are ${name}, and says once how its keys are closed`,
     { skip: !onAMac },
     () => {
       const { repository } = repositoryIn(newPlace());
@@ -458,43 +437,6 @@ test(
       assert.deepEqual(places.filter(isThere), [], time);
       assert.doesNotMatch(stdout, /vault key lock/u, time);
     }
-  },
-);
-
-const installsEachProgramButTheOneOfTheCodes = `case "$*" in
-  install*/vault-key-code) exit 1 ;;
-esac
-for word do
-  shift
-  case "$word" in
-    -o | -g | root | wheel) ;;
-    *) set -- "$@" "$word" ;;
-  esac
-done
-exec "$@"`;
-
-test(
-  "install.sh leaves vault-key and vault-key-presence of an earlier install when a program is not put in place",
-  { skip: !onAMac },
-  () => {
-    const { repository } = repositoryIn(newPlace());
-    const place = newPlace();
-    const folders = foldersOfAnInstall(place);
-    const administrator = path.join(place, "administrator");
-    writeAProgram(administrator, installsEachProgramButTheOneOfTheCodes);
-    const places = placesOfAnEarlierInstall(folders);
-    for (const file of places) writeAProgram(file, "exit 9");
-    const contents = () => places.map((file) => readFileSync(file, "utf8"));
-    const before = contents();
-
-    const { status } = scriptIn(repository, ["scripts/install.sh"], {
-      ...folders,
-      VAULT_SUDO: administrator,
-    });
-
-    assert.notEqual(status, 0);
-    assert.ok(existsSync(path.join(folders.VAULT_BIN_DIR, "vault")));
-    assert.deepEqual(contents(), before);
   },
 );
 

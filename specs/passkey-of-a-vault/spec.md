@@ -661,11 +661,11 @@ On a vault without a master password `vault master change` SHALL, after the righ
 
 ### Requirement: The keys of a vault without a master password open on a Mac that is enrolled
 
-`vault key` and the process that holds the keys SHALL read a file of a vault without the field `password`. A Mac that was enrolled with `vault key enroll` or with `vault-key-code enroll` SHALL open the keys of its vault after a passkey was added and after the master password was taken out, without a new enrollment.
+`vault key`, `vault otp` and the process that holds the keys SHALL read a file of a vault without the field `password`. A Mac that was enrolled with `vault key enroll` or with `vault otp enroll` SHALL open the keys of its vault after a passkey was added and after the master password was taken out, without a new enrollment.
 
 #### Scenario: A vault with a passkey and its master password
 
-- **WHEN** a Mac is enrolled with `vault key enroll` and another with `vault-key-code enroll`, a passkey is added to the vault of each, and `vault key run` is started with the presence of the person on the first and `vault-key-code open` is run with a right code on the second
+- **WHEN** a Mac is enrolled with `vault key enroll` and another with `vault otp enroll`, a passkey is added to the vault of each, and `vault key run` is started with the presence of the person on the first and `vault otp open` is run with a right code on the second
 - **THEN** the keys are open on each
 
 #### Scenario: A run after the master password was taken out
@@ -680,7 +680,7 @@ On a vault without a master password `vault master change` SHALL, after the righ
 
 #### Scenario: A code after the master password was taken out
 
-- **WHEN** the same is done on a Mac that is enrolled with `vault-key-code`, and `vault-key-code open` is run with a right code
+- **WHEN** the same is done on a Mac that is enrolled with `vault otp enroll`, and `vault otp open` is run with a right code
 - **THEN** the keys are open
 
 ### Requirement: A connected device leaves a wrapping of the key of the account with the server for a new passkey

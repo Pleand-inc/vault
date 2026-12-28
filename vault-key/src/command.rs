@@ -13,6 +13,7 @@ use crate::renamed::{without_an_old_option, Renamed};
 use ::vault_file::keys::is_an_address_for_a_new_key;
 use std::ffi::OsString;
 use std::fmt;
+use std::path::PathBuf;
 
 const THEN: &str = "--then";
 const ENVIRONMENT: &str = "--environment";
@@ -70,6 +71,7 @@ pub enum Failure {
     WordsAfterTheAct(String),
     AskingDeviceWithAnotherWord,
     LoginWithAnotherWord,
+    HoldWithoutOneVaultFile,
     AddWithoutAName,
     NotAName(String),
     NotAnOptionOfAnAdd(String),
@@ -126,6 +128,9 @@ impl fmt::Display for Failure {
                 "asking-device 뒤에는 status, keys, connect, forget 중 하나만 적습니다",
             ),
             Self::LoginWithAnotherWord => formatter.write_str("login 뒤에는 ask 만 적습니다"),
+            Self::HoldWithoutOneVaultFile => {
+                formatter.write_str("hold 뒤에는 금고 파일의 경로 하나만 적습니다")
+            }
             Self::AddWithoutAName => formatter.write_str("add 뒤에는 키의 이름이 있어야 합니다"),
             Self::NotAName(word) => write!(
                 formatter,
@@ -265,7 +270,7 @@ pub enum Act {
     Record { count: usize },
     Lock,
     Agent,
-    Hold,
+    Hold { vault_file: PathBuf },
     State,
     AskForALogin,
 }
@@ -515,11 +520,23 @@ fn act_on_a_login_from(arguments: &[String]) -> Result<Act, Failure> {
     }
 }
 
-fn act_of_a_part_from(part: &str, rest: &[String]) -> Option<Result<Act, Failure>> {
+fn act_of_a_hold_from(arguments: &[OsString]) -> Result<Act, Failure> {
+    match arguments {
+        [vault_file] => Ok(Act::Hold {
+            vault_file: vault_file.into(),
+        }),
+        _ => Err(Failure::HoldWithoutOneVaultFile),
+    }
+}
+
+fn act_of_a_part_from(part: &str, arguments: &[OsString]) -> Option<Result<Act, Failure>> {
+    let rest = words_in(arguments);
     match part {
-        "agent" => Some(act_without_words(Act::Agent, part, rest)),
-        "asking-device" => Some(act_on_the_connection_from(rest)),
-        "login" => Some(act_on_a_login_from(rest)),
+        "agent" => Some(act_without_words(Act::Agent, part, &rest)),
+        "asking-device" => Some(act_on_the_connection_from(&rest)),
+        "login" => Some(act_on_a_login_from(&rest)),
+        "lock" => Some(act_without_words(Act::Lock, part, &rest)),
+        "hold" => Some(act_of_a_hold_from(arguments)),
         _ => None,
     }
 }
@@ -573,7 +590,6 @@ pub fn act_on_keys(arguments: &[OsString]) -> Result<Act, Misuse> {
 
 #[must_use]
 pub fn act_of_a_part(arguments: &[OsString]) -> Option<Result<Act, Misuse>> {
-    let words = words_in(arguments);
-    let (part, rest) = words.split_first()?;
-    act_of_a_part_from(part, rest).map(|act| act.map_err(Misuse::OfAPart))
+    let (part, rest) = arguments.split_first()?;
+    act_of_a_part_from(part.to_str()?, rest).map(|act| act.map_err(Misuse::OfAPart))
 }

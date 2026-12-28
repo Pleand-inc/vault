@@ -89,7 +89,7 @@ impl ServiceWithACertificate {
         came
     }
 
-    fn sender_that_trusts_it(&self) -> Sender {
+    pub fn sender_that_trusts_it(&self) -> Sender {
         Sender::with_roots(vec![self.certificate.clone()]).unwrap()
     }
 }

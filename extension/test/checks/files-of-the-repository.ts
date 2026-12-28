@@ -15,3 +15,31 @@ export const filesUnder = (folder: string) =>
 
 export const textOfTheFile = (file: string) =>
   readFileSync(path.join(repositoryFolder, file), "utf8");
+
+export const filesOfRustUnder = (folder: string) =>
+  filesUnder(folder).filter((file) => file.endsWith(".rs"));
+
+export const filesOfRustWith = (pattern: RegExp, folders: string[]) =>
+  folders
+    .flatMap(filesOfRustUnder)
+    .filter((file) => pattern.test(textOfTheFile(file)));
+
+export const testsOfTheCodes = "vault/tests/codes";
+
+export const helperOfMacos = "vault-key-presence/main.swift";
+
+export const filesWithTextsOfThePrograms = [
+  ...[
+    "vault/src",
+    "vault-file/src",
+    "vault-update/src",
+    "vault-key/src",
+    "scripts",
+    "extension/src",
+    "extension/account",
+    "extension/content",
+    "extension/options",
+    "extension/popup",
+  ].flatMap(filesUnder),
+  helperOfMacos,
+];

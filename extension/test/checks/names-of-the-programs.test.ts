@@ -2,32 +2,20 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  filesUnder,
+  filesWithTextsOfThePrograms,
+  helperOfMacos,
   textOfTheFile,
 } from "chrome-vault/test/checks/files-of-the-repository";
 
-const foldersOfTexts = [
-  "vault/src",
-  "vault-file/src",
-  "vault-update/src",
-  "vault-key/src",
-  "vault-key-code/src",
-  "scripts",
-  "extension/src",
-  "extension/account",
-  "extension/content",
-  "extension/options",
-  "extension/popup",
-];
-
-const helperOfMacos = "vault-key-presence/main.swift";
-const filesOfTexts = [helperOfMacos, "extension/manifest.json"];
 const installThatWritesForLinuxAlone = "scripts/install-in-wsl.sh";
 
 const letterOfHangul = /\p{Script=Hangul}/u;
 
 const filesThatATextNames =
-  /vault-key-(?:code|presence)(?![\w-])|vault-key\.json(?!\w)/gu;
+  /vault-key-presence(?![\w-])|vault-key\.json(?!\w)|(?<=\/etc\/sudoers\.d\/)vault-key-code(?![\w-])/gu;
+
+const nameOfTheFileOfTheRules =
+  /(?<=const NAME_OF_THE_FILE\w*: &str = ")vault-key-code(?:\.new)?(?=")/gu;
 
 const otherFilesOfTheVault =
   /vault-key-(?:record\.jsonl|connection\.json|waiting-keys\.json|turn-to-ask\.lock)(?!\w)/gu;
@@ -35,8 +23,9 @@ const otherFilesOfTheVault =
 const purposesOfTheCryptography =
   /vault-key\/(?:presence|added-key)\/v1|(?<=\bb|\bData\()"vault-key"/gu;
 
-const lineThatDeletesFiles = /^(?:\$SUDO )?rm -f /u;
-const deletedProgram = /(?<=\/)vault-key(?=")/gu;
+const lineThatNamesOrDeletesEarlierFiles =
+  /^(?:(?:\$SUDO )?rm -f |earlier_\w+=)/u;
+const earlierProgram = /(?<=\/)vault-key(?:-code)?(?=")/gu;
 
 function withoutTheNamesThatStay(line: string) {
   const withoutTheFiles = line.replaceAll(filesThatATextNames, "");
@@ -45,45 +34,61 @@ function withoutTheNamesThatStay(line: string) {
   }
   const ofTheCode = withoutTheFiles
     .replaceAll(otherFilesOfTheVault, "")
-    .replaceAll(purposesOfTheCryptography, "");
-  return lineThatDeletesFiles.test(line)
-    ? ofTheCode.replaceAll(deletedProgram, "")
+    .replaceAll(purposesOfTheCryptography, "")
+    .replaceAll(nameOfTheFileOfTheRules, "");
+  return lineThatNamesOrDeletesEarlierFiles.test(line)
+    ? ofTheCode.replaceAll(earlierProgram, "")
     : ofTheCode;
 }
 
 const namesTheProgram = (line: string) =>
   withoutTheNamesThatStay(line).includes("vault-key");
 
-const lines = [...foldersOfTexts.flatMap(filesUnder), ...filesOfTexts].flatMap(
-  (file) =>
-    textOfTheFile(file)
-      .split("\n")
-      .map((text, index) => ({
-        file,
-        text,
-        shown: `${file}:${index + 1}: ${text}` as const,
-      })),
+const lines = [
+  ...filesWithTextsOfThePrograms,
+  "extension/manifest.json",
+].flatMap((file) =>
+  textOfTheFile(file)
+    .split("\n")
+    .map((text, index) => ({
+      file,
+      text,
+      shown: `${file}:${index + 1}: ${text}` as const,
+    })),
 );
 
-test("no line of a program, of a script or of the extension names a program vault-key", () => {
+test("no line of a program, of a script or of the extension names a program vault-key or vault-key-code", () => {
   assert.deepEqual(
     lines.filter(({ text }) => namesTheProgram(text)).map(({ shown }) => shown),
     [],
   );
 });
 
-test("a line that names a program vault-key is found, whatever it names beside it", () => {
+test("a line that names a program vault-key or vault-key-code is found, whatever it names beside it", () => {
   const found = [
     "vault-key 가 업데이트되어 열려 있던 키를 닫았습니다.",
     "이 Mac에 설치된 vault-key가 이전 버전이에요",
-    "vault-key-code: 인증 앱의 일회용 코드로 vault-key 의 키를 엽니다",
+    "/etc/sudoers.d/vault-key-code 를 vault-key 로 고치세요",
+    "vault-key-code 파일의 경로를 풀지 못했습니다",
     "vault-key-record.jsonl 을 읽지 못했습니다",
     'write_head(writer, &format!("HTTP/1.1 {status} vault-key"), &headers)?;',
     'Command::new("vault-key")',
+    'Command::new("vault-key-code")',
     'install -m 0755 "$stage/vault-key" "$BIN_DIR/vault-key"',
+    'install -m 0755 "$stage/vault-key-code" "$CODE_DIR/vault-key-code"',
   ];
 
   assert.deepEqual(found.filter(namesTheProgram), found);
+});
+
+test("the names of the file of the rules, of the settings and of the helper of Linux stay in a line for a person", () => {
+  const staying = [
+    "/etc/sudoers.d/vault-key-code 를 지우지 못했습니다",
+    "vault-key.json 을 읽지 못했습니다",
+    "vault-key-presence 가 설치되어 있지 않습니다",
+  ];
+
+  assert.deepEqual(staying.filter(namesTheProgram), []);
 });
 
 test("only a text that Linux alone writes names vault-key-presence", () => {

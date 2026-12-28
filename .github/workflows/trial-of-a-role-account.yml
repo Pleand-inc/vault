@@ -29,7 +29,7 @@ jobs:
       - name: Build the program that stands for the check of a code
         run: |
           cat > "$RUNNER_TEMP/hop.rs" <<'RS'
-          use std::io::{self, BufRead, BufReader, Write};
+          use std::io::{self, BufRead, BufReader, Read, Write};
           use std::os::unix::process::CommandExt;
           use std::process::{Command, ExitCode, Stdio};
 
@@ -41,6 +41,7 @@ jobs:
                   .args(&words)
                   .stdin(Stdio::piped())
                   .stdout(Stdio::piped())
+                  .stderr(Stdio::piped())
                   .process_group(0)
                   .spawn()?;
               if let Some(mut input) = hold.stdin.take() {
@@ -52,6 +53,11 @@ jobs:
               }
               println!("the hop read: {}", line.trim());
               if line.is_empty() {
+                  let mut message = String::new();
+                  if let Some(mut errors) = hold.stderr.take() {
+                      errors.read_to_string(&mut message)?;
+                  }
+                  println!("the second hop wrote: {}", message.trim());
                   Ok(ExitCode::FAILURE)
               } else {
                   Ok(ExitCode::SUCCESS)

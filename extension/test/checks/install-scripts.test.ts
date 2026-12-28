@@ -526,7 +526,7 @@ for (const [name, repositoryWithIt] of [
     "crate",
     (place: string) => {
       writeANamelessCrateBeside(place);
-      return repositoryIn(place, 'nameless = { path = "../../nameless" }\n');
+      return repositoryIn(place, 'nameless = { path = "../../../nameless" }\n');
     },
   ],
   [

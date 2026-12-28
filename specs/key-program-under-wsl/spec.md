@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`vault` in a Linux under WSL keeps the keys that a program adds under a key of the TPM of the computer: what the helper of Windows, `crates/vault/presence/main.ps1`, keeps and answers, when it refuses, how `scripts/install-in-wsl.sh` installs `vault` and the helper, and where the tests of the helper run. The spec `keys-that-a-program-adds` states what `vault` does with the helper, and holds for this helper as for the one of the Mac.
+`vault` in a Linux under WSL keeps the keys that a program adds under a key of the TPM of the computer: what the helper of Windows, `vault-key-presence/main.ps1`, keeps and answers, when it refuses, how `scripts/install-in-wsl.sh` installs `vault` and the helper, and where the tests of the helper run. The spec `keys-that-a-program-adds` states what `vault` does with the helper, and holds for this helper as for the one of the Mac.
 
 ## Requirements
 

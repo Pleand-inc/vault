@@ -50,7 +50,7 @@ fn fields_by_id(world: &World, made: &NewVault) -> BTreeMap<String, Fields> {
         .collect()
 }
 
-fn answer_as_the_command_asks(terminal: &mut Terminal, line: &[&str]) {
+pub fn answer_as_the_command_asks(terminal: &mut Terminal, line: &[&str]) {
     match line {
         ["login", "add", ..] => give_a_login(terminal),
         ["key", "add", ..] => {

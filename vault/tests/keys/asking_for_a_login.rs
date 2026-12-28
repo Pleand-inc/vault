@@ -2,24 +2,31 @@
 
 use crate::asking_device::{asking_device, connect_the_commands, presence_of_the_tests};
 use crate::asking_of_a_run::{parts_of_the_secrets, text_of_the_files_in, Mac};
-use crate::commands::{command_of_the_part, error_of, text_of, vault_key, Started};
+use crate::commands::{
+    command_of_the_part, command_of_the_program_at, error_of, text_of, vault_key, Started,
+};
 use crate::device_that_answers::{
     answer_with_the_login_at, line_with_the_error, EVENT_OF_THE_APPROVAL, EVENT_OF_THE_TURN,
     LINE_WITH_THE_LOGIN, PAGE, PASSWORD_OF_THE_LOGIN, USER_NAME,
 };
+use crate::host_that_is_asked::HostThatIsAsked;
 use crate::ports::free_port;
 use crate::process_of_the_keys::{text_of_the_answer_to, when};
-use crate::server_of_approvals::{Kept, StateOfAnApproval};
+use crate::server_of_approvals::{Done, Kept, Reply, ServerOfTheTests, StateOfAnApproval};
+use crate::service_with_a_certificate::ServiceWithACertificate;
+use crate::written_program::write_a_program;
 use serde::Deserialize;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpListener;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{ChildStdin, ChildStdout, Command, Stdio};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 const MOST_TIME_OF_A_WITHDRAWAL: Duration = Duration::from_secs(5);
+const TIME_OF_THE_REDIRECTS: Duration = Duration::from_secs(10);
 const STATUS_OF_NO_ORIGIN: i32 = 2;
 
 struct AskingOfTheProgram {
@@ -113,7 +120,13 @@ impl Mac {
         };
         let vault = self.home.vault().display().to_string();
         let home = format!("HOME={}", self.home.folder.display());
-        let is_of_vault = text.split(' ').next().unwrap().ends_with(&vault);
+        let program = text.split(' ').next().unwrap();
+        let is_of_vault = [
+            vault.clone(),
+            self.file_that_vault_was().display().to_string(),
+        ]
+        .iter()
+        .any(|file| program.ends_with(file));
         assert!(is_of_vault, "no arguments of {vault}");
         assert!(text.contains(&home), "no variables of {vault}");
         text
@@ -121,7 +134,10 @@ impl Mac {
 
     fn arguments_and_variables_of_the_process_that_holds_the_keys(&self) -> String {
         let output = Command::new("pgrep")
-            .args(["-f", &format!("{} part agent", self.home.vault().display())])
+            .args([
+                "-f",
+                &format!("{}/[a-z-]*vault part agent", self.home.folder.display()),
+            ])
             .output()
             .unwrap();
         let found = text_of(&output.stdout);
@@ -138,9 +154,13 @@ impl Mac {
     }
 
     fn asks_with_the_words_and_the_input(&self, words: &[&str], input: &str) -> AskingOfTheProgram {
+        self.asks_by(command_of_the_part(&self.home, words), input)
+    }
+
+    fn asks_by(&self, mut command: Command, input: &str) -> AskingOfTheProgram {
         let temporary = self.folder_of_the_temporary_files();
         fs::create_dir_all(&temporary).unwrap();
-        let mut child = command_of_the_part(&self.home, words)
+        let mut child = command
             .env("TMPDIR", temporary)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -196,6 +216,99 @@ impl Mac {
             presence = presence_of_the_tests().display()
         ));
     }
+
+    fn file_that_vault_was(&self) -> PathBuf {
+        self.home.folder.join("moved-vault")
+    }
+
+    fn starts_of_vault(&self) -> PathBuf {
+        self.home.folder.join("starts-of-vault")
+    }
+
+    fn host_whose_programs_write_down_what_they_are_started_with(&self) -> HostThatIsAsked {
+        let temporary = self.folder_of_the_temporary_files();
+        fs::create_dir_all(&temporary).unwrap();
+        let mut command = command_of_the_program_at(&self.home.vault(), &self.home, &[]);
+        let mut host = HostThatIsAsked::started_by(command.env("TMPDIR", temporary));
+        assert!(host
+            .answer_to(r#"{"type":"ping"}"#)
+            .contains(r#""ok":true"#));
+        fs::rename(self.home.vault(), self.file_that_vault_was()).unwrap();
+        write_a_program(
+            &self.home.vault(),
+            &format!(
+                "{{ echo started \"$@\"; env; }} >> '{starts}'\nexec '{vault}' \"$@\" 2>> '{starts}'",
+                starts = self.starts_of_vault().display(),
+                vault = self.file_that_vault_was().display()
+            ),
+        );
+        host
+    }
+
+    fn parts_that_the_host_started(&self) -> Vec<String> {
+        fs::read_to_string(self.starts_of_vault())
+            .unwrap()
+            .lines()
+            .filter_map(|line| line.strip_prefix("started "))
+            .map(str::to_owned)
+            .collect()
+    }
+
+    fn starts_the_process_that_holds_the_keys_with_a_login_of_another_site(&self) -> Started {
+        let holding = Started {
+            child: command_of_the_part(&self.home, &["agent"])
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap(),
+        };
+        when(|| self.home.has_a_process_that_holds_the_keys());
+        let mut connection = BufReader::new(UnixStream::connect(self.home.socket()).unwrap());
+        let taken = text_of_the_answer_to(
+            &mut connection,
+            &format!(
+                r#"{{"ask":"take-login","page":"{site}","login":{{"url":"{site}","username":null,"password":"of another site"}},"minutes":15,"device":"{device}"}}"#,
+                site = "https://wiki.example.org",
+                device = asking_device().device
+            ),
+        );
+        assert_eq!(taken, "{\"answer\":\"login-held\"}\n");
+        holding
+    }
+}
+
+const ASKED_BY_THE_EXTENSION: &str =
+    r#"{"id":7,"type":"login-ask","page":"https://shop.example.com"}"#;
+const ANSWER_WITH_THE_LOGIN: &str =
+    r#"{"id":7,"ok":true,"username":"main@shop.example.com","password":"password of 본점 5ecret"}"#;
+const STATUS_OF_THE_CONNECTION: &str = r#"{"type":"asking-device-status"}"#;
+
+fn messages_until_the_answer(host: &mut HostThatIsAsked) -> Vec<String> {
+    let mut messages = vec![host.next_message()];
+    while !messages.last().unwrap().contains(r#""id":7"#) {
+        messages.push(host.next_message());
+    }
+    messages
+}
+
+fn assert_no_text_holds_a_part_of_a_login((mac, texts): (&Mac, &[String])) {
+    let answers = mac.server.with(|kept| {
+        kept.approvals
+            .iter()
+            .filter_map(|approval| approval.answered_with.clone())
+            .collect::<Vec<_>>()
+    });
+    assert_eq!(answers.len(), 2);
+    let texts = texts.join("\n");
+    for expected in [PAGE, "HOME=", "answer-not-opened", "no-login-held"] {
+        assert!(texts.contains(expected), "{expected}");
+    }
+    let found: Vec<String> = parts_of_the_secrets(PASSWORD_OF_THE_LOGIN.to_owned(), &answers)
+        .into_iter()
+        .chain([USER_NAME.to_owned()])
+        .filter(|part| texts.contains(part))
+        .collect();
+    assert_eq!(found, Vec::<String>::new());
 }
 
 #[test]
@@ -268,6 +381,8 @@ fn an_input_that_holds_no_origin_ends_the_command_with_2() {
 
         assert_eq!(ended.status, Some(STATUS_OF_NO_ORIGIN), "{input}");
         assert_eq!(ended.lines, Vec::<String>::new(), "{input}");
+        assert_eq!(ended.errors.lines().count(), 1, "{input}");
+        assert!(!ended.errors.contains("part"), "{input}: {}", ended.errors);
     }
     assert_eq!(mac.lines_of_the_record(), 0);
     assert_eq!(mac.server.requests(), Vec::<String>::new());
@@ -396,6 +511,82 @@ fn an_asking_asks_for_the_state_every_2_seconds_and_removes_its_answer_once() {
     assert!(statuses.iter().all(|status| [200, 201].contains(status)));
 }
 
+fn redirects_its_questions_for_a_while_to(server: &ServerOfTheTests, other: &ServerOfTheTests) {
+    let location = format!("{}/api/approvals", other.address());
+    let until = Instant::now() + TIME_OF_THE_REDIRECTS;
+    server.with(move |kept| {
+        kept.does = Box::new(move |kept, request, address| {
+            let is_redirected = request.method == "GET" && Instant::now() < until;
+            let reply = if is_redirected {
+                Reply {
+                    headers: vec![(String::from("location"), location.clone())],
+                    ..Reply::of(307, "")
+                }
+            } else {
+                kept.reply_to(request, address)
+            };
+            Some(Done {
+                reply: Some(reply),
+                after: Duration::ZERO,
+                keeps_the_connection: true,
+            })
+        });
+    });
+}
+
+#[test]
+fn an_asking_speaks_to_the_server_of_its_connection_and_to_no_proxy_and_no_other_server() {
+    let mac = Mac::new();
+    let other = ServerOfTheTests::with_the_clock(SystemTime::now);
+    let proxy = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    proxy.set_nonblocking(true).unwrap();
+    let address_of_the_proxy = format!("http://{}", proxy.local_addr().unwrap());
+    let mut command = command_of_the_part(&mac.home, &["login", "ask"]);
+    for variable in ["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"] {
+        command.env(variable, &address_of_the_proxy);
+    }
+    redirects_its_questions_for_a_while_to(&mac.server, &other);
+
+    let asking = mac.asks_by(command, &format!("{{\"page\":\"{PAGE}\"}}\n"));
+    mac.server.until_an_approval_of(&[PAGE]);
+    thread::sleep(TIME_OF_THE_REDIRECTS);
+    mac.answer_at(PAGE, answer_with_the_login_at(PAGE));
+    let ended = asking.ended();
+
+    assert_eq!(ended.lines, [EVENT_OF_THE_APPROVAL, LINE_WITH_THE_LOGIN]);
+    let redirected = mac.server.with(|kept| {
+        let statuses = kept.received.iter().filter_map(|received| received.status);
+        statuses.filter(|status| *status == 307).count()
+    });
+    assert!(redirected > 1, "{redirected}");
+    assert_eq!(other.requests(), Vec::<String>::new());
+    assert!(proxy.accept().is_err());
+}
+
+#[test]
+fn an_asking_trusts_no_certificate_that_its_variables_alone_name() {
+    let mac = Mac::new();
+    let server = ServiceWithACertificate::new();
+    connect_the_commands(&mac.home.connection_file(), &server.address());
+    let certificates = mac.home.folder.join("certificates");
+    fs::create_dir(&certificates).unwrap();
+    let certificate = certificates.join("of-the-test.pem");
+    fs::write(&certificate, &server.pem).unwrap();
+    let mut command = command_of_the_part(&mac.home, &["login", "ask"]);
+    command
+        .env("SSL_CERT_FILE", certificate)
+        .env("SSL_CERT_DIR", certificates);
+
+    let ended = mac
+        .asks_by(command, &format!("{{\"page\":\"{PAGE}\"}}\n"))
+        .ended();
+
+    assert_eq!(ended.status, Some(1));
+    let last_line = ended.lines.last().unwrap();
+    assert!(last_line.contains("server-not-reached"), "{last_line}");
+    assert_eq!(server.authorizations_that_came(), Vec::<String>::new());
+}
+
 #[test]
 fn an_asking_that_fails_names_the_settings_file_in_its_errors_alone() {
     let mac = Mac::new();
@@ -407,6 +598,9 @@ fn an_asking_that_fails_names_the_settings_file_in_its_errors_alone() {
     let last_line = line_with_the_error("failed", "계정을 받지 못했어요. 다시 눌러 주세요");
     assert_eq!(ended.lines, [last_line]);
     assert!(ended.errors.contains("설정 파일 vault-key.json"));
+    assert_eq!(ended.errors.lines().count(), 1, "{}", ended.errors);
+    let without_the_file = ended.errors.replace("vault-key.json", "");
+    assert!(!without_the_file.contains("vault-key"), "{}", ended.errors);
     assert_eq!(mac.server.requests(), Vec::<String>::new());
 }
 
@@ -470,25 +664,60 @@ fn neither_a_file_nor_an_argument_nor_another_output_holds_a_part_of_a_login() {
     texts.push(answers_of_the_process_beside_a_held_login(&mac));
     texts.push(text_of_the_files_in(mac.home.folder.join("Library")));
     texts.push(fs::read_to_string(mac.starts_of_the_helper()).unwrap());
-    let answers = mac.server.with(|kept| {
-        kept.approvals
-            .iter()
-            .filter_map(|approval| approval.answered_with.clone())
-            .collect::<Vec<_>>()
-    });
 
-    let texts = texts.join("\n");
+    assert_no_text_holds_a_part_of_a_login((&mac, &texts));
+}
 
-    assert_eq!(answers.len(), 2);
-    for expected in [PAGE, "HOME=", "answer-not-opened", "no-login-held"] {
-        assert!(texts.contains(expected), "{expected}");
+#[test]
+fn neither_the_host_nor_a_program_that_it_starts_holds_a_part_of_a_login_but_in_the_answer() {
+    let mac = Mac::new();
+    mac.writes_down_what_its_helper_is_started_with();
+    let mut holding = mac.starts_the_process_that_holds_the_keys_with_a_login_of_another_site();
+    let of_the_holding = mac.arguments_and_variables_of(&holding.child.id().to_string());
+    let mut host = mac.host_whose_programs_write_down_what_they_are_started_with();
+    let mut texts = vec![of_the_holding];
+
+    host.is_asked(ASKED_BY_THE_EXTENSION);
+    mac.answer_at(PAGE, answer_with_the_login_at("https://bank.example.com"));
+    texts.extend(messages_until_the_answer(&mut host));
+    host.is_asked(ASKED_BY_THE_EXTENSION);
+    mac.answer_at(PAGE, answer_with_the_login_at(PAGE));
+    let given = messages_until_the_answer(&mut host);
+    host.is_asked(ASKED_BY_THE_EXTENSION);
+    let held = messages_until_the_answer(&mut host);
+    for messages in [given, held] {
+        let (answer, before_it) = messages.split_last().unwrap();
+        assert_eq!(answer, ANSWER_WITH_THE_LOGIN);
+        texts.extend(before_it.iter().cloned());
     }
-    let found: Vec<String> = parts_of_the_secrets(PASSWORD_OF_THE_LOGIN.to_owned(), &answers)
-        .into_iter()
-        .chain([USER_NAME.to_owned()])
-        .filter(|part| texts.contains(part))
-        .collect();
-    assert_eq!(found, Vec::<String>::new());
+    texts.push(host.answer_to(STATUS_OF_THE_CONNECTION));
+    texts.push(host.errors_until_its_end());
+    texts.push(answers_of_the_process_beside_a_held_login(&mac));
+    let mut errors_of_the_holding = String::new();
+    let mut stderr = holding.child.stderr.take().unwrap();
+    stderr.read_to_string(&mut errors_of_the_holding).unwrap();
+
+    assert!(holding.child.wait().unwrap().success());
+    assert_eq!(
+        mac.parts_that_the_host_started(),
+        [
+            "part login ask",
+            "part login ask",
+            "part login ask",
+            "part asking-device status"
+        ]
+    );
+    texts.push(errors_of_the_holding);
+    for file in [mac.starts_of_the_helper(), mac.starts_of_vault()] {
+        texts.push(fs::read_to_string(file).unwrap());
+    }
+    for folder in [
+        mac.home.folder.join("Library"),
+        mac.folder_of_the_temporary_files(),
+    ] {
+        texts.push(text_of_the_files_in(folder));
+    }
+    assert_no_text_holds_a_part_of_a_login((&mac, &texts));
 }
 
 #[derive(Deserialize)]
@@ -561,6 +790,72 @@ fn neither_vault_nor_its_helper_is_given_a_value_of_the_connection_for_a_login_t
         &mac.server.address(),
         (&mac, &[of_the_asking, of_the_process, ended.errors]),
     );
+}
+
+#[test]
+fn no_program_that_the_host_starts_is_given_a_value_of_the_connection_of_a_login() {
+    let mac = Mac::new();
+    mac.writes_down_what_its_helper_is_started_with();
+    let mut host = mac.host_whose_programs_write_down_what_they_are_started_with();
+
+    let status = host.answer_to(STATUS_OF_THE_CONNECTION);
+    host.is_asked(ASKED_BY_THE_EXTENSION);
+    mac.answer_at(PAGE, answer_with_the_login_at(PAGE));
+    let given = messages_until_the_answer(&mut host);
+    let of_the_process = mac.arguments_and_variables_of_the_process_that_holds_the_keys();
+    let forgotten = host.answer_to(&format!(
+        r#"{{"type":"asking-device-forget","device":"{}"}}"#,
+        asking_device().device
+    ));
+
+    assert!(status.contains(&mac.server.address()));
+    assert_eq!(given.last().unwrap(), ANSWER_WITH_THE_LOGIN);
+    assert_eq!(forgotten, r#"{"ok":true}"#);
+    assert!(!mac.home.connection_file().exists());
+    assert_eq!(
+        mac.parts_that_the_host_started(),
+        [
+            "part asking-device status",
+            "part login ask",
+            "part asking-device forget"
+        ]
+    );
+    assert!(mac.starts_of_the_helper().exists());
+    let of_vault = fs::read_to_string(mac.starts_of_vault()).unwrap();
+    assert_nothing_that_was_started_holds_a_value_of_the_connection_with(
+        &mac.server.address(),
+        (
+            &mac,
+            &[of_the_process, of_vault, host.errors_until_its_end()],
+        ),
+    );
+}
+
+#[test]
+fn no_program_that_the_host_starts_is_given_a_value_of_the_connection_of_a_login_that_fails() {
+    let no_server = format!("http://127.0.0.1:{}", free_port());
+    for (settings, error) in [("{}", "server-not-reached"), ("no JSON", "failed")] {
+        let mac = Mac::new();
+        mac.writes_down_what_its_helper_is_started_with();
+        connect_the_commands(&mac.home.connection_file(), &no_server);
+        fs::write(mac.home.settings_file(), settings).unwrap();
+        let mut host = mac.host_whose_programs_write_down_what_they_are_started_with();
+
+        host.is_asked(ASKED_BY_THE_EXTENSION);
+        let messages = messages_until_the_answer(&mut host);
+
+        let answer = messages.last().unwrap();
+        assert!(
+            answer.contains(&format!(r#""error":"{error}""#)),
+            "{answer}"
+        );
+        assert_eq!(mac.parts_that_the_host_started(), ["part login ask"]);
+        let of_vault = fs::read_to_string(mac.starts_of_vault()).unwrap();
+        assert_nothing_that_was_started_holds_a_value_of_the_connection_with(
+            &no_server,
+            (&mac, &[of_vault, host.errors_until_its_end()]),
+        );
+    }
 }
 
 #[test]

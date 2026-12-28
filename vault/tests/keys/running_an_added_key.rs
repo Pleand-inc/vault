@@ -1,8 +1,12 @@
 #![cfg(test)]
 
-use crate::commands::text_of;
+use crate::commands::{script_at_a_terminal, text_of, Started};
 use crate::mac_with_added_keys::Mac;
 use crate::ports::free_port;
+use crate::process_of_the_keys::when;
+use crate::world::parts_of_8_characters;
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 use std::collections::BTreeSet;
 use std::fs::{self, Permissions};
 use std::net::TcpStream;
@@ -57,6 +61,46 @@ fn an_add_takes_one_line_feed_off_the_end_of_the_value_and_no_second_one() {
 
     assert_eq!(output.status.code(), Some(0), "{}", text_of(&output.stderr));
     assert_eq!(fs::read_to_string(seen).unwrap(), "the-value\n");
+}
+
+#[test]
+fn neither_the_terminal_nor_an_output_of_an_add_and_a_run_holds_a_part_of_the_value() {
+    const VALUE: &str = "s5Kq-9vT2xW7-aB3dE8fG";
+    let mac = Mac::new();
+    let file = |name: &str| mac.home.folder.join(name);
+    fs::write(file("value"), VALUE).unwrap();
+    let script = format!(
+        r#"cd '{}' || exit 1
+cat value | ./vault key add records --scheme variable > added 2> errors-of-the-add
+echo "the add ended with $?"
+./vault key run records VALUE -- true > ran 2> errors-of-the-run
+echo "the run ended with $?""#,
+        mac.home.folder.display()
+    );
+
+    let output = script_at_a_terminal(&mac.home, &script).output().unwrap();
+
+    let shown = text_of(&output.stdout);
+    assert!(shown.contains("the add ended with 0"), "{shown}");
+    assert!(shown.contains("the run ended with 0"), "{shown}");
+    let acts = mac.acts_of_the_helper();
+    assert_eq!(acts.iter().filter(|act| *act == "open").count(), 2);
+    assert_eq!(
+        mac.value_that_opens("records", None).as_deref(),
+        Some(VALUE)
+    );
+    let texts = ["added", "errors-of-the-add", "ran", "errors-of-the-run"]
+        .map(|name| fs::read_to_string(file(name)).unwrap())
+        .into_iter()
+        .chain([shown])
+        .collect::<Vec<_>>()
+        .join("\n");
+    let found: Vec<String> = [VALUE.to_owned(), STANDARD.encode(VALUE)]
+        .iter()
+        .flat_map(|secret| parts_of_8_characters(secret))
+        .filter(|part| texts.contains(part))
+        .collect();
+    assert_eq!(found, Vec::<String>::new());
 }
 
 #[test]
@@ -157,6 +201,39 @@ exit 7"#,
     assert!(!text_of(&output.stderr).contains("the-address"));
     assert!(!mac.text_of_the_record().contains("the-address"));
     assert!(asked_no_person(&mac));
+}
+
+#[test]
+fn a_command_that_goes_on_keeps_the_value_of_a_key_that_was_replaced_after_its_start() {
+    let mac = Mac::new();
+    let file = |name: &str| mac.home.folder.join(name);
+    let scheme = ["database", "--scheme", "variable"];
+    add(&mac, &scheme, "the-address");
+    let script = r#"touch "$1/started"
+while [ ! -e "$1/replaced" ]; do sleep 0.05; done
+printf '%s' "$DATABASE_URL" > "$1/seen""#;
+    let words = ["run", "database", "DATABASE_URL", "--", "/bin/sh", "-c"];
+    let mut run = Started {
+        child: mac
+            .command(&words)
+            .args([script, "sh"])
+            .arg(&mac.home.folder)
+            .spawn()
+            .unwrap(),
+    };
+    when(|| file("started").exists());
+
+    let removed = mac.output(&["remove", "database"]);
+    add(&mac, &scheme, "another-address");
+    fs::write(file("replaced"), "").unwrap();
+
+    assert_eq!(removed.status.code(), Some(0));
+    assert!(run.child.wait().unwrap().success());
+    assert_eq!(fs::read_to_string(file("seen")).unwrap(), "the-address");
+    assert_eq!(
+        mac.value_that_opens("database", None).as_deref(),
+        Some("another-address")
+    );
 }
 
 #[test]

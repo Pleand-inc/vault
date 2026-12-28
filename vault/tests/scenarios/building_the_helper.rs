@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const BUILD_SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/build.rs");
-const COMPILER_THAT_LEAVES_A_MARK: &str =
-    r#"fn main() { std::fs::write("started", "").unwrap(); }"#;
+const PROGRAM_THAT_LEAVES_A_MARK: &str = r#"fn main() { std::fs::write("started", "").unwrap(); }"#;
+pub const NAME_OF_THE_MARK: &str = "started";
 
 struct Build {
     world: World,
@@ -23,6 +23,12 @@ fn compile(source: &Path, program: &Path) {
             .args([program, source]),
     );
     assert_eq!(said.status, 0, "{}", said.error);
+}
+
+pub fn compile_a_program_that_leaves_a_mark_where_it_is_started(program: &Path) {
+    let source = program.with_extension("rs");
+    fs::write(&source, PROGRAM_THAT_LEAVES_A_MARK).unwrap();
+    compile(&source, program);
 }
 
 impl Build {
@@ -58,11 +64,9 @@ impl Build {
 #[test]
 fn the_swift_compiler_is_started_for_macos_alone() {
     let build = Build::new();
-    let source = build.world.folder.join("compiler.rs");
-    fs::write(&source, COMPILER_THAT_LEAVES_A_MARK).unwrap();
     let compiler = format!("programs/swiftc{EXE_SUFFIX}");
-    compile(&source, &build.world.folder.join(compiler));
-    let mark = build.world.folder.join("started");
+    compile_a_program_that_leaves_a_mark_where_it_is_started(&build.world.folder.join(compiler));
+    let mark = build.world.folder.join(NAME_OF_THE_MARK);
 
     for (system, is_started) in [("linux", false), ("windows", false), ("macos", true)] {
         let said = build.with_the_programs_of_the_test(system);

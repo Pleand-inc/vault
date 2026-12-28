@@ -12,12 +12,12 @@ use std::os::unix::process::CommandExt;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-const INSTALL: &[&str] = &["update", "install", "--yes"];
+pub const INSTALL: &[&str] = &["update", "install", "--yes"];
 const APPLY: &str = r#"{"type":"update-apply"}"#;
 const QUESTION: &str = "1.1.9 로 업데이트할까요? (y/N) ";
 const STARTED: &str = "설치를 시작했습니다. 끝나면 vault version 이 1.1.9 를 보여줍니다.\n";
 
-fn installation_that_finds(file: &[u8]) -> (Server, Installation, Release) {
+pub fn installation_that_finds(file: &[u8]) -> (Server, Installation, Release) {
     let server = Server::that_answers(|_| Answer::of(404));
     let computer = Computer::with_the_source(&server);
     let release = computer.release_with("1.1.9", file);

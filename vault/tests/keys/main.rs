@@ -19,12 +19,14 @@ mod folder_of_a_test;
 #[path = "../../../vault-key/tests/scenarios/helper_that_notes_its_acts.rs"]
 mod helper_that_notes_its_acts;
 mod home;
+mod host_that_is_asked;
 mod keeping_the_record;
 mod mac_with_added_keys;
 mod naming_an_environment;
 mod old_options;
 #[path = "../../../vault-key/tests/scenarios/older_process.rs"]
 mod older_process;
+mod outputs_of_the_parts;
 #[path = "../../../vault-key/tests/scenarios/ports.rs"]
 mod ports;
 mod presence_of_the_helper;

@@ -24,12 +24,12 @@ impl Bundle {
         }
     }
 
-    pub fn and(mut self, path: &str, text: &str) -> Self {
+    pub fn and(mut self, path: &str, content: impl AsRef<[u8]>) -> Self {
         let mut header = Header::new_ustar();
-        header.set_size(u64::try_from(text.len()).unwrap());
+        header.set_size(u64::try_from(content.as_ref().len()).unwrap());
         header.set_mode(0o600);
         self.packed
-            .append_data(&mut header, path, text.as_bytes())
+            .append_data(&mut header, path, content.as_ref())
             .unwrap();
         self
     }

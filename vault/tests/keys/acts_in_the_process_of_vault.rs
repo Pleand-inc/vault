@@ -1,20 +1,23 @@
 #![cfg(test)]
 
-use crate::command_lines::assert_holds_the_forms_of_the_keys;
+use crate::command_lines::{assert_holds_the_forms_of_the_keys, WAYS_TO_THE_HELP_OF_THE_KEYS};
 use crate::computer_with_keys::{pipe_that_holds, ComputerWithKeys, RUN_OF_PRODUCTION};
-use crate::support::{refusal, said_by, said_with, vault_with, Said};
+use crate::support::{entries_from, refusal, said_by, said_with, vault_with, Said};
 use std::ffi::OsStr;
 use std::fs::{self, Permissions};
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::net::UnixStream;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
+use vault_file::changing::{new_vault, with_entries};
 
 const NO_TEXT: &[u8] = b"\xff";
 const NO_UTF8: &str = "UTF-8 이 아닌 단어는 받지 않습니다.\n";
+const NO_TERMINAL: &str = "터미널에서 직접 실행하세요";
 const STARTS_ITS_WORDS: &str = r#""$@"; status=$?; exit "$status""#;
 
 fn without_the_prefix_of_the_other_commands(said: &Said) -> bool {
@@ -83,6 +86,160 @@ fn a_command_gets_each_word_as_it_was_given_and_the_words_of_other_commands_amon
     assert!(given[0].starts_with("http://127.0.0.1:"), "{}", given[0]);
     assert_ne!(given[1], "");
     assert_eq!(given[2..], words);
+}
+
+#[test]
+fn the_options_of_vault_are_the_last_words_of_the_command_of_an_added_key() {
+    let computer = ComputerWithKeys::new();
+    computer.add_a_value("records");
+    let run_that_prints_its_words = [
+        "run",
+        "records",
+        "VALUE",
+        "--",
+        "sh",
+        "-c",
+        r#"printf '%s\n' "$@""#,
+        "sh",
+        "first",
+    ];
+    for (last_words, printed) in [
+        (&["--help"][..], "first\n--help\n"),
+        (&["--vault"], "first\n--vault\n"),
+        (&["--key", "x"], "first\n--key\nx\n"),
+    ] {
+        assert_eq!(
+            computer.said(&[&run_that_prints_its_words, last_words].concat()),
+            Said {
+                status: 0,
+                output: printed.to_owned(),
+                error: String::new(),
+            }
+        );
+    }
+}
+
+#[test]
+fn an_added_key_is_listed_and_run_and_recorded_until_it_is_removed_while_the_keys_are_closed() {
+    let computer = ComputerWithKeys::new();
+    computer.add_a_value("records");
+    let ends_with = |status: i32, words: &[&str]| {
+        let said = computer.said(words);
+        assert_eq!(said.status, status, "{words:?}: {}", said.error);
+        said.output
+    };
+
+    let listed = ends_with(0, &["list"]);
+    ends_with(0, &["run", "records", "VALUE", "--", "true"]);
+    let recorded = ends_with(0, &["record"]);
+    ends_with(3, &["state"]);
+    ends_with(0, &["lock"]);
+    ends_with(2, &["stand", "records"]);
+    ends_with(0, &["remove", "records"]);
+    let listed_after_the_removal = ends_with(0, &["list"]);
+
+    assert!(listed.contains("records"), "{listed}");
+    for act in ["add", "run"] {
+        let begin = format!(r#""act":"{act}""#);
+        let lines: Vec<&str> = recorded
+            .lines()
+            .filter(|line| line.contains(&begin))
+            .collect();
+        assert_eq!(lines.len(), 1, "{act}: {recorded}");
+        assert!(lines[0].contains(r#""name":"records""#), "{recorded}");
+    }
+    assert!(
+        !listed_after_the_removal.contains("records"),
+        "{listed_after_the_removal}"
+    );
+}
+
+fn row_of_the_letters(pattern: [&str; 3]) -> String {
+    pattern.concat().repeat(4)
+}
+
+fn holds_two_of_the_letters_side_by_side(text: &str) -> bool {
+    text.as_bytes()
+        .windows(2)
+        .any(|two| two.iter().all(|letter| b"QXZ".contains(letter)))
+}
+
+fn write_a_vault_with(computer: &ComputerWithKeys, password: &str, value: &str) {
+    let made = new_vault(password).unwrap();
+    let entries = entries_from(&format!(
+        r#"[{{"id":"33333333-3333-4333-8333-333333333333","title":"records","url":"https://localhost:1/","username":"","password":"{value}","notes":"","createdAt":"2026-09-22T00:00:00.000Z","updatedAt":"2026-09-22T00:00:00.000Z","kind":"key","scheme":"bearer"}}]"#
+    ));
+    let vault = with_entries(made.vault, &made.key, &entries).unwrap();
+    computer.world.write(&vault);
+}
+
+fn answer_of_the_process_that_holds_the_keys_of(computer: &ComputerWithKeys) -> String {
+    let mut connection = UnixStream::connect(computer.places().socket).unwrap();
+    writeln!(connection, r#"{{"ask":"state-of-each-key"}}"#).unwrap();
+    let mut answer = String::new();
+    BufReader::new(connection).read_line(&mut answer).unwrap();
+    answer
+}
+
+#[test]
+fn no_command_and_no_answer_holds_two_characters_of_a_secret_side_by_side() {
+    let password = row_of_the_letters(["Q", "X", "Z"]);
+    let value = row_of_the_letters(["X", "Q", "Z"]);
+    let piped = row_of_the_letters(["Z", "Z", "Q"]);
+    let computer = ComputerWithKeys::new();
+    write_a_vault_with(&computer, &password, &value);
+    fs::create_dir_all(computer.places().added_keys_file.parent().unwrap()).unwrap();
+    let answer_to_a_connect = computer.world.folder.join("answer");
+    let script = format!(
+        r#"curl -s -i -X CONNECT "$ADDRESS/" > '{}'; test -n "$TOKEN""#,
+        answer_to_a_connect.display()
+    );
+
+    let enrolled = computer.shown_to_a_person_who_answers(
+        &format!(
+            "stty -echo\n'{}' key enroll\necho \"ended with $?\"",
+            computer.vault().display()
+        ),
+        &[("마스터 비밀번호: ", &password)],
+    );
+    let added = said_with(
+        pipe_that_holds(&piped),
+        &mut computer.command(&[
+            "add",
+            "works",
+            "--scheme",
+            "bearer",
+            "--url",
+            "https://api.example.com/",
+        ]),
+    );
+    let listed = computer.said(&["list"]);
+    let run = computer.said(&[
+        "run", "records", "ADDRESS", "TOKEN", "--", "sh", "-c", &script,
+    ]);
+    let recorded = computer.said(&["record"]);
+    let state = computer.said(&["state"]);
+    let answer_of_the_process = answer_of_the_process_that_holds_the_keys_of(&computer);
+    let locked = computer.said(&["lock"]);
+
+    assert!(enrolled.contains("ended with 0"), "{enrolled}");
+    let answer_to_a_connect = fs::read_to_string(answer_to_a_connect).unwrap();
+    assert!(
+        answer_to_a_connect.starts_with("HTTP/1.1 "),
+        "{answer_to_a_connect}"
+    );
+    assert!(
+        answer_of_the_process.contains(r#""answer""#),
+        "{answer_of_the_process}"
+    );
+    let mut written = vec![enrolled, answer_to_a_connect, answer_of_the_process];
+    for said in [added, listed, run, recorded, state, locked] {
+        assert_eq!(said.status, 0, "{}", said.error);
+        written.extend([said.output, said.error]);
+    }
+    for text in written {
+        assert!(!holds_two_of_the_letters_side_by_side(&text), "{text}");
+    }
 }
 
 #[test]
@@ -203,6 +360,9 @@ fn each_act_starts_no_other_program_and_the_keys_are_held_by_the_file_of_vault()
 
 #[test]
 fn a_misuse_of_an_act_is_answered_by_the_act_and_opens_no_file_of_the_vault() {
+    let said_without_a_terminal = |computer: &ComputerWithKeys, words: &[&str]| {
+        said_by(&mut computer.without_a_terminal(&[&["key"], words].concat()))
+    };
     let computer = ComputerWithKeys::new();
     computer.add_a_value("records");
     make_a_pipe_into_which_nobody_writes(&computer.world.vault_file());
@@ -222,7 +382,7 @@ fn a_misuse_of_an_act_is_answered_by_the_act_and_opens_no_file_of_the_vault() {
         &["remove", "records", "--help"],
         &["remove", "records", "-h"],
     ] {
-        let said = computer.said(words);
+        let said = said_without_a_terminal(&computer, words);
 
         assert_eq!((said.status, said.output.as_str()), (2, ""), "{words:?}");
         assert!(
@@ -231,11 +391,18 @@ fn a_misuse_of_an_act_is_answered_by_the_act_and_opens_no_file_of_the_vault() {
             said.error
         );
         assert!(!said.error.contains("알 수 없는 옵션: --vault"));
+        assert!(!said.error.contains(NO_TERMINAL), "{words:?}");
     }
     let without_a_value = computer.said(&["add", "drafts", "--url"]);
     assert_eq!(without_a_value.status, 2);
     assert!(without_the_prefix_of_the_other_commands(&without_a_value));
-    assert!(without_a_value.error.contains("--url"));
+    assert!(
+        without_a_value
+            .error
+            .starts_with("--url 뒤에는 그 값이 있어야 합니다."),
+        "{}",
+        without_a_value.error
+    );
     assert!(computer.said(&["list"]).output.contains("records"));
 }
 
@@ -264,15 +431,11 @@ fn a_run_without_a_presence_file_names_the_file_of_vault_and_not_the_link() {
 #[test]
 fn a_word_of_the_help_that_is_the_first_prints_the_forms_and_does_nothing() {
     let computer = ComputerWithKeys::without_the_helper();
-    for words in [
-        &[][..],
-        &["--help"],
-        &["-h"],
-        &["run", "--help"],
-        &["run", "-h", "x"],
-        &["lock", "-h"],
-    ] {
-        let said = computer.said(words);
+    for words in WAYS_TO_THE_HELP_OF_THE_KEYS
+        .into_iter()
+        .chain([&["key", "run", "-h", "x"][..]])
+    {
+        let said = said_by(&mut computer.without_a_terminal(words));
 
         assert_eq!((said.status, said.error.as_str()), (0, ""), "{words:?}");
         assert_holds_the_forms_of_the_keys(&said.output);

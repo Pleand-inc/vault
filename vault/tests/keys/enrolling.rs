@@ -13,8 +13,10 @@ use std::fs::{self, File};
 use std::io::{Seek, Write};
 use std::process::{Command, Output, Stdio};
 use vault_key::enclave::Enclave;
+use vault_key::escapes::hex_of;
 use vault_key::presence;
 
+const WRONG_RECOVERY_KEY: &str = "ZYXW-VTSR-QPNM-KJHG-FEDC-BA98-7654-3210";
 const STARTS_WITHOUT_A_TERMINAL: &str = "use POSIX; POSIX::setsid() > 0 or die; exec @ARGV or die";
 
 fn makes_a_key_with_its_helper(home: &Home) {
@@ -49,6 +51,10 @@ struct EnrolledAtATerminal {
 }
 
 fn enrolled_with_the_password_at_a_terminal(home: &Home) -> EnrolledAtATerminal {
+    enrolled_at_a_terminal(home, ("마스터 비밀번호: ", PASSWORD))
+}
+
+fn enrolled_at_a_terminal(home: &Home, (prompt, typed): (&str, &str)) -> EnrolledAtATerminal {
     let [status, shown, errors] = ["status", "shown", "errors"].map(|name| home.folder.join(name));
     let text_shown = || String::from_utf8_lossy(&fs::read(&shown).unwrap()).into_owned();
     let script = format!(
@@ -64,9 +70,9 @@ fn enrolled_with_the_password_at_a_terminal(home: &Home) -> EnrolledAtATerminal 
         .spawn()
         .unwrap();
     let mut terminal = Started { child };
-    when(|| text_shown().contains("마스터 비밀번호: "));
+    when(|| text_shown().contains(prompt));
     let mut typing = terminal.child.stdin.take().unwrap();
-    writeln!(typing, "{PASSWORD}").unwrap();
+    writeln!(typing, "{typed}").unwrap();
     when(|| terminal.child.try_wait().unwrap().is_some());
 
     EnrolledAtATerminal {
@@ -93,6 +99,39 @@ fn the_password_typed_at_the_terminal_writes_the_presence_file_and_is_not_in_the
     let written = format!("{}{}", enrolled.shown, enrolled.errors);
     for part in parts_of_8_characters(PASSWORD) {
         assert!(!written.contains(&part), "{written}");
+    }
+}
+
+#[test]
+fn an_enrollment_with_a_wrong_recovery_key_and_with_the_right_one_shows_no_part_of_either() {
+    let home = Home::with_a_vault();
+    home.world.add_a_passkey();
+    home.world.take_the_master_password_out();
+    makes_a_key_with_its_helper(&home);
+    let secrets = [
+        RECOVERY_KEY.to_owned(),
+        RECOVERY_KEY.replace('-', ""),
+        WRONG_RECOVERY_KEY.to_owned(),
+        WRONG_RECOVERY_KEY.replace('-', ""),
+        STANDARD.encode(home.world.vault_key),
+        hex_of(&home.world.vault_key),
+    ];
+
+    let [with_the_wrong_one, with_the_right_one] = [WRONG_RECOVERY_KEY, RECOVERY_KEY]
+        .map(|typed| enrolled_at_a_terminal(&home, ("복구 키: ", typed)));
+
+    assert_eq!(with_the_wrong_one.status, "1\n");
+    assert!(with_the_wrong_one
+        .errors
+        .contains("복구 키가 맞지 않습니다"));
+    let errors = &with_the_right_one.errors;
+    assert_eq!(with_the_right_one.status, "0\n", "{errors}");
+    assert!(with_the_right_one.shown.contains("등록했습니다."));
+    for enrolled in [&with_the_wrong_one, &with_the_right_one] {
+        let written = format!("{}{}", enrolled.shown, enrolled.errors).to_lowercase();
+        for part in secrets.iter().flat_map(|text| parts_of_8_characters(text)) {
+            assert!(!written.contains(&part.to_lowercase()), "{written}");
+        }
     }
 }
 

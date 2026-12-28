@@ -1,21 +1,25 @@
 #![cfg(test)]
 
 use crate::asking_device::connect_the_commands;
-use crate::commands::{error_of, text_of, vault_key};
+use crate::commands::{
+    command_of_the_program_at, command_of_vault_key, error_of, text_of, vault_key, Started,
+};
 use crate::home::Home;
 use crate::older_process::{
     OlderProcess, OlderProcessThatHolds, REQUESTS_BEFORE_THE_ENVIRONMENTS,
     REQUESTS_BEFORE_THE_KEYS_OF_DEVICES, REQUESTS_WITH_A_KEY_OF_A_DEVICE,
 };
-use crate::process_of_the_keys::answer_to_a_line;
-use crate::standing::{has_no_listener, home_with_a_standing};
+use crate::process_of_the_keys::{answer_to_a_line, when};
+use crate::standing::{
+    has_no_listener, home_with_a_standing, request_sent_to, rest_of_what_it_wrote,
+};
 use crate::world::{entries_of, key_entry, key_entry_in};
 use std::fs;
 use std::io::BufReader;
-use std::net::TcpStream;
+use std::net::{TcpListener, TcpStream};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
-use std::process::Output;
+use std::process::{Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 use vault_key::protocol::Answer;
@@ -154,6 +158,110 @@ fn a_process_that_ends_after_8_seconds_is_waited_for_before_the_presence() {
     });
 
     updated.assert_the_run_went_on(&output, &["first"]);
+}
+
+#[test]
+fn a_standing_address_waits_for_such_a_process_before_the_presence_and_then_sends_requests_on() {
+    let updated = Updated::while_it_holds(OlderProcess {
+        knows: REQUESTS_BEFORE_THE_ENVIRONMENTS,
+        ends_after: Some(Duration::from_secs(8)),
+    });
+    let service = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    service.set_nonblocking(true).unwrap();
+    let address = format!(
+        "https://localhost:{}/",
+        service.local_addr().unwrap().port()
+    );
+    updated
+        .home
+        .world
+        .write_vault(&entries_of(&[key_entry("first", &address, "x-api-key")]));
+
+    let _standing = Started {
+        child: command_of_vault_key(&updated.home, &["stand", "first"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    };
+    thread::sleep(Duration::from_secs(6));
+    assert!(!updated.older.has_ended());
+    assert_eq!(updated.home.world.prompts(), Vec::<String>::new());
+    when(|| !updated.home.world.prompts().is_empty());
+    assert!(updated.older.has_ended());
+    when(|| TcpStream::connect(("127.0.0.1", updated.port)).is_ok());
+    let _waits_for_its_answer = request_sent_to(updated.port).unwrap();
+
+    when(|| service.accept().is_ok());
+    let prompts = updated.home.world.prompts();
+    assert_eq!(prompts.len(), 1);
+    assert!(prompts[0].contains("first"), "{prompts:?}");
+}
+
+#[test]
+fn keys_that_a_deleted_file_of_an_earlier_install_holds_open_serve_each_command() {
+    let (home, port) = home_with_a_standing();
+    let service = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    service.set_nonblocking(true).unwrap();
+    let address = format!(
+        "https://localhost:{}/",
+        service.local_addr().unwrap().port()
+    );
+    home.world.write_vault(&entries_of(&[
+        key_entry("first", AN_ADDRESS, "bearer"),
+        key_entry("second", &address, "x-api-key"),
+    ]));
+    home.is_given_each_presence();
+    let of_the_earlier_install = home.folder.join("vault-key");
+    let copied = Command::new("cp")
+        .args([&home.vault(), &of_the_earlier_install])
+        .status()
+        .unwrap();
+    assert!(copied.success());
+    let mut holding = Started {
+        child: command_of_the_program_at(&of_the_earlier_install, &home, &["part", "agent"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    };
+    when(|| home.has_a_process_that_holds_the_keys());
+    let run_that_touches = |name: &str| {
+        let file = home.folder.join(name);
+        let words = ["run", "first", "ADDRESS", "TOKEN", "--", "touch"];
+        let output = command_of_vault_key(&home, &words)
+            .arg(&file)
+            .output()
+            .unwrap();
+        (output, file.exists())
+    };
+    let (opening, _) = run_that_touches("opened");
+    assert_eq!(opening.status.code(), Some(0), "{}", error_of(&opening));
+    assert_eq!(home.world.prompts().len(), 1);
+    fs::remove_file(of_the_earlier_install).unwrap();
+
+    let state = vault_key(&home, &["state"]);
+    let (run, has_started_its_command) = run_that_touches("started");
+    let mut standing = Started {
+        child: command_of_vault_key(&home, &["stand", "second"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    };
+    when(|| TcpStream::connect(("127.0.0.1", port)).is_ok());
+    let _waits_for_its_answer = request_sent_to(port).unwrap();
+    when(|| service.accept().is_ok());
+
+    assert_eq!(state.status.code(), Some(0), "{}", error_of(&state));
+    assert!(text_of(&state.stdout).contains(" 까지 열려 있습니다."));
+    assert_eq!(run.status.code(), Some(0));
+    assert_eq!(error_of(&run), "");
+    assert!(has_started_its_command);
+    standing.child.kill().unwrap();
+    assert!(!rest_of_what_it_wrote(&mut standing).contains("업데이트"));
+    assert_eq!(home.world.prompts().len(), 1);
+    assert!(holding.child.try_wait().unwrap().is_none());
 }
 
 #[test]

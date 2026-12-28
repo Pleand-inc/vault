@@ -134,12 +134,25 @@ fn the_old_option_ends_with_the_option_that_took_its_place() {
         &["key", "add", "records", "--vault", "--key=bearer"],
         &["login", "add", "Mail", "--key"],
         &["key", "add", "records", "--vault", "--key"],
+        &["login", "--key", "bearer", "--help"],
     ] {
         assert_eq!(
             vault.said(line),
             refusal(64, LINE_OF_THE_OLD_OPTION),
             "{line:?}"
         );
+    }
+}
+
+#[test]
+fn an_old_word_comes_before_the_old_option_beside_it() {
+    let vault = UnreadVault::new();
+    for (word, line) in [
+        ("add", &["add", "Mail", "--key", "bearer"][..]),
+        ("list", &["--key", "bearer", "list"]),
+        ("passwd", &["passwd", "--key"]),
+    ] {
+        assert_eq!(vault.said(line), refusal(64, line_of(word)), "{line:?}");
     }
 }
 

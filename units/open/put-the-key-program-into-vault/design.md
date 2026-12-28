@@ -335,6 +335,18 @@ Rejected: leave the order. It costs one check before the copy.
 4. The job that builds the installer: `codesign --verify` of the `vault` for both processors, its notices with the new crates, the lowest version in the load commands of each, and the step on a file `vault-key-presence` beside the `vault` of a bundle.
 5. By hand on a Mac that has the version before: open the keys, run `scripts/install.sh`, read its line on `vault key lock`, run a key without a prompt, `vault key lock`, run a key with one prompt, which names `vault`, and a key that the version before added with `vault key add`; then `vault otp open` with a code and a run; then the connection of the commands and a login from another device in Chrome. The run with the prompt is the first try of a key that asks for a presence and that the `vault-key-presence` of the version before made. Then `vault key enroll` and a run, for a key that `vault` made.
 6. By hand in a Linux under WSL: `scripts/install-in-wsl.sh`, `vault key list` with the keys that were added before, and a run of one.
+7. By hand on a Mac with a Secure Enclave: `cargo test --locked -p vault --test scenarios helper_in_vault -- --ignored`, the ten tests that have the real helper make keys, sign and open without a person. The runners of the workflow may have no Secure Enclave, so its steps take a failed add there. One of the ten also needs Rosetta and the Rust targets of both processors.
+
+After the build, each scenario of the deltas was read against the body of the test that shows it, and a test was written or extended for each of the 111 that a test showed in part or not at all, but for these, which stay without a whole test:
+
+- A person at a prompt of macOS: "The acts for a presence", "A prompt that ends without a presence and without the person", "A program of that name earlier in the path". Step 5 shows them.
+- A screen that is locked, a Mac that is started again, and what the keychain of the Mac keeps: "A locked screen", "A Mac that was started again", "What the Mac keeps" in its part on the keychain.
+- A computer with a TPM under WSL: "An add and a run on a computer with a TPM". Step 6 shows it.
+- A rule of `sudo` that is used, and a code folder of another owner, which only root can make: "The rule of `sudo`", "A file or a folder that another user can replace", "`open` after the code folder changed". The check of the owner is shown for a file, and by a reading for the folders around it.
+- A browser test that no job of the workflow starts: "`닫기`", "A reason that nobody has read yet", "An entry of a company in each program", "The vault program writes the file".
+- An installed host that is asked whether the Mac is connected: "A Mac that is connected and one that is not" is shown for a `vault` of a test, and not for an installed one.
+
+Some of the written tests show the larger part of their scenario and not each clause, such as the step of the workflow that cannot see the two starts of the helper on a runner. No second reading was made after the writing.
 
 ## Order of the build
 

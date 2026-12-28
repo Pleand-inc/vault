@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use crate::command_lines::WAYS_TO_THE_HELP_OF_THE_CODES;
 use crate::support::{list_of, output_of, refusal, said_by, Said, World, MAIL, PASSWORD, PROGRAM};
 use std::fs::{self, File};
 use std::io::Read;
@@ -93,11 +94,11 @@ fn the_help_needs_no_terminal() {
             "{line:?}"
         );
     }
-    for group in ["otp", "key"] {
+    for line in WAYS_TO_THE_HELP_OF_THE_CODES {
         assert_eq!(
-            said_by(&mut without_a_terminal(&world, &[group])),
-            said_by(&mut world.command(&[group])),
-            "{group}"
+            said_by(&mut without_a_terminal(&world, line)),
+            said_by(&mut world.command(&["otp"])),
+            "{line:?}"
         );
     }
 }

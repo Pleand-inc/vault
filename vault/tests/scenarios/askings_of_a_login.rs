@@ -19,7 +19,8 @@ const ANSWER_WITH_THE_LOGIN: &str =
     r#"{"id":7,"ok":true,"username":"main","password":"password of 본점"}"#;
 const NO_LOGIN: &str =
     r#"{"id":7,"ok":false,"error":"failed","message":"계정을 받지 못했어요. 다시 눌러 주세요"}"#;
-const READS_THE_PAGE: &str = "read -r page; echo \"$page\" >> pages; echo \"$@\" >> arguments";
+const READS_THE_PAGE: &str =
+    "/usr/bin/env > variables; read -r page; echo \"$page\" >> pages; echo \"$@\" >> arguments";
 const UNTIL_IT_IS_GIVEN: &str = "while [ ! -e given ]; do /bin/sleep 0.02; done";
 const GOES_ON_FOR_A_WHILE_AFTER_ITS_INPUT: &str =
     "exec 2>/dev/null; /bin/cat; /bin/sleep 2; echo > withdrawn";
@@ -75,8 +76,19 @@ fn a_login_is_the_answer_alone_and_went_over_the_pipes_alone() {
     assert_eq!(text_of(&mac, "pages"), format!("{{\"page\":\"{PAGE}\"}}\n"));
     assert_eq!(
         names_in(&mac.world.folder),
-        ["arguments", "given", "home", "pages", "programs"]
+        [
+            "arguments",
+            "given",
+            "home",
+            "pages",
+            "programs",
+            "variables"
+        ]
     );
+    let variables = text_of(&mac, "variables");
+    let is_the_home = |line: &str| line == format!("HOME={}", mac.world.home().display());
+    assert!(variables.lines().any(is_the_home));
+    assert!(!variables.contains(PAGE));
 }
 
 #[test]

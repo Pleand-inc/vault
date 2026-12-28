@@ -1,10 +1,17 @@
 #![cfg(test)]
 
+use crate::building_the_helper::{
+    compile_a_program_that_leaves_a_mark_where_it_is_started, NAME_OF_THE_MARK,
+};
 use crate::command_lines::{assert_holds_the_forms_of_the_keys, ACTS_ON_THE_KEYS};
 use crate::console_of_windows::A_CONSOLE_WITHOUT_A_WINDOW;
+use crate::host_process::HostProcess;
 use crate::support::{copy_the_program_to, refusal, said_by, Said, World};
+use std::fs;
 use std::os::windows::process::CommandExt;
 use std::process::Command;
+
+const CONNECTION: &str = r#"{"server":"https://vault.company.example","person":"aaaaaaaa-0000-4000-8000-000000000001","device":"bbbbbbbb-0000-4000-8000-000000000001","questionKey":"AQ","keys":{"encryption":{"key":"AQ==","publicKey":"AQ=="},"signature":{"key":"AQ==","publicKey":"AQ=="}}}"#;
 
 const OF_MACOS_AND_LINUX: &str =
     "vault key 는 macOS 와 Linux 에서 씁니다. Windows 에서는 WSL 안에서 쓰세요.";
@@ -25,7 +32,13 @@ fn said_in(world: &World, words: &[&str]) -> Said {
 
 #[test]
 fn each_act_names_wsl_and_starts_neither_the_helper_beside_vault_nor_the_first_wsl() {
-    let world = world_with_programs(&["vault.exe", "vault-key-presence.exe", "wsl.exe"]);
+    let world = world_with_programs(&["vault.exe"]);
+    let [_helper, wsl] = ["vault-key-presence.exe", "wsl.exe"].map(|name| {
+        let program = world.folder.join(name);
+        compile_a_program_that_leaves_a_mark_where_it_is_started(&program);
+        program
+    });
+    let mark = world.folder.join(NAME_OF_THE_MARK);
     for act in ACTS_ON_THE_KEYS {
         let mut command = Command::new(world.folder.join("vault.exe"));
         world.surround(&mut command);
@@ -38,7 +51,31 @@ fn each_act_names_wsl_and_starts_neither_the_helper_beside_vault_nor_the_first_w
             refusal(1, OF_MACOS_AND_LINUX),
             "{act}"
         );
+        assert!(!mark.exists(), "{act}");
     }
+    said_by(Command::new(wsl).current_dir(&world.folder));
+    assert!(mark.exists());
+}
+
+#[test]
+fn a_connection_beside_the_settings_connects_no_commands() {
+    let world = world_with_programs(&["vault.exe"]);
+    let folder_of_the_settings = world.folders().of_the_configuration;
+    fs::create_dir_all(&folder_of_the_settings).unwrap();
+    fs::write(
+        folder_of_the_settings.join("vault-key-connection.json"),
+        CONNECTION,
+    )
+    .unwrap();
+    let program = world.folder.join("vault.exe");
+    let mut host = HostProcess::of_the_program(program.to_str().unwrap(), &world);
+
+    let status = host.ask_for_the_text(r#"{"type":"asking-device-status"}"#);
+
+    assert_eq!(
+        status,
+        r#"{"ok":true,"installed":false,"server":null,"person":null,"device":null}"#
+    );
 }
 
 #[test]

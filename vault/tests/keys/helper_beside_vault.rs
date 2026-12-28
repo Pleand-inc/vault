@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use crate::computer_with_keys::{pipe_that_holds, ComputerWithKeys, NAME_OF_THE_HELPER};
-use crate::support::{output_of, refusal, said_by, said_with, Said, World};
+use crate::support::{refusal, said_by, said_with, vault_with, Said, PASSWORD};
 use crate::written_program::write_a_program;
 use std::ffi::OsStr;
 use std::fs::{self, Permissions};
@@ -11,6 +11,8 @@ use std::os::unix::fs::{symlink, PermissionsExt};
 use std::process::Command;
 
 const NOT_INSTALLED: &str = "vault-key-presence 가 설치되어 있지 않습니다. vault 저장소의 scripts/install-in-wsl.sh 로 설치하세요";
+const NOT_ENROLLED: &str =
+    "이 Mac 은 이 금고에 등록되지 않았습니다. 터미널에서 vault key enroll 을 실행하세요.";
 const VAULT_NEEDS_ITS_HELPER_BESIDE_IT: bool = !cfg!(target_os = "macos");
 
 fn as_without_the_helper(with_it: Said) -> Said {
@@ -24,6 +26,7 @@ fn as_without_the_helper(with_it: Said) -> Said {
 #[test]
 fn an_act_begins_without_the_helper_on_macos_and_names_the_install_on_linux() {
     let computer = ComputerWithKeys::without_the_helper();
+    computer.world.write(&vault_with("[]").vault);
     let mark = computer.world.folder.join("helper-started");
     for (status, words) in [
         (0, &["list"][..]),
@@ -47,6 +50,12 @@ fn an_act_begins_without_the_helper_on_macos_and_names_the_install_on_linux() {
         assert_eq!(with_it.status, status, "{words:?}: {}", with_it.error);
         assert!(!with_it.error.contains(NAME_OF_THE_HELPER));
         assert!(!with_it.error.contains("scripts/install"));
+        assert_eq!(
+            with_it.error.contains(NOT_ENROLLED),
+            words[0] == "run",
+            "{words:?}: {}",
+            with_it.error
+        );
         assert_eq!(without_it, with_a_link_that_leads_nowhere, "{words:?}");
         assert_eq!(without_it, as_without_the_helper(with_it), "{words:?}");
     }
@@ -158,27 +167,54 @@ fn an_enrollment_that_names_the_install_reads_no_file_and_shows_no_prompt() {
 
 #[test]
 fn a_command_on_the_vault_asks_for_a_terminal_and_names_no_install_without_the_helper() {
-    const STARTS_WITHOUT_A_TERMINAL: &str =
-        "use POSIX; POSIX::setsid() > 0 or die; exec @ARGV or die";
-    let world = World::new();
     let computer = ComputerWithKeys::without_the_helper();
     for words in [
-        &["add", "records", "--vault", "--scheme", "bearer"][..],
-        &["list", "--vault"],
-        &["remove", "records", "--vault"],
+        &["key", "add", "records", "--vault", "--scheme", "bearer"][..],
+        &["key", "list", "--vault"],
+        &["key", "remove", "records", "--vault"],
     ] {
-        let mut command = Command::new("perl");
-        world.surround(&mut command);
-        command
-            .args(["-e", STARTS_WITHOUT_A_TERMINAL])
-            .arg(computer.vault())
-            .arg("key")
-            .args(words);
+        let said = said_by(&mut computer.without_a_terminal(words));
 
-        let output = output_of(&mut command);
-
-        assert_eq!(output.status.code(), Some(2), "{words:?}");
-        let error = String::from_utf8(output.stderr).unwrap();
-        assert!(error.contains("터미널에서 직접 실행하세요"), "{error}");
+        assert_eq!(said.status, 2, "{words:?}");
+        assert!(
+            said.error.contains("터미널에서 직접 실행하세요"),
+            "{}",
+            said.error
+        );
     }
+}
+
+#[test]
+fn a_key_of_the_vault_is_added_listed_and_removed_in_a_terminal_without_the_helper() {
+    let computer = ComputerWithKeys::without_the_helper();
+    let made = vault_with("[]");
+    computer.world.write(&made.vault);
+    let shown_by = |words: &str, answers_after_the_password: &[(&str, &str)]| {
+        let shown = computer.shown_to_a_person_who_answers(
+            &format!(
+                "'{}' key {words}\necho \"ended with $?\"",
+                computer.vault().display()
+            ),
+            &[
+                &[("마스터 비밀번호: ", PASSWORD)],
+                answers_after_the_password,
+            ]
+            .concat(),
+        );
+        assert!(shown.ends_with("ended with 0\r\n"), "{words}: {shown}");
+        for name in ["WSL", "scripts/install", NAME_OF_THE_HELPER] {
+            assert!(!shown.contains(name), "{words}: {shown}");
+        }
+        shown
+    };
+
+    shown_by(
+        "add records --vault --scheme bearer --url https://api.example.com/",
+        &[("키 값: ", "the value"), ("키 값 확인: ", "the value")],
+    );
+    let listed = shown_by("list --vault", &[]);
+    shown_by("remove records --vault", &[("(y/N) ", "y")]);
+
+    assert!(listed.contains("records"), "{listed}");
+    assert_eq!(computer.world.titles(&made.key), [""; 0]);
 }

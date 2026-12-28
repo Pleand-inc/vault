@@ -315,6 +315,22 @@ fn the_line_names_the_first_word_of_the_command_line_of_the_starter_and_not_its_
 }
 
 #[test]
+fn the_list_after_the_only_key_was_removed_ends_with_0_and_says_that_there_is_none() {
+    let mac = Mac::new();
+    add_a_value(&mac, "records");
+    let removed = mac.output(&["remove", "records"]);
+    assert_eq!(removed.status.code(), Some(0));
+
+    let output = mac.output(&["list"]);
+
+    assert_eq!(output.status.code(), Some(0));
+    let listed = text_of(&output.stdout);
+    assert!(listed.contains("넣은 키가 없습니다"), "{listed}");
+    assert!(!listed.contains("records"), "{listed}");
+    assert!(mac.file().exists());
+}
+
+#[test]
 fn the_list_of_a_mac_without_a_file_ends_with_0_and_says_that_there_is_none() {
     let mac = Mac::new();
 

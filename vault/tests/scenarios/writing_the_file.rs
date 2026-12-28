@@ -1,5 +1,7 @@
 #![cfg(test)]
 
+use crate::entries_of_other_programs::answer_as_the_command_asks;
+use crate::host_process::HostProcess;
 use crate::logins::give_a_login;
 use crate::making_a_vault::make_a_vault;
 use crate::support::{fields_in, fields_of, list_of, names_in, Fields, World, MAIL, PASSWORD};
@@ -8,10 +10,12 @@ use serde::Deserialize;
 use std::fs;
 use std::process::Command;
 use vault_file::changing::NewVault;
+use vault_file::stored::revision_of;
 
 const NEW_PASSWORD: &str = "another long secret";
 pub const PASSKEYS: &str = r#"[{"kdf":"HKDF-SHA256","credential":"Y3JlZGVudGlhbA==","rpId":"vault.company.example","salt":"lpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLU=","accountSalt":"yMnKy8zNzs/Q0dLT1NXW19jZ2tvc3d7f4OHi4+Tl5uc=","wrapped":{"iv":"BwgJCgsMDQ4PEBES","ct":"F7c5ArQ9b5094GHl8G8cb3aYIBERxGgm1N4TNSNUEuSBtfdMOgO0RrNZJ7DVVO7h"},"addedAt":"2026-12-22T00:00:00.000Z","transports":["internal","<hybrid>"]}]"#;
 const CONNECTED_AT: &str = r#""2026-11-21T09:00:00.000Z""#;
+const ANOTHER_TIME: &str = r#""2026-10-03T07:30:00.000Z""#;
 
 #[derive(Deserialize, PartialEq, Eq, Debug)]
 struct Sealed {
@@ -106,6 +110,92 @@ fn a_command_writes_the_fields_in_the_order_of_the_form() {
     let fields = fields_in(&text);
     assert_eq!(fields["connectedAt"], CONNECTED_AT);
     assert_eq!(without_spaces(&fields["passkeys"]), PASSKEYS);
+}
+
+fn time_of_the_connection_in(world: &World) -> Option<String> {
+    fields_of_the_file(world).remove("connectedAt")
+}
+
+fn assert_each_command_that_writes_keeps_the_time_of(world: &World, made: &NewVault) {
+    let time = time_of_the_connection_in(world);
+    let is_kept_by = |line: &[&str], before: &[u8]| {
+        assert_ne!(world.bytes(), before, "{line:?}");
+        assert_eq!(time_of_the_connection_in(world), time, "{line:?}");
+    };
+    let before = world.bytes();
+    let mut terminal = world.runs(&["master", "recover"]);
+    terminal.answer("복구 키 (입력은 화면에 보이지 않음): ", &made.recovery_key);
+    terminal.answer_twice("새 마스터 비밀번호", PASSWORD);
+    terminal.note_the_new_recovery_key();
+    terminal.ends_with(0);
+    is_kept_by(&["master", "recover"], &before);
+
+    for line in [
+        &["login", "add", "New"][..],
+        &["login", "remove", "New"],
+        &[
+            "key",
+            "add",
+            "records",
+            "--vault",
+            "--scheme",
+            "bearer",
+            "--url",
+            "https://api.example.com/",
+        ],
+        &["key", "remove", "records", "--vault"],
+        &["master", "recovery-key"],
+        &["master", "change"],
+    ] {
+        let before = world.bytes();
+        answer_as_the_command_asks(&mut world.runs(line), line);
+        is_kept_by(line, &before);
+    }
+}
+
+#[test]
+fn each_command_that_writes_the_file_keeps_the_time_of_the_connection() {
+    let (world, made) = vault_with_more_fields(&[("connectedAt", CONNECTED_AT)]);
+    assert_eq!(
+        time_of_the_connection_in(&world).as_deref(),
+        Some(CONNECTED_AT)
+    );
+
+    assert_each_command_that_writes_keeps_the_time_of(&world, &made);
+}
+
+#[test]
+fn no_command_that_writes_the_file_adds_a_time_of_the_connection_to_it() {
+    let (world, made) = World::with_a_vault_of(&list_of(&[MAIL]));
+    assert_eq!(time_of_the_connection_in(&world), None);
+
+    assert_each_command_that_writes_keeps_the_time_of(&world, &made);
+}
+
+#[test]
+fn a_backup_that_the_extension_writes_brings_its_own_time_of_the_connection_or_none() {
+    let backup = World::with_a_vault_of(&list_of(&[MAIL])).0;
+    let of_the_backup = fields_of_the_file(&backup);
+    for time in [Some(ANOTHER_TIME), None] {
+        let (world, _made) = vault_with_more_fields(&[("connectedAt", CONNECTED_AT)]);
+        let mut fields: Vec<(&str, &str)> = of_the_backup
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_str()))
+            .collect();
+        fields.extend(time.map(|time| ("connectedAt", time)));
+        write_the_fields(&backup, &fields);
+        let restore = format!(
+            r#"{{"type":"write","vault":{},"baseRevision":"{}"}}"#,
+            String::from_utf8(backup.bytes()).unwrap(),
+            revision_of(&world.bytes())
+        );
+
+        let answer = HostProcess::in_the_world(&world).ask(&restore);
+
+        assert_eq!(answer["ok"], "true", "{answer:?}");
+        assert_eq!(fields_of_the_file(&world)["id"], of_the_backup["id"]);
+        assert_eq!(time_of_the_connection_in(&world).as_deref(), time);
+    }
 }
 
 #[test]

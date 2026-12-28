@@ -10,13 +10,15 @@ use crate::written_program::write_a_program;
 use serde_json::value::RawValue;
 use std::collections::BTreeMap;
 use std::env;
-use std::fs;
-use std::os::unix::fs::symlink;
+use std::fs::{self, Permissions};
+use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
 const AN_ADDRESS: &str = "https://localhost:1/";
 const NOT_ASKED: &str = "measuring-1";
+const APPROVED: &str = "first";
+const HELPER_NOT_STARTED: &str = "인증 도우미를 시작하지 못했습니다";
 const FIELDS_OF_AN_EARLIER_INSTALL: [&str; 4] =
     ["enclaveKey", "publicKeyOfTheWrapping", "vaultId", "wrapped"];
 
@@ -158,19 +160,29 @@ fn output_of_a_run(home: &Home, (name, script): (&str, &str)) -> Output {
     vault_key(home, &run)
 }
 
-fn home_opened_for_a_key_that_is_not_asked() -> Home {
+fn vault_of_two_asked_keys_and_one_that_is_not() -> String {
+    entries_of(&[
+        asked(&bearer(APPROVED)),
+        asked(&bearer("records")),
+        bearer(NOT_ASKED),
+    ])
+}
+
+fn home_whose_keys_are_open_and_one_asked_key_is_approved() -> Home {
     let home = Home::with_a_vault();
     home.world
-        .write_vault(&entries_of(&[asked(&bearer("records")), bearer(NOT_ASKED)]));
+        .write_vault(&vault_of_two_asked_keys_and_one_that_is_not());
     home.is_given_each_presence();
-    let opened = output_of_a_run(&home, (NOT_ASKED, "exit 0"));
-    assert_eq!(opened.status.code(), Some(0), "{}", error_of(&opened));
-    assert_eq!(home.world.prompts().len(), 1);
+    for name in [NOT_ASKED, APPROVED] {
+        let opened = output_of_a_run(&home, (name, "exit 0"));
+        assert_eq!(opened.status.code(), Some(0), "{}", error_of(&opened));
+    }
+    assert_eq!(home.world.prompts().len(), 2);
     home
 }
 
 fn error_of_a_run_of_the_asked_key(home: &Home) -> String {
-    let started = home.folder.join("started");
+    let started = home.folder.join("started-for-the-asked-key");
     let script = format!("touch '{}'", started.display());
     let output = output_of_a_run(home, ("records", &script));
     assert_eq!(output.status.code(), Some(1), "{}", error_of(&output));
@@ -178,16 +190,27 @@ fn error_of_a_run_of_the_asked_key(home: &Home) -> String {
     error_of(&output)
 }
 
-fn assert_the_other_key_is_open_without_a_presence(home: &Home) {
+fn assert_the_other_keys_are_open_without_a_presence(home: &Home) {
     let prompts = home.world.prompts().len();
-    let output = output_of_a_run(home, (NOT_ASKED, "exit 0"));
-    assert_eq!(output.status.code(), Some(0), "{}", error_of(&output));
+    for name in [NOT_ASKED, APPROVED] {
+        let started = home.folder.join(format!("started-for-{name}"));
+        let script = format!("touch '{}'", started.display());
+        let output = output_of_a_run(home, (name, &script));
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{name}: {}",
+            error_of(&output)
+        );
+        assert!(started.exists(), "{name}");
+    }
     assert_eq!(home.world.prompts().len(), prompts);
 }
 
 #[test]
 fn an_asked_key_on_a_mac_without_a_presence_file_is_refused_with_enroll_and_the_path_of_vault() {
-    let home = home_opened_for_a_key_that_is_not_asked();
+    let home = home_whose_keys_are_open_and_one_asked_key_is_approved();
+    let prompts = home.world.prompts().len();
     fs::remove_file(home.world.places().presence_file).unwrap();
 
     let error = error_of_a_run_of_the_asked_key(&home);
@@ -198,45 +221,101 @@ fn an_asked_key_on_a_mac_without_a_presence_file_is_refused_with_enroll_and_the_
         error.contains(&format!("{} 입니다", vault.display())),
         "{error}"
     );
-    assert_eq!(home.world.prompts().len(), 1);
-    assert_the_other_key_is_open_without_a_presence(&home);
+    assert_eq!(home.world.prompts().len(), prompts);
+    assert_the_other_keys_are_open_without_a_presence(&home);
 }
 
 #[test]
 fn an_asked_key_whose_presence_file_does_not_open_the_vault_is_refused_with_enroll() {
-    let home = home_opened_for_a_key_that_is_not_asked();
+    let home = home_whose_keys_are_open_and_one_asked_key_is_approved();
     home.world
-        .write_vault_with(&[7; 32], &entries_of(&[asked(&bearer("records"))]));
+        .write_vault_with(&[7; 32], &vault_of_two_asked_keys_and_one_that_is_not());
 
     let error = error_of_a_run_of_the_asked_key(&home);
 
     assert!(error.contains("vault key enroll"), "{error}");
-    assert_the_other_key_is_open_without_a_presence(&home);
+    assert_the_other_keys_are_open_without_a_presence(&home);
 }
 
 #[test]
 fn a_helper_that_fails_for_an_asked_key_ends_the_run_with_what_failed_and_leaves_the_keys_open() {
-    let home = home_opened_for_a_key_that_is_not_asked();
+    let home = home_whose_keys_are_open_and_one_asked_key_is_approved();
     home.starts_as_its_helper("cat > /dev/null; echo 'what failed in the helper' >&2; exit 4");
 
     let error = error_of_a_run_of_the_asked_key(&home);
 
     assert!(error.contains("what failed in the helper"), "{error}");
-    assert_the_other_key_is_open_without_a_presence(&home);
+    assert_the_other_keys_are_open_without_a_presence(&home);
+}
+
+#[test]
+fn a_helper_that_may_not_be_started_for_an_asked_key_ends_the_run_and_leaves_the_keys_open() {
+    let home = home_whose_keys_are_open_and_one_asked_key_is_approved();
+    fs::set_permissions(home.helper(), Permissions::from_mode(0o644)).unwrap();
+
+    let error = error_of_a_run_of_the_asked_key(&home);
+
+    assert!(error.contains(HELPER_NOT_STARTED), "{error}");
+    assert_the_other_keys_are_open_without_a_presence(&home);
+}
+
+#[test]
+fn a_process_of_an_earlier_install_asks_for_no_presence_until_the_keys_are_opened_anew() {
+    let home = Home::with_a_vault();
+    home.world
+        .write_vault(&vault_of_two_asked_keys_and_one_that_is_not());
+    home.is_given_each_presence();
+    let earlier_install = home.folder.join("earlier-install");
+    fs::create_dir(&earlier_install).unwrap();
+    for (program, name) in [
+        (home.vault(), "vault-key"),
+        (home.helper(), "vault-key-presence"),
+    ] {
+        let copied = Command::new("cp")
+            .arg(program)
+            .arg(earlier_install.join(name))
+            .status()
+            .unwrap();
+        assert!(copied.success());
+    }
+    let words = ["key", "run", NOT_ASKED, "ADDRESS", "TOKEN", "--", "true"];
+    let opening = command_of_the_program_at(&earlier_install.join("vault-key"), &home, &words)
+        .output()
+        .unwrap();
+    assert_eq!(opening.status.code(), Some(0), "{}", error_of(&opening));
+    fs::remove_dir_all(earlier_install).unwrap();
+
+    let refused = error_of_a_run_of_the_asked_key(&home);
+    let prompts_of_the_refused_run = home.world.prompts().len() - 1;
+    let other_key = output_of_a_run(&home, (NOT_ASKED, "exit 0"));
+    let prompts_until_the_lock = home.world.prompts().len();
+    let locked = vault_key(&home, &["lock"]);
+    let started = home.folder.join("started-after-the-lock");
+    let script = format!("touch '{}'", started.display());
+    let opened_anew = output_of_a_run(&home, ("records", &script));
+
+    assert!(refused.contains(HELPER_NOT_STARTED), "{refused}");
+    assert_eq!(prompts_of_the_refused_run, 0);
+    assert_eq!(other_key.status.code(), Some(0), "{}", error_of(&other_key));
+    assert_eq!(prompts_until_the_lock, 1);
+    assert_eq!(locked.status.code(), Some(0), "{}", error_of(&locked));
+    let error = error_of(&opened_anew);
+    assert_eq!(opened_anew.status.code(), Some(0), "{error}");
+    assert!(started.exists());
+    assert_eq!(home.world.prompts().len(), prompts_until_the_lock + 1);
 }
 
 #[test]
 fn an_asked_key_without_a_helper_beside_vault_is_refused_with_its_name() {
-    let home = home_opened_for_a_key_that_is_not_asked();
+    let home = home_whose_keys_are_open_and_one_asked_key_is_approved();
     fs::remove_file(home.helper()).unwrap();
 
     let error = error_of_a_run_of_the_asked_key(&home);
 
     let refused_before_the_run = "vault-key-presence 가 설치되어 있지 않습니다";
-    let refused_by_the_process_of_the_keys = "인증 도우미를 시작하지 못했습니다";
     assert!(
         error.contains(if cfg!(target_os = "macos") {
-            refused_by_the_process_of_the_keys
+            HELPER_NOT_STARTED
         } else {
             refused_before_the_run
         }),

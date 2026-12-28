@@ -1,11 +1,12 @@
 #![cfg(test)]
 
 use crate::acts_in_the_process_of_vault::standing_address_of;
-use crate::computer_with_keys::{put_a_script_in_the_place_of, ComputerWithKeys};
+use crate::command_lines::parts_that_the_system_does_not_have;
+use crate::computer_with_keys::{pipe_that_holds, put_a_script_in_the_place_of, ComputerWithKeys};
 use crate::host_process::{HostProcess, ORIGIN};
-use crate::support::{said_by, wait_for, Said};
+use crate::support::{said_by, said_with, wait_for, Said};
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
@@ -62,6 +63,76 @@ fn a_misuse_of_a_part_ends_with_2_and_one_line_that_names_no_part() {
 }
 
 #[test]
+fn a_part_that_the_system_does_not_have_starts_no_process_that_holds_the_keys() {
+    let computer = ComputerWithKeys::new();
+    for words in parts_that_the_system_does_not_have() {
+        let said = said_by(computer.started(&computer.vault()).args(words));
+
+        assert_eq!(said.status, 64, "{words:?}");
+        assert!(!computer.has_a_process_that_holds_the_keys(), "{words:?}");
+    }
+}
+
+#[test]
+fn other_words_than_those_of_the_helper_reach_none_of_its_acts_and_leave_the_input_unread() {
+    let computer = ComputerWithKeys::new();
+    let ends_with = |status: i32, words: &[&str]| {
+        let mut input = pipe_that_holds("a text");
+        let said = said_with(
+            input.try_clone().unwrap(),
+            computer.started(&computer.vault()).args(words),
+        );
+        let mut left = String::new();
+        input.read_to_string(&mut left).unwrap();
+        assert_eq!(left, "a text", "{words:?}");
+        assert_eq!(said.status, status, "{words:?}: {}", said.error);
+        said
+    };
+
+    let version = ends_with(0, &["version"]);
+    let state = ends_with(3, &["key", "state"]);
+    let of_the_act_alone = ends_with(64, &["presence", "make"]);
+    let of_a_part = ends_with(2, &["part", "agent", "x"]);
+
+    for said in [&version, &state] {
+        assert_eq!(said.output.lines().count(), 1, "{}", said.output);
+        assert_eq!(said.error, "");
+    }
+    assert_eq!(state.output, "키가 닫혀 있습니다.\n");
+    for said in [of_the_act_alone, of_a_part] {
+        assert_eq!(said.output, "");
+        assert_eq!(said.error.lines().count(), 1, "{}", said.error);
+    }
+    assert!(!computer.has_a_process_that_holds_the_keys());
+    assert_eq!(computer.acts_of_the_helper(), [""; 0]);
+}
+
+#[test]
+fn the_words_of_an_act_of_the_helper_after_the_command_of_a_run_are_words_of_that_command() {
+    let computer = ComputerWithKeys::new();
+    computer.add_a_value("records");
+
+    let said = said_with(
+        pipe_that_holds("a text"),
+        &mut computer.command(&[
+            "run", "records", "VALUE", "--", "echo", "part", "presence", "make",
+        ]),
+    );
+
+    assert_eq!(
+        said,
+        Said {
+            status: 0,
+            output: String::from("part presence make\n"),
+            error: String::new(),
+        }
+    );
+    let acts = computer.acts_of_the_helper();
+    assert!(!acts.contains(&String::from("make")), "{acts:?}");
+    assert!(!acts.contains(&String::from("agree")), "{acts:?}");
+}
+
+#[test]
 fn the_help_and_the_forms_hold_no_part() {
     let computer = ComputerWithKeys::new();
     for words in [
@@ -90,7 +161,8 @@ fn the_help_and_the_forms_hold_no_part() {
 fn the_host_starts_the_file_that_took_the_place_of_its_own_for_each_act_in_its_order() {
     let computer = ComputerWithKeys::new();
     computer.put_links_beside_other_programs();
-    let mut host = host_at(&computer, &computer.link());
+    let link = computer.put_a_link_beside_another_vault();
+    let mut host = host_at(&computer, &link);
     let before = host.ask_for_the_text(STATUS);
     put_a_script_in_the_place_of(
         &computer.vault(),
@@ -171,6 +243,10 @@ fn a_standing_address_starts_the_file_that_took_the_place_of_its_own_to_hold_the
         },
         || noted_in(&computer.programs),
     );
+    wait_for(
+        || computer.has_a_process_that_holds_the_keys().then_some(()),
+        || String::from("no process holds the keys again"),
+    );
 
     standing.kill().unwrap();
     standing.wait().unwrap();
@@ -219,16 +295,26 @@ fn a_connected_computer_that_lost_its_helper_gives_its_connection_on_macos_alone
     )
     .unwrap();
 
-    let status = host_at(&computer, &computer.vault()).ask_for_the_text(STATUS);
+    computer.put_links_beside_other_programs();
+    let folder_of_a_helper = computer.link().with_file_name("");
+    let status = if cfg!(target_os = "macos") {
+        String::from(
+            r#"{"ok":true,"installed":true,"server":"https://vault.company.example","person":"aaaaaaaa-0000-4000-8000-000000000001","device":"bbbbbbbb-0000-4000-8000-000000000001"}"#,
+        )
+    } else {
+        status_of_an_unconnected(false)
+    };
 
-    assert_eq!(
-        status,
-        if cfg!(target_os = "macos") {
-            String::from(
-                r#"{"ok":true,"installed":true,"server":"https://vault.company.example","person":"aaaaaaaa-0000-4000-8000-000000000001","device":"bbbbbbbb-0000-4000-8000-000000000001"}"#,
-            )
-        } else {
-            status_of_an_unconnected(false)
-        }
+    let with_a_helper_in_the_path = HostProcess::started_by(
+        computer
+            .started(&computer.vault())
+            .env("PATH", folder_of_a_helper)
+            .arg(ORIGIN),
     );
+    for mut host in [
+        host_at(&computer, &computer.vault()),
+        with_a_helper_in_the_path,
+    ] {
+        assert_eq!(host.ask_for_the_text(STATUS), status);
+    }
 }

@@ -91,6 +91,9 @@ mod unread_vault;
 #[cfg(target_os = "macos")]
 mod updates_as_in_go;
 #[cfg(target_os = "macos")]
+#[path = "../keys/vault_after_an_update.rs"]
+mod vault_after_an_update;
+#[cfg(target_os = "macos")]
 mod without_a_master_password;
 #[cfg(target_os = "macos")]
 mod without_a_terminal;

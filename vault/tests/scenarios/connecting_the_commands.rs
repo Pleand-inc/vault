@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use crate::computer_with_keys::NAME_OF_THE_HELPER;
 use crate::host_process::{HostProcess, ORIGIN};
 use crate::mac_with_commands::{
     answered_to, connect, forget, offer_for, opened_with, output_with, wrapped_for,
@@ -58,7 +59,7 @@ fn public_keys_of(keys: &Answered) -> [String; 2] {
     ]
 }
 
-fn files_under(folder: &Path) -> Vec<PathBuf> {
+pub fn files_under(folder: &Path) -> Vec<PathBuf> {
     fs::read_dir(folder)
         .unwrap()
         .map(|found| found.unwrap().path())
@@ -261,6 +262,9 @@ fn the_connection_and_the_keys_that_wait_are_files_of_their_owner_beside_the_set
     let of_the_waiting_keys = mode_and_owner(mac.waiting_keys_file());
     let files_while_the_keys_wait = names_in(&mac.folder_of_the_settings());
     connect(&mut host, &offer_for(&keys));
+    let files_of_the_connected = names_in(&mac.folder_of_the_settings());
+    let connection = mac.bytes_of_the_connection();
+    let further_keys = answered_to(&mut host, KEYS);
 
     assert_eq!(of_the_waiting_keys, (0o600, owner));
     assert_eq!(
@@ -272,7 +276,26 @@ fn the_connection_and_the_keys_that_wait_are_files_of_their_owner_beside_the_set
         ]
     );
     assert_eq!(mode_and_owner(mac.connection_file()), (0o600, owner));
-    assert!(!mac.waiting_keys_file().exists());
+    assert_eq!(
+        files_of_the_connected,
+        [
+            ".vault-key-connection.json.lock",
+            "vault-key-connection.json",
+            "vault-key.json"
+        ]
+    );
+    assert!(further_keys.ok);
+    assert_eq!(mode_and_owner(mac.waiting_keys_file()), (0o600, owner));
+    assert_eq!(
+        names_in(&mac.folder_of_the_settings()),
+        [
+            ".vault-key-connection.json.lock",
+            "vault-key-connection.json",
+            "vault-key-waiting-keys.json",
+            "vault-key.json"
+        ]
+    );
+    assert_eq!(mac.bytes_of_the_connection(), connection);
     assert_eq!(fs::read_to_string(settings_file).unwrap(), SETTINGS);
 }
 
@@ -291,12 +314,20 @@ fn no_argument_no_variable_and_no_other_file_holds_a_value_of_the_connection() {
         write_a_program(
             &program,
             &format!(
-                "echo started {name} \"$@\" >> '{given}'\n/usr/bin/env >> '{given}'\nexec '{real}' \"$@\"",
+                "echo started {name} \"$@\" >> '{given}'\n/usr/bin/env >> '{given}'\nexec '{real}' \"$@\" 2>> '{given}'",
                 given = given.display(),
                 real = real.display()
             ),
         );
     }
+
+    let other_files = || -> Vec<String> {
+        files_under(&mac.world.folder)
+            .into_iter()
+            .filter(|file| *file != mac.connection_file() && !file.starts_with(&mac.programs))
+            .map(|file| fs::read_to_string(file).unwrap())
+            .collect()
+    };
 
     let keys = answered_to(&mut host, KEYS);
     let waiting = fs::read_to_string(mac.waiting_keys_file()).unwrap();
@@ -305,8 +336,13 @@ fn no_argument_no_variable_and_no_other_file_holds_a_value_of_the_connection() {
 
     let kept = mac.connection();
     let handles = [kept.keys.encryption.key, kept.keys.signature.key];
-    let said = fs::read_to_string(&given).unwrap();
+    let other_files_of_the_connected = other_files();
+    let status = answered_to(&mut host, STATUS);
+    let forgotten = answered_to(&mut host, &forget(DEVICE));
+    let said = [fs::read_to_string(&given).unwrap(), host.end().error].concat();
     assert_eq!(answered, success());
+    assert_eq!(status, connection_of_the_tests());
+    assert_eq!(forgotten, success());
     assert_eq!(
         said.lines()
             .filter_map(|line| line.strip_prefix("started "))
@@ -315,20 +351,17 @@ fn no_argument_no_variable_and_no_other_file_holds_a_value_of_the_connection() {
             "vault part asking-device keys",
             "vault-key-presence make-asking-keys",
             "vault part asking-device connect",
-            "vault-key-presence open"
+            "vault-key-presence open",
+            "vault part asking-device status",
+            "vault part asking-device forget"
         ]
     );
     let values = [SERVER, PERSON, DEVICE, &offer.question_key]
         .into_iter()
         .chain(handles.iter().map(String::as_str));
-    let other_files: Vec<String> = files_under(&mac.world.folder)
-        .into_iter()
-        .filter(|file| *file != mac.connection_file() && !file.starts_with(&mac.programs))
-        .map(|file| fs::read_to_string(file).unwrap())
-        .collect();
+    let texts = [other_files_of_the_connected, other_files(), vec![said]].concat();
     for value in values {
-        assert!(!said.contains(value));
-        assert!(other_files.iter().all(|text| !text.contains(value)));
+        assert!(texts.iter().all(|text| !text.contains(value)));
     }
     assert!(handles.iter().all(|handle| waiting.contains(handle)));
 }
@@ -364,6 +397,14 @@ fn no_public_keys_are_given_when_the_program_that_makes_them_fails() {
     assert!(!mac.waiting_keys_file().exists());
 }
 
+pub fn parts_of_8_characters(text: &str) -> Vec<String> {
+    let characters: Vec<char> = text.chars().collect();
+    characters
+        .windows(8)
+        .map(|part| part.iter().collect())
+        .collect()
+}
+
 fn parts_of_the_question_key() -> Vec<String> {
     [
         BASE64_STANDARD.encode(QUESTION_KEY),
@@ -371,14 +412,85 @@ fn parts_of_the_question_key() -> Vec<String> {
         hexadecimal_of(&QUESTION_KEY),
     ]
     .iter()
-    .flat_map(|text| {
-        let characters: Vec<char> = text.chars().collect();
-        characters
-            .windows(8)
-            .map(|part| part.iter().collect())
-            .collect::<Vec<String>>()
-    })
+    .flat_map(|text| parts_of_8_characters(text))
     .collect()
+}
+
+struct OpenFile {
+    process: String,
+    number: String,
+    device: String,
+    name: String,
+}
+
+fn open_files_in(listed: &str) -> Vec<OpenFile> {
+    let mut process = String::new();
+    let mut found: Vec<OpenFile> = Vec::new();
+    for line in listed.lines() {
+        let (kind, value) = line.split_at(1);
+        match (kind, found.last_mut()) {
+            ("p", _) => value.clone_into(&mut process),
+            ("f", _) => found.push(OpenFile {
+                process: process.clone(),
+                number: value.to_owned(),
+                device: String::new(),
+                name: String::new(),
+            }),
+            ("d", Some(file)) => value.clone_into(&mut file.device),
+            ("n", Some(file)) => value.clone_into(&mut file.name),
+            _ => {}
+        }
+    }
+    found
+}
+
+#[test]
+fn the_vault_that_started_the_helper_alone_reads_the_pipe_of_its_answer() {
+    let mac = Mac::new();
+    let helper = mac.programs.join(NAME_OF_THE_HELPER);
+    let real = mac.programs.join("real-helper");
+    fs::rename(&helper, &real).unwrap();
+    let listed = mac.world.folder.join("open-files");
+    write_a_program(
+        &helper,
+        &format!(
+            r#"if [ "$1" = open ]; then
+  echo "$$ $PPID $(ps -ww -o args= -p "$PPID")" > '{listed}-of'
+  /usr/sbin/lsof -w -F pfdn > '{listed}'
+fi
+exec '{real}' "$@""#,
+            listed = listed.display(),
+            real = real.display()
+        ),
+    );
+    let mut host = mac.host();
+    let keys = answered_to(&mut host, KEYS);
+
+    let answered = connect(&mut host, &offer_for(&keys));
+
+    assert_eq!(answered, success());
+    let processes = fs::read_to_string(mac.world.folder.join("open-files-of")).unwrap();
+    let [of_the_helper, of_its_starter, words] =
+        processes.trim().splitn(3, ' ').collect::<Vec<_>>()[..]
+    else {
+        panic!("{processes}");
+    };
+    assert!(
+        words.ends_with("programs/vault part asking-device connect"),
+        "{words}"
+    );
+    let open_files = open_files_in(&String::from_utf8_lossy(&fs::read(listed).unwrap()));
+    let output = open_files
+        .iter()
+        .find(|file| file.process == of_the_helper && file.number == "1")
+        .unwrap();
+    let end_that_is_read = output.name.strip_prefix("->").unwrap();
+    let readers: Vec<&str> = open_files
+        .iter()
+        .filter(|file| file.device == end_that_is_read)
+        .map(|file| file.process.as_str())
+        .collect();
+    assert_eq!(readers, [of_its_starter]);
 }
 
 #[test]

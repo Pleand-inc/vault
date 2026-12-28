@@ -46,7 +46,6 @@ pub enum Failure {
     Misuse(command_line::Failure),
     PlaceOfTheFile(place_of_the_file::Failure),
     ConnectionWithChrome(connection_with_chrome::Failure),
-    OwnFile(own_file::NoPlace),
     Host(host::Failure),
     Terminal(on_the_terminal::Failure),
     Command(commands::Failure),
@@ -63,7 +62,6 @@ impl fmt::Display for Failure {
             Self::Misuse(cause) => cause.fmt(formatter),
             Self::PlaceOfTheFile(cause) => cause.fmt(formatter),
             Self::ConnectionWithChrome(cause) => cause.fmt(formatter),
-            Self::OwnFile(cause) => cause.fmt(formatter),
             Self::Host(cause) => cause.fmt(formatter),
             Self::Terminal(cause) => cause.fmt(formatter),
             Self::Command(cause) => cause.fmt(formatter),
@@ -231,7 +229,7 @@ fn do_what_a_person_wrote(build: Build, programs: &ProgramsOfTheCodes) -> Result
 
 fn serve_as_a_host(origin: OsString, build: Build) -> Result<(), Failure> {
     let host = Host {
-        own_file: OwnFile::of_this_process().map_err(Failure::OwnFile)?,
+        own_file: OwnFile::of_this_process(),
         surroundings: surroundings(),
         network: Network::of_this_device(),
         build,

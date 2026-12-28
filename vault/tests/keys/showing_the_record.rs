@@ -1,9 +1,8 @@
 #![cfg(test)]
 
-use crate::support::{
-    command_of_the_part_at, error_of, numbered_lines, output_of_the_part,
-    program_whose_presence_marks_a_file, Home,
-};
+use crate::commands::{error_of, vault_key};
+use crate::home::Home;
+use crate::world::numbered_lines;
 use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
 use std::process::Output;
@@ -24,16 +23,13 @@ fn said_by(output: &Output) -> String {
 fn the_last_20_lines_are_printed_in_their_order_without_a_process_or_a_presence() {
     let home = home_with_a_record_of_30_lines();
     home.world.enroll();
-    let marking = program_whose_presence_marks_a_file(&home);
 
-    let output = command_of_the_part_at(&marking.program, &home, &["record"])
-        .output()
-        .unwrap();
+    let output = vault_key(&home, &["record"]);
 
     assert_eq!(output.status.code(), Some(0), "{}", error_of(&output));
     assert_eq!(said_by(&output), numbered_lines(11..=30));
     assert!(!home.has_a_process_that_holds_the_keys());
-    assert!(!marking.asked.exists());
+    assert!(!home.was_asked_for_a_presence());
 }
 
 #[test]
@@ -45,7 +41,7 @@ fn as_many_lines_are_printed_as_the_count_says_or_each_when_the_file_holds_fewer
         ("25", numbered_lines(6..=30)),
         ("10000", numbered_lines(1..=30)),
     ] {
-        let output = output_of_the_part(&home, &["record", "--last", count]);
+        let output = vault_key(&home, &["record", "--last", count]);
 
         assert_eq!(output.status.code(), Some(0), "{}", error_of(&output));
         assert_eq!(said_by(&output), printed, "{count}");
@@ -59,7 +55,7 @@ fn a_record_that_does_not_exist_or_is_empty_is_told_beside_the_output() {
     fs::write(empty.record_file(), "").unwrap();
 
     for home in [without, empty] {
-        let output = output_of_the_part(&home, &["record"]);
+        let output = vault_key(&home, &["record"]);
 
         assert_eq!(output.status.code(), Some(0));
         assert_eq!(output.stdout, b"");
@@ -75,7 +71,7 @@ fn a_record_that_cannot_be_read_ends_with_1_and_names_the_file() {
     fs::create_dir(folder.record_file()).unwrap();
 
     for home in [closed, folder] {
-        let output = output_of_the_part(&home, &["record"]);
+        let output = vault_key(&home, &["record"]);
 
         let error = error_of(&output);
         assert_eq!(output.status.code(), Some(1), "{error}");
@@ -100,7 +96,7 @@ fn another_word_or_a_count_of_another_form_ends_with_2_and_prints_no_line() {
     ];
 
     for misuse in misuses {
-        let output = output_of_the_part(&home, misuse);
+        let output = vault_key(&home, misuse);
 
         let error = error_of(&output);
         assert_eq!(output.status.code(), Some(2), "{misuse:?}");

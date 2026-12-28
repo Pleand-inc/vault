@@ -1,7 +1,7 @@
 #![cfg(test)]
 
-use crate::connected_mac::{asking_device, public_key_that_checks_signatures};
-use crate::support::{when, Recorded, Reply};
+use crate::asking_device::{asking_device, public_key_that_checks_signatures};
+use crate::process_of_the_keys::when;
 use aws_lc_rs::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use aws_lc_rs::digest::{digest, SHA256};
 use aws_lc_rs::signature::{UnparsedPublicKey, ECDSA_P256_SHA256_FIXED};
@@ -12,11 +12,12 @@ use p256::{PublicKey, SecretKey};
 use serde::Deserialize;
 use sha2::Sha256;
 use std::io::{BufReader, Read, Write};
+use std::mem;
 use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc::{self, Sender};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
-use vault_key::http::{length_in, read_head, write_head};
+use vault_key::http::{length_in, read_head, values_of, write_head};
 use vault_key::keys_of_a_device::KeyOfADevice;
 use vault_key::question::NamedKey;
 use vault_key::sealed::random_bytes;
@@ -67,22 +68,45 @@ pub struct Approval {
     added_at: SystemTime,
 }
 
-pub enum Doing {
-    AsAlways,
-    Instead(Reply),
-    NotReached,
-    InsteadAfter(Duration, Reply),
-    AnsweredAfter(Duration),
-    Held,
-    DoneAndHeld,
-    DoneAndCut,
+#[derive(Debug)]
+pub struct Recorded {
+    pub method: String,
+    pub target: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
 }
 
-enum Done {
-    Answered(Reply, Duration),
-    Held,
-    Cut,
+impl Recorded {
+    pub fn header(&self, name: &str) -> String {
+        values_of(&self.headers, name).join(",")
+    }
 }
+
+pub struct Reply {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub parts: Vec<Vec<u8>>,
+    pub pause: Duration,
+}
+
+impl Reply {
+    pub fn of(status: u16, body: &str) -> Self {
+        Self {
+            status,
+            headers: Vec::new(),
+            parts: vec![body.as_bytes().to_vec()],
+            pause: Duration::ZERO,
+        }
+    }
+}
+
+pub struct Done {
+    pub reply: Option<Reply>,
+    pub after: Duration,
+    pub keeps_the_connection: bool,
+}
+
+type Does = Box<dyn FnMut(&mut Kept, &Recorded, &str) -> Option<Done> + Send>;
 
 pub struct Received {
     pub request: Recorded,
@@ -94,29 +118,16 @@ impl Received {
     pub fn line(&self) -> String {
         format!("{} {}", self.request.method, self.request.target)
     }
-
-    fn plaintext(&self) -> Vec<u8> {
-        let asked: Asked = serde_json::from_slice(&self.request.body).unwrap();
-        plaintext_in(&URL_SAFE_NO_PAD.decode(asked.question).unwrap())
-    }
-
-    pub fn question(&self) -> Question {
-        serde_json::from_slice(&self.plaintext()).unwrap()
-    }
-
-    pub fn question_of_a_login(&self) -> QuestionOfALogin {
-        serde_json::from_slice(&self.plaintext()).unwrap()
-    }
 }
 
 pub struct Kept {
     pub approvals: Vec<Approval>,
     pub received: Vec<Received>,
     pub device_is_ended: bool,
-    pub does: Box<dyn FnMut(&Recorded) -> Doing + Send>,
+    pub does: Does,
     pub is_behind_by: Duration,
     clock: Box<dyn Fn() -> SystemTime + Send>,
-    refused_at: Option<SystemTime>,
+    pub refused_at: Option<SystemTime>,
 }
 
 type Work = Box<dyn FnOnce(&mut Kept) + Send>;
@@ -133,8 +144,8 @@ struct Waiting {
 }
 
 #[derive(Deserialize)]
-struct Asked {
-    question: String,
+pub struct Asked {
+    pub question: String,
 }
 
 fn bytes_opened(key: &[u8], sealed: &[u8], associated_data: &[u8]) -> Option<Vec<u8>> {
@@ -168,7 +179,7 @@ pub fn opened_for_the_device(question: &[u8], device: &str) -> Option<Vec<u8>> {
     bytes_opened(&key_of_the_questions(), &question[1..], asked_by.as_bytes())
 }
 
-fn plaintext_in(bytes: &[u8]) -> Vec<u8> {
+pub fn plaintext_in(bytes: &[u8]) -> Vec<u8> {
     assert_eq!(bytes[0], 1);
     opened_for_the_device(bytes, &asking_device().device).unwrap()
 }
@@ -184,10 +195,6 @@ impl Approval {
 
     pub fn plaintext(&self) -> Vec<u8> {
         plaintext_in(&self.question)
-    }
-
-    pub fn question_of_a_login(&self) -> QuestionOfALogin {
-        serde_json::from_slice(&self.plaintext()).unwrap()
     }
 
     pub fn names(&self) -> Vec<String> {
@@ -316,10 +323,6 @@ impl Kept {
         self.refused_at = Some(self.now());
     }
 
-    pub fn forget_the_refusal(&mut self) {
-        self.refused_at = None;
-    }
-
     pub fn answer_with(&mut self, plaintext: &str) {
         let approval = self.waiting().unwrap();
         let answer = approval.answer_that_holds(plaintext);
@@ -403,7 +406,7 @@ impl Kept {
         Reply::of(200, "")
     }
 
-    fn reply_to(&mut self, request: &Recorded, address: &str) -> Reply {
+    pub fn reply_to(&mut self, request: &Recorded, address: &str) -> Reply {
         let now = seconds_of(self.now());
         let time: u64 = request.header("vault-time").parse().unwrap();
         if self.device_is_ended
@@ -424,33 +427,28 @@ impl Kept {
         }
     }
 
-    fn done(&mut self, request: Recorded, address: &str) -> Done {
-        let done = match (self.does)(&request) {
-            Doing::NotReached => return Done::Cut,
-            Doing::AsAlways => Done::Answered(self.reply_to(&request, address), Duration::ZERO),
-            Doing::Instead(reply) => Done::Answered(reply, Duration::ZERO),
-            Doing::InsteadAfter(after, reply) => Done::Answered(reply, after),
-            Doing::AnsweredAfter(after) => Done::Answered(self.reply_to(&request, address), after),
-            Doing::Held => Done::Held,
-            Doing::DoneAndHeld => {
-                self.reply_to(&request, address);
-                Done::Held
-            }
-            Doing::DoneAndCut => {
-                self.reply_to(&request, address);
-                Done::Cut
-            }
-        };
+    fn done(&mut self, request: Recorded, address: &str) -> Option<Done> {
+        let mut does = mem::replace(&mut self.does, answers_as_always());
+        let done = does(self, &request, address);
+        self.does = does;
+        let done = done?;
         self.received.push(Received {
             request,
             at: Instant::now(),
-            status: match &done {
-                Done::Answered(reply, _) => Some(reply.status),
-                Done::Held | Done::Cut => None,
-            },
+            status: done.reply.as_ref().map(|reply| reply.status),
         });
-        done
+        Some(done)
     }
+}
+
+fn answers_as_always() -> Does {
+    Box::new(|kept, request, address| {
+        Some(Done {
+            reply: Some(kept.reply_to(request, address)),
+            after: Duration::ZERO,
+            keeps_the_connection: true,
+        })
+    })
 }
 
 fn request_of(connection: &TcpStream) -> Option<Recorded> {
@@ -468,13 +466,16 @@ fn request_of(connection: &TcpStream) -> Option<Recorded> {
 }
 
 fn write_the_reply(connection: &mut TcpStream, reply: &Reply) {
-    let body = reply.parts.concat();
+    let length = reply.parts.iter().map(Vec::len).sum::<usize>();
     let mut headers = reply.headers.clone();
     headers.push((String::from("connection"), String::from("close")));
-    headers.push((String::from("content-length"), body.len().to_string()));
+    headers.push((String::from("content-length"), length.to_string()));
     let first_line = format!("HTTP/1.1 {} OK", reply.status);
     if write_head(connection, &first_line, &headers).is_ok() {
-        connection.write_all(&body).unwrap_or_default();
+        for part in &reply.parts {
+            connection.write_all(part).unwrap_or_default();
+            thread::sleep(reply.pause);
+        }
     }
 }
 
@@ -493,16 +494,15 @@ fn serve(listener: &TcpListener, kept: &mut Kept, works: &mpsc::Receiver<Work>) 
                 .set_read_timeout(Some(Duration::from_secs(5)))
                 .unwrap();
             if let Some(request) = request_of(&connection) {
-                let (reply, after) = match kept.done(request, &address) {
-                    Done::Answered(reply, after) => (Some(reply), after),
-                    Done::Held => (None, Duration::ZERO),
-                    Done::Cut => continue,
-                };
-                waiting.push(Waiting {
-                    connection,
-                    reply,
-                    until: Instant::now() + after,
-                });
+                let done = kept.done(request, &address);
+                waiting.extend(
+                    done.filter(|done| done.keeps_the_connection)
+                        .map(|done| Waiting {
+                            connection,
+                            reply: done.reply,
+                            until: Instant::now() + done.after,
+                        }),
+                );
             }
         }
         waiting.retain_mut(|waiting| {
@@ -529,7 +529,7 @@ impl ServerOfTheTests {
                 approvals: Vec::new(),
                 received: Vec::new(),
                 device_is_ended: false,
-                does: Box::new(|_request| Doing::AsAlways),
+                does: answers_as_always(),
                 is_behind_by: Duration::ZERO,
                 clock: Box::new(clock),
                 refused_at: None,
@@ -552,10 +552,6 @@ impl ServerOfTheTests {
             .send(Box::new(move |kept| found.send(work(kept)).unwrap()))
             .unwrap();
         finding.recv().unwrap()
-    }
-
-    pub fn does(&self, does: impl FnMut(&Recorded) -> Doing + Send + 'static) {
-        self.with(move |kept| kept.does = Box::new(does));
     }
 
     pub fn names_that_wait(&self) -> Vec<String> {
@@ -582,9 +578,5 @@ impl ServerOfTheTests {
 
     pub fn count_of(&self, method: &'static str) -> usize {
         self.with(move |kept| kept.lines(method).len())
-    }
-
-    pub fn names_of_each_question(&self) -> Vec<Vec<String>> {
-        self.with(|kept| kept.approvals.iter().map(Approval::names).collect())
     }
 }

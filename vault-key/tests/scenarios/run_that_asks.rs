@@ -1,11 +1,13 @@
 #![cfg(test)]
 
+pub use crate::device_that_answers::{AN_ADDRESS, LINE_OF_ANOTHER_RUN, LINE_OF_THE_SERVER};
+
 use crate::connected_mac::{connect_the_commands, ScreenOfAMac};
-use crate::key_of_a_device::{asked_key_from_a_device, key_from_a_device};
+use crate::device_that_answers::{vault_of_a_device, vault_of_the_mac};
 use crate::server_of_the_tests::{Approval, Doing, Kept, ServerOfTheTests};
 use crate::support::{
-    asked, asker_in, key_entry, key_entry_in, names_in, names_of, order_of, start_agent_in,
-    time_in, when, Recorded, Service, SurroundingsOfARun, ToldOfARun, World,
+    asker_in, names_in, names_of, order_of, start_agent_in, time_in, when, Recorded, Service,
+    SurroundingsOfARun, ToldOfARun, World,
 };
 use rustls::pki_types::CertificateDer;
 use std::mem;
@@ -23,11 +25,6 @@ use vault_key::sealed::random_bytes;
 use vault_key::sender::Sender;
 use vault_key::signals::Heard;
 
-pub const AN_ADDRESS: &str = "https://localhost:1/";
-pub const LINE_OF_THE_SERVER: &str =
-    "승인을 청할 서버에 연결하지 못했습니다. 이 Mac의 인증으로 키를 엽니다.";
-pub const LINE_OF_ANOTHER_RUN: &str =
-    "이 Mac의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝나면 이어서 진행합니다.";
 pub const LINE_OF_AN_ENDED_CONNECTION: &str = "이 Mac의 명령 연결이 끊겨 이 Mac의 인증으로 키를 엽니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.";
 const TIME_IN_WHICH_A_RUN_ENDS: Duration = Duration::from_secs(40);
 const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(5);
@@ -105,23 +102,6 @@ impl RunThatGoesOn {
         answered_for.recv().unwrap();
         ended
     }
-}
-
-pub fn vault_of_the_mac(address: &str) -> Vec<String> {
-    let bearer = |name: &str| key_entry(name, address, "bearer");
-    vec![
-        bearer("first"),
-        bearer("second"),
-        asked(&key_entry_in("production", "records", address)),
-    ]
-}
-
-pub fn vault_of_a_device(address: &str) -> Vec<KeyOfADevice> {
-    ["first", "second", "third"]
-        .map(|name| key_from_a_device(name, address))
-        .into_iter()
-        .chain([asked_key_from_a_device("production", "records", address)])
-        .collect()
 }
 
 pub fn as_always(_request: &Recorded) -> Doing {

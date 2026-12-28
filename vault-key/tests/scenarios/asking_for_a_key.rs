@@ -4,15 +4,11 @@ use crate::standing::{
     failure_of_a_stand_of, standing_of, standing_whose_pauses_the_test_ends, Stood, Watch,
 };
 use crate::support::{
-    answer_on, ask_on, asked, entries_of, error_of, key_entry, key_entry_in, names_in, names_of,
-    no_service, order_of, program_whose_presence_is_given, service, value_of, when, GivingProgram,
-    Granted, Home, Recorded, Reply, Service, World,
+    answer_on, ask_on, asked, entries_of, key_entry, key_entry_in, names_in, names_of, no_service,
+    order_of, service, value_of, when, Granted, Recorded, Reply, Service, World,
 };
-use crate::written_program::write_a_program;
-use std::fs;
 use std::io::Write;
 use std::net::TcpStream;
-use std::process::Output;
 use std::sync::mpsc::{self, Receiver};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -342,89 +338,6 @@ fn a_prompt_that_the_person_cancels_ends_the_run_and_leaves_the_keys_and_the_app
     assert!(another_run);
     assert!(run_of_the_first);
     assert_eq!(world.prompts().len(), 3);
-}
-
-fn home_opened_for_a_key_that_is_not_asked() -> (Home, GivingProgram) {
-    let home = Home::with_a_vault();
-    home.world
-        .write_vault(&entries_of(&[asked(&bearer("records")), bearer(NOT_ASKED)]));
-    let giving = program_whose_presence_is_given(&home);
-    let opened = output_of_a_run(&giving, &home, (NOT_ASKED, "exit 0"));
-    assert_eq!(opened.status.code(), Some(0), "{}", error_of(&opened));
-    assert_eq!(home.world.prompts().len(), 1);
-    (home, giving)
-}
-
-fn output_of_a_run(giving: &GivingProgram, home: &Home, (name, script): (&str, &str)) -> Output {
-    giving.output(
-        home,
-        &["run", name, "ADDRESS", "TOKEN", "--", "sh", "-c", script],
-    )
-}
-
-fn output_of_a_run_of_the_asked_key(home: &Home, giving: &GivingProgram) -> Output {
-    let started = home.folder.join("started");
-    let script = format!("touch '{}'", started.display());
-    let output = output_of_a_run(giving, home, ("records", &script));
-    assert_eq!(output.status.code(), Some(1), "{}", error_of(&output));
-    assert!(!started.exists());
-    output
-}
-
-fn assert_the_other_key_is_open_without_a_presence(home: &Home, giving: &GivingProgram) {
-    let prompts = home.world.prompts().len();
-    let output = output_of_a_run(giving, home, (NOT_ASKED, "exit 0"));
-    assert_eq!(output.status.code(), Some(0), "{}", error_of(&output));
-    assert_eq!(home.world.prompts().len(), prompts);
-}
-
-#[test]
-fn an_asked_key_on_a_mac_without_a_presence_file_is_refused_with_enroll_and_the_path_of_vault() {
-    let (home, giving) = home_opened_for_a_key_that_is_not_asked();
-    fs::remove_file(home.world.places().presence_file).unwrap();
-
-    let output = output_of_a_run_of_the_asked_key(&home, &giving);
-
-    let error = error_of(&output);
-    let vault = fs::canonicalize(&giving.program)
-        .unwrap()
-        .with_file_name("vault");
-    assert!(error.contains("vault key enroll"), "{error}");
-    assert!(
-        error.contains(&format!("{} 입니다", vault.display())),
-        "{error}"
-    );
-    assert_eq!(home.world.prompts().len(), 1);
-    assert_the_other_key_is_open_without_a_presence(&home, &giving);
-}
-
-#[test]
-fn an_asked_key_whose_presence_file_does_not_open_the_vault_is_refused_with_enroll() {
-    let (home, giving) = home_opened_for_a_key_that_is_not_asked();
-    home.world
-        .write_vault_with(&[7; 32], &entries_of(&[asked(&bearer("records"))]));
-
-    let output = output_of_a_run_of_the_asked_key(&home, &giving);
-
-    assert!(error_of(&output).contains("vault key enroll"));
-    assert_the_other_key_is_open_without_a_presence(&home, &giving);
-}
-
-#[test]
-fn a_program_of_the_presence_that_fails_ends_the_run_with_what_failed_and_leaves_the_keys_open() {
-    let (home, giving) = home_opened_for_a_key_that_is_not_asked();
-
-    write_a_program(
-        &giving.helper(),
-        "cat > /dev/null; echo 'what failed in the program' >&2; exit 4",
-    );
-    let of_a_failure = output_of_a_run_of_the_asked_key(&home, &giving);
-    fs::remove_file(giving.helper()).unwrap();
-    let of_a_missing_program = output_of_a_run_of_the_asked_key(&home, &giving);
-
-    assert!(error_of(&of_a_failure).contains("what failed in the program"));
-    assert!(error_of(&of_a_missing_program).contains("인증 도우미를 시작하지 못했습니다"));
-    assert_the_other_key_is_open_without_a_presence(&home, &giving);
 }
 
 struct Lasting {

@@ -13,7 +13,6 @@ use vault_key::protocol::{Answer, OpenKeyOfADevice};
 
 const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(5);
 const END_OF_ITS_WINDOW: u64 = 4_000_000_000;
-pub const REQUESTS_OF_ONE_NAME: &[&str] = &["open", "run", "close"];
 pub const REQUESTS_BEFORE_THE_ENVIRONMENTS: &[&str] =
     &["open", "run", "run-of-keys", "stand", "state", "close"];
 pub const REQUESTS_BEFORE_THE_KEYS_OF_DEVICES: &[&str] = &[

@@ -1,6 +1,12 @@
 #![cfg(test)]
 
+pub use crate::device_that_answers::{
+    answer_with_the_login_at, line_with_the_error, EVENT_OF_THE_APPROVAL, EVENT_OF_THE_TURN, PAGE,
+    PASSWORD_OF_THE_LOGIN, USER_NAME,
+};
+
 use crate::connected_mac::asking_device;
+use crate::device_that_answers::LINE_WITH_THE_LOGIN;
 use crate::run_that_asks::ConnectedMac;
 use crate::support::{asker_in, start_agent_in, when, SurroundingsOfARun, ToldOfARun, World};
 use std::os::unix::net::UnixStream;
@@ -14,25 +20,8 @@ use vault_key::record::LineOfALogin;
 use vault_key::sender::Sender;
 use vault_key::signals::Heard;
 
-pub const PAGE: &str = "https://shop.example.com";
-pub const USER_NAME: &str = "main@shop.example.com";
-pub const PASSWORD_OF_THE_LOGIN: &str = "password of 본점 5ecret";
-pub const EVENT_OF_THE_TURN: &str = r#"{"event":"login-waits-for-its-turn"}"#;
-pub const EVENT_OF_THE_APPROVAL: &str = r#"{"event":"login-waits-for-an-approval"}"#;
-pub const LINE_WITH_THE_LOGIN: &str =
-    r#"{"ok":true,"username":"main@shop.example.com","password":"password of 본점 5ecret"}"#;
 const TIME_IN_WHICH_AN_ASKING_ENDS: Duration = Duration::from_secs(40);
 const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(5);
-
-pub fn answer_with_the_login_at(address: &str) -> String {
-    format!(
-        r#"{{"login":{{"url":"{address}","username":"{USER_NAME}","password":"{PASSWORD_OF_THE_LOGIN}"}}}}"#
-    )
-}
-
-pub fn line_with_the_error(error: &str, message: &str) -> String {
-    format!(r#"{{"ok":false,"error":"{error}","message":"{message}"}}"#)
-}
 
 pub struct AskingThatGoesOn {
     asking: JoinHandle<(Option<String>, Vec<String>)>,

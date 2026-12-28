@@ -5,15 +5,13 @@ use crate::standing::{
     standing_of, standing_of_names, standing_whose_pauses_the_test_ends,
 };
 use crate::support::{
-    ask_on, asked, entries_of, holding_with_its_line, key_entry, key_entry_in, names_in, names_of,
-    no_service, order_of, parts_of_8_characters, request_with_a_body, send, service, value_of,
-    when, Granted, Home, Recorded, Reply, Service, World, PASSWORD,
+    ask_on, asked, entries_of, key_entry, key_entry_in, names_in, names_of, no_service, order_of,
+    parts_of_8_characters, request_with_a_body, send, service, value_of, when, Granted, Recorded,
+    Reply, Service, World, PASSWORD,
 };
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use std::fs;
-use std::io::BufReader;
-use std::os::unix::net::UnixStream;
 use std::thread;
 use std::time::{Duration, Instant};
 use time::macros::datetime;
@@ -178,26 +176,6 @@ fn a_program_that_closes_its_connection_ends_its_run_within_a_second_without_a_s
 
     assert!(closed_at.elapsed() < Duration::from_secs(1));
     assert_eq!(the_end_line(&world).status, None);
-}
-
-#[test]
-fn a_process_that_is_killed_writes_no_line_of_an_end() {
-    let home = Home::with_a_vault();
-    let (mut holding, _line) = holding_with_its_line(&home);
-    let mut connection = BufReader::new(UnixStream::connect(home.socket()).unwrap());
-    let answer = ask_on(
-        &mut connection,
-        &run_without_a_program(names_of(&["measuring-1"])),
-    );
-    assert!(matches!(answer, Answer::Run { .. }), "{answer:?}");
-
-    holding.child.kill().unwrap();
-    holding.child.wait().unwrap();
-
-    let written = fs::read_to_string(home.record_file()).unwrap();
-    let lines: Vec<&str> = written.lines().collect();
-    assert_eq!(lines.len(), 1);
-    assert!(serde_json::from_str::<FirstLine>(lines[0]).is_ok());
 }
 
 fn assert_is_an_id(id: &str) {

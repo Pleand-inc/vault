@@ -1,36 +1,33 @@
 #![cfg(test)]
 
-use crate::support::{
-    command_of_the_part, copy_of_vault_key_in, error_of, input_of, parts_of_8_characters,
-    script_at_a_terminal, when, Holding, Home, PASSWORD, RECOVERY_KEY,
+use crate::commands::{
+    command_of_a_run_that_touches, command_of_vault_key, error_of, input_of, script_at_a_terminal,
+    vault_key, Started,
 };
-use crate::written_program::write_a_program;
+use crate::home::Home;
+use crate::process_of_the_keys::when;
+use crate::world::{parts_of_8_characters, PASSWORD, RECOVERY_KEY};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use std::fs::{self, File};
 use std::io::{Seek, Write};
-use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 use vault_key::enclave::Enclave;
 use vault_key::presence;
 
 const STARTS_WITHOUT_A_TERMINAL: &str = "use POSIX; POSIX::setsid() > 0 or die; exec @ARGV or die";
 
-fn program_whose_helper_makes_a_key(home: &Home) -> PathBuf {
+fn makes_a_key_with_its_helper(home: &Home) {
     let key = home.world.enclave().new_key().unwrap();
-    write_a_program(
-        &home.folder.join("vault-key-presence"),
-        &format!(
-            r#"[ "$1" = make ] && printf '{{"key":"{}","publicKey":"{}"}}'"#,
-            STANDARD.encode(key.handle),
-            STANDARD.encode(key.public_key)
-        ),
-    );
-    copy_of_vault_key_in(&home.folder)
+    home.starts_as_its_helper(&format!(
+        r#"[ "$1" = make ] && printf '{{"key":"{}","publicKey":"{}"}}'"#,
+        STANDARD.encode(key.handle),
+        STANDARD.encode(key.public_key)
+    ));
 }
 
 fn output_without_a_terminal(home: &Home, input: &File) -> Output {
-    let enrolling = command_of_the_part(home, &["enroll"]);
+    let enrolling = command_of_vault_key(home, &["enroll"]);
     Command::new("perl")
         .args(["-e", STARTS_WITHOUT_A_TERMINAL])
         .arg(enrolling.get_program())
@@ -45,41 +42,112 @@ fn output_without_a_terminal(home: &Home, input: &File) -> Output {
         .unwrap()
 }
 
-#[test]
-fn the_password_typed_at_the_terminal_writes_the_presence_file_and_is_not_in_the_output() {
-    let home = Home::with_a_vault();
-    let program = program_whose_helper_makes_a_key(&home);
-    let status = home.folder.join("status");
-    let shown = home.folder.join("shown");
+struct EnrolledAtATerminal {
+    status: String,
+    shown: String,
+    errors: String,
+}
+
+fn enrolled_with_the_password_at_a_terminal(home: &Home) -> EnrolledAtATerminal {
+    let [status, shown, errors] = ["status", "shown", "errors"].map(|name| home.folder.join(name));
     let text_shown = || String::from_utf8_lossy(&fs::read(&shown).unwrap()).into_owned();
     let script = format!(
-        "stty -echo\n'{}' part enroll\necho $? > '{}'",
-        program.display(),
+        "stty -echo\n'{}' key enroll 2> '{}'\necho $? > '{}'",
+        home.vault().display(),
+        errors.display(),
         status.display()
     );
 
-    let child = script_at_a_terminal(&home, &script)
+    let child = script_at_a_terminal(home, &script)
         .stdin(Stdio::piped())
         .stdout(File::create(&shown).unwrap())
         .spawn()
         .unwrap();
-    let mut terminal = Holding { child };
+    let mut terminal = Started { child };
     when(|| text_shown().contains("마스터 비밀번호: "));
     let mut typing = terminal.child.stdin.take().unwrap();
     writeln!(typing, "{PASSWORD}").unwrap();
     when(|| terminal.child.try_wait().unwrap().is_some());
 
-    let text_shown = text_shown();
-    assert_eq!(fs::read_to_string(status).unwrap(), "0\n", "{text_shown}");
+    EnrolledAtATerminal {
+        status: fs::read_to_string(status).unwrap(),
+        shown: text_shown(),
+        errors: fs::read_to_string(errors).unwrap(),
+    }
+}
+
+#[test]
+fn the_password_typed_at_the_terminal_writes_the_presence_file_and_is_not_in_the_output() {
+    let home = Home::with_a_vault();
+    makes_a_key_with_its_helper(&home);
+
+    let enrolled = enrolled_with_the_password_at_a_terminal(&home);
+
+    assert_eq!(enrolled.status, "0\n", "{}", enrolled.errors);
     let file = presence::read(&home.world.places().presence_file)
         .unwrap()
         .unwrap();
     assert_eq!(file.vault_id, home.world.id);
     let key = presence::unwrap(&file, &home.world.enclave(), "a reason").unwrap();
     assert_eq!(key.bytes(), home.world.vault_key.as_slice());
+    let written = format!("{}{}", enrolled.shown, enrolled.errors);
     for part in parts_of_8_characters(PASSWORD) {
-        assert!(!text_shown.contains(&part), "{text_shown}");
+        assert!(!written.contains(&part), "{written}");
     }
+}
+
+#[test]
+fn a_word_after_enroll_ends_it_with_2_and_writes_no_presence_file() {
+    let home = Home::with_a_vault();
+    makes_a_key_with_its_helper(&home);
+
+    let output = vault_key(&home, &["enroll", "x"]);
+
+    assert_eq!(output.status.code(), Some(2), "{}", error_of(&output));
+    assert!(!home.world.places().presence_file.exists());
+}
+
+#[test]
+fn an_enrollment_whose_presence_is_cancelled_ends_with_1_and_writes_no_presence_file() {
+    let home = Home::with_a_vault();
+    home.starts_as_its_helper("cat > /dev/null; exit 3");
+
+    let enrolled = enrolled_with_the_password_at_a_terminal(&home);
+
+    assert_eq!(enrolled.status, "1\n");
+    assert_eq!(
+        enrolled.errors.trim_end(),
+        "등록하지 못했습니다. 인증을 받지 못했습니다."
+    );
+    assert!(!home.world.places().presence_file.exists());
+}
+
+#[test]
+fn an_enrollment_that_fails_over_an_earlier_one_leaves_its_presence_file_and_the_runs_after_it() {
+    let home = Home::with_a_vault();
+    home.is_given_each_presence();
+    let gives_each_presence = fs::read_to_string(home.helper()).unwrap();
+    home.starts_as_its_helper(&format!(
+        "if [ \"$1\" = make ]; then exit 1; fi\n{gives_each_presence}"
+    ));
+    let presence_file = home.world.places().presence_file;
+    let before = fs::read(&presence_file).unwrap();
+    let started = home.folder.join("started");
+
+    let enrolled = enrolled_with_the_password_at_a_terminal(&home);
+    let run = command_of_a_run_that_touches(&started, &home)
+        .output()
+        .unwrap();
+
+    assert_eq!(enrolled.status, "1\n");
+    assert!(
+        enrolled.errors.starts_with("등록하지 못했습니다. "),
+        "{}",
+        enrolled.errors
+    );
+    assert_eq!(fs::read(&presence_file).unwrap(), before);
+    assert_eq!(run.status.code(), Some(0), "{}", error_of(&run));
+    assert!(started.exists());
 }
 
 #[test]

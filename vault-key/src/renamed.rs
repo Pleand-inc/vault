@@ -1,4 +1,3 @@
-use crate::acts_on_keys::ActOnKeys;
 use std::fmt;
 
 const SEPARATOR: &str = "--";
@@ -33,25 +32,12 @@ impl OldOption {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum Renamed {
-    Act(ActOnKeys),
-    Options(Vec<OldOption>),
-}
+pub struct Renamed(Vec<OldOption>);
 
 impl fmt::Display for Renamed {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Act(act) => write!(
-                formatter,
-                "vault-key {} 는 vault key {} 로 바뀌었습니다",
-                act.old_word(),
-                act.word()
-            ),
-            Self::Options(options) => {
-                let lines: Vec<&str> = options.iter().map(|option| option.line()).collect();
-                formatter.write_str(&lines.join("\n"))
-            }
-        }
+        let lines: Vec<&str> = self.0.iter().map(|option| option.line()).collect();
+        formatter.write_str(&lines.join("\n"))
     }
 }
 
@@ -68,6 +54,6 @@ pub fn without_an_old_option(words: &[String]) -> Result<&[String], Renamed> {
     if old.is_empty() {
         Ok(words)
     } else {
-        Err(Renamed::Options(old))
+        Err(Renamed(old))
     }
 }

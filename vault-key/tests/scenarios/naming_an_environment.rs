@@ -1,15 +1,13 @@
 #![cfg(test)]
 
 use crate::standing::{failure_of_a_stand_of, standing_of_names};
-use crate::starting_to_stand::{has_no_listener, home_with_a_standing};
 use crate::support::{
-    command_of_the_part_at, error_of, key_entry, key_entry_in, names_in, names_of, no_service,
-    order_of, program_whose_presence_marks_a_file, service, value_in, value_of, Recorded, Reply,
-    Service, World,
+    key_entry, key_entry_in, names_in, names_of, no_service, order_of, service, value_in, value_of,
+    Recorded, Reply, Service, World,
 };
 use std::ffi::OsString;
 use vault_key::client::Failure;
-use vault_key::command::{act_from, Act};
+use vault_key::command::{act_on_keys, Act};
 use vault_key::protocol::{Names, Why};
 
 const AN_ADDRESS: &str = "https://localhost:1/";
@@ -86,13 +84,13 @@ fn a_run_is_given_the_key_of_its_environment_and_one_without_an_environment_the_
 }
 
 fn names_that_are_read(arguments: &[&str]) -> Names {
-    let arguments: Vec<OsString> = ["part", "run"]
+    let arguments: Vec<OsString> = ["run"]
         .iter()
         .chain(arguments)
         .chain(&["ADDRESS", "TOKEN", "--", "true"])
         .map(OsString::from)
         .collect();
-    let Ok(Act::Run(order)) = act_from(&arguments) else {
+    let Ok(Act::Run(order)) = act_on_keys(&arguments) else {
         panic!("no run was read: {arguments:?}");
     };
     assert_eq!(order.variable_of_the_address, "ADDRESS");
@@ -132,55 +130,6 @@ fn the_environment_stands_before_or_after_the_names_after_then_and_holds_for_eac
             "{arguments:?}"
         );
     }
-}
-
-#[test]
-fn the_option_of_the_environment_without_an_environment_ends_a_run_and_a_stand_with_2_before_a_presence(
-) {
-    let (home, port) = home_with_a_standing();
-    home.world.enroll();
-    let marking = program_whose_presence_marks_a_file(&home);
-    let started = home.folder.join("started").display().to_string();
-    let command = ["ADDRESS", "TOKEN", "--", "touch", &started];
-    let misuses: [(&[&str], &str); 5] = [
-        (
-            &["--environment"],
-            "--environment 뒤에는 환경이 있어야 합니다",
-        ),
-        (
-            &["--environment", "--then", "second"],
-            "--environment 뒤에는 환경이 있어야 합니다",
-        ),
-        (
-            &["--environment", "staging", "--environment", "production"],
-            "--environment 옵션은 한 번만 적습니다",
-        ),
-        (
-            &["--environment", "Production"],
-            "Production 는 환경이 될 수 없습니다",
-        ),
-        (&["--environment", ""], " 는 환경이 될 수 없습니다"),
-    ];
-
-    for (words, what_is_wrong) in misuses {
-        let in_a_run = if words == ["--environment"] {
-            [&["run", "records", "--environment"], &command[2..]].concat()
-        } else {
-            [&["run", "records"], words, &command].concat()
-        };
-        let in_a_stand = [&["stand", "records"], words].concat();
-        for arguments in [in_a_run, in_a_stand] {
-            let output = command_of_the_part_at(&marking.program, &home, &arguments)
-                .output()
-                .unwrap();
-
-            assert_eq!(output.status.code(), Some(2), "{arguments:?}");
-            assert!(error_of(&output).contains(what_is_wrong), "{arguments:?}");
-        }
-    }
-    assert!(!marking.asked.exists());
-    assert!(!home.folder.join("started").exists());
-    assert!(has_no_listener(port));
 }
 
 fn assert_message_holds(failure: &Failure, words: &[&str]) {

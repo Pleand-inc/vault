@@ -1,15 +1,16 @@
 #![cfg(test)]
 
-use crate::connected_mac::{asking_device, connect_the_commands, presence_of_the_tests};
-use crate::key_of_a_device::value_from_a_device;
-use crate::run_that_asks::{
-    vault_of_a_device, vault_of_the_mac, AN_ADDRESS, LINE_OF_ANOTHER_RUN, LINE_OF_THE_SERVER,
+use crate::asking_device::{asking_device, connect_the_commands, presence_of_the_tests};
+use crate::commands::{command_of_vault_key, error_of, text_of, vault_key, Started};
+use crate::device_that_answers::{
+    value_from_a_device, vault_of_a_device, vault_of_the_mac, AN_ADDRESS, LINE_OF_ANOTHER_RUN,
+    LINE_OF_THE_SERVER,
 };
-use crate::server_of_the_tests::{Kept, ServerOfTheTests, StateOfAnApproval};
-use crate::support::{
-    answer_to_a_line, command_of_the_part_at, copy_a_program, copy_of_vault_key_in, entries_of,
-    error_of, parts_of_8_characters, service, when, Home, Reply,
-};
+use crate::home::Home;
+use crate::process_of_the_keys::{answer_to_a_line, when};
+use crate::server_of_approvals::{Kept, ServerOfTheTests, StateOfAnApproval};
+use crate::service_with_a_certificate::ServiceWithACertificate;
+use crate::world::{entries_of, parts_of_8_characters};
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine;
 use std::fs;
@@ -17,58 +18,41 @@ use std::io::{BufRead, BufReader, Read};
 use std::net::TcpListener;
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
-use std::process::{Child, Command, Output, Stdio};
+use std::process::{Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
-use vault_key::client;
 use vault_key::escapes::hex_of;
 
 const MOST_TIME_OF_A_CUT_RUN: Duration = Duration::from_secs(5);
+const TIME_OF_THE_COUNTED_QUESTIONS: Duration = Duration::from_secs(60);
 const START_OF_THE_LINE_THAT_WAITS: &str = "first, second의 승인을 기다립니다.";
 
 pub struct Mac {
     pub server: ServerOfTheTests,
-    pub program: PathBuf,
     pub home: Home,
 }
 
-impl Drop for Mac {
-    fn drop(&mut self) {
-        client::lock(&self.home.socket()).unwrap_or_default();
-    }
-}
-
 pub struct RunOfTheProgram {
-    child: Child,
+    run: Started,
     started: PathBuf,
-}
-
-impl Drop for RunOfTheProgram {
-    fn drop(&mut self) {
-        if self.child.try_wait().unwrap().is_none() {
-            self.child.kill().unwrap();
-            self.child.wait().unwrap();
-        }
-    }
 }
 
 impl RunOfTheProgram {
     fn send_the(&self, signal: &str) {
         let status = Command::new("kill")
-            .args([signal, &self.child.id().to_string()])
+            .args([signal, &self.run.child.id().to_string()])
             .status()
             .unwrap();
         assert!(status.success());
     }
 
     pub fn output(mut self) -> Output {
-        let status = self.child.wait().unwrap();
+        let child = &mut self.run.child;
         let mut output = Output {
-            status,
+            status: child.wait().unwrap(),
             stdout: Vec::new(),
             stderr: Vec::new(),
         };
-        let child = &mut self.child;
         let mut stdout = child.stdout.take().unwrap();
         stdout.read_to_end(&mut output.stdout).unwrap();
         let mut stderr = child.stderr.take().unwrap();
@@ -91,18 +75,13 @@ impl Mac {
         let home = Home::with_a_vault();
         home.world
             .write_vault(&entries_of(&vault_of_the_mac(AN_ADDRESS)));
-        let program = copy_of_vault_key_in(&home.folder);
-        copy_a_program(
-            &presence_of_the_tests(),
-            &home.folder.join("vault-key-presence"),
-        );
+        home.starts_as_its_helper(&format!(
+            "exec '{}' \"$@\"",
+            presence_of_the_tests().display()
+        ));
         let server = ServerOfTheTests::with_the_clock(SystemTime::now);
         connect_the_commands(&home.connection_file(), &server.address());
-        Self {
-            server,
-            program,
-            home,
-        }
+        Self { server, home }
     }
 
     fn command_of_a_run(&self, words: &[&str]) -> (Command, PathBuf) {
@@ -112,8 +91,8 @@ impl Mac {
             .join(format!("started-{}", words.join("-")));
         let of_the_command = started.display().to_string();
         let command = ["ADDRESS", "TOKEN", "--", "/usr/bin/touch", &of_the_command];
-        let arguments = [&["run"], words, &command].concat();
-        let mut command = command_of_the_part_at(&self.program, &self.home, &arguments);
+        let act = [&["run"], words, &command].concat();
+        let mut command = command_of_vault_key(&self.home, &act);
         command.stdout(Stdio::piped()).stderr(Stdio::piped());
         (command, started)
     }
@@ -121,7 +100,9 @@ impl Mac {
     pub fn starts(&self, words: &[&str]) -> RunOfTheProgram {
         let (mut command, started) = self.command_of_a_run(words);
         RunOfTheProgram {
-            child: command.spawn().unwrap(),
+            run: Started {
+                child: command.spawn().unwrap(),
+            },
             started,
         }
     }
@@ -129,6 +110,16 @@ impl Mac {
     pub fn press_yes_at(&self, names: &[&str]) {
         self.server.until_an_approval_of(names);
         self.server.answer_from_the(vault_of_a_device(AN_ADDRESS));
+    }
+
+    fn times_of_the_questions_for_the_state(&self) -> Vec<Instant> {
+        self.server.with(|kept| {
+            kept.received
+                .iter()
+                .filter(|received| received.request.method == "GET")
+                .map(|received| received.at)
+                .collect()
+        })
     }
 }
 
@@ -171,11 +162,11 @@ fn each_signal_ends_a_run_that_waits_for_another_one_which_goes_on() {
     mac.server.until_an_approval_of(&["first"]);
     for signal in ["-INT", "-TERM", "-HUP"] {
         let mut second = mac.starts(&["second"]);
-        let mut errors = BufReader::new(second.child.stderr.take().unwrap());
+        let mut errors = BufReader::new(second.run.child.stderr.take().unwrap());
         let mut line = String::new();
         errors.read_line(&mut line).unwrap();
         assert_eq!(line.trim_end(), LINE_OF_ANOTHER_RUN);
-        second.child.stderr = Some(errors.into_inner());
+        second.run.child.stderr = Some(errors.into_inner());
 
         second.send_the(signal);
         second.assert_it_ends_without_its_command();
@@ -192,10 +183,9 @@ fn each_signal_ends_a_run_that_waits_for_another_one_which_goes_on() {
 #[test]
 fn the_run_after_one_that_was_killed_withdraws_the_approval_of_that_one() {
     let mac = Mac::new();
-    let mut killed = mac.starts(&["first"]);
+    let killed = mac.starts(&["first"]);
     mac.server.until_an_approval_of(&["first"]);
-    killed.child.kill().unwrap();
-    killed.child.wait().unwrap();
+    drop(killed);
 
     let run = mac.starts(&["second"]);
     let started = run.started.clone();
@@ -215,12 +205,15 @@ fn a_run_asks_for_the_state_every_2_seconds() {
     let mac = Mac::new();
     let run = mac.starts(&["first"]);
     when(|| mac.server.count_of("GET") == 1);
-    let before = mac.server.count_of("GET");
 
-    thread::sleep(Duration::from_secs(60));
+    thread::sleep(TIME_OF_THE_COUNTED_QUESTIONS);
 
-    let count = mac.server.count_of("GET") - before;
-    assert!((28..=31).contains(&count), "{count}");
+    let times = mac.times_of_the_questions_for_the_state();
+    let after_the_first = times[1..]
+        .iter()
+        .filter(|at| at.duration_since(times[0]) <= TIME_OF_THE_COUNTED_QUESTIONS)
+        .count();
+    assert!((28..=31).contains(&after_the_first), "{after_the_first}");
     run.send_the("-INT");
     run.assert_it_ends_without_its_command();
 }
@@ -249,11 +242,8 @@ fn a_run_sends_its_requests_to_the_server_of_its_connection_alone() {
 #[test]
 fn a_run_uses_no_proxy_and_no_certificate_of_its_environment() {
     let mac = Mac::new();
-    let server = service(|_request| Reply::of(200, ""));
-    connect_the_commands(
-        &mac.home.connection_file(),
-        &format!("https://{}", server.host()),
-    );
+    let server = ServiceWithACertificate::new();
+    connect_the_commands(&mac.home.connection_file(), &server.address());
     let certificates = mac.home.folder.join("certificates");
     fs::create_dir(&certificates).unwrap();
     let certificate = certificates.join("of-the-test.pem");
@@ -274,7 +264,7 @@ fn a_run_uses_no_proxy_and_no_certificate_of_its_environment() {
 
     assert!(error_of(&output).starts_with(LINE_OF_THE_SERVER));
     assert!(proxy.accept().is_err());
-    assert!(server.received_nothing());
+    assert_eq!(server.authorizations_that_came(), Vec::<String>::new());
 }
 
 pub fn parts_of_the_secrets(given: String, answers: &[Vec<u8>]) -> Vec<String> {
@@ -320,7 +310,7 @@ pub fn text_of_the_files_in(folder: PathBuf) -> String {
             if path.is_dir() {
                 folders.push(path);
             } else if path.is_file() {
-                texts.push(String::from_utf8_lossy(&fs::read(path).unwrap()).into_owned());
+                texts.push(text_of(&fs::read(path).unwrap()));
             }
         }
     }
@@ -337,11 +327,7 @@ fn neither_the_output_nor_a_file_nor_an_answer_of_the_process_holds_a_secret_of_
     mac.press_yes_at(&["first"]);
     written.push(given.output());
     for act in ["state", "record"] {
-        written.push(
-            command_of_the_part_at(&mac.program, &mac.home, &[act])
-                .output()
-                .unwrap(),
-        );
+        written.push(vault_key(&mac.home, &[act]));
     }
     let answers = answers_of_the_process(&mac);
     for answer in of_the_answers {
@@ -362,13 +348,7 @@ fn neither_the_output_nor_a_file_nor_an_answer_of_the_process_holds_a_secret_of_
     assert_eq!(given.len(), 2);
     let texts = written
         .iter()
-        .map(|output| {
-            format!(
-                "{}{}",
-                String::from_utf8_lossy(&output.stdout),
-                error_of(output)
-            )
-        })
+        .map(|output| format!("{}{}", text_of(&output.stdout), error_of(output)))
         .chain([
             answers,
             text_of_the_files_in(mac.home.folder.join("Library")),

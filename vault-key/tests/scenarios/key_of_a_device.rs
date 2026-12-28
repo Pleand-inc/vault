@@ -1,39 +1,17 @@
 #![cfg(test)]
 
-use crate::support::{granted_on, value_of, Granted, World};
+pub use crate::device_that_answers::{
+    asked_key_from_a_device, key_from_a_device, value_from_a_device,
+};
+
+use crate::support::{granted_on, Granted, World};
 use vault_key::client::Look;
 use vault_key::keys::Level;
 use vault_key::keys_of_a_device::{HandedKey, KeyOfADevice};
 use vault_key::protocol::{Answer, Ask, Names};
-use zeroize::Zeroizing;
 
 pub const MINUTES_OF_A_KEY: u32 = 480;
 pub const MINUTES_OF_AN_ASKED_KEY: u32 = 15;
-
-pub fn value_from_a_device(name: &str) -> String {
-    value_of(&format!("{name} from a device"))
-}
-
-pub fn key_from_a_device(name: &str, address: &str) -> KeyOfADevice {
-    KeyOfADevice {
-        name: name.to_owned(),
-        environment: None,
-        level: Level::Open,
-        kind: String::from("key"),
-        url: address.to_owned(),
-        scheme: String::from("bearer"),
-        username: None,
-        password: Zeroizing::new(value_from_a_device(name)),
-    }
-}
-
-pub fn asked_key_from_a_device(environment: &str, name: &str, address: &str) -> KeyOfADevice {
-    KeyOfADevice {
-        environment: Some(environment.to_owned()),
-        level: Level::Asked,
-        ..key_from_a_device(name, address)
-    }
-}
 
 pub fn handed_for(minutes: u32, key: KeyOfADevice) -> HandedKey {
     HandedKey {

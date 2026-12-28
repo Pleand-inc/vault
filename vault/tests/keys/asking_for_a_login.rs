@@ -1,22 +1,21 @@
 #![cfg(test)]
 
-use crate::asking_by_the_program::{parts_of_the_secrets, text_of_the_files_in, Mac};
-use crate::asking_that_goes_on::{
+use crate::asking_device::{asking_device, connect_the_commands, presence_of_the_tests};
+use crate::asking_of_a_run::{parts_of_the_secrets, text_of_the_files_in, Mac};
+use crate::commands::{command_of_the_part, error_of, text_of, vault_key, Started};
+use crate::device_that_answers::{
     answer_with_the_login_at, line_with_the_error, EVENT_OF_THE_APPROVAL, EVENT_OF_THE_TURN,
     LINE_WITH_THE_LOGIN, PAGE, PASSWORD_OF_THE_LOGIN, USER_NAME,
 };
-use crate::connected_mac::presence_of_the_tests;
-use crate::server_of_the_tests::{Kept, StateOfAnApproval};
-use crate::support::{
-    command_of_the_part_at, command_of_the_program_at, error_of, holding_by_the_program_at,
-    text_of_the_answer_to, when,
-};
-use crate::written_program::write_a_program;
+use crate::ports::free_port;
+use crate::process_of_the_keys::{text_of_the_answer_to, when};
+use crate::server_of_approvals::{Kept, StateOfAnApproval};
+use serde::Deserialize;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
-use std::path::Path;
-use std::process::{Child, ChildStdin, ChildStdout, Command, Output, Stdio};
+use std::path::{Path, PathBuf};
+use std::process::{ChildStdin, ChildStdout, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -24,7 +23,7 @@ const MOST_TIME_OF_A_WITHDRAWAL: Duration = Duration::from_secs(5);
 const STATUS_OF_NO_ORIGIN: i32 = 2;
 
 struct AskingOfTheProgram {
-    child: Child,
+    asking: Started,
     input: Option<ChildStdin>,
     output: BufReader<ChildStdout>,
     lines: Vec<String>,
@@ -36,15 +35,6 @@ struct EndedAsking {
     errors: String,
 }
 
-impl Drop for AskingOfTheProgram {
-    fn drop(&mut self) {
-        if self.child.try_wait().unwrap().is_none() {
-            self.child.kill().unwrap();
-            self.child.wait().unwrap();
-        }
-    }
-}
-
 impl AskingOfTheProgram {
     fn until_it_told(&mut self, event: &str) {
         while self.lines.last().is_none_or(|line| line != event) {
@@ -54,9 +44,13 @@ impl AskingOfTheProgram {
         }
     }
 
+    fn process(&self) -> String {
+        self.asking.child.id().to_string()
+    }
+
     fn send_the(&self, signal: &str) {
         let status = Command::new("kill")
-            .args([signal, &self.child.id().to_string()])
+            .args([signal, &self.process()])
             .status()
             .unwrap();
         assert!(status.success());
@@ -70,12 +64,12 @@ impl AskingOfTheProgram {
         let mut rest = String::new();
         self.output.read_to_string(&mut rest).unwrap();
         let mut errors = String::new();
-        let mut stderr = self.child.stderr.take().unwrap();
+        let mut stderr = self.asking.child.stderr.take().unwrap();
         stderr.read_to_string(&mut errors).unwrap();
-        let told = rest.lines().map(str::to_owned);
+        self.lines.extend(rest.lines().map(str::to_owned));
         EndedAsking {
-            status: self.child.wait().unwrap().code(),
-            lines: self.lines.drain(..).chain(told).collect(),
+            status: self.asking.child.wait().unwrap().code(),
+            lines: self.lines,
             errors,
         }
     }
@@ -97,7 +91,7 @@ fn arguments_and_variables_in_proc_of(process: &str) -> String {
     ["cmdline", "environ"]
         .map(|part| {
             let words = fs::read(of_the_process.join(part)).unwrap();
-            String::from_utf8_lossy(&words).replace('\0', " ")
+            text_of(&words).replace('\0', " ")
         })
         .concat()
 }
@@ -107,7 +101,7 @@ fn arguments_and_variables_that_ps_gives_of(process: &str) -> String {
         .args(["-E", "-ww", "-o", "command=", "-p", process])
         .output()
         .unwrap();
-    String::from_utf8_lossy(&output.stdout).into_owned()
+    text_of(&output.stdout)
 }
 
 impl Mac {
@@ -117,43 +111,54 @@ impl Mac {
         } else {
             arguments_and_variables_that_ps_gives_of(process)
         };
-        let program = self.program.display().to_string();
+        let vault = self.home.vault().display().to_string();
         let home = format!("HOME={}", self.home.folder.display());
-        let is_of_the_program = text.split(' ').next().unwrap().ends_with(&program);
-        assert!(is_of_the_program, "no arguments of {program}");
-        assert!(text.contains(&home), "no variables of {program}");
+        let is_of_vault = text.split(' ').next().unwrap().ends_with(&vault);
+        assert!(is_of_vault, "no arguments of {vault}");
+        assert!(text.contains(&home), "no variables of {vault}");
         text
     }
 
     fn arguments_and_variables_of_the_process_that_holds_the_keys(&self) -> String {
         let output = Command::new("pgrep")
-            .args(["-f", &self.program.display().to_string()])
+            .args(["-f", &format!("{} part agent", self.home.vault().display())])
             .output()
             .unwrap();
-        let found = String::from_utf8(output.stdout).unwrap();
+        let found = text_of(&output.stdout);
         assert_eq!(found.lines().count(), 1);
         self.arguments_and_variables_of(found.trim())
     }
 
-    fn command_that_asks_for_a_login(&self) -> Command {
-        let mut command = command_of_the_program_at(&self.program, &self.home, &["login", "ask"]);
-        command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        command
+    fn folder_of_the_temporary_files(&self) -> PathBuf {
+        self.home.folder.join("temporary")
     }
 
-    fn asks_with_the_input(&self, input: &str) -> AskingOfTheProgram {
-        let mut child = self.command_that_asks_for_a_login().spawn().unwrap();
+    fn starts_of_the_helper(&self) -> PathBuf {
+        self.home.folder.join("starts-of-the-helper")
+    }
+
+    fn asks_with_the_words_and_the_input(&self, words: &[&str], input: &str) -> AskingOfTheProgram {
+        let temporary = self.folder_of_the_temporary_files();
+        fs::create_dir_all(&temporary).unwrap();
+        let mut child = command_of_the_part(&self.home, words)
+            .env("TMPDIR", temporary)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
         let mut stdin = child.stdin.take().unwrap();
         stdin.write_all(input.as_bytes()).unwrap();
         AskingOfTheProgram {
             input: Some(stdin),
             output: BufReader::new(child.stdout.take().unwrap()),
-            child,
+            asking: Started { child },
             lines: Vec::new(),
         }
+    }
+
+    fn asks_with_the_input(&self, input: &str) -> AskingOfTheProgram {
+        self.asks_with_the_words_and_the_input(&["login", "ask"], input)
     }
 
     fn asks_for_the_login_of(&self, page: &str) -> AskingOfTheProgram {
@@ -173,12 +178,6 @@ impl Mac {
         ended
     }
 
-    fn output_of(&self, act: &[&str]) -> Output {
-        command_of_the_part_at(&self.program, &self.home, act)
-            .output()
-            .unwrap()
-    }
-
     fn lines_of_the_record(&self) -> usize {
         fs::read_to_string(self.home.record_file())
             .unwrap_or_default()
@@ -188,6 +187,14 @@ impl Mac {
 
     fn count_of_withdrawals(&self) -> usize {
         self.server.count_of("DELETE")
+    }
+
+    fn writes_down_what_its_helper_is_started_with(&self) {
+        self.home.starts_as_its_helper(&format!(
+            "{{ echo \"$@\"; env; }} >> '{starts}'\n'{presence}' \"$@\" 2>> '{starts}'",
+            starts = self.starts_of_the_helper().display(),
+            presence = presence_of_the_tests().display()
+        ));
     }
 }
 
@@ -269,19 +276,13 @@ fn an_input_that_holds_no_origin_ends_the_command_with_2() {
 #[test]
 fn a_page_as_an_argument_ends_the_command_with_2_before_it_reads_its_input() {
     let mac = Mac::new();
-    let mut child = command_of_the_program_at(&mac.program, &mac.home, &["login", "ask", PAGE])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let input_that_stays_open = child.stdin.take().unwrap();
 
-    let output = child.wait_with_output().unwrap();
+    let ended = mac
+        .asks_with_the_words_and_the_input(&["login", "ask", PAGE], "")
+        .ended();
 
-    drop(input_that_stays_open);
-    assert_eq!(output.status.code(), Some(STATUS_OF_NO_ORIGIN));
-    assert_eq!(output.stdout, Vec::<u8>::new());
+    assert_eq!(ended.status, Some(STATUS_OF_NO_ORIGIN));
+    assert_eq!(ended.lines, Vec::<String>::new());
     assert_eq!(mac.lines_of_the_record(), 0);
     assert_eq!(mac.server.requests(), Vec::<String>::new());
 }
@@ -412,28 +413,13 @@ fn an_asking_that_fails_names_the_settings_file_in_its_errors_alone() {
 #[test]
 fn the_state_says_that_the_keys_are_closed_and_nothing_of_a_held_login() {
     let mac = Mac::new();
-    let of_no_process = mac.output_of(&["state"]);
+    let of_no_process = vault_key(&mac.home, &["state"]);
     mac.is_given_the_login();
 
-    let of_a_held_login = mac.output_of(&["state"]);
+    let of_a_held_login = vault_key(&mac.home, &["state"]);
 
     assert_eq!(of_a_held_login.status.code(), Some(3));
     assert_eq!(of_a_held_login, of_no_process);
-}
-
-#[test]
-fn a_code_that_opens_the_keys_takes_a_held_login_away() {
-    let mac = Mac::new();
-    mac.is_given_the_login();
-
-    let (holding, _line) = holding_by_the_program_at(&mac.program, &mac.home);
-
-    assert_eq!(mac.output_of(&["state"]).status.code(), Some(0));
-    let mut asking = mac.asks_for_the_login_of(PAGE);
-    mac.server.until_an_approval_of(&[PAGE]);
-    asking.end_its_input();
-    asking.assert_it_ends_without_a_last_line();
-    drop(holding);
 }
 
 fn answers_of_the_process_beside_a_held_login(mac: &Mac) -> String {
@@ -455,25 +441,14 @@ fn answers_of_the_process_beside_a_held_login(mac: &Mac) -> String {
         .concat()
 }
 
-fn write_down_what_the_presence_is_started_with(mac: &Mac) {
-    write_a_program(
-        &mac.home.folder.join("vault-key-presence"),
-        &format!(
-            "{{ echo \"$@\"; env; }} >> '{}'\nexec '{}' \"$@\"",
-            mac.home.folder.join("starts-of-the-presence").display(),
-            presence_of_the_tests().display()
-        ),
-    );
-}
-
 #[test]
 fn neither_a_file_nor_an_argument_nor_another_output_holds_a_part_of_a_login() {
     let mac = Mac::new();
-    write_down_what_the_presence_is_started_with(&mac);
+    mac.writes_down_what_its_helper_is_started_with();
     let mut texts = Vec::new();
     let of_another_site = mac.asks_for_the_login_of(PAGE);
     mac.server.until_an_approval_of(&[PAGE]);
-    texts.push(mac.arguments_and_variables_of(&of_another_site.child.id().to_string()));
+    texts.push(mac.arguments_and_variables_of(&of_another_site.process()));
     mac.answer_at(PAGE, answer_with_the_login_at("https://bank.example.com"));
     let ended = of_another_site.ended();
     texts.extend(ended.lines);
@@ -488,13 +463,13 @@ fn neither_a_file_nor_an_argument_nor_another_output_holds_a_part_of_a_login() {
     }
     texts.push(mac.arguments_and_variables_of_the_process_that_holds_the_keys());
     for act in ["state", "record"] {
-        let output = mac.output_of(&[act]);
-        texts.push(String::from_utf8_lossy(&output.stdout).into_owned());
+        let output = vault_key(&mac.home, &[act]);
+        texts.push(text_of(&output.stdout));
         texts.push(error_of(&output));
     }
     texts.push(answers_of_the_process_beside_a_held_login(&mac));
     texts.push(text_of_the_files_in(mac.home.folder.join("Library")));
-    texts.push(fs::read_to_string(mac.home.folder.join("starts-of-the-presence")).unwrap());
+    texts.push(fs::read_to_string(mac.starts_of_the_helper()).unwrap());
     let answers = mac.server.with(|kept| {
         kept.approvals
             .iter()
@@ -514,4 +489,100 @@ fn neither_a_file_nor_an_argument_nor_another_output_holds_a_part_of_a_login() {
         .filter(|part| texts.contains(part))
         .collect();
     assert_eq!(found, Vec::<String>::new());
+}
+
+#[derive(Deserialize)]
+struct KeyInTheFile {
+    key: String,
+}
+
+#[derive(Deserialize)]
+struct KeysInTheFile {
+    encryption: KeyInTheFile,
+    signature: KeyInTheFile,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ConnectionInTheFile {
+    server: String,
+    person: String,
+    device: String,
+    question_key: String,
+    keys: KeysInTheFile,
+}
+
+fn values_of_a_connection_with(server: &str) -> [String; 6] {
+    let mac = Mac::new();
+    connect_the_commands(&mac.home.connection_file(), server);
+    let connection = fs::read(mac.home.connection_file()).unwrap();
+    let connection: ConnectionInTheFile = serde_json::from_slice(&connection).unwrap();
+    assert_eq!(connection.question_key, asking_device().question_key);
+    [
+        connection.server,
+        connection.person,
+        connection.device,
+        connection.question_key,
+        connection.keys.encryption.key,
+        connection.keys.signature.key,
+    ]
+}
+
+fn assert_nothing_that_was_started_holds_a_value_of_the_connection_with(
+    server: &str,
+    (mac, given_to_the_programs): (&Mac, &[String]),
+) {
+    let of_the_helper = fs::read_to_string(mac.starts_of_the_helper()).unwrap_or_default();
+    let temporary = text_of_the_files_in(mac.folder_of_the_temporary_files());
+    let texts = [given_to_the_programs, &[of_the_helper, temporary]].concat();
+    for (place, value) in values_of_a_connection_with(server).iter().enumerate() {
+        assert!(
+            !texts.iter().any(|text| text.contains(value)),
+            "value {place} of the connection"
+        );
+    }
+}
+
+#[test]
+fn neither_vault_nor_its_helper_is_given_a_value_of_the_connection_for_a_login_that_is_given() {
+    let mac = Mac::new();
+    mac.writes_down_what_its_helper_is_started_with();
+
+    let asking = mac.asks_for_the_login_of(PAGE);
+    mac.server.until_an_approval_of(&[PAGE]);
+    let of_the_asking = mac.arguments_and_variables_of(&asking.process());
+    mac.answer_at(PAGE, answer_with_the_login_at(PAGE));
+    let ended = asking.ended();
+    let of_the_process = mac.arguments_and_variables_of_the_process_that_holds_the_keys();
+
+    assert_eq!(ended.status, Some(0));
+    assert!(mac.starts_of_the_helper().exists());
+    assert_nothing_that_was_started_holds_a_value_of_the_connection_with(
+        &mac.server.address(),
+        (&mac, &[of_the_asking, of_the_process, ended.errors]),
+    );
+}
+
+#[test]
+fn neither_the_errors_nor_the_helper_hold_a_value_of_the_connection_for_a_login_that_fails() {
+    let no_server = format!("http://127.0.0.1:{}", free_port());
+    for (settings, error) in [("{}", "server-not-reached"), ("no JSON", "failed")] {
+        let mac = Mac::new();
+        mac.writes_down_what_its_helper_is_started_with();
+        connect_the_commands(&mac.home.connection_file(), &no_server);
+        fs::write(mac.home.settings_file(), settings).unwrap();
+
+        let ended = mac.asks_for_the_login_of(PAGE).ended();
+
+        assert_eq!(ended.status, Some(1), "{error}");
+        assert!(
+            ended.lines.last().is_some_and(|line| line.contains(error)),
+            "{:?}",
+            ended.lines
+        );
+        assert_nothing_that_was_started_holds_a_value_of_the_connection_with(
+            &no_server,
+            (&mac, &[ended.errors]),
+        );
+    }
 }

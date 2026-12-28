@@ -1,7 +1,8 @@
 #![cfg(test)]
 
-use crate::mac_with_added_keys::{program_on_a_mac, text_of, ProgramOnAMac};
-use crate::support::{script_at_a_terminal, when};
+use crate::commands::{input_of, script_at_a_terminal, text_of};
+use crate::mac_with_added_keys::Mac;
+use crate::process_of_the_keys::when;
 use std::env;
 use std::fs::{self, Permissions};
 use std::io::{self, Seek};
@@ -32,7 +33,7 @@ fn words(base: &[&str], more: &[&str]) -> Vec<String> {
         .collect()
 }
 
-fn add_a_value(mac: &ProgramOnAMac, name: &str) {
+fn add_a_value(mac: &Mac, name: &str) {
     let output = mac.add(&[name, "--scheme", "variable"], "the-value");
     assert_eq!(output.status.code(), Some(0), "{}", text_of(&output.stderr));
 }
@@ -47,7 +48,7 @@ fn started_in_silence(mut command: Command) -> Child {
 
 #[test]
 fn a_key_is_added_without_a_terminal_a_person_and_the_file_of_the_vault() {
-    let mac = program_on_a_mac();
+    let mac = Mac::new();
     fs::set_permissions(
         mac.home.world.places().vault_file,
         Permissions::from_mode(0o000),
@@ -72,7 +73,7 @@ fn a_key_is_added_without_a_terminal_a_person_and_the_file_of_the_vault() {
 
 #[test]
 fn an_add_takes_its_options_in_any_order() {
-    let mac = program_on_a_mac();
+    let mac = Mac::new();
 
     let output = mac.add(
         &[
@@ -104,7 +105,7 @@ fn an_add_takes_its_options_in_any_order() {
 
 #[test]
 fn an_add_and_a_removal_at_one_time_each_leave_their_change() {
-    let mac = program_on_a_mac();
+    let mac = Mac::new();
     add_a_value(&mac, "second");
     add_a_value(&mac, "third");
 
@@ -119,7 +120,7 @@ fn an_add_and_a_removal_at_one_time_each_leave_their_change() {
 
 #[test]
 fn two_first_adds_at_one_time_leave_two_keys_that_one_key_of_the_mac_opens() {
-    let mac = program_on_a_mac();
+    let mac = Mac::new();
 
     let mut first =
         started_in_silence(mac.adding(&["first", "--scheme", "variable"], "of-the-first"));
@@ -141,7 +142,7 @@ fn two_first_adds_at_one_time_leave_two_keys_that_one_key_of_the_mac_opens() {
 
 #[test]
 fn the_file_of_the_added_keys_gives_no_other_user_a_right() {
-    let mac = program_on_a_mac();
+    let mac = Mac::new();
 
     add_a_value(&mac, "records");
 
@@ -151,7 +152,7 @@ fn the_file_of_the_added_keys_gives_no_other_user_a_right() {
 
 #[test]
 fn an_addition_that_is_not_of_the_form_ends_with_2_names_its_word_and_reads_no_value() {
-    let mac = program_on_a_mac();
+    let mac = Mac::new();
     let long_name = "a".repeat(65);
     let long_environment = "a".repeat(33);
     let bearer = ["--scheme", "bearer", "--url", "https://api.example.com"];
@@ -218,7 +219,7 @@ fn an_addition_that_is_not_of_the_form_ends_with_2_names_its_word_and_reads_no_v
 
     for (arguments, word) in refused {
         let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
-        let mut value = mac.input_of("the-value\n");
+        let mut value = input_of(&mac.home, "the-value\n");
         let mut adding = mac.command(&[&["add"], &arguments[..]].concat());
         adding.stdin(value.try_clone().unwrap());
 
@@ -236,12 +237,12 @@ fn an_addition_that_is_not_of_the_form_ends_with_2_names_its_word_and_reads_no_v
 
 #[test]
 fn an_add_at_a_terminal_ends_with_2_without_waiting_and_says_to_pipe_the_value() {
-    let mac = program_on_a_mac();
+    let mac = Mac::new();
     let (never_written, kept_open) = io::pipe().unwrap();
     let status = mac.home.folder.join("status");
     let script = format!(
-        "'{}' part add {}\necho $? > '{}'",
-        mac.program.display(),
+        "'{}' key add {}\necho $? > '{}'",
+        mac.home.vault().display(),
         RECORDS_OF_STAGING.join(" "),
         status.display()
     );
@@ -261,7 +262,7 @@ fn an_add_at_a_terminal_ends_with_2_without_waiting_and_says_to_pipe_the_value()
 
 #[test]
 fn the_lines_of_an_add_and_a_removal_name_the_program_that_started_the_command() {
-    let mac = program_on_a_mac();
+    let mac = Mac::new();
     let this_program = env::current_exe().unwrap();
     let name_of_this_program = this_program.file_name().unwrap().to_string_lossy();
 
@@ -284,7 +285,7 @@ fn the_lines_of_an_add_and_a_removal_name_the_program_that_started_the_command()
 
 #[test]
 fn the_line_names_the_first_word_of_the_command_line_of_the_starter_and_not_its_file() {
-    let mac = program_on_a_mac();
+    let mac = Mac::new();
     let adding = mac.adding(&RECORDS_OF_STAGING, "the-value");
     let mut starter = Command::new("/bin/sh");
     starter
@@ -297,7 +298,7 @@ fn the_line_names_the_first_word_of_the_command_line_of_the_starter_and_not_its_
                 .get_envs()
                 .filter_map(|(name, value)| Some((name, value?))),
         )
-        .stdin(mac.input_of("the-value"));
+        .stdin(input_of(&mac.home, "the-value"));
 
     let added = starter.output().unwrap();
 
@@ -315,7 +316,7 @@ fn the_line_names_the_first_word_of_the_command_line_of_the_starter_and_not_its_
 
 #[test]
 fn the_list_of_a_mac_without_a_file_ends_with_0_and_says_that_there_is_none() {
-    let mac = program_on_a_mac();
+    let mac = Mac::new();
 
     let output = mac.output(&["list"]);
 

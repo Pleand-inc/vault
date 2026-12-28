@@ -2,11 +2,10 @@
 
 use crate::secrets::answers_of_its_own;
 use crate::support::{
-    command_of_the_part_at, error_of, holding_with_its_line, key_entry, names_of, no_service,
-    order_of, parts_of_8_characters, program_whose_presence_marks_a_file, service, value_of, Home,
-    Reply, Service, World, LINE_OF_OPEN_KEYS, PASSWORD, RECOVERY_KEY,
+    key_entry, names_of, no_service, order_of, parts_of_8_characters, service, value_of, Reply,
+    Service, World, PASSWORD, RECOVERY_KEY,
+    RECOVERY_KEY_OF_THE_VAULT_THAT_GO_WROTE as RECOVERY_KEY_OF_ANOTHER_VAULT,
 };
-use crate::vault_on_disk::RECOVERY_KEY_OF_THE_VAULT_THAT_GO_WROTE as RECOVERY_KEY_OF_ANOTHER_VAULT;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use std::fs;
@@ -190,21 +189,11 @@ fn a_mac_enrolled_with_the_master_password_sends_the_value_on_after_the_password
 
 #[test]
 fn the_key_that_a_code_gives_opens_a_vault_whose_master_password_was_taken_out() {
-    let home = Home::with_a_vault();
-    home.world.add_a_passkey();
-    home.world.take_the_master_password_out();
-    let marking = program_whose_presence_marks_a_file(&home);
+    let world = world_without_a_master_password();
+    world.start_holding(no_service());
 
-    let (_holding, line) = holding_with_its_line(&home);
-    let run = command_of_the_part_at(
-        &marking.program,
-        &home,
-        &["run", "measuring-1", "ADDRESS", "TOKEN", "--", "true"],
-    )
-    .output()
-    .unwrap();
+    let status = world.run(&order_of(names_of(&["measuring-1"]), "true"));
 
-    assert_eq!(line, LINE_OF_OPEN_KEYS);
-    assert_eq!(run.status.code(), Some(0), "{}", error_of(&run));
-    assert!(!marking.asked.exists());
+    assert_eq!(status.unwrap(), 0);
+    assert_eq!(world.prompts(), Vec::<String>::new());
 }

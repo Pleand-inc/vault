@@ -1,7 +1,8 @@
 #![cfg(test)]
 
-use crate::mac_with_added_keys::{program_on_a_mac, text_of, ProgramOnAMac};
-use crate::support::free_port;
+use crate::commands::text_of;
+use crate::mac_with_added_keys::Mac;
+use crate::ports::free_port;
 use std::collections::BTreeSet;
 use std::fs::{self, Permissions};
 use std::net::TcpStream;
@@ -18,7 +19,7 @@ const NOTES_THE_NAMES_OF_ITS_VARIABLES: &str = r#"env | cut -d= -f1 | sort > "$N
 const NOTES_THE_PORTS_AT_WHICH_ITS_PARENT_LISTENS: &str =
     r#"lsof -a -p "$PPID" -iTCP -sTCP:LISTEN -n -P > "$PORTS" 2>/dev/null"#;
 
-fn add(mac: &ProgramOnAMac, arguments: &[&str], value: &str) {
+fn add(mac: &Mac, arguments: &[&str], value: &str) {
     let output = mac.add(arguments, value);
     assert_eq!(output.status.code(), Some(0), "{}", text_of(&output.stderr));
 }
@@ -31,7 +32,7 @@ fn names_in(file: &Path) -> BTreeSet<String> {
         .collect()
 }
 
-fn asked_no_person(mac: &ProgramOnAMac) -> bool {
+fn asked_no_person(mac: &Mac) -> bool {
     mac.acts_of_the_helper()
         .iter()
         .all(|act| ACTS_OF_THE_HELPER_THAT_ASK_NO_PERSON.contains(&act.as_str()))
@@ -47,7 +48,7 @@ fn in_the_surroundings_of(mut command: Command, (folder, name): (&Path, &str)) -
 
 #[test]
 fn an_add_takes_one_line_feed_off_the_end_of_the_value_and_no_second_one() {
-    let mac = program_on_a_mac();
+    let mac = Mac::new();
     let seen = mac.home.folder.join("seen");
     add(&mac, &["signer", "--scheme", "variable"], "the-value\n\n");
     let script = format!(r#"printf '%s' "$VALUE" > '{}'"#, seen.display());
@@ -60,7 +61,7 @@ fn an_add_takes_one_line_feed_off_the_end_of_the_value_and_no_second_one() {
 
 #[test]
 fn a_run_gives_a_key_of_the_scheme_variable_as_one_more_variable_and_listens_at_no_port() {
-    let mac = program_on_a_mac();
+    let mac = Mac::new();
     let folder = &mac.home.folder;
     add(
         &mac,
@@ -160,7 +161,7 @@ exit 7"#,
 
 #[test]
 fn a_run_whose_form_does_not_fit_the_scheme_of_its_key_ends_with_2_and_names_the_form_that_fits() {
-    let mac = program_on_a_mac();
+    let mac = Mac::new();
     let started = mac.home.folder.join("started");
     let started = started.to_string_lossy();
     let port = free_port();
@@ -234,7 +235,7 @@ fn a_run_whose_form_does_not_fit_the_scheme_of_its_key_ends_with_2_and_names_the
 
 #[test]
 fn a_run_with_one_variable_for_a_name_that_is_no_added_key_ends_with_2_and_asks_nobody() {
-    let mac = program_on_a_mac();
+    let mac = Mac::new();
     let started = mac.home.folder.join("started");
     let started = started.to_string_lossy();
 
@@ -256,7 +257,7 @@ fn a_run_with_one_variable_for_a_name_that_is_no_added_key_ends_with_2_and_asks_
 
 #[test]
 fn a_run_with_one_variable_names_the_environments_under_which_its_name_is_an_added_key() {
-    let mac = program_on_a_mac();
+    let mac = Mac::new();
     let started = mac.home.folder.join("started");
     let started = started.to_string_lossy();
     add(
@@ -282,7 +283,7 @@ fn a_run_with_one_variable_names_the_environments_under_which_its_name_is_an_add
 
 #[test]
 fn a_run_of_an_added_key_ends_while_the_file_of_the_vault_is_a_pipe_that_nobody_writes_to() {
-    let mac = program_on_a_mac();
+    let mac = Mac::new();
     let started = mac.home.folder.join("started");
     let vault_file = mac.home.world.places().vault_file;
     add(

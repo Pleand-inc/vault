@@ -1,12 +1,18 @@
 use std::fmt;
-use std::path::{self, PathBuf};
+use std::path::{self, Path, PathBuf};
 use std::process::Command;
 use std::{env, fs, io};
 
 pub const PART: &str = "part";
 
-#[derive(Debug)]
-pub struct NoPlace(io::Error);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoPlace(String);
+
+impl NoPlace {
+    fn of(cause: &io::Error) -> Self {
+        Self(cause.to_string())
+    }
+}
 
 impl fmt::Display for NoPlace {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -38,28 +44,40 @@ fn path_that_was_started() -> io::Result<PathBuf> {
 
 #[derive(Clone)]
 pub struct OwnFile {
-    pub path: PathBuf,
+    path: Result<PathBuf, NoPlace>,
 }
 
 impl OwnFile {
-    pub fn of_this_process() -> Result<Self, NoPlace> {
-        path_that_was_started()
-            .and_then(path::absolute)
-            .map(|path| Self { path })
-            .map_err(NoPlace)
+    pub fn at(path: io::Result<PathBuf>) -> Self {
+        Self {
+            path: path
+                .and_then(path::absolute)
+                .map_err(|cause| NoPlace::of(&cause)),
+        }
+    }
+
+    pub fn of_this_process() -> Self {
+        Self::at(path_that_was_started())
+    }
+
+    pub fn path(&self) -> Result<&Path, NoPlace> {
+        self.path.as_deref().map_err(Clone::clone)
     }
 
     pub fn beside(&self, name: &str) -> Result<PathBuf, NoPlace> {
-        fs::canonicalize(&self.path)
+        fs::canonicalize(self.path()?)
             .map(|file| file.with_file_name(name))
-            .map_err(NoPlace)
+            .map_err(|cause| NoPlace::of(&cause))
     }
 
     pub fn as_the_part(&self, words: &[&str]) -> io::Result<Command> {
         if !cfg!(unix) {
             return Err(io::ErrorKind::Unsupported.into());
         }
-        let mut part = Command::new(fs::canonicalize(&self.path)?);
+        let path = self
+            .path()
+            .map_err(|no_place| io::Error::other(no_place.to_string()))?;
+        let mut part = Command::new(fs::canonicalize(path)?);
         part.arg(PART).args(words);
         Ok(part)
     }

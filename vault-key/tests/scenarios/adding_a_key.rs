@@ -429,6 +429,7 @@ fn an_add_and_a_removal_each_leave_a_line_without_a_value() {
         .add(&records, &mut "the-value".as_bytes())
         .unwrap();
     mac.adder_started_by(Some("/usr/local/bin/claude"))
+        .keys
         .remove(&vault_key::adding::Named {
             name: String::from("records"),
             environment: Some(String::from("staging")),

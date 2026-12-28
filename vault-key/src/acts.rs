@@ -1,12 +1,12 @@
-use crate::added_keys;
+use crate::added_keys::{self, Fields};
 use crate::added_run::{self, Runner};
-use crate::adding::{self, lines_of_the_added_keys, Adder};
+use crate::adding::{self, lines_of_the_added_keys, AddedKeysHere, Adder, Named};
 use crate::agent;
 use crate::asking::{self, AskerOfARun};
 use crate::asking_a_device::{Asker, Fault};
 use crate::asking_for_a_login::EndOfAnAsking;
 use crate::client::{self, Stand, State, Surroundings};
-use crate::command::{Act, ActOnTheConnection, Misuse, USAGE};
+use crate::command::{Act, ActOnTheConnection, Misuse};
 use crate::connection;
 use crate::enclave::HelperProgram;
 use crate::enroll;
@@ -29,6 +29,7 @@ use rustix::process::Pid;
 use serde::Serialize;
 use signal_hook::consts::{SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
+use std::convert::Infallible;
 use std::env;
 use std::fmt;
 use std::fs;
@@ -300,7 +301,8 @@ fn parts_of(places: Places, program: &Program) -> Result<Parts, Failure> {
     })
 }
 
-fn serve_as_the_agent(places: Places, program: &Program) -> Result<u8, Failure> {
+fn serve_as_the_agent(program: &Program) -> Result<u8, Failure> {
+    let places = places_of_this_user()?;
     open_files::raise_the_limit();
     let Some(listener) = agent::listener_at(&places.socket).map_err(Failure::Agent)? else {
         return Ok(0);
@@ -325,7 +327,8 @@ fn listener_in_place_of_an_older_process(
     Err(Failure::KeysHeldByAnother)
 }
 
-fn hold_the_keys(places: Places, program: &Program) -> Result<u8, Failure> {
+fn hold_the_keys(program: &Program) -> Result<u8, Failure> {
+    let places = places_of_this_user()?;
     open_files::raise_the_limit();
     let key = hold::key_on(&io::stdin()).map_err(Failure::Hold)?;
     let parts = parts_of(places, program)?;
@@ -397,25 +400,29 @@ fn request_on_the_input() -> Result<Vec<u8>, Failure> {
     Ok(request)
 }
 
-fn act_on_the_connection(act: &ActOnTheConnection, program: &Program) -> Result<u8, Failure> {
+fn tell_the_connection() -> Result<u8, Failure> {
+    let status = connection::status(&places_of_this_user()?).map_err(Failure::Connection)?;
+    print_as_json(&status).map(|()| 0)
+}
+
+fn make_the_keys_of_a_connection(program: &Program) -> Result<u8, Failure> {
+    let keys = connection::new_keys(&places_of_this_user()?, &program.helper)
+        .map_err(Failure::Connection)?;
+    print_as_json(&keys).map(|()| 0)
+}
+
+fn connect_this_mac(program: &Program) -> Result<u8, Failure> {
     let places = places_of_this_user()?;
-    let helper = &program.helper;
-    match act {
-        ActOnTheConnection::Status => {
-            print_as_json(&connection::status(&places).map_err(Failure::Connection)?)?;
-        }
-        ActOnTheConnection::Keys => {
-            print_as_json(&connection::new_keys(&places, helper).map_err(Failure::Connection)?)?;
-        }
-        ActOnTheConnection::Connect => {
-            connection::connect(&places, helper, &request_on_the_input()?)
-                .map_err(Failure::Connection)?;
-        }
-        ActOnTheConnection::Forget => {
-            connection::forget(&places, &request_on_the_input()?).map_err(Failure::Connection)?;
-        }
-    }
-    Ok(0)
+    connection::connect(&places, &program.helper, &request_on_the_input()?)
+        .map(|()| 0)
+        .map_err(Failure::Connection)
+}
+
+fn forget_the_connection() -> Result<u8, Failure> {
+    let places = places_of_this_user()?;
+    connection::forget(&places, &request_on_the_input()?)
+        .map(|()| 0)
+        .map_err(Failure::Connection)
 }
 
 fn failure_of_a_run(failure: client::Failure, program: &Program) -> Failure {
@@ -526,15 +533,34 @@ fn name_of_the_program_that_started_this_one() -> Option<String> {
     first_word_of_the_command_line_of(parent).or_else(|| name_that_ps_gives_of(parent))
 }
 
-fn adder_of_this_mac(program: &Program) -> Result<Adder, Failure> {
+fn added_keys_of_this_mac() -> Result<AddedKeysHere, Failure> {
     let places = places_of_this_user()?;
-    Ok(Adder {
+    Ok(AddedKeysHere {
         file: places.added_keys_file,
         record_file: places.record_file,
-        helper: program.helper.clone(),
         now: SystemTime::now(),
         program: name_of_the_program_that_started_this_one(),
     })
+}
+
+fn add_a_key(fields: &Fields, program: &Program) -> Result<u8, Failure> {
+    let adder = Adder {
+        keys: added_keys_of_this_mac()?,
+        helper: program.helper.clone(),
+    };
+    let line = adder
+        .add_from(fields, &io::stdin())
+        .map_err(Failure::Adding)?;
+    println!("{line}");
+    Ok(0)
+}
+
+fn remove_a_key(named: &Named) -> Result<u8, Failure> {
+    let line = added_keys_of_this_mac()?
+        .remove(named)
+        .map_err(Failure::Adding)?;
+    println!("{line}");
+    Ok(0)
 }
 
 fn print_the_added_keys() -> Result<u8, Failure> {
@@ -576,64 +602,66 @@ fn ask_for_a_login(program: &Program) -> Result<u8, Failure> {
     })
 }
 
-pub fn status_of_the_act(act: Act, program: &Program) -> Result<u8, Failure> {
-    match act {
-        Act::Help => {
-            print!("{USAGE}");
-            Ok(0)
-        }
-        Act::Enroll => {
-            enroll::enroll(&places_of_this_user()?, &program.helper, &|prompt| {
-                rpassword::prompt_password(prompt)
-            })
-            .map_err(Failure::Enroll)?;
-            println!("등록했습니다. 이제 vault key run 이 Touch ID 나 Mac 비밀번호로 키를 엽니다.");
-            Ok(0)
-        }
-        Act::Run(order) => {
-            let runner = runner_of_this_mac(program)?;
-            with_its_news_written(
-                |surroundings| runner.run(order, &surroundings),
-                program,
-                None,
-            )
-            .map_err(|failure| failure_of_an_added_run(failure, program))
-        }
-        Act::RunOfAValue(order) => {
-            let runner = runner_of_this_mac(program)?;
-            with_its_news_written(
-                |surroundings| runner.run_of_a_value(&order, &surroundings),
-                program,
-                None,
-            )
-            .map_err(|failure| failure_of_an_added_run(failure, program))
-        }
-        Act::Add(fields) => {
-            let line = adder_of_this_mac(program)?
-                .add_from(&fields, &io::stdin())
-                .map_err(Failure::Adding)?;
-            println!("{line}");
-            Ok(0)
-        }
-        Act::Remove(named) => {
-            let line = adder_of_this_mac(program)?
-                .remove(&named)
-                .map_err(Failure::Adding)?;
-            println!("{line}");
-            Ok(0)
-        }
+fn enroll_this_mac(program: &Program) -> Result<u8, Failure> {
+    enroll::enroll(&places_of_this_user()?, &program.helper, &|prompt| {
+        rpassword::prompt_password(prompt)
+    })
+    .map_err(Failure::Enroll)?;
+    println!("등록했습니다. 이제 vault key run 이 Touch ID 나 Mac 비밀번호로 키를 엽니다.");
+    Ok(0)
+}
+
+fn status_of_a_run(
+    run: impl FnOnce(&Runner, &SurroundingsOfThisMac) -> Result<u8, added_run::Failure>,
+    program: &Program,
+) -> Result<u8, Failure> {
+    let runner = runner_of_this_mac(program)?;
+    with_its_news_written(|surroundings| run(&runner, &surroundings), program, None)
+        .map_err(|failure| failure_of_an_added_run(failure, program))
+}
+
+fn lock_the_keys() -> Result<u8, Failure> {
+    client::lock(&places_of_this_user()?.socket).map_err(Failure::Client)?;
+    println!("키를 닫았습니다.");
+    Ok(0)
+}
+
+pub fn status_when_a_needed_program_is_found<NotFound>(
+    act: Act,
+    find: impl FnOnce() -> Result<Program, NotFound>,
+) -> Result<Result<u8, Failure>, NotFound> {
+    Ok(match act {
         Act::List => print_the_added_keys(),
-        Act::Stand(names) => stand(names, program),
-        Act::Record { count } => print_the_record(count, &places_of_this_user()?.record_file),
-        Act::Lock => {
-            client::lock(&places_of_this_user()?.socket).map_err(Failure::Client)?;
-            println!("키를 닫았습니다.");
-            Ok(0)
+        Act::Remove(named) => remove_a_key(&named),
+        Act::Record { count } => {
+            places_of_this_user().and_then(|places| print_the_record(count, &places.record_file))
         }
-        Act::Agent => serve_as_the_agent(places_of_this_user()?, program),
-        Act::Hold => hold_the_keys(places_of_this_user()?, program),
-        Act::State => tell_the_state(&places_of_this_user()?),
-        Act::AskingDevice(act) => act_on_the_connection(&act, program),
-        Act::AskForALogin => ask_for_a_login(program),
+        Act::Lock => lock_the_keys(),
+        Act::State => places_of_this_user().and_then(|places| tell_the_state(&places)),
+        Act::AskingDevice(ActOnTheConnection::Status) => tell_the_connection(),
+        Act::AskingDevice(ActOnTheConnection::Forget) => forget_the_connection(),
+        Act::AskingDevice(ActOnTheConnection::Keys) => make_the_keys_of_a_connection(&find()?),
+        Act::AskingDevice(ActOnTheConnection::Connect) => connect_this_mac(&find()?),
+        Act::AskForALogin => ask_for_a_login(&find()?),
+        Act::Enroll => enroll_this_mac(&find()?),
+        Act::Run(order) => status_of_a_run(
+            |runner, surroundings| runner.run(order, surroundings),
+            &find()?,
+        ),
+        Act::RunOfAValue(order) => status_of_a_run(
+            |runner, surroundings| runner.run_of_a_value(&order, surroundings),
+            &find()?,
+        ),
+        Act::Add(fields) => add_a_key(&fields, &find()?),
+        Act::Stand(names) => stand(names, &find()?),
+        Act::Agent => serve_as_the_agent(&find()?),
+        Act::Hold => hold_the_keys(&find()?),
+    })
+}
+
+pub fn status_of_the_act(act: Act, program: &Program) -> Result<u8, Failure> {
+    match status_when_a_needed_program_is_found(act, || Ok::<_, Infallible>(program.clone())) {
+        Ok(status) => status,
+        Err(never) => match never {},
     }
 }

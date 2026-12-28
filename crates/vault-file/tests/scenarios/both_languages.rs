@@ -33,7 +33,7 @@ impl Extension {
 
     pub fn with<Argument: AsRef<OsStr>>(&self, arguments: &[Argument]) -> String {
         let script = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
+            .join("../..")
             .join("extension")
             .join("test")
             .join("xlang.ts");

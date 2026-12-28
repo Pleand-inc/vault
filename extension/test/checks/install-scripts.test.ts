@@ -128,7 +128,10 @@ test("a prepared folder holds the program and the extension with the version of 
 
 test("the name of a build says that a file of the clone differs from its commit, and is the one that is given", () => {
   const { repository, commit } = repositoryIn(newPlace());
-  appendFileSync(path.join(repository, "vault", "src", "main.rs"), "\n");
+  appendFileSync(
+    path.join(repository, "crates", "vault", "src", "main.rs"),
+    "\n",
+  );
   const [changed, named] = [newPlace(), newPlace()];
 
   assert.equal(prepared(repository, changed).status, 0);
@@ -153,7 +156,7 @@ for (const [name, breakIt] of [
     "program",
     (repository: string) =>
       appendFileSync(
-        path.join(repository, "vault", "src", "main.rs"),
+        path.join(repository, "crates", "vault", "src", "main.rs"),
         "fn main(\n",
       ),
   ],
@@ -243,8 +246,8 @@ test(
 const putTheHelperIntoTheVaultOf = (repository: string) => {
   for (const file of [
     ".cargo/config.toml",
-    "vault/build.rs",
-    "vault-key-presence/main.swift",
+    "crates/vault/build.rs",
+    "crates/vault/presence/main.swift",
   ])
     cpSync(path.join(extensionFolder, "..", file), path.join(repository, file));
 };
@@ -265,8 +268,8 @@ test(
     const before = contentOf(place);
 
     for (const [source, error] of [
-      ["vault/src/main.rs", "fn main(\n"],
-      ["vault-key-presence/main.swift", "func act(\n"],
+      ["crates/vault/src/main.rs", "fn main(\n"],
+      ["crates/vault/presence/main.swift", "func act(\n"],
     ] as const) {
       const code = path.join(repository, source);
       const whole = readFileSync(code, "utf8");
@@ -523,7 +526,7 @@ for (const [name, repositoryWithIt] of [
     "crate",
     (place: string) => {
       writeANamelessCrateBeside(place);
-      return repositoryIn(place, 'nameless = { path = "../../nameless" }\n');
+      return repositoryIn(place, 'nameless = { path = "../../../nameless" }\n');
     },
   ],
   [

@@ -24,16 +24,16 @@ export const filesOfRustWith = (pattern: RegExp, folders: string[]) =>
     .flatMap(filesOfRustUnder)
     .filter((file) => pattern.test(textOfTheFile(file)));
 
-export const testsOfTheCodes = "vault/tests/codes";
+export const testsOfTheCodes = "crates/vault/tests/codes";
 
-export const helperOfMacos = "vault-key-presence/main.swift";
+export const helperOfMacos = "crates/vault/presence/main.swift";
 
 export const filesWithTextsOfThePrograms = [
   ...[
-    "vault/src",
-    "vault-file/src",
-    "vault-update/src",
-    "vault-key/src",
+    "crates/vault/src",
+    "crates/vault-file/src",
+    "crates/vault-update/src",
+    "crates/vault-key/src",
     "scripts",
     "extension/src",
     "extension/account",

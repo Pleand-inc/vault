@@ -12,7 +12,7 @@ use std::process::Command;
 use time::{Duration, OffsetDateTime};
 use vault_file::changing::NewVault;
 
-const NOTICE: &str = include_str!("../../../extension/src/recovery-readme.md");
+const NOTICE: &str = include_str!("../../../../extension/src/recovery-readme.md");
 const SAYS_THAT_THE_NOTICE_IS_THERE: &str =
     "같은 폴더에 AI 에이전트 접근 금지 안내문(README.md)을 두었습니다.";
 const SAYS_THAT_NO_NOTICE_WAS_WRITTEN: &str =
@@ -358,7 +358,7 @@ fn the_extension_opens_the_vault_with_the_line_of_the_key_in_its_file() {
     let opened = Command::new("node")
         .arg(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../extension/test/xlang.ts"
+            "/../../extension/test/xlang.ts"
         ))
         .arg("open-rk")
         .arg(world.vault_file())

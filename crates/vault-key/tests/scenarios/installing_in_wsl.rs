@@ -9,11 +9,11 @@ use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-const INSTALL_SCRIPT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../scripts/install-in-wsl.sh");
-const HELPER_OF_WINDOWS: &str = concat!(
+const INSTALL_SCRIPT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../vault-key-presence/main.ps1"
+    "/../../scripts/install-in-wsl.sh"
 );
+const HELPER_OF_WINDOWS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../vault/presence/main.ps1");
 const FOLDER_OF_POWERSHELL: &str = "windows/System32/WindowsPowerShell/v1.0";
 const HELPER_AS_INSTALLED: &str = "local app's data/vault/vault-key-presence.ps1";
 const PROGRAMS_OF_AN_EARLIER_INSTALL: [&str; 3] = ["vault", "vault-key", "vault-key-presence"];
@@ -65,7 +65,7 @@ impl LinuxUnderWsl {
         write_a_program(&root.join("bin/wslpath"), TURNS_A_PATH_AS_WSL_DOES);
         write_a_program(&root.join("bin/cargo"), BUILDS_AS_CARGO_DOES);
         fs::create_dir_all(root.join("checkout/scripts")).unwrap();
-        fs::create_dir_all(root.join("checkout/vault-key-presence")).unwrap();
+        fs::create_dir_all(root.join("checkout/crates/vault/presence")).unwrap();
         fs::copy(
             INSTALL_SCRIPT,
             root.join("checkout/scripts/install-in-wsl.sh"),
@@ -73,7 +73,7 @@ impl LinuxUnderWsl {
         .unwrap();
         fs::copy(
             HELPER_OF_WINDOWS,
-            root.join("checkout/vault-key-presence/main.ps1"),
+            root.join("checkout/crates/vault/presence/main.ps1"),
         )
         .unwrap();
         Self { root }

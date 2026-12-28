@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use time::OffsetDateTime;
 use zeroize::Zeroizing;
 
-const NOTICE: &str = include_str!("../../extension/src/recovery-readme.md");
+const NOTICE: &str = include_str!("../../../extension/src/recovery-readme.md");
 const START_OF_A_NOTICE: &[u8] = b"<!-- vault-recovery-folder -->";
 const CHARACTERS_OF_AN_ID: usize = 8;
 const MOST_FILES_OF_A_MINUTE: u32 = 99;

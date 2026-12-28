@@ -23,7 +23,7 @@ const TEXT: &str = "vault 복구 키
 fn notice_of_the_extension() -> Vec<u8> {
     fs::read(
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
+            .join("../..")
             .join("extension")
             .join("src")
             .join("recovery-readme.md"),

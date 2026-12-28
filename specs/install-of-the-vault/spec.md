@@ -263,5 +263,5 @@ The installer for Windows SHALL put `THIRD-PARTY-NOTICES.txt` beside `vault.exe`
 
 #### Scenario: The lowest version of the part in Swift
 
-- **WHEN** `scripts/bundle-macos.sh build` ran, and the load commands of each object file that the Swift compiler made of `vault-key-presence/main.swift`, for the one processor and for the other, are read
+- **WHEN** `scripts/bundle-macos.sh build` ran, and the load commands of each object file that the Swift compiler made of `crates/vault/presence/main.swift`, for the one processor and for the other, are read
 - **THEN** each names macOS 11.0 as the lowest version

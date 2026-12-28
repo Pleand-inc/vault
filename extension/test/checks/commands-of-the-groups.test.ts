@@ -7,14 +7,19 @@ import {
   textOfTheFile,
 } from "chrome-vault/test/checks/files-of-the-repository";
 
-const fileThatReadsTheOldWords = path.join("vault", "src", "old_words.rs");
+const fileThatReadsTheOldWords = path.join(
+  "crates",
+  "vault",
+  "src",
+  "old_words.rs",
+);
 
 const sources = [
-  "vault/src",
-  "vault-file/src",
-  "vault-key/src",
-  "vault-release/src",
-  "vault-update/src",
+  "crates/vault/src",
+  "crates/vault-file/src",
+  "crates/vault-key/src",
+  "crates/vault-release/src",
+  "crates/vault-update/src",
   "extension/src",
   "extension/popup",
   "extension/options",

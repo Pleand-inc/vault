@@ -18,7 +18,7 @@ const bytesOfASeed = 32;
 export const keyOfTheTests = readFileSync(
   path.join(
     repositoryFolder,
-    "vault-release/tests/fixtures/private-key-by-go.txt",
+    "crates/vault-release/tests/fixtures/private-key-by-go.txt",
   ),
   "utf8",
 ).trim();

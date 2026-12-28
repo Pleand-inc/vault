@@ -28,7 +28,7 @@ for folder in "$programs" "$folder_of_the_helper"; do
   file_of_a_try=$(mktemp "$folder/vault-may-write-here.XXXXXX")
   rm "$file_of_a_try"
 done
-cp vault-key-presence/main.ps1 "$helper"
+cp crates/vault/presence/main.ps1 "$helper"
 install -m 0755 target/release/vault "$programs/vault"
 {
   echo '#!/bin/sh'

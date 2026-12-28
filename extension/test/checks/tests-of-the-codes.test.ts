@@ -8,8 +8,8 @@ import {
   textOfTheFile,
 } from "chrome-vault/test/checks/files-of-the-repository";
 
-const testsOfVault = "vault/tests";
-const scenarios = "vault/tests/scenarios";
+const testsOfVault = "crates/vault/tests";
+const scenarios = "crates/vault/tests/scenarios";
 const macOfTheCodes = `${testsOfTheCodes}/mac.rs` as const;
 const macOfTheScenarios = `${scenarios}/mac_with_codes.rs` as const;
 
@@ -36,7 +36,7 @@ test("the tests of the codes are compiled for macOS alone", () => {
 });
 
 test("outside the folder of the codes the words of vault part code stand in a list for the other systems, before a word that is no act, and among what the sudo of a test was given", () => {
-  const places = [testsOfVault, "vault/src"]
+  const places = [testsOfVault, "crates/vault/src"]
     .flatMap(filesOfRustUnder)
     .filter((file) => !isOfTheCodes(file))
     .flatMap((file) =>
@@ -46,11 +46,11 @@ test("outside the folder of the codes the words of vault part code stand in a li
     );
 
   assert.deepEqual(places.toSorted(), [
-    'vault/tests/keys/parts_of_an_ordinary_user.rs: "part", "code", "hold"',
-    'vault/tests/scenarios/command_lines.rs: "part", "code", "forget"',
-    'vault/tests/scenarios/otp.rs: "part", "code", "enroll", vault_file',
-    'vault/tests/scenarios/otp.rs: "part", "code", "forget"',
-    'vault/tests/scenarios/otp.rs: "part", "code", "open", "123456"',
+    'crates/vault/tests/keys/parts_of_an_ordinary_user.rs: "part", "code", "hold"',
+    'crates/vault/tests/scenarios/command_lines.rs: "part", "code", "forget"',
+    'crates/vault/tests/scenarios/otp.rs: "part", "code", "enroll", vault_file',
+    'crates/vault/tests/scenarios/otp.rs: "part", "code", "forget"',
+    'crates/vault/tests/scenarios/otp.rs: "part", "code", "open", "123456"',
   ]);
 });
 

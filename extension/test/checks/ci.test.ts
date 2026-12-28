@@ -106,7 +106,7 @@ test("the tests of the crates run on macOS for the whole workspace and on Window
 });
 
 test("the job that tests on Windows runs the tests of the helper of the key program with Windows PowerShell, and hides no failure", () => {
-  const step = stepThatRuns(".\\vault-key-presence\\main.test.ps1");
+  const step = stepThatRuns(".\\crates\\vault\\presence\\main.test.ps1");
 
   assert.match(step, /\n {8}if: runner\.os == 'Windows'\n/u);
   assert.match(step, /\n {8}shell: powershell\n/u);
@@ -125,13 +125,13 @@ test("a job on Linux tests the library of the keys and vault, and no step hides 
   assert.doesNotMatch(job, /continue-on-error|\|\||; /u);
 });
 
-const testsOfTheKeys = "vault/tests/keys";
+const testsOfTheKeys = "crates/vault/tests/keys";
 
 test("no test of the keys or of the codes is marked as ignored, and none of the keys is left out on a system, but for the folder of vault, which is for macOS and Linux", () => {
   assert.deepEqual(
     [
       ...filesOfRustWith(/#!?\[(?:ignore|cfg(?:_attr)?\((?!test\)))/u, [
-        "vault-key/tests",
+        "crates/vault-key/tests",
       ]),
       ...filesOfRustWith(
         /#!?\[(?:ignore|cfg(?:_attr)?\((?!(?:test|unix)\)))/u,
@@ -139,7 +139,7 @@ test("no test of the keys or of the codes is marked as ignored, and none of the 
       ),
       ...filesOfRustWith(
         /#!?\[(?:ignore|cfg(?:_attr)?\([^\]]*(?:target_|unix|windows))/u,
-        ["vault-key/src"],
+        ["crates/vault-key/src"],
       ),
       ...filesOfRustWith(/#!?\[(?:ignore|cfg_attr\([^\]]*\bignore)\b/u, [
         testsOfTheCodes,
@@ -155,7 +155,7 @@ test("a test of vault that starts an act of the keys without --vault stands in t
   const wordsOfAnotherCommand = /"--vault"|"--help"|"-h"/u;
   const wordsOfAPattern = /,\s*\.\.\s*\]/u;
 
-  const elsewhere = filesOfRustUnder("vault/tests")
+  const elsewhere = filesOfRustUnder("crates/vault/tests")
     .filter(
       (file) =>
         !file.startsWith(testsOfTheKeys) && !file.startsWith(testsOfTheCodes),

@@ -61,7 +61,7 @@ test("설정 요약과 토큰 안내", () => {
         "… 비공개 저장소라면 읽기 토큰이 필요합니다: vault update source --token",
     }),
     true,
-    "vault-update/src/github.rs 가 비공개 저장소에서 토큰이 없을 때 내는 문구의 끝부분",
+    "crates/vault-update/src/github.rs 가 비공개 저장소에서 토큰이 없을 때 내는 문구의 끝부분",
   );
   assert.equal(needsToken({ ...base, error: "연결할 수 없습니다" }), false);
 });

@@ -33,6 +33,7 @@ import { statesOfAConnection } from "chrome-vault/test/connections-of-an-earlier
 import { folderOfTheBuild } from "chrome-vault/test/copied-extension";
 import type { VariablesOfABuild } from "chrome-vault/test/copied-extension";
 import { cliTerminalOf } from "chrome-vault/test/e2e/cli-terminal";
+import { giveTheHostsAHome } from "chrome-vault/test/e2e/home-of-a-host";
 import {
   buildTheProgramIn,
   programIn,
@@ -543,12 +544,11 @@ async function refuseThePersonOn(page: Page) {
   await (await authenticatorWith({ hasPrf: true })).refuseThePerson();
 }
 
-const connectTheHostIn = (profile: string) =>
-  execFileSync(
-    VAULT_BIN,
-    ["chrome", "connect", "--dir", path.join(profile, "NativeMessagingHosts")],
-    { env: ENV },
-  );
+function connectTheHostIn(profile: string) {
+  const hosts = path.join(profile, "NativeMessagingHosts");
+  execFileSync(VAULT_BIN, ["chrome", "connect", "--dir", hosts], { env: ENV });
+  giveTheHostsAHome(hosts, VAULT_BIN, path.join(tmp, "home"));
+}
 
 function extensionThatRecordsFromItsStart() {
   const folder = path.join(tmp, "extension-that-records");

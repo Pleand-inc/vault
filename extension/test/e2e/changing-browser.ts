@@ -29,6 +29,7 @@ import {
 } from "chrome-vault/test/account-pages";
 import { folderOfTheBuild } from "chrome-vault/test/copied-extension";
 import { siteOfTheTests } from "chrome-vault/test/e2e/changing-site";
+import { giveTheHostsAHome } from "chrome-vault/test/e2e/home-of-a-host";
 import {
   buildTheProgramIn,
   programIn,
@@ -196,6 +197,11 @@ export class ChangingBrowser {
       this.program,
       ["chrome", "connect", "--dir", this.folderOfTheHosts],
       { env: this.env },
+    );
+    giveTheHostsAHome(
+      this.folderOfTheHosts,
+      this.program,
+      path.join(this.folder, "home"),
     );
   }
 

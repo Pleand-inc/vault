@@ -83,6 +83,7 @@ import { takeTheServerOutOfTheConnection } from "chrome-vault/test/connections-o
 import { folderOfTheBuild } from "chrome-vault/test/copied-extension";
 import { waitUntil } from "chrome-vault/test/e2e/changing-browser";
 import { cliTerminalOf } from "chrome-vault/test/e2e/cli-terminal";
+import { giveTheHostsAHome } from "chrome-vault/test/e2e/home-of-a-host";
 import { MacWithCommands } from "chrome-vault/test/e2e/mac-with-commands";
 import {
   buildTheProgramIn,
@@ -340,11 +341,10 @@ async function deviceOf(name: string) {
       await settled(page);
       return page;
     },
-    connectTheHost: () =>
-      execFileSync(VAULT_BIN, ["chrome", "connect", "--dir", hosts], {
-        env,
-        encoding: "utf8",
-      }),
+    connectTheHost: () => {
+      execFileSync(VAULT_BIN, ["chrome", "connect", "--dir", hosts], { env });
+      giveTheHostsAHome(hosts, VAULT_BIN, path.join(folder, "home"));
+    },
     standsOn: (mac: MacWithCommands) => mac.answersTheBrowserOf(hosts),
   };
 }

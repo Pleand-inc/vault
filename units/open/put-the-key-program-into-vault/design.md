@@ -261,6 +261,14 @@ Reason: one copy of what both need, and no code of a test in a library that ship
 
 Rejected: a program `vault-key` that is built for the tests alone: the tests would then show a program that nobody has. A copy of the shared files in both crates.
 
+### The host of a browser test gets a home folder of the test
+
+The browser tests under `extension/test/e2e` register a script that sets `HOME` to a folder of the test and starts `vault` (`home-of-a-host.ts`). Reason: each `vault` on macOS can now be connected, so a host that a test started with the home folder of the person would read the connection of that person, and a press on a locked vault could ask their devices. Before this unit a `vault` of a test had no `vault-key` beside it and said that it cannot be connected. Chrome keeps its own home folder, because the registration that it reads stands in the profile of the test.
+
+`extension/test/e2e/update.ts` keeps the home folder of the person for its host. Its page reads the connection while the vault is locked and presses no icon, so it asks no device; `scripts/install.sh` rewrites the registration at each install of that test. `installed-host.ts` keeps it on purpose: it shows the place of the vault in the home folder.
+
+Not shown by a run on a Mac: the jobs of the workflow start `test:change-of-a-key` and `test:uses-of-keys`, which go through the script, and none of the other browser tests.
+
 ### What tells a program from before the environments is what it asks
 
 Where a requirement said "a `vault-key` from before the environments", it says "a process" or "a program" from before them. Reason: the process that holds the keys tells the age of a program by the requests that it sends or knows, and by no name, and a program named `vault-key` is no longer one of the vault.

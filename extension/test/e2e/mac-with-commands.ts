@@ -4,9 +4,11 @@ import path from "node:path";
 
 import { z } from "chrome-vault/src/schemas";
 import { extensionFolder } from "chrome-vault/test/copied-extension";
+import {
+  giveTheHostsAHome,
+  writeAProgram,
+} from "chrome-vault/test/e2e/home-of-a-host";
 import { programIn } from "chrome-vault/test/e2e/program-of-the-vault";
-
-const registration = z.looseObject({ path: z.string() });
 
 const connectionOfTheCommands = z.looseObject({
   person: z.string(),
@@ -14,9 +16,6 @@ const connectionOfTheCommands = z.looseObject({
 });
 
 type ConnectionOfTheCommands = z.infer<typeof connectionOfTheCommands>;
-
-const writeAProgram = (file: string, script: string) =>
-  fs.writeFileSync(file, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
 
 const wordsGivenTo = (process: string) =>
   spawnSync("ps", ["-wwo", "command=", "-p", process], { encoding: "utf8" })
@@ -89,18 +88,7 @@ export class MacWithCommands {
   }
 
   answersTheBrowserOf(folderOfTheHosts: string) {
-    const host = path.join(this.folder, "host");
-    writeAProgram(
-      host,
-      `HOME='${this.home}' exec '${programIn(this.folder)}' "$@"`,
-    );
-    for (const name of fs.readdirSync(folderOfTheHosts)) {
-      const file = path.join(folderOfTheHosts, name);
-      const registered = registration.parse(
-        JSON.parse(fs.readFileSync(file, "utf8")),
-      );
-      fs.writeFileSync(file, JSON.stringify({ ...registered, path: host }));
-    }
+    giveTheHostsAHome(folderOfTheHosts, programIn(this.folder), this.home);
   }
 
   connection() {

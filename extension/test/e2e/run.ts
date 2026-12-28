@@ -20,6 +20,7 @@ import {
   serverOfABuild,
 } from "chrome-vault/test/copied-extension";
 import { cliTerminalOf } from "chrome-vault/test/e2e/cli-terminal";
+import { giveTheHostsAHome } from "chrome-vault/test/e2e/home-of-a-host";
 import {
   buildTheProgramIn,
   programIn,
@@ -282,6 +283,7 @@ try {
     { env: ENV, encoding: "utf8" },
   );
   assert.match(connectOut, /Chrome 확장과 연결했습니다/);
+  giveTheHostsAHome(HOST_DIR, VAULT_BIN, path.join(tmp, "home"));
   await popup.click("#btn-reconnect");
   await until(
     popup,

@@ -35,6 +35,10 @@ import {
 } from "chrome-vault/test/e2e/changing-browser";
 import type { PixelsOfAPage } from "chrome-vault/test/e2e/changing-browser";
 import {
+  giveTheHostsAHome,
+  hostIn,
+} from "chrome-vault/test/e2e/home-of-a-host";
+import {
   buildTheProgramIn,
   programIn,
 } from "chrome-vault/test/e2e/program-of-the-vault";
@@ -161,6 +165,7 @@ export class SigningBrowser {
   readonly env = { ...process.env, VAULT_FILE: this.file };
   readonly errors = new Array<string>();
   readonly requestsOverTheNetwork = new Array<string>();
+  private readonly home = path.join(this.folder, "home");
   private readonly profile = path.join(this.folder, "profile");
   private readonly logOfChrome = path.join(this.folder, "chrome.log");
   private readonly made = createVault(passwordOfTheVault, []);
@@ -194,16 +199,9 @@ export class SigningBrowser {
     buildTheProgramIn(this.folder);
     this.putTheBuild(variables);
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    execFileSync(
-      this.program,
-      [
-        "chrome",
-        "connect",
-        "--dir",
-        path.join(this.profile, "NativeMessagingHosts"),
-      ],
-      { env: this.env },
-    );
+    const hosts = path.join(this.profile, "NativeMessagingHosts");
+    this.run("chrome", "connect", "--dir", hosts);
+    giveTheHostsAHome(hosts, this.program, this.home);
     this.site = `http://localhost:${await portOf(this.server)}`;
     this.otherSite = `http://localhost:${await portOf(this.otherServer)}`;
   }
@@ -539,12 +537,13 @@ export class SigningBrowser {
   }
 
   async whileTheProgramDoesNotAnswer(run: () => Promise<void>) {
-    const away = `${this.program}-away` as const;
-    fs.renameSync(this.program, away);
+    const host = hostIn(this.home);
+    const away = `${host}-away` as const;
+    fs.renameSync(host, away);
     try {
       await run();
     } finally {
-      fs.renameSync(away, this.program);
+      fs.renameSync(away, host);
     }
   }
 

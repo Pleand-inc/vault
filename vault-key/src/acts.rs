@@ -14,7 +14,7 @@ use crate::hold;
 use crate::news::News;
 use crate::open_files;
 use crate::parts::Parts;
-use crate::places::{self, places, Places};
+use crate::places::{self, places, places_with, Places};
 use crate::protocol::{Names, Why};
 use crate::record;
 use crate::request_for_a_login::{self, Received};
@@ -171,10 +171,14 @@ impl Failure {
     }
 }
 
-fn places_of_this_user() -> Result<Places, Failure> {
-    let home = env::var_os("HOME")
+fn home_of_this_user() -> Result<PathBuf, Failure> {
+    env::var_os("HOME")
         .map(PathBuf::from)
-        .ok_or(Failure::NoHome)?;
+        .ok_or(Failure::NoHome)
+}
+
+pub fn places_of_this_user() -> Result<Places, Failure> {
+    let home = home_of_this_user()?;
     let variable_of_the_vault_file = env::var("VAULT_FILE").ok();
     places(&home, variable_of_the_vault_file.as_deref()).map_err(Failure::Places)
 }
@@ -327,8 +331,8 @@ fn listener_in_place_of_an_older_process(
     Err(Failure::KeysHeldByAnother)
 }
 
-fn hold_the_keys(program: &Program) -> Result<u8, Failure> {
-    let places = places_of_this_user()?;
+fn hold_the_keys(vault_file: PathBuf, program: &Program) -> Result<u8, Failure> {
+    let places = places_with(vault_file, &home_of_this_user()?);
     open_files::raise_the_limit();
     let key = hold::key_on(&io::stdin()).map_err(Failure::Hold)?;
     let parts = parts_of(places, program)?;
@@ -655,7 +659,7 @@ pub fn status_when_a_needed_program_is_found<NotFound>(
         Act::Add(fields) => add_a_key(&fields, &find()?),
         Act::Stand(names) => stand(names, &find()?),
         Act::Agent => serve_as_the_agent(&find()?),
-        Act::Hold => hold_the_keys(&find()?),
+        Act::Hold { vault_file } => hold_the_keys(vault_file, &find()?),
     })
 }
 

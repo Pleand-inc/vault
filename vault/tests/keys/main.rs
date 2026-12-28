@@ -18,6 +18,9 @@ mod file_of_the_added_keys;
 mod folder_of_a_test;
 #[path = "../../../vault-key/tests/scenarios/helper_that_notes_its_acts.rs"]
 mod helper_that_notes_its_acts;
+mod holding;
+mod holding_another_vault;
+mod holding_beside_another_process;
 mod home;
 mod host_that_is_asked;
 mod keeping_the_record;
@@ -27,6 +30,7 @@ mod old_options;
 #[path = "../../../vault-key/tests/scenarios/older_process.rs"]
 mod older_process;
 mod outputs_of_the_parts;
+mod parts_of_an_ordinary_user;
 #[path = "../../../vault-key/tests/scenarios/ports.rs"]
 mod ports;
 mod presence_of_the_helper;
@@ -39,6 +43,7 @@ mod server_of_approvals;
 mod service_with_a_certificate;
 mod showing_the_record;
 mod standing;
+mod starting_a_hold;
 mod starting_to_stand;
 mod telling_the_state;
 #[path = "../../../vault-key/tests/scenarios/vault_on_disk.rs"]

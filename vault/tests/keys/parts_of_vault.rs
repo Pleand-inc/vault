@@ -49,6 +49,9 @@ fn a_misuse_of_a_part_ends_with_2_and_one_line_that_names_no_part() {
         &["login"],
         &["login", "add"],
         &["login", "ask", "x"],
+        &["lock", "x"],
+        &["hold"],
+        &["hold", "vault.json", "x"],
     ] {
         let said = said_of_the_part(&computer, words);
 
@@ -139,8 +142,15 @@ fn the_help_and_the_forms_hold_no_part() {
         &["help"][..],
         &["part", "--help"],
         &["key", "--help"],
+        &["otp", "--help"],
         &["key", "show"],
         &["key", "run"],
+        &["part", "agent", "x"],
+        &["part", "asking-device", "show"],
+        &["part", "login"],
+        &["part", "login", "ask", "x"],
+        &["part", "lock", "x"],
+        &["part", "hold"],
     ] {
         let said = said_by(computer.started(&computer.vault()).args(words));
 
@@ -149,6 +159,8 @@ fn the_help_and_the_forms_hold_no_part() {
             "part agent",
             "part asking-device",
             "part login",
+            "part lock",
+            "part hold",
             "part presence",
         ] {
             assert!(!said.output.contains(form), "{words:?}: {}", said.output);

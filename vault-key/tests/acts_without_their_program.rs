@@ -36,10 +36,10 @@ fn each_act_that_starts_no_program_is_done_when_the_program_is_not_found() {
     let done = ["list", "record", "lock"].map(|line| status_of(act_of_vault_key(line)));
     let state = status_of(act_of_vault_key("state"));
     let removal = status_of(act_of_vault_key("remove records"));
-    let connection = status_of(part("asking-device status"));
+    let parts = ["asking-device status", "lock"].map(|line| status_of(part(line)));
     folder_of_a_test::remove(&home);
 
-    for status in done.into_iter().chain([connection]) {
+    for status in done.into_iter().chain(parts) {
         assert_eq!(status.unwrap().unwrap(), 0);
     }
     assert_eq!(state.unwrap().unwrap(), 3);
@@ -61,10 +61,11 @@ fn each_act_that_may_start_a_program_is_refused_when_the_program_is_not_found() 
         "asking-device keys",
         "asking-device connect",
         "login ask",
+        "hold vault.json",
     ]
     .map(part);
 
-    for act in of_vault_key.into_iter().chain(parts).chain([Act::Hold]) {
+    for act in of_vault_key.into_iter().chain(parts) {
         assert_eq!(status_of(act).unwrap_err(), NotFound);
     }
 }

@@ -11,13 +11,13 @@ use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc;
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::SystemTime;
 use vault_key::agent;
 use vault_key::enclave::{self, Agreement, Enclave, EnclaveKey};
 use vault_key::hold;
 use vault_key::parts::Parts;
-use vault_key::places::{places, Places};
+use vault_key::places::{places, places_with, Places};
 use vault_key::presence;
 use vault_key::sender::Sender;
 use vault_key::vault_file::VaultKey;
@@ -155,19 +155,27 @@ printf '{{"secret":"{secret}"}}'"#,
     }
 
     pub fn opens_its_keys_as_a_code_does(&self) {
+        self.opens_the_keys_of(&self.world, |parts| parts);
+    }
+
+    pub fn opens_the_keys_of(
+        &self,
+        vault: &World,
+        with: impl FnOnce(Parts) -> Parts + Send + 'static,
+    ) -> JoinHandle<()> {
         let listener = agent::listener_at(&self.socket()).unwrap().unwrap();
-        let places = self.places();
-        let enclave = self.world.enclave();
-        let key = VaultKey::from_bytes(&self.world.vault_key).unwrap();
+        let places = places_with(vault.places().vault_file, &self.folder);
+        let enclave = vault.enclave();
+        let key = VaultKey::from_bytes(&vault.vault_key).unwrap();
         thread::spawn(move || {
-            let parts = Parts {
+            let parts = with(Parts {
                 places,
                 enclave: Box::new(enclave),
                 sender: Sender::with_roots(Vec::new()).unwrap(),
                 clock: Box::new(SystemTime::now),
-            };
+            });
             let open = hold::opened_by(&key, &parts).unwrap();
             agent::hold(&listener, open, &parts).unwrap();
-        });
+        })
     }
 }

@@ -1,0 +1,639 @@
+use crate::added_keys;
+use crate::added_run::{self, Runner};
+use crate::adding::{self, lines_of_the_added_keys, Adder};
+use crate::agent;
+use crate::asking::{self, AskerOfARun};
+use crate::asking_a_device::{Asker, Fault};
+use crate::asking_for_a_login::EndOfAnAsking;
+use crate::client::{self, Stand, State, Surroundings};
+use crate::command::{Act, ActOnTheConnection, Misuse, USAGE};
+use crate::connection;
+use crate::enclave::HelperProgram;
+use crate::enroll;
+use crate::hold;
+use crate::news::News;
+use crate::open_files;
+use crate::parts::Parts;
+use crate::places::{self, places, Places};
+use crate::protocol::{Names, Why};
+use crate::record;
+use crate::request_for_a_login::{self, Received};
+use crate::sender::{self, Sender};
+use crate::signals::{self, Heard};
+use crate::standing;
+use crate::state::{
+    self, local_time_now, local_time_of, words_of_each_open_key, WORDS_OF_CLOSED_KEYS,
+    WORDS_OF_KEYS_OF_AN_OLDER_PROCESS,
+};
+use rustix::process::Pid;
+use serde::Serialize;
+use signal_hook::consts::{SIGINT, SIGTERM};
+use signal_hook::iterator::Signals;
+use std::env;
+use std::fmt;
+use std::fs;
+use std::io::{self, Read, Write};
+use std::os::unix::net::UnixListener;
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::mpsc::{self, Receiver, SendError};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant, SystemTime};
+use zeroize::Zeroizing;
+
+const NAME_OF_VAULT: &str = "vault";
+pub const STATUS_OF_A_FAILURE: u8 = 1;
+const STATUS_OF_A_MISUSE: u8 = 2;
+const STATUS_OF_CLOSED_KEYS: u8 = 3;
+const TRIES_TO_HOLD_THE_SOCKET: u32 = 3;
+const PAUSE_BETWEEN_LOOKS_AT_THE_RELAY: Duration = Duration::from_millis(100);
+
+#[derive(Clone)]
+pub struct Program {
+    pub file: PathBuf,
+    pub words_of_the_agent: Vec<String>,
+    pub helper: HelperProgram,
+}
+
+#[derive(Debug)]
+pub enum Failure {
+    Misuse(Misuse),
+    NoHome,
+    Places(places::Failure),
+    Enroll(enroll::Failure),
+    Client(client::Failure),
+    EnrollmentAsked(client::Failure, PathBuf),
+    Asking(asking::Failure),
+    AddedRun(added_run::Failure),
+    Adding(adding::Failure),
+    Agent(agent::Failure),
+    Sender(sender::Failure),
+    Hold(hold::Failure),
+    KeysHeldByAnother,
+    State(state::Failure),
+    Standing(standing::Failure),
+    SignalsNotHeard(io::Error),
+    EndedByASignal(i32),
+    Record(record::Failure),
+    LinesNotPrinted(io::Error),
+    RequestNotRead(io::Error),
+    Connection(connection::Failure),
+    AnswerNotWrittenAsJson(serde_json::Error),
+    NoOriginOfAPage,
+}
+
+impl fmt::Display for Failure {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Misuse(cause) => write!(formatter, "{cause}"),
+            Self::NoHome => formatter.write_str("HOME 이 없어 설정 폴더를 찾지 못했습니다."),
+            Self::Places(cause) => write!(formatter, "{cause}."),
+            Self::Enroll(cause) => write!(formatter, "등록하지 못했습니다. {cause}."),
+            Self::Client(cause) => write!(formatter, "{cause}"),
+            Self::Asking(cause) => write!(formatter, "{cause}"),
+            Self::AddedRun(cause) => write!(formatter, "{cause}"),
+            Self::Adding(cause) => write!(formatter, "{cause}."),
+            Self::EnrollmentAsked(cause, vault) => write!(
+                formatter,
+                "{cause}\n이 vault 의 경로는 {} 입니다. 그 경로로 실행하세요.",
+                vault.display()
+            ),
+            Self::Agent(cause) => write!(formatter, "{cause}."),
+            Self::Sender(cause) => write!(formatter, "{cause}."),
+            Self::Hold(cause) => write!(formatter, "키를 열지 못했습니다. {cause}."),
+            Self::KeysHeldByAnother => formatter.write_str(
+                "키를 열지 못했습니다. 다른 프로세스가 키를 쥐고 있습니다. vault key lock 으로 닫은 뒤 다시 실행하세요.",
+            ),
+            Self::State(cause) => write!(formatter, "{cause}."),
+            Self::Standing(cause) => write!(formatter, "고정 주소를 열지 않았습니다. {cause}."),
+            Self::SignalsNotHeard(cause) => write!(
+                formatter,
+                "고정 주소를 열지 않았습니다. 신호를 받을 준비를 하지 못했습니다: {cause}."
+            ),
+            Self::EndedByASignal(signal) => write!(formatter, "신호 {signal} 을 받아 끝냅니다."),
+            Self::Record(cause) => write!(formatter, "{cause}."),
+            Self::LinesNotPrinted(cause) => {
+                write!(formatter, "표준 출력에 쓰지 못했습니다: {cause}.")
+            }
+            Self::RequestNotRead(cause) => {
+                write!(formatter, "표준 입력의 요청을 읽지 못했습니다: {cause}.")
+            }
+            Self::Connection(cause) => write!(formatter, "{cause}."),
+            Self::AnswerNotWrittenAsJson(cause) => {
+                write!(formatter, "답을 만들지 못했습니다: {cause}.")
+            }
+            Self::NoOriginOfAPage => formatter.write_str("요청의 형식이 아닙니다."),
+        }
+    }
+}
+
+impl Failure {
+    #[must_use]
+    pub fn status(&self) -> u8 {
+        match self {
+            Self::Misuse(_)
+            | Self::NoOriginOfAPage
+            | Self::Enroll(enroll::Failure::NoTerminal(_)) => STATUS_OF_A_MISUSE,
+            Self::Connection(cause) if cause.is_of_the_request() => STATUS_OF_A_MISUSE,
+            Self::Adding(cause) if cause.is_a_misuse() => STATUS_OF_A_MISUSE,
+            Self::AddedRun(added_run::Failure::Refused(refused))
+                if refused.is_of_the_form_of_the_run() =>
+            {
+                STATUS_OF_A_MISUSE
+            }
+            Self::NoHome
+            | Self::Places(_)
+            | Self::Enroll(
+                enroll::Failure::VaultNotRead(_)
+                | enroll::Failure::Vault(_)
+                | enroll::Failure::Presence(_),
+            )
+            | Self::Client(_)
+            | Self::EnrollmentAsked(..)
+            | Self::Asking(_)
+            | Self::AddedRun(_)
+            | Self::Adding(_)
+            | Self::Agent(_)
+            | Self::Sender(_)
+            | Self::Hold(_)
+            | Self::KeysHeldByAnother
+            | Self::State(_)
+            | Self::Standing(_)
+            | Self::SignalsNotHeard(_)
+            | Self::EndedByASignal(_)
+            | Self::Record(_)
+            | Self::LinesNotPrinted(_)
+            | Self::RequestNotRead(_)
+            | Self::Connection(_)
+            | Self::AnswerNotWrittenAsJson(_) => STATUS_OF_A_FAILURE,
+        }
+    }
+}
+
+fn places_of_this_user() -> Result<Places, Failure> {
+    let home = env::var_os("HOME")
+        .map(PathBuf::from)
+        .ok_or(Failure::NoHome)?;
+    let variable_of_the_vault_file = env::var("VAULT_FILE").ok();
+    places(&home, variable_of_the_vault_file.as_deref()).map_err(Failure::Places)
+}
+
+type FirstSignal = JoinHandle<Option<i32>>;
+
+struct SurroundingsOfThisMac {
+    program: Program,
+    lines: mpsc::Sender<Line>,
+    first_signal: Option<FirstSignal>,
+}
+
+enum Line {
+    OfTheOutput(String),
+    OfTheErrors(String),
+}
+
+fn write_each_while_it_is_read(lines: Receiver<Line>) {
+    let mut output_is_read = true;
+    let mut errors_are_read = true;
+    for line in lines {
+        match line {
+            Line::OfTheOutput(text) => {
+                output_is_read = output_is_read && writeln!(io::stdout(), "{text}").is_ok();
+            }
+            Line::OfTheErrors(text) => {
+                errors_are_read = errors_are_read && writeln!(io::stderr(), "{text}").is_ok();
+            }
+        }
+    }
+}
+
+fn start_an_agent_that_is_waited_for(program: &Program) -> io::Result<()> {
+    let mut agent = Command::new(&program.file)
+        .args(&program.words_of_the_agent)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()?;
+    thread::spawn(move || agent.wait());
+    Ok(())
+}
+
+impl Surroundings for SurroundingsOfThisMac {
+    fn start_the_agent(&self) -> io::Result<()> {
+        start_an_agent_that_is_waited_for(&self.program)
+    }
+
+    fn tell(&self, news: &News) {
+        let text = news.to_string();
+        let line = match news {
+            News::Stands { .. } | News::LoginWaitsForItsTurn | News::LoginWaitsForAnApproval => {
+                Line::OfTheOutput(text)
+            }
+            News::KeysClosedByTheUpdate
+            | News::EndNotRecorded { .. }
+            | News::WaitsForAnotherRun
+            | News::WaitsForAnApproval { .. }
+            | News::ServerNotReached
+            | News::ConnectionEnded
+            | News::RunNotRecorded { .. }
+            | News::KeysClosed { .. }
+            | News::AskingAgain { .. }
+            | News::NotPassed { .. } => Line::OfTheErrors(text),
+        };
+        if let Err(SendError(Line::OfTheOutput(text) | Line::OfTheErrors(text))) =
+            self.lines.send(line)
+        {
+            eprintln!("{text}");
+        }
+    }
+
+    fn wait(&self, pause: Duration, goes_on: &dyn Fn() -> bool) {
+        let until = Instant::now() + pause;
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() || !goes_on() {
+                return;
+            }
+            thread::sleep(left.min(PAUSE_BETWEEN_LOOKS_AT_THE_RELAY));
+        }
+    }
+
+    fn is_told_to_end(&self) -> bool {
+        self.first_signal
+            .as_ref()
+            .is_some_and(JoinHandle::is_finished)
+    }
+}
+
+fn with_its_news_written<Ended>(
+    act: impl FnOnce(SurroundingsOfThisMac) -> Ended,
+    program: &Program,
+    first_signal: Option<FirstSignal>,
+) -> Ended {
+    let (lines, told) = mpsc::channel();
+    let surroundings = SurroundingsOfThisMac {
+        program: program.clone(),
+        lines,
+        first_signal,
+    };
+    thread::scope(|writing| {
+        writing.spawn(move || write_each_while_it_is_read(told));
+        act(surroundings)
+    })
+}
+
+fn first_signal_to_end() -> io::Result<FirstSignal> {
+    let mut signals = Signals::new([SIGINT, SIGTERM])?;
+    thread::Builder::new().spawn(move || signals.forever().next())
+}
+
+fn signal_of(first_signal: Option<FirstSignal>) -> Option<i32> {
+    first_signal.and_then(|signal| signal.join().ok().flatten())
+}
+
+fn parts_of(places: Places, program: &Program) -> Result<Parts, Failure> {
+    Ok(Parts {
+        places,
+        enclave: Box::new(program.helper.clone()),
+        sender: Sender::of_the_web().map_err(Failure::Sender)?,
+        clock: Box::new(SystemTime::now),
+    })
+}
+
+fn serve_as_the_agent(places: Places, program: &Program) -> Result<u8, Failure> {
+    open_files::raise_the_limit();
+    let Some(listener) = agent::listener_at(&places.socket).map_err(Failure::Agent)? else {
+        return Ok(0);
+    };
+    agent::serve(&listener, &parts_of(places, program)?, &mut io::sink())
+        .map(|()| 0)
+        .map_err(Failure::Agent)
+}
+
+fn listener_in_place_of_an_older_process(
+    socket: &Path,
+    surroundings: &SurroundingsOfThisMac,
+) -> Result<UnixListener, Failure> {
+    for _ in 0..TRIES_TO_HOLD_THE_SOCKET {
+        if let Some(listener) = agent::listener_at(socket).map_err(Failure::Agent)? {
+            return Ok(listener);
+        }
+        if !client::end_an_older_process_at(socket, surroundings).map_err(Failure::Client)? {
+            break;
+        }
+    }
+    Err(Failure::KeysHeldByAnother)
+}
+
+fn hold_the_keys(places: Places, program: &Program) -> Result<u8, Failure> {
+    open_files::raise_the_limit();
+    let key = hold::key_on(&io::stdin()).map_err(Failure::Hold)?;
+    let parts = parts_of(places, program)?;
+    let open = hold::opened_by(&key, &parts).map_err(Failure::Hold)?;
+    let listener = with_its_news_written(
+        |surroundings| listener_in_place_of_an_older_process(&parts.places.socket, &surroundings),
+        program,
+        None,
+    )?;
+    hold::say_that_the_keys_are_open_and_close_the_output().map_err(Failure::Hold)?;
+    agent::hold(&listener, open, &parts)
+        .map(|()| 0)
+        .map_err(Failure::Agent)
+}
+
+fn tell_the_state(places: &Places) -> Result<u8, Failure> {
+    let state = client::state(&places.socket).map_err(Failure::Client)?;
+    let now = local_time_now().map_err(Failure::State)?;
+    let words = match state {
+        State::Closed | State::HeldForALoginAlone => {
+            println!("{WORDS_OF_CLOSED_KEYS}");
+            return Ok(STATUS_OF_CLOSED_KEYS);
+        }
+        State::HeldByAProcessThatTakesNoKeys(window)
+            if connection::of_the_commands(places)
+                .map_err(Failure::Connection)?
+                .is_none() =>
+        {
+            words_of_each_open_key((Some(&window), &[]), now, &local_time_of)
+        }
+        State::HeldByAnOlderProcess | State::HeldByAProcessThatTakesNoKeys(_) => {
+            println!("{WORDS_OF_KEYS_OF_AN_OLDER_PROCESS}");
+            return Ok(STATUS_OF_CLOSED_KEYS);
+        }
+        State::Open {
+            window,
+            keys_of_devices,
+        } => words_of_each_open_key((window.as_ref(), &keys_of_devices), now, &local_time_of),
+    };
+    for line in words.map_err(Failure::State)? {
+        println!("{line}");
+    }
+    Ok(0)
+}
+
+fn print_the_record(count: usize, record_file: &Path) -> Result<u8, Failure> {
+    let lines = record::last_lines(record_file, count).map_err(Failure::Record)?;
+    if lines.is_empty() {
+        eprintln!("기록된 실행이 없습니다.");
+    }
+    io::stdout()
+        .write_all(&lines)
+        .map(|()| 0)
+        .map_err(Failure::LinesNotPrinted)
+}
+
+fn print_as_json(answer: &impl Serialize) -> Result<(), Failure> {
+    let text = serde_json::to_string(answer)
+        .map(Zeroizing::new)
+        .map_err(Failure::AnswerNotWrittenAsJson)?;
+    writeln!(io::stdout(), "{}", *text).map_err(Failure::LinesNotPrinted)
+}
+
+fn request_on_the_input() -> Result<Vec<u8>, Failure> {
+    let mut request = Vec::new();
+    io::stdin()
+        .read_to_end(&mut request)
+        .map_err(Failure::RequestNotRead)?;
+    Ok(request)
+}
+
+fn act_on_the_connection(act: &ActOnTheConnection, program: &Program) -> Result<u8, Failure> {
+    let places = places_of_this_user()?;
+    let helper = &program.helper;
+    match act {
+        ActOnTheConnection::Status => {
+            print_as_json(&connection::status(&places).map_err(Failure::Connection)?)?;
+        }
+        ActOnTheConnection::Keys => {
+            print_as_json(&connection::new_keys(&places, helper).map_err(Failure::Connection)?)?;
+        }
+        ActOnTheConnection::Connect => {
+            connection::connect(&places, helper, &request_on_the_input()?)
+                .map_err(Failure::Connection)?;
+        }
+        ActOnTheConnection::Forget => {
+            connection::forget(&places, &request_on_the_input()?).map_err(Failure::Connection)?;
+        }
+    }
+    Ok(0)
+}
+
+fn failure_of_a_run(failure: client::Failure, program: &Program) -> Failure {
+    let asks_for_an_enrollment = matches!(
+        &failure,
+        client::Failure::NotEnrolledAfterTheUpdate
+            | client::Failure::Refused(Why::NotEnrolled | Why::PresenceStale)
+    );
+    if asks_for_an_enrollment {
+        Failure::EnrollmentAsked(failure, program.file.with_file_name(NAME_OF_VAULT))
+    } else {
+        Failure::Client(failure)
+    }
+}
+
+fn asker_of_this_mac(program: &Program) -> Result<Asker, Failure> {
+    Ok(Asker {
+        places: places_of_this_user()?,
+        helper: program.helper.clone(),
+        sender: Sender::of_the_web().map_err(Failure::Sender)?,
+        clock: Box::new(SystemTime::now),
+    })
+}
+
+fn runner_of_this_mac(program: &Program) -> Result<Runner, Failure> {
+    Ok(Runner {
+        asker: AskerOfARun {
+            asker: asker_of_this_mac(program)?,
+            hear_signals: Box::new(signals::hear),
+        },
+        parts: parts_of(places_of_this_user()?, program)?,
+    })
+}
+
+fn failure_of_an_added_run(failure: added_run::Failure, program: &Program) -> Failure {
+    match failure {
+        added_run::Failure::Asking(asking::Failure::Client(failure)) => {
+            failure_of_a_run(failure, program)
+        }
+        added_run::Failure::Asking(
+            failure @ (asking::Failure::Ended(_) | asking::Failure::Fault(_)),
+        ) => Failure::Asking(failure),
+        failure @ (added_run::Failure::Refused(_)
+        | added_run::Failure::NoKeyBesideAddedKeys { .. }) => Failure::AddedRun(failure),
+    }
+}
+
+fn stand(names: Names, program: &Program) -> Result<u8, Failure> {
+    open_files::raise_the_limit();
+    let runner = runner_of_this_mac(program)?;
+    if let Some(refused) = runner.refused_for_the_form_of_a_standing_address(&names) {
+        return Err(failure_of_an_added_run(refused, program));
+    }
+    let standing =
+        standing::standing_in(&runner.parts.places.settings_file).map_err(Failure::Standing)?;
+    let order = Stand {
+        names,
+        standing,
+        added_keys: Vec::new(),
+    };
+    let first_signal = first_signal_to_end().map_err(Failure::SignalsNotHeard)?;
+    let (failure, first_signal) = with_its_news_written(
+        |surroundings| {
+            let failure = runner.stand(order, &surroundings);
+            (failure, surroundings.first_signal)
+        },
+        program,
+        Some(first_signal),
+    );
+    let was_told_to_end = matches!(
+        failure,
+        added_run::Failure::Asking(asking::Failure::Client(client::Failure::ToldToEnd))
+    );
+    let signal = if was_told_to_end {
+        signal_of(first_signal)
+    } else {
+        None
+    };
+    Err(signal.map_or_else(
+        || failure_of_an_added_run(failure, program),
+        Failure::EndedByASignal,
+    ))
+}
+
+fn first_word_of_the_command_line_of(process: Pid) -> Option<String> {
+    let line = fs::read(format!("/proc/{}/cmdline", process.as_raw_nonzero())).ok()?;
+    let word = line.split(|byte| *byte == 0).next()?;
+    String::from_utf8(word.to_vec())
+        .ok()
+        .filter(|word| !word.is_empty())
+}
+
+fn name_that_ps_gives_of(process: Pid) -> Option<String> {
+    let named = Command::new("/bin/ps")
+        .args(["-o", "comm=", "-p"])
+        .arg(process.as_raw_nonzero().to_string())
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    let name = String::from_utf8(named.stdout).ok()?;
+    Some(name.trim().to_owned()).filter(|name| !name.is_empty())
+}
+
+fn name_of_the_program_that_started_this_one() -> Option<String> {
+    let parent = rustix::process::getppid()?;
+    first_word_of_the_command_line_of(parent).or_else(|| name_that_ps_gives_of(parent))
+}
+
+fn adder_of_this_mac(program: &Program) -> Result<Adder, Failure> {
+    let places = places_of_this_user()?;
+    Ok(Adder {
+        file: places.added_keys_file,
+        record_file: places.record_file,
+        helper: program.helper.clone(),
+        now: SystemTime::now(),
+        program: name_of_the_program_that_started_this_one(),
+    })
+}
+
+fn print_the_added_keys() -> Result<u8, Failure> {
+    let keys = added_keys::of_the_form_in(&places_of_this_user()?.added_keys_file);
+    for line in lines_of_the_added_keys(&keys, SystemTime::now()) {
+        writeln!(io::stdout(), "{line}").map_err(Failure::LinesNotPrinted)?;
+    }
+    Ok(0)
+}
+
+fn end_of_an_asking(page: &str, heard: Heard, program: &Program) -> EndOfAnAsking {
+    match asker_of_this_mac(program) {
+        Ok(asker) => with_its_news_written(
+            |surroundings| asker.ask_for_the_login_of(page, (&surroundings, heard)),
+            program,
+            None,
+        ),
+        Err(fault) => EndOfAnAsking::by_the_fault(&fault),
+    }
+}
+
+fn ask_for_a_login(program: &Program) -> Result<u8, Failure> {
+    let end = match request_for_a_login::receive(io::stdin()) {
+        Ok(Received::Page(page, heard)) => end_of_an_asking(&page, heard, program),
+        Ok(Received::NoOrigin) => return Err(Failure::NoOriginOfAPage),
+        Ok(Received::EndedBeforeALine) => return Ok(STATUS_OF_A_FAILURE),
+        Err(cause) => EndOfAnAsking::by_the_fault(&Fault::SignalsNotHeard(cause)),
+    };
+    for fault in &end.faults {
+        eprintln!("{fault}");
+    }
+    if let Some(last_line) = &end.last_line {
+        print_as_json(last_line)?;
+    }
+    Ok(if end.has_given_a_login() {
+        0
+    } else {
+        STATUS_OF_A_FAILURE
+    })
+}
+
+pub fn status_of_the_act(act: Act, program: &Program) -> Result<u8, Failure> {
+    match act {
+        Act::Help => {
+            print!("{USAGE}");
+            Ok(0)
+        }
+        Act::Enroll => {
+            enroll::enroll(&places_of_this_user()?, &program.helper, &|prompt| {
+                rpassword::prompt_password(prompt)
+            })
+            .map_err(Failure::Enroll)?;
+            println!("등록했습니다. 이제 vault key run 이 Touch ID 나 Mac 비밀번호로 키를 엽니다.");
+            Ok(0)
+        }
+        Act::Run(order) => {
+            let runner = runner_of_this_mac(program)?;
+            with_its_news_written(
+                |surroundings| runner.run(order, &surroundings),
+                program,
+                None,
+            )
+            .map_err(|failure| failure_of_an_added_run(failure, program))
+        }
+        Act::RunOfAValue(order) => {
+            let runner = runner_of_this_mac(program)?;
+            with_its_news_written(
+                |surroundings| runner.run_of_a_value(&order, &surroundings),
+                program,
+                None,
+            )
+            .map_err(|failure| failure_of_an_added_run(failure, program))
+        }
+        Act::Add(fields) => {
+            let line = adder_of_this_mac(program)?
+                .add_from(&fields, &io::stdin())
+                .map_err(Failure::Adding)?;
+            println!("{line}");
+            Ok(0)
+        }
+        Act::Remove(named) => {
+            let line = adder_of_this_mac(program)?
+                .remove(&named)
+                .map_err(Failure::Adding)?;
+            println!("{line}");
+            Ok(0)
+        }
+        Act::List => print_the_added_keys(),
+        Act::Stand(names) => stand(names, program),
+        Act::Record { count } => print_the_record(count, &places_of_this_user()?.record_file),
+        Act::Lock => {
+            client::lock(&places_of_this_user()?.socket).map_err(Failure::Client)?;
+            println!("키를 닫았습니다.");
+            Ok(0)
+        }
+        Act::Agent => serve_as_the_agent(places_of_this_user()?, program),
+        Act::Hold => hold_the_keys(places_of_this_user()?, program),
+        Act::State => tell_the_state(&places_of_this_user()?),
+        Act::AskingDevice(act) => act_on_the_connection(&act, program),
+        Act::AskForALogin => ask_for_a_login(program),
+    }
+}

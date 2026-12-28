@@ -134,7 +134,7 @@ fn stand_without_a_standing_in_the_settings_ends_with_1_and_asks_for_no_presence
 
         assert_eq!(output.status.code(), Some(1), "{written:?}");
         assert!(
-            error_of(&output).contains("standing 이 없습니다"),
+            error_of(&output).contains("vault-key.json 에 standing 이 없습니다"),
             "{written:?}"
         );
         assert!(!home.was_asked_for_a_presence(), "{written:?}");

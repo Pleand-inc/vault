@@ -1,8 +1,8 @@
 #![cfg(test)]
 
 use crate::home_of_the_user::{
-    line_of, output_while_it_has_time, read_while_it_has_time, Holding, Home, BUILT_PROGRAM,
-    LINE_OF_OPEN_KEYS, VALUE_OF_THE_KEY,
+    line_of, output_while_it_has_time, parts_without_a_helper, read_while_it_has_time, Holding,
+    Home, BUILT_PROGRAM, LINE_OF_OPEN_KEYS, VALUE_OF_THE_KEY,
 };
 use crate::older_process::{
     OlderProcess, REQUESTS_BEFORE_THE_ENVIRONMENTS, REQUESTS_BEFORE_THE_KEYS_OF_DEVICES,
@@ -20,12 +20,9 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 use vault_key::agent;
 use vault_key::client::{self, GrantedRun};
-use vault_key::enclave::HelperProgram;
 use vault_key::escapes::hex_of;
 use vault_key::hold;
 use vault_key::news::News;
-use vault_key::parts::Parts;
-use vault_key::sender::Sender;
 use vault_key::vault_file::VaultKey;
 
 const REQUESTS_OF_ONE_NAME: &[&str] = &["open", "run", "close"];
@@ -196,24 +193,15 @@ fn process_whose_window_ended_during_a_run(home: &Home) -> (JoinHandle<()>, Gran
     let ended = mark.clone();
     let start = SystemTime::now();
     let places = home.places();
-    let helper = HelperProgram {
-        program: home.folder.join("no-helper"),
-        words: Vec::new(),
-    };
     let listener = agent::listener_at(&places.socket).unwrap().unwrap();
     let serving = thread::spawn(move || {
-        let parts = Parts {
-            places,
-            enclave: Box::new(helper),
-            sender: Sender::with_roots(Vec::new()).unwrap(),
-            clock: Box::new(move || {
-                if ended.exists() {
-                    start + TIME_AFTER_THE_WINDOW
-                } else {
-                    start
-                }
-            }),
-        };
+        let parts = parts_without_a_helper(places, move || {
+            if ended.exists() {
+                start + TIME_AFTER_THE_WINDOW
+            } else {
+                start
+            }
+        });
         let key = VaultKey::from_bytes(&VAULT_KEY_OF_A_WRITTEN_ENROLLMENT).unwrap();
         let open = hold::opened_by(&key, &parts).unwrap();
         agent::hold(&listener, open, &parts).unwrap();

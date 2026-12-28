@@ -20,7 +20,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 use vault_key::protocol::Answer;
 
-const LINE_OF_THE_UPDATE: &str = "vault-key 가 업데이트되어 열려 있던 키를 닫았습니다.\n";
+const LINE_OF_THE_UPDATE: &str = "vault 가 업데이트되어 열려 있던 키를 닫았습니다.\n";
 const AN_ADDRESS: &str = "https://localhost:1/";
 const TIME_TO_GIVE_UP: Duration = Duration::from_secs(15);
 const REQUESTS_OF_ONE_NAME: &[&str] = &["open", "run", "close"];
@@ -220,7 +220,7 @@ fn the_state_of_the_keys_of_such_a_process_is_told_with_3_and_the_process_goes_o
         let said = text_of(&output.stdout);
         assert_eq!(output.status.code(), Some(3), "{}", error_of(&output));
         assert!(
-            said.contains("vault-key 가 업데이트되어 다음 실행이 그 키를 닫습니다"),
+            said.contains("업데이트하기 전의 vault 가 키를 쥐고 있습니다. vault 가 업데이트되어 다음 실행이 그 키를 닫습니다."),
             "{said}"
         );
         assert_eq!(updated.home.world.prompts(), Vec::<String>::new());

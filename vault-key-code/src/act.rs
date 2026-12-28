@@ -6,7 +6,7 @@ use std::path::PathBuf;
 const PART: &str = "part";
 
 pub const USAGE: &str = "\
-vault-key-code: 인증 앱의 일회용 코드로 vault-key 의 키를 엽니다
+vault-key-code: 인증 앱의 일회용 코드로 vault 의 키를 엽니다
 
   vault otp enroll
       이 Mac 과 인증 앱을 등록합니다. 터미널에서 마스터 비밀번호와 첫 코드를 묻습니다.

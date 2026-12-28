@@ -166,7 +166,7 @@ pub fn write_an_answer_with_headers(
         (String::from("connection"), String::from("close")),
     ];
     headers.extend_from_slice(more);
-    write_head(writer, &format!("HTTP/1.1 {status} vault-key"), &headers)?;
+    write_head(writer, &format!("HTTP/1.1 {status} vault"), &headers)?;
     writer
         .write_all(text.as_bytes())
         .map_err(Failure::NotWritten)?;

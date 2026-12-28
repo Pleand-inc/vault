@@ -9,6 +9,7 @@ mod enrollment_file;
 mod folder_of_a_test;
 mod forgetting;
 mod holding;
+mod holding_beside_a_login;
 mod home_of_the_user;
 #[path = "../../../vault-key/tests/scenarios/older_process.rs"]
 mod older_process;

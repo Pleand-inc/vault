@@ -1,11 +1,11 @@
 #![cfg(test)]
 
 use crate::support::{
-    answer_on, key_entry, request, send, service, service_whose_first_connection_gets_no_answer,
-    Recorded, Reply, Service, World,
+    answer_on, key_entry, request, send, service, service_that_may_drop,
+    service_whose_first_connection_gets_no_answer, Recorded, Reply, Service, World,
 };
 use std::fs;
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
 use std::net::{Shutdown, TcpStream};
 use std::sync::mpsc;
 use std::thread;
@@ -235,6 +235,73 @@ fn a_token_of_a_bearer_key_in_another_place_gets_403() {
     assert!(service.received_nothing());
 }
 
+fn first_line_of_the_answer_to(address: &str, request: &[u8]) -> String {
+    let mut connection = TcpStream::connect(address).unwrap();
+    connection.write_all(request).unwrap();
+    let mut line = String::new();
+    BufReader::new(connection).read_line(&mut line).unwrap();
+    line.trim_end().to_owned()
+}
+
+#[test]
+fn the_first_line_of_each_answer_that_the_address_makes_itself_names_vault() {
+    let dropping = service_that_may_drop(|_request| None);
+    let world = World::with_keys(&[
+        key_entry("measuring-1", &dropping.address("/v1/"), "x-api-key"),
+        key_entry("records", &dropping.address("/records/"), "sigv4"),
+    ]);
+    world.start_agent_for(&dropping);
+    let run = world.grant("measuring-1");
+    let signing = world.grant("records");
+    let another = format!("{}0", run.token);
+    let over_64_mib = (64 * 1024 * 1024 + 1).to_string();
+    let asked = |method, target, headers: &[(&str, &str)]| {
+        let of_the_run = [&[("host", run.address.as_str())], headers].concat();
+        first_line_of_the_answer_to(&run.address, &request(method, target, &of_the_run))
+    };
+
+    let first_lines = [
+        asked("GET", "/v1/models", &[("x-api-key", &another)]),
+        asked(
+            "GET",
+            "https://example.com/v1/models",
+            &[("x-api-key", &run.token)],
+        ),
+        asked(
+            "POST",
+            "/v1/messages",
+            &[("x-api-key", &run.token), ("transfer-encoding", "chunked")],
+        ),
+        asked("GET", "/v1/models", &[("x-api-key", &run.token)]),
+        first_line_of_the_answer_to(
+            &signing.address,
+            &request(
+                "PUT",
+                "/records/abc",
+                &[
+                    ("host", &signing.address),
+                    (
+                        "authorization",
+                        &authorization_of_the_command(&signing.token),
+                    ),
+                    ("content-length", &over_64_mib),
+                ],
+            ),
+        ),
+    ];
+
+    assert_eq!(
+        first_lines,
+        [
+            "HTTP/1.1 403 vault",
+            "HTTP/1.1 400 vault",
+            "HTTP/1.1 411 vault",
+            "HTTP/1.1 502 vault",
+            "HTTP/1.1 413 vault",
+        ]
+    );
+}
+
 #[test]
 fn a_full_address_as_the_target_and_the_method_connect_get_400() {
     let service = service(ok);
@@ -258,7 +325,7 @@ fn a_full_address_as_the_target_and_the_method_connect_get_400() {
         .unwrap();
 
         assert_eq!(got.status, 400, "{method} {target}");
-        assert!(got.text().contains("프록시가 아닙니다"));
+        assert!(got.text().contains("vault 는 프록시가 아닙니다."));
     }
     assert!(service.received_nothing());
 }

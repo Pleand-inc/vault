@@ -104,10 +104,10 @@ impl fmt::Display for Failure {
                 kind_of(answer)
             ),
             Self::OlderProcessGoesOn => formatter.write_str(
-                "업데이트하기 전의 vault-key 프로세스가 아직 키를 쥐고 있습니다. 잠시 뒤에 다시 실행하세요.",
+                "업데이트하기 전의 vault 프로세스가 아직 키를 쥐고 있습니다. 잠시 뒤에 다시 실행하세요.",
             ),
             Self::ProcessWithKeysOfDevicesGoesOn => formatter.write_str(
-                "다른 기기가 준 키를 쥔 vault-key 프로세스가 아직 끝나지 않았습니다. 잠시 뒤에 다시 실행하세요.",
+                "다른 기기가 준 키를 쥔 vault 프로세스가 아직 끝나지 않았습니다. 잠시 뒤에 다시 실행하세요.",
             ),
             Self::AddressOfTheRunNotRead(cause) => {
                 write!(formatter, "키를 쥐는 프로세스가 준 주소를 읽지 못했습니다: {cause}")

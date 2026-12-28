@@ -1,7 +1,8 @@
 #![cfg(test)]
 
 use crate::support::{
-    assert_tells_to_type, code_of, World, PASSWORD, SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
+    assert_tells_to_type, code_of, text_of, World, PASSWORD, SECONDS_IN_THE_STEP_100, SECRET,
+    STEP_100,
 };
 use std::fs;
 use std::process::{Child, Output, Stdio};
@@ -51,6 +52,7 @@ fn each_command_started_by_an_ordinary_user_ends_with_1_names_its_vault_otp_and_
 
         assert_eq!(output.status.code(), Some(1), "{words:?}");
         assert_tells_to_type(&world, &output.stderr, command);
+        assert!(text_of(&output.stderr).contains("vault-key-code 는 root 로만 일합니다"));
     }
     assert!(!world.terminal_was_opened());
     assert_eq!(

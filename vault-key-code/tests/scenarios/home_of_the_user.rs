@@ -12,11 +12,15 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Output, Stdio};
 use std::sync::mpsc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use vault_key::client::{self, GrantedRun, Order, State, Surroundings};
+use vault_key::enclave::HelperProgram;
+use vault_key::login_of_a_device::HandedLogin;
 use vault_key::news::News;
+use vault_key::parts::Parts;
 use vault_key::places::{places, Places};
 use vault_key::protocol::Names;
+use vault_key::sender::Sender;
 
 pub const BUILT_PROGRAM: &str = env!("CARGO_BIN_EXE_vault-key-code");
 pub const LINE_OF_OPEN_KEYS: &str = "키를 열었습니다.\n";
@@ -101,6 +105,10 @@ impl Surroundings for NoOtherProcess {
     }
 }
 
+fn nothing_ends_it() -> bool {
+    true
+}
+
 fn order_of(name: &str) -> Order {
     Order {
         names: Names {
@@ -112,6 +120,21 @@ fn order_of(name: &str) -> Order {
         variable_of_the_token: String::from("TOKEN"),
         command: vec![String::from("true")],
         added_keys: Vec::new(),
+    }
+}
+
+pub fn parts_without_a_helper(
+    places: Places,
+    clock: impl Fn() -> SystemTime + Sync + 'static,
+) -> Parts {
+    Parts {
+        enclave: Box::new(HelperProgram {
+            program: places.vault_file.with_file_name("no-helper"),
+            words: Vec::new(),
+        }),
+        places,
+        sender: Sender::with_roots(Vec::new()).unwrap(),
+        clock: Box::new(clock),
     }
 }
 
@@ -251,6 +274,21 @@ impl Home {
                 ..
             }
         )
+    }
+
+    pub fn hand_over_the_login(&self, handed: HandedLogin) {
+        client::hand_over_a_login(
+            &self.places().socket,
+            handed,
+            (&NoOtherProcess, &nothing_ends_it),
+        )
+        .unwrap();
+    }
+
+    pub fn holds_a_login_of(&self, page: &str) -> bool {
+        client::held_login(&self.places().socket, page, &nothing_ends_it)
+            .unwrap()
+            .is_some()
     }
 
     pub fn granted_run(&self) -> Result<GrantedRun, client::Failure> {

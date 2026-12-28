@@ -113,7 +113,7 @@ const ENDS_WITHOUT_A_LOGIN: [EndWithoutALogin; 9] = [
     EndWithoutALogin {
         ends: ends_beside_an_older_process,
         error: "older-process",
-        message: "업데이트하기 전의 vault-key가 아직 키를 열어 두고 있어요. 터미널에서 vault key lock을 실행해 키를 닫은 뒤 다시 눌러 주세요",
+        message: "업데이트하기 전의 vault가 아직 키를 열어 두고 있어요. 터미널에서 vault key lock을 실행해 키를 닫은 뒤 다시 눌러 주세요",
         refused: Refusal::OlderProcess,
     },
     EndWithoutALogin {

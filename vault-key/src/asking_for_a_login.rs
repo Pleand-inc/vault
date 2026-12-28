@@ -152,7 +152,7 @@ impl Failure {
                 ))
             }
             Self::OlderProcess => {
-                "업데이트하기 전의 vault-key가 아직 키를 열어 두고 있어요. 터미널에서 vault key lock을 실행해 키를 닫은 뒤 다시 눌러 주세요"
+                "업데이트하기 전의 vault가 아직 키를 열어 두고 있어요. 터미널에서 vault key lock을 실행해 키를 닫은 뒤 다시 눌러 주세요"
             }
             Self::NotRecorded => {
                 return Some(format!(

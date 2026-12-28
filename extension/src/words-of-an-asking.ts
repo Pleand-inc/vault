@@ -10,7 +10,7 @@ export const textOfAWait = {
 } as const satisfies Record<WaitOfAnAsking, string>;
 
 export const theProgramsAreOfAnEarlierVersion =
-  "이 Mac에 설치된 vault-key가 이전 버전이에요. 새 버전을 설치하거나 금고를 잠금 해제해 주세요";
+  "이 Mac에 설치된 vault가 이전 버전이에요. 새 버전을 설치하거나 금고를 잠금 해제해 주세요";
 
 export const noLoginCame = "계정을 받지 못했어요. 다시 눌러 주세요";
 

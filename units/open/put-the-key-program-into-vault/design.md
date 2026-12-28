@@ -105,6 +105,10 @@ Rejected: a foreign function with an exception in the lint of Rust. It would ope
 
 The build script of the crate `vault` compiles `vault-key-presence/main.swift` as a static library for the kind of Mac that the build is for, Apple silicon or Intel, with `-swift-version 6 -warnings-as-errors -strict-memory-safety`. It hands the library to the linker whole, with `-force_load`, because nothing in the Rust code names a part of it and the linker would leave it out. It compiles the file as a library, so that the file brings no `main` of its own.
 
+The build script also gives the compiler `-runtime-compatibility-version none`. Reason: without it the link asks for the static compatibility libraries of Swift, whose folder the linker of Rust is not given. With it none of them is in `vault`. What those libraries would mend on an older macOS was not looked at.
+
+The lowest macOS stands once, as `MACOSX_DEPLOYMENT_TARGET` in `.cargo/config.toml` of the repository, and the build script reads it. Reason: the C code of a dependency reads the same variable, and was built for the macOS of the building Mac without it. A `cargo` that is started outside the repository does not read that file, and its build fails when the variable is not set.
+
 A build for macOS fails when the Swift compiler is missing or refuses the code. Reason: a `vault` without its helper would look installed and fail at the first key. A build for another system starts no Swift compiler.
 
 Tried outside the repository with `rustc` 1.100.1 and Swift 6.4.2: the flags took such a file for both kinds of Mac; `rustc -F unsafe_code -D warnings` linked it into a Rust program without a foreign declaration; that one file, signed ad hoc with the hardened runtime, made a Secure Enclave key without a presence and signed with it before `main`, ended with the status of the Swift code for wrong words, and reached the `main` of Rust for other words; the lint of Swift had no finding.

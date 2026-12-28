@@ -67,8 +67,8 @@ struct Opened: Encodable {
   let opened: Data
 }
 
-func act(namedBy arguments: [String]) throws(Failure) -> Act {
-  guard let name = arguments.dropFirst().first, let act = Act(rawValue: name) else {
+func act(namedBy words: ArraySlice<String>) throws(Failure) -> Act {
+  guard let name = words.first, let act = Act(rawValue: name) else {
     throw Failure.theActIsNotNamed
   }
   return act
@@ -231,8 +231,8 @@ func text(of answer: some Encodable) throws(Failure) -> String {
   }
 }
 
-func answer(to arguments: [String]) throws(Failure) -> String {
-  switch try act(namedBy: arguments) {
+func answer(to words: ArraySlice<String>) throws(Failure) -> String {
+  switch try act(namedBy: words) {
   case .make:
     return try text(of: madeKey())
   case .agree:
@@ -254,7 +254,7 @@ func answer(to arguments: [String]) throws(Failure) -> String {
 func message(of failure: Failure) -> String {
   switch failure {
   case .theActIsNotNamed:
-    return "usage: vault-key-presence make | agree | make-asking-keys | sign | open"
+    return "usage: make | agree | make-asking-keys | sign | open"
   case .theRequestIsNoJSON(let cause):
     return "the request is not the JSON that the act takes: \(cause)"
   case .noKeyMayAskForPresence:
@@ -296,9 +296,18 @@ func status(of failure: Failure) -> Int32 {
   }
 }
 
-do throws(Failure) {
-  print(try answer(to: CommandLine.arguments))
-} catch {
-  FileHandle.standardError.write(Data((message(of: error) + "\n").utf8))
-  exit(status(of: error))
+@section("__DATA,__mod_init_func")
+@used
+let partOfPresenceBeforeMain: @convention(c) () -> Void = {
+  let words = CommandLine.arguments.dropFirst()
+  guard words.starts(with: ["part", "presence"]) else {
+    return
+  }
+  do throws(Failure) {
+    print(try answer(to: words.dropFirst(2)))
+    exit(0)
+  } catch {
+    FileHandle.standardError.write(Data((message(of: error) + "\n").utf8))
+    exit(status(of: error))
+  }
 }

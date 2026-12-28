@@ -2,6 +2,7 @@
 mod applying_updates;
 #[cfg(target_os = "macos")]
 mod askings_of_a_login;
+mod building_the_helper;
 #[cfg(target_os = "macos")]
 mod changing_secrets;
 mod checking_for_updates;
@@ -23,6 +24,8 @@ mod entries_of_other_programs;
 mod folders_of_updates;
 #[cfg(target_os = "macos")]
 mod groups_of_commands;
+#[cfg(target_os = "macos")]
+mod helper_in_vault;
 mod host_of_the_extension;
 mod host_process;
 #[cfg(target_os = "macos")]

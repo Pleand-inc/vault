@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -17,6 +17,12 @@ type ConnectionOfTheCommands = z.infer<typeof connectionOfTheCommands>;
 
 const writeAProgram = (file: string, script: string) =>
   fs.writeFileSync(file, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+
+const wordsGivenTo = (process: string) =>
+  spawnSync("ps", ["-wwo", "command=", "-p", process], { encoding: "utf8" })
+    .stdout.trim()
+    .split(/\s+/u)
+    .slice(1);
 
 export class MacWithCommands {
   private readonly folder: string;
@@ -61,6 +67,8 @@ export class MacWithCommands {
         "--bins",
         "--example",
         "presence_of_the_tests",
+        "--features",
+        "stand-ins",
         "--target-dir",
         path.join(this.folder, "target"),
       ],
@@ -136,7 +144,7 @@ export class MacWithCommands {
   }
 
   closesItsKeys() {
-    execFileSync(this.programNamed("vault-key"), ["part", "lock"], {
+    execFileSync(programIn(this.folder), ["key", "lock"], {
       env: { ...process.env, HOME: this.home },
       stdio: "ignore",
     });
@@ -148,18 +156,16 @@ export class MacWithCommands {
     })
       .split("\n")
       .map((line) => line.trim().split(/\s+/u))
-      .filter(([, , program = ""]) =>
-        program.includes(path.dirname(programIn(this.folder))),
-      )
-      .map(([id = "", parent = "", program = ""]) => ({
+      .filter(([, , program = ""]) => program.endsWith(programIn(this.folder)))
+      .map(([id = "", parent = ""]) => ({
         id,
         parent,
-        name: path.basename(program),
+        words: wordsGivenTo(id),
       }));
   }
 
   remove() {
-    if (fs.existsSync(this.programNamed("vault-key"))) this.closesItsKeys();
+    if (fs.existsSync(programIn(this.folder))) this.closesItsKeys();
     fs.rmSync(this.home, { recursive: true, force: true });
   }
 }

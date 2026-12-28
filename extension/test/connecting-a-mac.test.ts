@@ -86,7 +86,7 @@ test("a device that ended, with what it had added, and connects again offers to 
   });
 });
 
-test("a computer whose host has no `vault-key`, one with an older host and one without a host are offered nothing, and list the devices as before", async () => {
+test("a computer whose commands cannot be connected, one with an older host and one without a host are offered nothing, and list the devices as before", async () => {
   const { device, mac } = await deviceOnAMac();
   mac.answersEach("asking-device-status", {
     ok: true,
@@ -95,13 +95,13 @@ test("a computer whose host has no `vault-key`, one with an older host and one w
     person: null,
     device: null,
   });
-  const withoutAVaultKey = await openedPageOf(device);
+  const withoutTheCommands = await openedPageOf(device);
   mac.answersEach("asking-device-status", { ok: false, error: "unknown-type" });
   const withAnOlderHost = await openedPageOf(device);
   device.mac = null;
   const withoutAHost = await openedPageOf(device);
 
-  for (const { list } of [withoutAVaultKey, withAnOlderHost, withoutAHost]) {
+  for (const { list } of [withoutTheCommands, withAnOlderHost, withoutAHost]) {
     assert.deepEqual(macsIn(list), {
       kind: "listed",
       rows: [],

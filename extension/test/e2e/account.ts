@@ -1048,9 +1048,6 @@ async function connectsTheCommandsOfAMac() {
   mac.build();
   const connected = await connectedDeviceOf("d7", ADDRESS_WITH_A_MAC);
   const { device, page } = connected;
-  assert.deepEqual(await macsOn(page), []);
-  log("vault-key 가 없는 Mac: 명령을 연결한 Mac 의 제목도 버튼도 없음");
-
   await page.evaluate(
     (deviceName: string) =>
       chrome.storage.local.set({

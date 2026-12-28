@@ -655,9 +655,34 @@ pub fn service(reply: impl Fn(&Recorded) -> Reply + Send + 'static) -> Service {
     service_that_may_drop(move |request| Some(reply(request)))
 }
 
-pub fn service_that_may_drop(
-    reply: impl Fn(&Recorded) -> Option<Reply> + Send + 'static,
-) -> Service {
+struct Answering {
+    listener: TcpListener,
+    config: ServerConfig,
+    requests: mpsc::Sender<Recorded>,
+    last_parts_sent_at: mpsc::Sender<Instant>,
+}
+
+impl Answering {
+    fn is_heard_after_it_answered(
+        &self,
+        connection: TcpStream,
+        reply: &impl Fn(&Recorded) -> Option<Reply>,
+    ) -> bool {
+        let Some((mut reader, recorded)) = request_on(connection, &self.config) else {
+            return true;
+        };
+        let reply = reply(&recorded);
+        let method = recorded.method.clone();
+        if self.requests.send(recorded).is_err() {
+            return false;
+        }
+        reply
+            .and_then(|reply| write_the_reply(reader.get_mut(), &reply, &method))
+            .is_none_or(|sent_at| self.last_parts_sent_at.send(sent_at).is_ok())
+    }
+}
+
+fn service_and_what_answers_for_it() -> (Service, Answering) {
     let certified = rcgen::generate_simple_self_signed(vec![String::from("localhost")]).unwrap();
     let certificate = certified.cert.der().clone();
     let key = PrivatePkcs8KeyDer::from(certified.signing_key.serialize_der());
@@ -672,28 +697,48 @@ pub fn service_that_may_drop(
     let port = listener.local_addr().unwrap().port();
     let (request_sender, requests) = mpsc::channel();
     let (sent_sender, last_parts_sent_at) = mpsc::channel();
-    thread::spawn(move || {
-        for connection in listener.incoming().flatten() {
-            let Some((mut reader, recorded)) = request_on(connection, &config) else {
-                continue;
-            };
-            let reply = reply(&recorded);
-            let method = recorded.method.clone();
-            if request_sender.send(recorded).is_err() {
-                return;
-            }
-            let sent_at =
-                reply.and_then(|reply| write_the_reply(reader.get_mut(), &reply, &method));
-            if sent_at.is_some_and(|sent_at| sent_sender.send(sent_at).is_err()) {
-                return;
-            }
-        }
-    });
-    Service {
+    let service = Service {
         port,
         certificate,
         pem: certified.cert.pem(),
         requests,
         last_parts_sent_at,
-    }
+    };
+    let answering = Answering {
+        listener,
+        config,
+        requests: request_sender,
+        last_parts_sent_at: sent_sender,
+    };
+    (service, answering)
+}
+
+pub fn service_that_may_drop(
+    reply: impl Fn(&Recorded) -> Option<Reply> + Send + 'static,
+) -> Service {
+    let (service, answering) = service_and_what_answers_for_it();
+    thread::spawn(move || {
+        for connection in answering.listener.incoming().flatten() {
+            if !answering.is_heard_after_it_answered(connection, &reply) {
+                return;
+            }
+        }
+    });
+    service
+}
+
+pub fn service_that_answers_each_connection_by_itself(
+    reply: impl Fn(&Recorded) -> Reply + Send + Sync + 'static,
+) -> Service {
+    let (service, answering) = service_and_what_answers_for_it();
+    thread::spawn(move || {
+        let answering = &answering;
+        let reply = &|request: &Recorded| Some(reply(request));
+        thread::scope(|connections| {
+            for connection in answering.listener.incoming().flatten() {
+                connections.spawn(move || answering.is_heard_after_it_answered(connection, reply));
+            }
+        });
+    });
+    service
 }

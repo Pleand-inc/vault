@@ -1,6 +1,7 @@
 #![cfg(test)]
 
-use crate::secrets::answers_of_its_own;
+use crate::secrets::{answers_of_its_own, keys_that_the_answers_are_about};
+use crate::standing::standing_of;
 use crate::support::{
     key_entry, names_of, no_service, order_of, parts_of_8_characters, service, value_of, Reply,
     Service, World, PASSWORD, RECOVERY_KEY,
@@ -16,11 +17,13 @@ use vault_key::presence;
 use vault_key::protocol::{Answer, Ask};
 
 fn world_without_a_master_password() -> World {
-    let world = World::with_keys(&[key_entry(
-        "measuring-1",
+    world_without_a_master_password_with(&keys_that_the_answers_are_about(
         "https://localhost:1/v1/",
-        "x-api-key",
-    )]);
+    ))
+}
+
+fn world_without_a_master_password_with(entries: &[String]) -> World {
+    let world = World::with_keys(entries);
     fs::remove_file(world.places().presence_file).unwrap();
     world.add_a_passkey();
     world.take_the_master_password_out();
@@ -57,6 +60,28 @@ fn the_recovery_key_enrolls_after_its_own_prompt_and_the_keys_open_with_the_pres
     world.start_agent(no_service());
     assert_eq!(open_the_key(&world), Answer::Opened);
     assert_eq!(world.prompts().len(), 1);
+}
+
+#[test]
+fn a_standing_address_sends_a_key_of_the_vault_on_after_the_recovery_key_and_a_presence() {
+    let service = service(|_| Reply::of(200, "the answer of the service"));
+    let world = world_without_a_master_password_with(&[key_entry(
+        "first",
+        &service.address("/v1/"),
+        "bearer",
+    )]);
+    world.enroll_with(RECOVERY_KEY).unwrap();
+
+    let (stood, watch) = standing_of(&world, &["first"], &service);
+    watch.until_it_stands();
+    let got = stood.send_with_the_token("/v1/models").unwrap();
+
+    assert_eq!(got.status, 200);
+    assert_eq!(world.prompts().len(), 1);
+    assert_eq!(
+        service.received().header("authorization"),
+        format!("Bearer {}", value_of("first"))
+    );
 }
 
 #[test]

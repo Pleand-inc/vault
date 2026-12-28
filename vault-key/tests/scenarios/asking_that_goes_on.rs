@@ -24,7 +24,7 @@ const TIME_IN_WHICH_AN_ASKING_ENDS: Duration = Duration::from_secs(40);
 const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(5);
 
 pub struct AskingThatGoesOn {
-    asking: JoinHandle<(Option<String>, Vec<String>)>,
+    asking: JoinHandle<EndedAsking>,
     told: Receiver<ToldOfARun>,
     events: Vec<String>,
     ends: Teller<()>,
@@ -34,6 +34,7 @@ pub struct EndedAsking {
     pub events: Vec<String>,
     pub last_line: Option<String>,
     pub faults: Vec<String>,
+    pub has_given_a_login: bool,
 }
 
 impl EndedAsking {
@@ -68,12 +69,11 @@ impl AskingThatGoesOn {
             assert!(Instant::now() < deadline, "the asking goes on");
             thread::sleep(PAUSE_BETWEEN_LOOKS);
         }
-        let (last_line, faults) = self.asking.join().unwrap();
+        let ended = self.asking.join().unwrap();
         let told = self.told.try_iter().map(|told| told.text());
         EndedAsking {
             events: self.events.into_iter().chain(told).collect(),
-            last_line,
-            faults,
+            ..ended
         }
     }
 
@@ -109,10 +109,14 @@ impl ConnectedMac {
             };
             let end = asker
                 .ask_for_the_login_of(&page, (&SurroundingsOfARun { start, told: tells }, heard));
-            let last_line = end
-                .last_line
-                .map(|line| serde_json::to_string(&line).unwrap());
-            (last_line, end.faults)
+            EndedAsking {
+                events: Vec::new(),
+                has_given_a_login: end.has_given_a_login(),
+                last_line: end
+                    .last_line
+                    .map(|line| serde_json::to_string(&line).unwrap()),
+                faults: end.faults,
+            }
         });
         AskingThatGoesOn {
             asking,

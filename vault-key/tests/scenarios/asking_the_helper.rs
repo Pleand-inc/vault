@@ -1,18 +1,23 @@
 #![cfg(test)]
 
-use crate::connected_mac::{asking_device, ScreenOfAMac};
-use crate::support::World;
+use crate::connected_mac::{asking_device, presence_of_the_tests, ScreenOfAMac};
+use crate::support::{asked, key_entry, names_of, no_service, parts_in, World};
 use crate::written_program::write_a_program;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use p256::{PublicKey, SecretKey};
 use std::fs;
+use std::io;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
+use std::thread;
+use vault_key::agent;
 use vault_key::asking_keys::{AskingKey, Ciphertext};
 use vault_key::enclave::{
     secret_from_what_two_keys_agree_on, Agreement, Enclave, Failure, HelperProgram,
 };
+use vault_key::parts::Parts;
+use vault_key::protocol::{Answer, Ask};
 use vault_key::question_key::{self, ciphertext_of};
 
 const KEY_OF_THE_FIXTURE: &str = "XeS56Y73tYi6dqjvhZGxZ3QVGRSZyWhhGQVYc1Fy244=";
@@ -103,6 +108,53 @@ fn the_helper_is_asked_on_its_input_and_its_secret_is_given_back() {
         fs::read_to_string(helper.world.folder.join("asked")).unwrap(),
         r#"{"key":"aGFuZGxl","publicKeyOfThePeer":"cGVlcg==","reason":"the reason"}"#
     );
+}
+
+fn script_that_does_an_act_of_the_presence_after(first: &str) -> String {
+    format!(
+        "{first}\nshift 2\nexec '{}' \"$@\"",
+        presence_of_the_tests().display()
+    )
+}
+
+#[test]
+fn an_approval_of_a_process_that_goes_on_starts_the_file_that_took_the_place_of_its_own() {
+    let world = World::with_keys(&[
+        key_entry("first", "https://localhost:1/", "bearer"),
+        asked(&key_entry("second", "https://localhost:1/", "bearer")),
+    ]);
+    let program = world.folder.join("vault");
+    write_a_program(&program, &script_that_does_an_act_of_the_presence_after(""));
+    let helper = HelperProgram {
+        program: program.clone(),
+        words: ["part", "presence"].map(String::from).to_vec(),
+    };
+    let listener = agent::listener_at(&world.places().socket).unwrap().unwrap();
+    let folder = world.folder.clone();
+    let agent = thread::spawn(move || {
+        let parts = Parts {
+            enclave: Box::new(helper),
+            ..parts_in(folder, no_service())
+        };
+        agent::serve(&listener, &parts, &mut io::sink()).unwrap();
+    });
+    let open_first = Ask::Open {
+        name: String::from("first"),
+    };
+    assert_eq!(world.ask(&open_first), Answer::Opened);
+    let words = world.folder.join("words");
+    let note_the_words = format!("echo \"$*\" >> '{}'", words.display());
+    let another = world.folder.join("another");
+    write_a_program(
+        &another,
+        &script_that_does_an_act_of_the_presence_after(&note_the_words),
+    );
+
+    fs::rename(another, program).unwrap();
+    world.grant_of(&names_of(&["second"])).map(drop).unwrap();
+
+    assert_eq!(fs::read_to_string(words).unwrap(), "part presence agree\n");
+    assert!(!agent.is_finished());
 }
 
 #[test]

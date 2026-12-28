@@ -1,15 +1,16 @@
 #![cfg(test)]
 
 use crate::support::{
-    entries_of, key_entry, key_entry_with_the_value, request, request_with_a_body, send, service,
-    value_of, Recorded, Reply, Service, World,
+    entries_of, key_entry, key_entry_with_the_value, names_of, request, request_with_a_body, send,
+    sender_to, service, value_of, Recorded, Reply, Service, World,
 };
 use std::env;
 use std::fs;
 use std::process::Command;
 use std::thread;
 use std::time::{Duration, Instant};
-use vault_key::protocol::{Answer, Ask};
+use vault_key::client;
+use vault_key::protocol::{Answer, Ask, Why};
 use vault_key::sender::Sender;
 use vault_key::sigv4::{sha256_in_hex, signed_headers, Signer, Unsigned};
 use zeroize::Zeroizing;
@@ -481,21 +482,28 @@ fn a_request_in_the_last_minute_of_the_window_is_sent_on() {
     assert_eq!(got.status, 200);
 }
 
+fn value_that_a_run_sends(world: &World, service: &Service) -> Result<String, Why> {
+    let run = world.grant_of(&names_of(&["measuring-1"]))?;
+    send(
+        &run.address,
+        &request(
+            "GET",
+            "/v1/models",
+            &[("host", &run.address), ("x-api-key", &run.token)],
+        ),
+    )
+    .unwrap();
+    Ok(service.received().header("x-api-key"))
+}
+
 #[test]
-fn a_key_that_was_changed_or_taken_out_after_the_presence_keeps_its_value() {
-    let later_vaults = [
-        |address: &str| {
-            entries_of(&[key_entry_with_the_value(
-                "measuring-1",
-                address,
-                ("x-api-key", "another-value-0123456789"),
-            )])
-        },
-        |_: &str| entries_of(&[]),
-    ];
-    for later_vault in later_vaults {
+fn a_key_that_was_changed_or_taken_out_after_the_presence_keeps_its_value_until_a_new_presence() {
+    let changed = "another-value-0123456789";
+    for value_in_the_later_vault in [Some(changed), None] {
         let service = service(ok);
-        let world = world_of(&service, ("measuring-1", "x-api-key"), "/v1/");
+        let address = service.address("/v1/");
+        let world = World::with_keys(&[key_entry("measuring-1", &address, "x-api-key")]);
+        let agent = world.start_agent_for(&service);
         assert_eq!(
             world.ask(&Ask::Open {
                 name: String::from("measuring-1")
@@ -503,22 +511,26 @@ fn a_key_that_was_changed_or_taken_out_after_the_presence_keeps_its_value() {
             Answer::Opened
         );
 
-        world.write_vault(&later_vault(&service.address("/v1/")));
-        let run = world.grant("measuring-1");
-        send(
-            &run.address,
-            &request(
-                "GET",
-                "/v1/models",
-                &[("host", &run.address), ("x-api-key", &run.token)],
-            ),
-        )
-        .unwrap();
+        let later_entries: Vec<String> = value_in_the_later_vault
+            .iter()
+            .map(|value| key_entry_with_the_value("measuring-1", &address, ("x-api-key", value)))
+            .collect();
+        world.write_vault(&entries_of(&later_entries));
+        let within_the_window = value_that_a_run_sends(&world, &service);
+        client::lock(&world.places().socket).unwrap();
+        world.start_agent_after(agent, sender_to(&service));
+        let after_a_new_presence = value_that_a_run_sends(&world, &service);
 
+        assert_eq!(within_the_window, Ok(value_of("measuring-1")));
         assert_eq!(
-            service.received().header("x-api-key"),
-            value_of("measuring-1")
+            after_a_new_presence,
+            value_in_the_later_vault
+                .map(str::to_owned)
+                .ok_or_else(|| Why::NoKey {
+                    name: String::from("measuring-1")
+                })
         );
+        assert_eq!(world.prompts().len(), 2);
     }
 }
 

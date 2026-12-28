@@ -10,10 +10,13 @@ use crate::key_of_a_device::{
 };
 use crate::standing::standing_of;
 use crate::support::{
-    answer_on, ask_on, asked, entries_of, key_entry, key_entry_in, names_in, names_of, no_service,
-    service, value_of, when, Granted, Recorded, Reply, Service, World, SECONDS_AT_THE_START,
+    answer_on, answer_to_a_line, ask_on, asked, entries_of, key_entry, key_entry_in, names_in,
+    names_of, no_service, service, value_of, when, Granted, Recorded, Reply, Service, World,
+    SECONDS_AT_THE_START,
 };
 use std::fs;
+use std::io::BufReader;
+use std::os::unix::net::UnixStream;
 use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
@@ -125,6 +128,10 @@ fn keys_of_which_one_is_no_key_or_has_minutes_out_of_range_are_not_taken() {
             kind: String::from("login"),
             ..a_key()
         }),
+        of_first(KeyOfADevice {
+            environment: Some(String::from("Production")),
+            ..a_key()
+        }),
         vec![handed_for(100_000, a_key())],
         vec![handed_for(
             481,
@@ -152,14 +159,41 @@ fn keys_of_which_one_is_no_key_or_has_minutes_out_of_range_are_not_taken() {
         );
     }
 
+    assert_no_key_is_open(&mut connection);
+}
+
+fn assert_no_key_is_open(connection: &mut BufReader<UnixStream>) {
     assert_eq!(
-        ask_on(&mut connection, &Ask::StateOfEachKey),
+        ask_on(connection, &Ask::StateOfEachKey),
         Answer::StateOfEachKey {
             window: None,
             keys_of_devices: Vec::new(),
             holds_a_login: false,
         }
     );
+}
+
+#[test]
+fn a_key_of_a_level_that_a_device_gives_none_of_is_a_request_that_the_process_does_not_know() {
+    let world = World::new();
+    world.start_agent(no_service());
+    let of_an_open_key = serde_json::to_string(&Ask::TakeKeys {
+        keys: vec![first()],
+    })
+    .unwrap();
+    let level = r#""level":"open""#;
+    assert_eq!(of_an_open_key.matches(level).count(), 1);
+
+    let mut connection = world.connect();
+    for another in ["maker", "high"] {
+        let line = of_an_open_key.replace(level, &format!(r#""level":"{another}""#));
+        let answer = answer_to_a_line(&mut connection, &line);
+
+        assert_eq!(answer, Answer::Unknown, "{another}");
+        assert_no_key_is_open(&mut connection);
+    }
+    let answer = answer_to_a_line(&mut connection, &of_an_open_key);
+    assert_eq!(answer, Answer::Opened);
 }
 
 #[test]
@@ -472,7 +506,7 @@ fn a_key_that_a_code_opened_stays_what_it_was_and_no_new_one_is_open() {
         .contains("열린 키 가운데 없습니다"));
 }
 
-fn words_of_the_state(world: &World) -> Vec<String> {
+pub fn words_of_the_state(world: &World) -> Vec<String> {
     let State::Open {
         window,
         keys_of_devices,

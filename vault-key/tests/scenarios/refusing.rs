@@ -26,7 +26,7 @@ fn world_of(service: &Service, name_and_scheme: (&str, &str), path: &str) -> Wor
     world
 }
 
-fn authorization_of_the_command(token: &str) -> String {
+pub fn authorization_of_the_command(token: &str) -> String {
     format!(
         "AWS4-HMAC-SHA256 Credential={token}/20260101/auto/s3/aws4_request, SignedHeaders=host, Signature=00"
     )

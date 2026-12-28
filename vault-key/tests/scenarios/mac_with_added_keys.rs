@@ -164,9 +164,23 @@ impl Stood {
         format!("127.0.0.1:{}", self.port)
     }
 
-    pub fn until_it_stands(&self) {
+    pub fn line_that_says_where_it_stands(&self) -> String {
         let line = self.told.recv_timeout(TIME_TO_SEE_IT).unwrap();
         assert!(line.contains(&self.address()), "{line}");
+        line
+    }
+
+    pub fn until_it_stands(&self) {
+        self.line_that_says_where_it_stands();
+    }
+
+    pub fn lines_until_it_is_told_to_end(mut self) -> Vec<String> {
+        let ending = self.ending.take().unwrap();
+        let sign_to_end = sign_to_end_in(&self.folder);
+        fs::write(&sign_to_end, "").unwrap();
+        let failure = ending.join().unwrap();
+        fs::remove_file(sign_to_end).unwrap();
+        self.told.try_iter().chain([failure.to_string()]).collect()
     }
 
     pub fn send_with_the_token(&self, target: &str) -> Option<Got> {

@@ -7,6 +7,8 @@ use crate::support::{names_in, names_of, service, value_of, Recorded, Reply};
 use vault_key::protocol::{Act, Answer, Ask, Names};
 
 const MINUTES_OF_9_HOURS: u64 = 540;
+const SENDS_ONE_REQUEST: &str =
+    r#"curl -sf -H "authorization: Bearer $TOKEN" "$ADDRESS/v1/models""#;
 
 fn first() -> Names {
     names_of(&["first"])
@@ -140,8 +142,7 @@ fn a_lock_closes_the_keys_of_an_approval_and_ends_none_that_waits() {
 fn a_key_of_an_approval_changes_on_the_device_and_serves_with_its_new_value_after_its_minutes() {
     let service = service(|_request: &Recorded| Reply::of(200, ""));
     let mac = ConnectedMac::for_the(&service);
-    let script = r#"curl -sf -H "authorization: Bearer $TOKEN" "$ADDRESS/v1/models""#;
-    let run = mac.starts_a_script(first(), script);
+    let run = mac.starts_a_script(first(), SENDS_ONE_REQUEST);
     mac.press_yes_at(&["first"]);
     run.ended().succeeded();
     let sent = service.received().header("authorization");
@@ -149,10 +150,12 @@ fn a_key_of_an_approval_changes_on_the_device_and_serves_with_its_new_value_afte
 
     let mut changed = key_from_a_device("first", &mac.address_of_the_keys);
     changed.password = value_of("changed").into();
-    mac.starts_a_script(first(), script).ended().succeeded();
+    mac.starts_a_script(first(), SENDS_ONE_REQUEST)
+        .ended()
+        .succeeded();
     assert_eq!(service.received().header("authorization"), sent);
     mac.world.set_minutes_after_the_start(481);
-    let run = mac.starts_a_script(first(), script);
+    let run = mac.starts_a_script(first(), SENDS_ONE_REQUEST);
     mac.until_an_approval_of(&["first"]);
     mac.press_yes_with(vec![changed]);
     run.ended().succeeded();
@@ -161,6 +164,36 @@ fn a_key_of_an_approval_changes_on_the_device_and_serves_with_its_new_value_afte
         service.received().header("authorization"),
         format!("Bearer {}", value_of("changed"))
     );
+}
+
+#[test]
+fn a_key_of_an_approval_that_the_device_takes_out_serves_for_its_minutes_and_is_then_asked_for() {
+    let service = service(|_request: &Recorded| Reply::of(200, ""));
+    let mac = ConnectedMac::for_the(&service);
+    mac.is_given(&["first"]);
+    let mut without_first = mac.vault_of_the_device();
+    without_first.retain(|key| key.name != "first");
+
+    mac.world.set_minutes_after_the_start(60);
+    mac.starts_a_script(first(), SENDS_ONE_REQUEST)
+        .ended()
+        .succeeded();
+    let approvals_within_its_minutes = mac.approvals().len();
+    mac.world.set_minutes_after_the_start(481);
+    let run = mac.starts_a_script(first(), SENDS_ONE_REQUEST);
+    mac.until_an_approval_of(&["first"]);
+    mac.press_yes_with(without_first);
+    let ended = run.ended();
+
+    assert_eq!(
+        service.received().header("authorization"),
+        format!("Bearer {}", value_from_a_device("first"))
+    );
+    assert_eq!(approvals_within_its_minutes, 1);
+    assert_eq!(mac.approvals().len(), 2);
+    assert!(ended.status.is_err());
+    assert!(!ended.started.exists());
+    assert!(service.received_nothing());
 }
 
 #[test]

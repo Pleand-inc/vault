@@ -250,6 +250,33 @@ fn an_asking_that_waits_ends_at_a_lock_and_sends_no_request_after_it() {
 }
 
 #[test]
+fn an_asking_that_read_its_answer_ends_at_a_lock_before_it_opens_it() {
+    let mac = ConnectedMac::new();
+    let asking = mac.presses_the_icon_on(PAGE);
+    mac.until_an_approval_of(&[PAGE]);
+    let screen = mac.screen.clone();
+    mac.server.with(move |kept| {
+        kept.answer_with(&answer_with_the_login_at(PAGE));
+        kept.does_from_now_on(move |request| {
+            if request.method == "GET" {
+                screen.locks();
+            }
+            Doing::AsAlways
+        });
+    });
+
+    let ended = asking.ended();
+
+    ended.assert_it_ended_with("screen-locked");
+    let last_request = mac.server.requests().pop().unwrap();
+    assert!(last_request.starts_with("GET "), "{last_request}");
+    let state = mac.approvals()[0].state.clone();
+    assert!(matches!(state, StateOfAnApproval::Given(_)));
+    assert!(mac.has_no_process_that_goes_on());
+    assert!(mac.is_connected());
+}
+
+#[test]
 fn a_login_of_a_device_and_the_same_one_from_the_process_leave_a_line_each() {
     let mac = ConnectedMac::new();
     mac.world.set_the_time(datetime!(2026-12-25 09:00 UTC));

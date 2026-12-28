@@ -225,24 +225,34 @@ fn an_added_key_is_taken_before_an_open_key_of_the_vault_with_its_name() {
 }
 
 #[test]
-fn a_run_of_an_added_key_and_a_key_of_the_vault_asks_presence_for_the_key_of_the_vault() {
+fn a_run_of_an_added_key_and_two_of_the_vault_asks_presence_once_for_the_first_of_the_vault() {
     let service = service(ok);
-    let mac = mac_whose_vault_holds(&["second"], &service);
+    let mac = mac_whose_vault_holds(&["second", "third"], &service);
     mac.add(&bearer("first", &service.address("/v1/")), "added-value")
         .unwrap();
 
-    let status = mac.run(sends_one_request(&["first", "second"]), sender_to(&service));
+    let status = mac.run(
+        sends_one_request(&["first", "second", "third"]),
+        sender_to(&service),
+    );
 
     assert_eq!(status.unwrap(), 0);
     assert_eq!(value_sent_to(&service), "Bearer added-value");
     let prompts = mac.world.prompts();
     assert_eq!(prompts.len(), 1);
-    assert!(prompts[0].contains("second") && !prompts[0].contains("first"));
+    assert!(prompts[0].contains("second"), "{prompts:?}");
+    for unnamed in ["first", "third"] {
+        assert!(!prompts[0].contains(unnamed), "{prompts:?}");
+    }
     let keys = mac.world.first_lines().pop().unwrap().keys;
     assert_eq!(keys[0], of_an_added_key("first"));
+    let of_the_vault: Vec<_> = keys[1..]
+        .iter()
+        .map(|key| (key.name.as_str(), key.by))
+        .collect();
     assert_eq!(
-        (keys[1].name.as_str(), keys[1].by),
-        ("second", Some(By::Window))
+        of_the_vault,
+        [("second", Some(By::Window)), ("third", Some(By::Window))]
     );
     let state = client::state(&mac.world.places().socket).unwrap();
     assert!(matches!(state, State::Open { .. }));

@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use crate::keys_of_devices_in_the_process::words_of_the_state;
 use crate::support::{asked, key_entry, no_service, World};
 use time::macros::{datetime, time};
 use time::OffsetDateTime;
@@ -97,14 +98,37 @@ fn asked_keys_where_a_presence_opened_the_keys_are_not_told() {
 }
 
 #[test]
-fn a_window_that_ends_on_another_day_is_written_with_its_date() {
-    let words = words_of_open_keys(
-        datetime!(2026-12-22 09:00 UTC),
-        datetime!(2026-12-21 10:00 UTC),
-    )
-    .unwrap();
+fn a_window_that_ends_on_another_day_is_told_with_its_date() {
+    let world = World::with_keys(&a_key());
+    world.set_key_minutes(1440);
+    world.start_agent(no_service());
+    world.set_the_time(datetime!(2026-12-21 09:00 UTC));
+    assert_eq!(world.ask(&open_of_the_key()), Answer::Opened);
 
-    assert_eq!(words, "키가 2026-12-22 09:00 까지 열려 있습니다.");
+    world.set_the_time(datetime!(2026-12-21 10:00 UTC));
+
+    assert_eq!(
+        words_of_the_state(&world),
+        ["키가 2026-12-22 09:00 까지 열려 있습니다."]
+    );
+}
+
+#[test]
+fn asked_keys_that_a_code_opened_until_another_day_are_told_with_its_date_after_the_window() {
+    let world = World::with_keys(&a_key().map(|key| asked(&key)));
+    world.write_the_settings(r#"{"keyMinutes":1440,"askedMinutes":480}"#);
+    world.set_the_time(datetime!(2026-12-21 20:00 UTC));
+    world.start_holding(no_service());
+
+    world.set_the_time(datetime!(2026-12-21 20:10 UTC));
+
+    assert_eq!(
+        words_of_the_state(&world),
+        [
+            "키가 2026-12-22 20:00 까지 열려 있습니다.",
+            "쓸 때마다 묻는 키는 2026-12-22 04:00 까지 열려 있습니다."
+        ]
+    );
 }
 
 #[test]

@@ -37,6 +37,7 @@ mod older_process;
 mod opening;
 mod ports;
 mod process_before_the_logins;
+mod process_of_another_file;
 mod process_of_the_keys;
 mod reading_keys;
 mod recording;

@@ -474,7 +474,7 @@ Among the keys that a presence or a code opened, a key that is put into the vaul
 #### Scenario: A key that changes on the device that gave it
 
 - **WHEN** another device gave `first` to a connected Mac, its value is changed in the vault of that device an hour later, and in another case the key is taken out there, within its minutes the command of a run of `first` sends a request, and another run of `first` is started after its minutes ended
-- **THEN** each time the service receives the value that the device gave, no approval was added for the first of the two runs, and one was added for the second
+- **THEN** each time the service receives, for the first of the two runs, the value that the device gave before the change, no approval was added for that run, and one was added for the second; the second run sends the changed value where the value was changed, and its command is not started where the key was taken out
 
 ### Requirement: A request whose body has no length is not sent on
 

@@ -1,12 +1,13 @@
 #![cfg(test)]
 
 use crate::support::{
-    self, answer_on, asked, key_entry, request_with_a_body, send, service, service_that_may_drop,
-    value_of, Got, Granted, Recorded, Reply, Service, World,
+    self, answer_on, asked, key_entry, request_with_a_body, send, service,
+    service_that_answers_each_connection_by_itself, service_that_may_drop, value_of, Got, Granted,
+    Recorded, Reply, Service, World,
 };
-use std::io::Write;
+use std::io::{Read, Write};
 use std::iter;
-use std::net::TcpStream;
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 use vault_key::client;
@@ -240,6 +241,23 @@ fn a_key_that_gives_no_answer_after_a_full_one_gives_502_and_no_later_key_is_tri
 }
 
 #[test]
+fn a_first_key_that_gives_no_answer_gives_502_and_stays_the_current_one() {
+    let service = service_that_may_drop(|request| match name_of_the_value(request).as_str() {
+        "first" => None,
+        name => Some(answered(name)),
+    });
+    let (_world, run) = run_of(&service, &["first", "second"]);
+
+    let got = post(&run, "a request");
+    let received = each_received(&service);
+    post(&run, "a request");
+
+    assert_eq!(got.status, 502);
+    assert_eq!(names_of(&received), ["first"]);
+    assert_eq!(names_of(&each_received(&service)), ["first"]);
+}
+
+#[test]
 fn a_run_with_one_key_gives_the_429_as_the_service_gave_it() {
     let service = service(|_| full("first"));
     let (_world, run) = run_of(&service, &["first"]);
@@ -387,6 +405,48 @@ fn a_429_after_the_keys_were_locked_is_not_tried_with_the_next_key() {
 
     assert!(cut.is_none());
     assert_eq!(names_of(&each_received(&holding.service)), ["first"]);
+}
+
+fn service_whose_first_two_are_full_and_that_holds_the_slow_request_with(
+    held: &'static str,
+    gate: SocketAddr,
+) -> Service {
+    service_that_answers_each_connection_by_itself(move |request| {
+        let name = name_of_the_value(request);
+        if request.body == b"slow" && name == held {
+            let mut until_the_test_lets_go = TcpStream::connect(gate).unwrap();
+            assert_eq!(until_the_test_lets_go.read(&mut [0]).unwrap(), 0);
+            answered(&name)
+        } else if name == "third" {
+            answered(&name)
+        } else {
+            full(&name)
+        }
+    })
+}
+
+#[test]
+fn a_slow_answer_of_a_key_that_the_run_has_left_leaves_the_run_with_its_later_key() {
+    for held in ["first", "second"] {
+        let gate = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let service = service_whose_first_two_are_full_and_that_holds_the_slow_request_with(
+            held,
+            gate.local_addr().unwrap(),
+        );
+        let (_world, run) = run_of(&service, &["first", "second", "third"]);
+        let slow = connection_with_a_request(&run, "slow");
+        let (held_until_it_is_dropped, _) = gate.accept().unwrap();
+
+        let of_another_request = post(&run, "another");
+        drop(held_until_it_is_dropped);
+        let of_the_slow_one = answer_on(slow).unwrap();
+        each_received(&service);
+        post(&run, "the next");
+
+        assert_eq!(of_another_request.text(), "answered with third");
+        assert_eq!(of_the_slow_one.text(), format!("answered with {held}"));
+        assert_eq!(names_of(&each_received(&service)), ["third"], "{held}");
+    }
 }
 
 #[test]

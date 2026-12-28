@@ -1,8 +1,10 @@
 #![cfg(test)]
 
-use crate::support::{key_entry, no_service, World};
+use crate::mac_with_added_keys::script_that_marks;
+use crate::support::{asked, key_entry, names_of, no_service, order_of, World};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
+use vault_key::client::Failure;
 use vault_key::protocol::{Answer, Ask, Why};
 
 const TIME_TO_END: Duration = Duration::from_secs(10);
@@ -30,21 +32,34 @@ fn has_ended_within_its_time(held: &JoinHandle<()>) -> bool {
 }
 
 #[test]
-fn the_keys_of_a_hold_stay_open_470_minutes_and_a_run_after_481_asks_for_presence() {
-    let world = World::with_keys(&two_keys());
+fn the_keys_of_a_hold_but_no_asked_one_stay_open_470_minutes_and_a_run_after_481_asks_presence() {
+    let world = World::with_keys(&[
+        key_entry("first", "https://localhost:1/v1/", "x-api-key"),
+        asked(&key_entry("second", "https://localhost:1/v1/", "x-api-key")),
+    ]);
     let held = world.start_holding(no_service());
+    let started = world.folder.join("started");
+    let run_of = |name| world.run(&order_of(names_of(&[name]), &script_that_marks(&started)));
 
     world.set_minutes_after_the_start(470);
-    let within = world.ask(&open("measuring-1"));
+    let of_the_asked_key = run_of("second");
+    let was_started_by_the_asked_key = started.exists();
+    let within = run_of("first");
     let prompts_within = world.prompts().len();
     world.set_minutes_after_the_start(481);
     assert!(has_ended_within_its_time(&held));
     world.start_agent_after(held, no_service());
-    let after = world.ask(&open("measuring-1"));
+    let after = run_of("first");
 
-    assert_eq!(within, Answer::Opened);
+    assert!(matches!(
+        of_the_asked_key,
+        Err(Failure::Refused(Why::NewCodeNeeded { .. }))
+    ));
+    assert!(!was_started_by_the_asked_key);
+    assert_eq!(within.unwrap(), 0);
+    assert!(started.exists());
     assert_eq!(prompts_within, 0);
-    assert_eq!(after, Answer::Opened);
+    assert_eq!(after.unwrap(), 0);
     assert_eq!(world.prompts().len(), 1);
 }
 

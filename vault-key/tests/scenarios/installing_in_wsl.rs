@@ -394,18 +394,30 @@ fn a_build_that_fails_ends_the_install_with_its_status_and_an_older_build_is_not
 
 #[test]
 fn a_folder_that_the_person_may_not_write_ends_the_install_and_no_administrator_is_asked() {
-    let linux = LinuxUnderWsl::new();
-    write_a_program(
-        &linux.root.join("bin/sudo"),
-        NOTES_THAT_AN_ADMINISTRATOR_WAS_ASKED,
-    );
-    fs::write(linux.root.join("a-file"), "").unwrap();
+    for (folder_that_is_named, mode_of_the_earlier_one) in
+        [("a-file/programs", 0o755), ("programs", 0o555)]
+    {
+        let linux = LinuxUnderWsl::new();
+        write_a_program(
+            &linux.root.join("bin/sudo"),
+            NOTES_THAT_AN_ADMINISTRATOR_WAS_ASKED,
+        );
+        fs::write(linux.root.join("a-file"), "").unwrap();
+        let earlier = linux.folder_of_an_earlier_install();
+        let before = linux.files_of_the_install_in(&earlier);
+        fs::set_permissions(&earlier, Permissions::from_mode(mode_of_the_earlier_one)).unwrap();
 
-    let installed = linux.installed_into(Some(&linux.root.join("a-file/programs")));
+        let installed = linux.installed_into(Some(&linux.root.join(folder_that_is_named)));
 
-    assert_ne!(installed.status.code(), Some(0));
-    assert!(!said(&installed).contains("설치했습니다"));
-    assert!(!linux.root.join("asked-of-sudo").exists());
+        assert_ne!(installed.status.code(), Some(0), "{folder_that_is_named}");
+        assert!(!said(&installed).contains("설치했습니다"));
+        assert!(!linux.root.join("asked-of-sudo").exists());
+        assert_eq!(
+            linux.files_of_the_install_in(&earlier),
+            before,
+            "{folder_that_is_named}"
+        );
+    }
 }
 
 #[test]

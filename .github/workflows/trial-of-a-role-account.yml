@@ -1,0 +1,217 @@
+name: trial-of-a-role-account
+
+on:
+  push:
+    branches:
+      - feat/put-the-check-of-a-code-into-vault
+    paths:
+      - .github/workflows/trial-of-a-role-account.yml
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Show the system
+        run: |
+          sw_vers
+          uname -m
+          sudo -V | sed -n 1p
+          ls -ld /usr/local /usr/local/bin /etc/sudoers.d || true
+
+      - name: Build the program that stands for the check of a code
+        run: |
+          cat > "$RUNNER_TEMP/hop.rs" <<'RS'
+          use std::io::{self, BufRead, BufReader, Write};
+          use std::os::unix::process::CommandExt;
+          use std::process::{Command, ExitCode, Stdio};
+
+          fn main() -> io::Result<ExitCode> {
+              let words: Vec<String> = std::env::args().skip(1).collect();
+              let mut hold = Command::new("/usr/bin/sudo")
+                  .env_clear()
+                  .args(["-n", "-H", "-u"])
+                  .args(&words)
+                  .stdin(Stdio::piped())
+                  .stdout(Stdio::piped())
+                  .process_group(0)
+                  .spawn()?;
+              if let Some(mut input) = hold.stdin.take() {
+                  input.write_all(b"the key of the trial\n")?;
+              }
+              let mut line = String::new();
+              if let Some(output) = hold.stdout.take() {
+                  BufReader::new(output).read_line(&mut line)?;
+              }
+              println!("the hop read: {}", line.trim());
+              if line.is_empty() {
+                  Ok(ExitCode::FAILURE)
+              } else {
+                  Ok(ExitCode::SUCCESS)
+              }
+          }
+          RS
+          rustc -O -o "$RUNNER_TEMP/trial-hop" "$RUNNER_TEMP/hop.rs"
+          sudo mkdir -p /usr/local/bin
+          sudo install -m 0755 -o root -g wheel "$RUNNER_TEMP/trial-hop" /usr/local/bin/trial-hop
+          printf '#!/bin/sh\nread -r line\necho "held ${#line}"\nexec > /dev/null 2>&1\nsleep 8\n/usr/bin/touch "$1"\n' > "$RUNNER_TEMP/trial-hold"
+          sudo install -m 0755 -o root -g wheel "$RUNNER_TEMP/trial-hold" /usr/local/bin/trial-hold
+          cat /usr/local/bin/trial-hold
+
+      - name: Try what the first trial did not show
+        run: |
+          export LC_ALL=en_US.UTF-8
+          failures=0
+          passes() {
+            local what=$1
+            shift
+            if out=$("$@" 2>&1); then
+              echo "ok: $what: $out"
+            else
+              echo "FAILED: $what: status $?: $out"
+              failures=$((failures + 1))
+            fi
+          }
+          refused() {
+            local what=$1
+            shift
+            if out=$("$@" 2>&1); then
+              echo "FAILED, not refused: $what: $out"
+              failures=$((failures + 1))
+            else
+              echo "ok, refused with $?: $what: $out"
+            fi
+          }
+          holds() {
+            if "$@"; then
+              echo "ok: $*"
+            else
+              echo "FAILED: $*"
+              failures=$((failures + 1))
+            fi
+          }
+          escaped() {
+            printf '%s' "$1" | sed -e 's/\\/\\\\\\\\/g' -e 's/[][ ,:=#!^*?]/\\&/g'
+          }
+          as_the_caller() {
+            sudo -n -u _vaultcaller "$@"
+          }
+          through_the_account() {
+            as_the_caller /usr/bin/sudo -n -u _vaulttrial "$@"
+          }
+
+          sudo dscl . -create /Users/_vaultcaller
+          sudo dscl . -create /Users/_vaultcaller UniqueID 462
+          sudo dscl . -create /Users/_vaultcaller PrimaryGroupID 4294967294
+          sudo dscl . -create /Users/_vaultcaller UserShell /usr/bin/false
+          sudo dscl . -create /Users/_vaultcaller NFSHomeDirectory /var/empty
+          sudo dscl . -create /Users/_vaultcaller Password "*"
+          caller=$(id -u _vaultcaller)
+
+          markers=/usr/local/trial-markers
+          closed=/usr/local/trial-closed
+          sudo install -d -m 0755 -o _vaultcaller "$markers"
+          sudo install -d -m 0700 -o _vaultcaller "$closed"
+          odd="$markers/"'odd 한글,:=#!^*?[a]"\name'
+          odd_program_folder='/usr/local/trial dir #1,[a]*'
+          other_program_folder='/usr/local/trial dir #2,[a]*'
+          sudo install -d -m 0755 -o root -g wheel "$odd_program_folder" "$other_program_folder"
+          printf '#!/bin/sh\necho the program in the odd folder\n' > "$RUNNER_TEMP/trial-odd"
+          sudo install -m 0755 -o root -g wheel "$RUNNER_TEMP/trial-odd" "$odd_program_folder/trial-odd"
+          sudo install -m 0755 -o root -g wheel "$RUNNER_TEMP/trial-odd" "$other_program_folder/trial-odd"
+
+          {
+            printf '#%s ALL = (_vaulttrial) NOPASSWD: /usr/local/bin/trial-hop\n' "$caller"
+            printf '#%s ALL = (_vaulttrial) NOPASSWD: /bin/echo [0-9][0-9][0-9][0-9][0-9][0-9]\n' "$caller"
+            printf '#%s ALL = (_vaulttrial) NOPASSWD: %s\n' "$caller" "$(escaped "$odd_program_folder/trial-odd")"
+            printf '_vaulttrial ALL = (#%s) NOPASSWD: /usr/local/bin/trial-hold %s, /usr/local/bin/trial-hold %s, /usr/local/bin/trial-hold %s, /usr/local/bin/trial-hold %s\n' \
+              "$caller" "$(escaped "$odd")" "$markers/without-a-terminal" "$markers/closed-terminal" "$markers/closed-folder"
+          } > "$RUNNER_TEMP/rules"
+          echo "== the rules"
+          cat "$RUNNER_TEMP/rules"
+
+          echo "== a rule that names an account that is not there yet"
+          refused "the account is not there yet" id _vaulttrial
+          sudo visudo -c -f "$RUNNER_TEMP/rules"
+          sudo install -m 0440 -o root -g wheel "$RUNNER_TEMP/rules" /etc/sudoers.d/trial-of-a-role-account
+          passes "sudo still works beside those rules" sudo -n /usr/bin/true
+          echo "== what sudo writes for an unknown user, before the account is made"
+          refused "an unknown user" as_the_caller /usr/bin/env LC_ALL=C /usr/bin/sudo -n -u _vaulttrial /bin/echo 123456
+
+          sudo dscl . -create /Users/_vaulttrial
+          sudo dscl . -create /Users/_vaulttrial UniqueID 461
+          sudo dscl . -create /Users/_vaulttrial PrimaryGroupID 4294967294
+          sudo dscl . -create /Users/_vaulttrial UserShell /usr/bin/false
+          sudo dscl . -create /Users/_vaulttrial NFSHomeDirectory /var/empty
+          sudo dscl . -create /Users/_vaulttrial RealName "Trial of a role account"
+          sudo dscl . -create /Users/_vaulttrial IsHidden 1
+          sudo dscl . -create /Users/_vaulttrial Password "*"
+          passes "the account is there" id _vaulttrial
+
+          echo "== six digits"
+          passes "six digits" through_the_account /bin/echo 123456
+          refused "five digits" through_the_account /bin/echo 12345
+          refused "seven digits" through_the_account /bin/echo 1234567
+          refused "a letter among the digits" through_the_account /bin/echo 12345a
+          refused "two words" through_the_account /bin/echo 123456 123456
+          refused "no word" through_the_account /bin/echo
+          refused "as root" as_the_caller /usr/bin/sudo -n /bin/echo 123456
+
+          echo "== a program in a folder with characters of a rule"
+          passes "the program of the rule" through_the_account "$odd_program_folder/trial-odd"
+          refused "the same program in another folder" through_the_account "$other_program_folder/trial-odd"
+
+          echo "== a word with characters of a rule"
+          passes "the path of the rule" through_the_account /usr/local/bin/trial-hop "#$caller" /usr/local/bin/trial-hold "$odd"
+          for other in \
+            "$markers/"'odd 한글,:=#!^x?[a]"\name' \
+            "$markers/"'odd 한글,:=#!^*y[a]"\name' \
+            "$markers/"'odd 한글,:=#!^*?a"\name' \
+            "$markers/"'odd 한글,:=#!^*?[a]"name' \
+            "$markers/"'odd 한글,:=#!^*?[a]\name' \
+            "$markers/"'odd 한글,:=#^*?[a]"\name' \
+            "$markers/"'odd 한글,:=#!^*?[a]"\name2' \
+            "$markers/"'odd'; do
+            refused "a path that differs: $other" through_the_account /usr/local/bin/trial-hop "#$caller" /usr/local/bin/trial-hold "$other"
+          done
+          refused "the second hop as root" through_the_account /usr/local/bin/trial-hop root /usr/local/bin/trial-hold "$odd"
+
+          echo "== the second hop reads a pipe and goes on after the program that started it ended"
+          passes "the hop without a terminal" through_the_account /usr/local/bin/trial-hop "#$caller" /usr/local/bin/trial-hold "$markers/without-a-terminal"
+          holds test ! -e "$markers/without-a-terminal"
+
+          echo "== the second hop goes on after the terminal of the first sudo was closed"
+          script -q /dev/null sudo -n -u _vaultcaller /usr/bin/sudo -n -u _vaulttrial /usr/local/bin/trial-hop "#$caller" /usr/local/bin/trial-hold "$markers/closed-terminal" < /dev/null || {
+            echo "FAILED: the hop in a terminal ended with $?"
+            failures=$((failures + 1))
+          }
+          holds test ! -e "$markers/closed-terminal"
+
+          echo "== the first sudo is started from a folder that the account cannot read"
+          passes "the hop from a closed folder" as_the_caller /bin/sh -c 'cd "$1" && shift && exec "$@"' sh "$closed" /usr/bin/sudo -n -u _vaulttrial /usr/local/bin/trial-hop "#$caller" /usr/local/bin/trial-hold "$markers/closed-folder"
+
+          sleep 14
+          echo "== what went on"
+          ls -la "$markers"
+          holds test -e "$odd"
+          holds test -e "$markers/without-a-terminal"
+          holds test -e "$markers/closed-terminal"
+          holds test -e "$markers/closed-folder"
+          echo "files in the folder of the markers (wanted: 4): $(ls "$markers" | wc -l)"
+
+          echo "== the account is deleted"
+          passes "dscl deletes the account" sudo dscl . -delete /Users/_vaulttrial
+          refused "the account is gone" id _vaulttrial
+          refused "dscl reads no such user" dscl . -read /Users/_vaulttrial UniqueID
+          refused "sudo starts nothing as it" as_the_caller /usr/bin/env LC_ALL=C /usr/bin/sudo -n -u _vaulttrial /bin/echo 123456
+          passes "sudo still works beside the rules of a deleted account" sudo -n /usr/bin/true
+
+          echo "failures: $failures"
+          test "$failures" -eq 0

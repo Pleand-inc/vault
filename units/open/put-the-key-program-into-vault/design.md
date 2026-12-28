@@ -305,6 +305,7 @@ Rejected: leave the order. It costs one check before the copy.
 - Building `vault` on a Mac, and so its tests, needs the Swift compiler. Until now only the install did.
 - The program `vault` for macOS and Linux gets larger by the library and its 24 crates, and for macOS by the helper. The size was not measured.
 - Not tried before the build: a key that asks for a presence, made by an earlier `vault-key-presence` and used by `vault`, or made and used before `main`; the Swift code in a build of `cargo`; the installer with it; a start of the built `vault` on macOS 11. The requirement speaks of what the build asks for, and not of a start there.
+- Tried during the build, on a Mac with macOS 27.2: `cargo` compiled the Swift code into `vault` for both processors; that `vault`, signed ad hoc with the hardened runtime, made a key that asks for a presence with `part presence make` and used it once with `part presence agree`, after a person gave the presence, and the secret was the one that the other side computed. A key of an earlier `vault-key-presence` that asks for a presence, the installer and a start on macOS 11 stay untried.
 - `docs/platform-facts.md` keeps the names `vault-key` and `vault-key-presence` where it tells what was seen on a day.
 
 ## Risks / Trade-offs

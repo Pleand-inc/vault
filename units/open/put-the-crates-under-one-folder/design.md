@@ -60,6 +60,12 @@ The list: `.cargo`, `.github`, `code-checks`, `crates`, `docs`, `extension`, `io
 - Reason: a rule that only a document holds is met again at the next crate. The checks of the repository already read its files in `extension/test/checks`.
 - A folder that git ignores, such as `target` or `build`, is not read.
 
+### `ci.yml` looks for comments in `crates` with one command
+
+The lines that named a crate each, and the one for the folder of the helper, become one line with `--root crates`.
+
+- Reason: every tracked file that the earlier lines read lies under `crates` now, and no other file does. A new crate is read without a line of its own.
+
 ### The filed units keep their paths
 
 - Reason: a filed unit tells what held on its day.

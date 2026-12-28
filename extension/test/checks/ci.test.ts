@@ -106,7 +106,7 @@ test("the tests of the crates run on macOS for the whole workspace and on Window
 });
 
 test("the job that tests on Windows runs the tests of the helper of the key program with Windows PowerShell, and hides no failure", () => {
-  const step = stepThatRuns(".\\vault-key-presence\\main.test.ps1");
+  const step = stepThatRuns(".\\crates\\vault\\presence\\main.test.ps1");
 
   assert.match(step, /\n {8}if: runner\.os == 'Windows'\n/u);
   assert.match(step, /\n {8}shell: powershell\n/u);

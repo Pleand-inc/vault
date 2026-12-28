@@ -35,7 +35,7 @@ jobs:
       - name: Fail when the helper of the key program does not keep and open a key
         if: runner.os == 'Windows'
         shell: powershell
-        run: .\vault-key-presence\main.test.ps1
+        run: .\crates\vault\presence\main.test.ps1
       - name: Install the packages of code-checks
         if: runner.os == 'macOS'
         run: |

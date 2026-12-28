@@ -1,5 +1,5 @@
-use crate::code::{self, code_of_the_step};
-use crate::enrollment::Enrollment;
+use super::code::{self, code_of_the_step};
+use super::enrollment::Enrollment;
 
 pub const MOST_WRONG_CODES: u32 = 20;
 
@@ -71,9 +71,9 @@ pub fn check(
 
 #[cfg(test)]
 mod tests {
+    use super::super::code::code_of_the_step;
+    use super::super::enrollment::Enrollment;
     use super::{check, step_of_a_right_code, Verdict, MOST_WRONG_CODES};
-    use crate::code::code_of_the_step;
-    use crate::enrollment::Enrollment;
     use std::path::PathBuf;
     use zeroize::Zeroizing;
 

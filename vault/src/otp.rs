@@ -1,6 +1,10 @@
 #[cfg(target_os = "macos")]
+mod part_code;
+#[cfg(target_os = "macos")]
 mod through_sudo;
 
+#[cfg(target_os = "macos")]
+pub use part_code::run_a_part;
 #[cfg(target_os = "macos")]
 pub use through_sudo::run;
 
@@ -38,6 +42,8 @@ pub enum Failure {
     SignalsNotHeard(signals::NotHeard),
     NotRun(io::Error),
     NotEnrolled { status: u8 },
+    OfAnAct { message: String, status: u8 },
+    NotPrinted(io::Error),
     Ended { status: u8 },
 }
 
@@ -57,9 +63,18 @@ impl fmt::Display for Failure {
             Self::NotEnrolled { .. } => formatter.write_str(
                 "이 사용자는 인증 앱의 코드로 키를 열도록 등록되어 있지 않습니다. vault otp enroll 로 등록하세요",
             ),
+            Self::OfAnAct { message, .. } => formatter.write_str(message),
+            Self::NotPrinted(cause) => {
+                write!(formatter, "표준 출력에 쓰지 못했습니다 ({cause})")
+            }
             Self::Ended { status } => write!(formatter, "sudo 가 {status} 로 끝났습니다"),
         }
     }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn run_a_part(_arguments: &[std::ffi::OsString]) -> Option<Result<(), Failure>> {
+    None
 }
 
 #[cfg(not(target_os = "macos"))]

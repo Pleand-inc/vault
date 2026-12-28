@@ -1,5 +1,7 @@
 pub mod act;
+#[path = "../../vault/src/otp/part_code/check.rs"]
 pub mod check;
+#[path = "../../vault/src/otp/part_code/code.rs"]
 pub mod code;
 pub mod code_folder;
 pub mod enrollment;
@@ -7,6 +9,7 @@ pub mod machine;
 pub mod part;
 pub mod places;
 pub mod program;
+#[path = "../../vault/src/otp/part_code/qr.rs"]
 pub mod qr;
 pub mod rule;
 #[cfg(feature = "stand-ins")]

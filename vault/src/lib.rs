@@ -81,7 +81,9 @@ impl Failure {
     pub fn message(&self) -> Option<String> {
         if self.is_told_already() {
             None
-        } else if let Self::Key(key::Failure::OfAnAct { message, .. }) = self {
+        } else if let Self::Key(key::Failure::OfAnAct { message, .. })
+        | Self::Otp(otp::Failure::OfAnAct { message, .. }) = self
+        {
             Some(message.clone())
         } else {
             Some(format!("vault: {self}"))
@@ -131,7 +133,11 @@ impl Failure {
 
     #[must_use]
     pub fn status(&self) -> u8 {
-        if let Self::Otp(otp::Failure::Ended { status } | otp::Failure::NotEnrolled { status })
+        if let Self::Otp(
+            otp::Failure::Ended { status }
+            | otp::Failure::NotEnrolled { status }
+            | otp::Failure::OfAnAct { status, .. },
+        )
         | Self::Key(key::Failure::Ended { status } | key::Failure::OfAnAct { status, .. }) = self
         {
             *status
@@ -222,6 +228,9 @@ fn do_what_a_person_wrote(build: Build, programs: &ProgramsOfTheCodes) -> Result
     let arguments: Vec<OsString> = env::args_os().skip(1).collect();
     if let Some(done) = key::run_a_part(&arguments) {
         return done.map_err(Failure::Key);
+    }
+    if let Some(done) = otp::run_a_part(&arguments) {
+        return done.map_err(Failure::Otp);
     }
     let act = act_of(arguments.into_iter()).map_err(Failure::Misuse)?;
     do_the_act(act, build, programs)

@@ -30,11 +30,13 @@ pub const SECONDS_IN_THE_STEP_100: u64 = 3000;
 pub const STEP_100: u64 = 100;
 pub const VAULT_KEY_OF_A_WRITTEN_ENROLLMENT: [u8; 32] = [42; 32];
 
-pub const FIXTURE_OF_THE_VAULT: &str =
-    concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/a-vault.json");
+pub const FIXTURE_OF_THE_VAULT: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../vault/tests/fixtures/a-vault.json"
+);
 pub const FIXTURE_OF_ANOTHER_VAULT: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/tests/fixtures/another-vault.json"
+    "/../vault/tests/fixtures/another-vault.json"
 );
 
 pub struct World {

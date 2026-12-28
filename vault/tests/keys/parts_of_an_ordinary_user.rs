@@ -81,7 +81,8 @@ fn words_that_vault_does_not_take_name_no_part_of_a_code_and_leave_the_keys_open
     let _holding = home.holds_its_keys();
 
     for words in [
-        &["part", "open", "123456"][..],
+        &["part", "code", "hold"][..],
+        &["part", "open", "123456"],
         &["part", "lock", "now"],
         &["lock"],
     ] {

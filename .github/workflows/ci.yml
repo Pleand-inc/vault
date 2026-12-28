@@ -129,7 +129,7 @@ jobs:
             if [ "$time" = first ]; then sudo rm -r "$folder"; fi
           done
           codesign -dv /usr/local/bin/vault 2>&1 | grep -q 'flags=0x10002(adhoc,runtime)'
-          if LC_ALL=C grep -aq VAULT_OTP_ /usr/local/bin/vault; then echo "the installed vault holds a variable of the tests of the codes"; exit 1; fi
+          if LC_ALL=C grep -aqE 'VAULT_OTP_|VAULT_SUDO' /usr/local/bin/vault; then echo "the installed vault holds a variable of the tests of the codes or of the script"; exit 1; fi
           grep -q '"path": "/usr/local/bin/vault"' "$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json"
       - name: Install into a folder of the runner with install.ps1
         if: runner.os == 'Windows'

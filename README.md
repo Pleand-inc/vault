@@ -5,9 +5,8 @@ AI 코딩 에이전트가 같은 컴퓨터에서 셸을 실행하는 것을 전�
 
 | 구성 | 위치 | 하는 일 |
 |---|---|---|
-| `vault` (Rust. macOS 에서는 Swift 도) | `vault/`, `vault-file/`, `vault-key/`, `vault-key-presence/`, `vault-update/` | 금고 만들기, 항목 넣기·지우기, 비밀번호·복구 키 관리, 명령이 금고의 키를 값을 받지 않고 쓰게 하기, 업데이트. Chrome 확장이 부르는 호스트이기도 하다 |
+| `vault` (Rust. macOS 에서는 Swift 도) | `vault/`, `vault-file/`, `vault-key/`, `vault-key-presence/`, `vault-update/` | 금고 만들기, 항목 넣기·지우기, 비밀번호·복구 키 관리, 명령이 금고의 키를 값을 받지 않고 쓰게 하기, macOS 에서 [인증 앱의 코드로 키 열기](#mac-앞에-없을-때-키-열기-vault-otp-macos), 업데이트. Chrome 확장이 부르는 호스트이기도 하다 |
 | Chrome 확장 (TypeScript) | `extension/` | 로그인 폼 채우기, 항목 편집, 사이트의 패스키, 기기 사이에 보내기. [extension/README.md](extension/README.md) |
-| `vault-key-code` (Rust. macOS) | `vault-key-code/` | [인증 앱의 코드로 키 열기](#mac-앞에-없을-때-키-열기-vault-otp-macos) |
 | 아이폰 앱 (Swift) | `ios/` | 컴퓨터 앞에 없을 때 [내 Mac 이 청한 것을 승인하기](#아이폰에서-승인하기) |
 | `release` (Rust) | `vault-release/` | 업데이트에 서명하는 도구 |
 
@@ -38,9 +37,9 @@ AI 코딩 에이전트가 같은 컴퓨터에서 셸을 실행하는 것을 전�
 길은 둘이다. Chrome 웹 스토어에는 없다.
 
 - **설치 파일.** [릴리스](https://github.com/Pleand-inc/vault/releases)에서 macOS 는 `vault-setup-<버전>.pkg`, Windows 는
-  `vault-setup-<버전>.exe` 를 받아 연다. 새 버전은 [같은 곳에서 스스로 찾는다](#업데이트). 처음 열 때의 경고와 `vault otp` 가 되지
-  않는 까닭은 [설치 파일 만들기](#설치-파일-만들기)에 있다. 릴리스가 아직 없으면 소스에서 설치한다.
-- **소스.** 아래의 도구로 빌드한다. macOS 에서는 `vault otp` 가 쓰는 `vault-key-code` 도 함께 설치된다.
+  `vault-setup-<버전>.exe` 를 받아 연다. 새 버전은 [같은 곳에서 스스로 찾는다](#업데이트). 처음 열 때의 경고는
+  [설치 파일 만들기](#설치-파일-만들기)에 있다. 릴리스가 아직 없으면 소스에서 설치한다.
+- **소스.** 아래의 도구로 빌드한다.
 
 어느 길이든 마지막에 [Chrome 에 확장을 넣는다](#chrome-에-확장-넣기).
 
@@ -64,9 +63,12 @@ cd vault
 git pull && ./scripts/install.sh  # 새 소스로 업데이트
 ```
 
-`install.sh` 는 새 프로그램을 놓은 뒤, 예전 버전이 설치한 `vault-key` 와 `vault-key-presence` 가 있으면 지운다. 키를 쥔 프로세스는 끝내지
-않으므로 열려 있던 키는 그대로 쓰인다. `vault-key-presence` 를 지운 설치는 `vault key lock` 을 하라고 말한다. 그 전에는 인증을 새로 묻는
-`run` 이 실패한다. 떠 있던 `vault key stand` 는 그 설치 뒤에 다시 띄운다.
+`install.sh` 는 새 프로그램을 놓은 뒤, 예전 버전이 설치한 `vault-key`, `vault-key-code`, `vault-key-presence` 가 있으면 지운다. 키를 쥔
+프로세스는 끝내지 않으므로 열려 있던 키는 그대로 쓰인다. `vault-key-presence` 를 지운 설치는 `vault key lock` 을 하라고 말한다. 그 전에는
+인증을 새로 묻는 `run` 이 실패한다. 떠 있던 `vault key stand` 는 그 설치 뒤에 다시 띄운다.
+
+예전 버전의 `vault-key-code` 로 [인증 앱에 등록한](#mac-앞에-없을-때-키-열기-vault-otp-macos) 맥은 `install.sh` 가 그 등록을 옮기므로 다시
+등록하지 않는다. 옮기지 못하면 그렇게 말하고 예전 sudo 규칙을 지운다. 그때는 `vault otp enroll` 로 다시 등록한다.
 
 ### Windows
 
@@ -96,7 +98,6 @@ git pull; .\scripts\install.ps1   # 새 소스로 업데이트
 |---|---|---|
 | `vault` | `/usr/local/bin/vault` | `C:\Program Files\vault\vault.exe` |
 | Chrome 확장 | `/Library/Application Support/vault/extension` | `C:\Program Files\vault\extension` |
-| `vault-key-code` (소스에서 설치한 맥) | `/Library/Application Support/vault/code/vault-key-code` | 없음 |
 | Chrome 이 호스트를 찾는 설정 | `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json` | `%AppData%\vault\com.pleand.vault.json` 과 레지스트리 `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.pleand.vault` |
 
 프로그램과 확장은 macOS 에서 root 소유로, Windows 에서 관리자만 쓸 수 있는 폴더에 둔다. 사용자 권한으로 도는 프로그램이 관리자 확인
@@ -119,22 +120,26 @@ git pull; .\scripts\install.ps1   # 새 소스로 업데이트
 
 - 설치 파일은 서명도 공증도 하지 않으므로 처음 열 때 시스템이 경고한다. Windows 는 **추가 정보 → 실행**, macOS 는 **시스템 설정 → 개인정보
   보호 및 보안** 의 **그래도 열기** 로 연다.
-- 설치 파일에 `vault-key-code` 는 들어 있지 않다. 그래서 [`vault otp`](#mac-앞에-없을-때-키-열기-vault-otp-macos) 는 소스에서 설치한 맥에서만
-  된다. `vault key` 의 명령은 macOS 설치 파일로 설치한 맥에서도 모두 된다.
+- macOS 설치 파일로 설치한 맥에서도 `vault key` 와 `vault otp` 의 명령이 모두 된다.
 - 사용자 폴더(Windows 는 `HKCU`)에도 호스트 설정이 있으면 Chrome 은 그쪽을 먼저 본다.
 - `/usr/local/bin` 이 이미 있으면 macOS 설치 파일은 그 소유자를 바꾸지 않는다. 그 폴더가 root 소유가 아닌 맥에서는 `vault update install` 이
-  설치를 거부하므로, 새 설치 파일로 업데이트한다.
+  설치를 거부하므로, 새 설치 파일로 업데이트한다. `vault otp enroll` 도 등록을 거부한다. 소스의 `scripts/install.sh` 로 설치하면 그 폴더가
+  root 소유가 된다.
 - 설치 파일에는 함께 든 라이브러리의 라이선스를 모은 `THIRD-PARTY-NOTICES.txt` 가 들어 있다.
 - macOS 설치 파일은 `scripts/macos/build-pkg.sh <arm64 폴더> <amd64 폴더> <출력 폴더>` 로 따로 만들 수도 있다. 두 폴더에는
   묶음의 내용인 `vault` 와 버전을 매긴 `extension/` 이 있어야 한다. 릴리스의 묶음을 풀어 넘기면 그 릴리스와 같은 프로그램이 든다.
 
 ### 지우기
 
-금고 파일은 어느 경우에도 남는다. 위치는 지우기 전에 `vault file where` 로 확인한다. 인증 앱에 등록한 맥에서는
-[`vault otp forget`](#mac-앞에-없을-때-키-열기-vault-otp-macos) 을 먼저 실행한다.
+금고 파일은 어느 경우에도 남는다. 위치는 지우기 전에 `vault file where` 로 확인한다.
+
+macOS 에서는 `vault otp forget` 부터 실행한다. [인증 앱에 등록할 때](#mac-앞에-없을-때-키-열기-vault-otp-macos) 만든 등록 파일, sudo 규칙,
+사용자 `_vaultotp` 를 지우는 명령이고, 등록하지 않은 맥에서는 지울 것이 없이 끝난다. `vault` 를 먼저 지우면 규칙과 사용자가 맥에 남는다. 그다음에
+나머지를 지운다.
 
 ```zsh
 # macOS
+vault otp forget
 vault chrome disconnect
 sudo rm -rf /usr/local/bin/vault "/Library/Application Support/vault"
 sudo rm -f /Library/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json   # 설치 파일로 설치한 맥
@@ -435,19 +440,22 @@ vault otp open 123456   # 코드로 키를 연다
 vault otp forget        # 등록을 지운다. 사람이 터미널에서
 ```
 
-- `vault otp` 는 `scripts/install.sh` 가 `/Library/Application Support/vault/code/` 에 설치한 `vault-key-code` 를 sudo 로 시작한다.
-  `sudo` 와 그 파일의 경로를 직접 쳐도 된다. `enroll` 과 `forget` 에서는 sudo 가 관리자 비밀번호를 묻는다.
+- `vault otp` 는 자기 파일을 sudo 로 한 번 더 시작한다. `enroll` 과 `forget` 에서는 sudo 가 관리자 비밀번호를 묻는다.
 - `enroll` 은 마스터 비밀번호(없는 금고에서는 복구 키)를 묻고, 인증 앱이 읽을 QR 코드와 비밀값을 터미널에만 보여 준 뒤 첫 코드를 묻는다. 코드가 맞으면
-  금고의 키와 비밀값을 root 만 읽는 파일에 두고, 등록한 사용자가 `open` 과 6자리 숫자만 비밀번호 없이 실행하게 하는 sudo 규칙을
-  `/etc/sudoers.d/vault-key-code` 에 쓴다. 에이전트가 돌고 있지 않을 때 등록한다: QR 코드가 떠 있는 동안 터미널 화면을 읽는
-  프로그램은 비밀값을 얻는다. 화면은 등록이 끝나면 지워진다.
+  코드를 확인할 숨은 사용자 `_vaultotp` 를 만들고, 금고의 키와 비밀값을 그 사용자와 root 만 읽는 파일에 둔다. `_vaultotp` 로는 아무도 로그인하지
+  않는다. 에이전트가 돌고 있지 않을 때 등록한다: QR 코드가 떠 있는 동안 터미널 화면을 읽는 프로그램은 비밀값을 얻는다. 화면은 등록이
+  끝나면 지워진다.
+- `enroll` 이 `/etc/sudoers.d/vault-key-code` 에 쓰는 sudo 규칙은 둘이다. 등록한 사용자는 6자리 코드의 확인만 비밀번호 없이 `_vaultotp` 로
+  시작한다. `_vaultotp` 는 등록한 사용자로 열린 키를 닫는 일과 등록한 금고 파일의 키를 여는 일만 시작한다. root 로 시작하게 하는 규칙은 없다.
+- `vault` 파일과 그 위의 폴더를 root 가 아닌 사용자가 바꿀 수 있으면 `enroll` 은 비밀번호를 묻기 전에 끝나고, 어느 파일이나 폴더인지 말한다.
+  규칙은 등록할 때 실행한 `vault` 의 경로에 묶이므로, 다른 폴더의 `vault` 로는 코드로 키를 열지 못한다.
 - `open` 은 지금, 바로 앞, 바로 뒤 30초의 코드를 받는다. 한 번 받은 코드와 그보다 앞선 코드는 다시 받지 않는다. 맞으면 열려
   있던 키를 닫고 새로 연다. 그때부터 인증했을 때와 같은 시간 동안 열려 있다. 쓸 때마다 묻는 키는 15분(`askedMinutes`)만 열려
   있고, 그 뒤에는 새 코드로 다시 연다. `vault key stand` 의 인증 창이 떠 있는 동안에는
   그 창이 끝날 때까지 기다린다.
 - 틀린 코드는 등록 하나에 20번까지다. 맞는 코드를 넣어도 이 수는 줄지 않는다. 20번이 차면 어떤 코드도 받지 않고, 다시
   `enroll` 해야 한다. Mac 앞에서의 인증은 그와 상관없이 된다.
-- `forget` 은 등록 파일과 sudo 규칙을 지운다. 열려 있는 키는 닫지 않는다(`vault key lock`).
+- `forget` 은 sudo 규칙, 등록 파일, 사용자 `_vaultotp` 를 지운다. 열려 있는 키는 닫지 않는다(`vault key lock`).
 - SHA-1, 6자리, 30초 코드를 만드는 인증 앱이면 된다.
 
 ## AI 에이전트로부터 무엇을 막고 무엇을 못 막나
@@ -515,8 +523,8 @@ AI 코딩 에이전트는 사용자와 **같은 OS 권한**으로 셸을 실행�
 - [프로그램이 넣은 키](#프로그램이-넣는-키-vault-key-add)를 같은 권한의 프로그램이 쓰고, 바꾸고, 새로 넣는 것. 넣은 키는 사람에게 묻지
   않으므로 그 프로그램은 넣은 키로 요청을 보내고, `variable` 키의 값을 받고, 같은 이름의 키를 넣어 금고 키를 가릴 수 있다. 키체인에 둔
   값을 같은 권한의 프로그램이 읽는 것과 같다. `vault key list` 와 `vault key record` 가 무엇이 들어 있고 누가 넣었는지 말한다.
-- `vault-key-code` 로 등록한 Mac 의 root 는 마스터 비밀번호 없이 금고를 연다. 등록 파일에 금고의 키가 있기 때문이다. 그 파일이
-  담긴 디스크 사본을 가진 쪽도 같다.
+- 인증 앱에 등록한 Mac 의 root 와 사용자 `_vaultotp` 로 도는 프로그램은 마스터 비밀번호 없이 금고를 연다. 등록 파일에 금고의 키가 있기
+  때문이다. 그 파일이 담긴 디스크 사본을 가진 쪽도 같다.
 - 코드는 내가 준 것만 증명하고, 무엇에 쓰이는지는 증명하지 않는다. 에이전트는 아무 이유로나 코드를 청할 수 있고, 받은 코드로
   그 90초 안에 키를 연다. 에이전트는 틀린 코드 20번을 스스로 써서 등록을 끝낼 수도 있다.
 - 인증 앱이 비밀값을 계정에 맞춰 두면 그 계정을 가진 쪽이 코드를 만든다. 그쪽도 이 Mac 에서 등록한 사용자로 명령을 실행해야
@@ -679,9 +687,11 @@ GitHub 에서 [릴리스](#릴리스)의 워크플로로 내려면 1번만 하�
 - **macOS** 는 묶음을 풀어 `install.sh` 와 같은 순서로 `vault` 와 확장을 바꾼다. 작업 폴더는 `/private/tmp/vault-update-…` 다.
   **Windows** 는 설치 파일을 묻지 않는 방식으로 실행하고, 설치 프로그램이 `vault.exe` 호스트를 닫는다. 작업 폴더는
   `C:\Program Files\vault\update\…` 다. 두 폴더에 기록 `apply.log` 가 남는다.
-- `vault-key-code` 는 바꾸지 않는다. `scripts/install.sh` 로 다시 설치한다.
-- 예전 버전이 설치한 `vault-key` 와 `vault-key-presence` 는 지우지 않는다. macOS 설치 파일도 그렇다. `vault` 는 그 파일을 시작하지 않고,
-  [`scripts/install.sh`](#macos) 가 지운다.
+- 예전 버전이 설치한 `vault-key`, `vault-key-code`, `vault-key-presence` 는 지우지 않는다. macOS 설치 파일도 그렇다. `vault` 는 그 파일을
+  시작하지 않고, [`scripts/install.sh`](#macos) 가 지운다.
+- 예전 버전의 `vault-key-code` 로 인증 앱에 등록한 맥에서는, 업데이트나 macOS 설치 파일 뒤에 `vault otp open` 이 등록되지 않았다고 말한다.
+  `vault otp enroll` 로 한 번 다시 등록하거나 `scripts/install.sh` 를 실행한다. 그렇게 하거나 `vault otp forget` 을
+  실행할 때까지는 예전 sudo 규칙이 남아 있어, sudo 가 예전 `vault-key-code` 를 비밀번호 없이 root 로 시작한다.
 - 관리자 권한으로 실행할 `vault` 가 root 소유(Windows 는 `C:\Program Files\vault` 의 것)가 아니면 창을 띄우기 전에 거부한다.
 - 관리자 확인 없이 설치하는 길은 없다. 관리자 권한으로 늘 떠 있는 서비스가 있어야 하기 때문이다.
 - `cargo build` 로 직접 만든 vault 는 버전이 `dev` 이고, 업데이트를 하지 않으며 확인하러 네트워크에도 가지 않는다.
@@ -703,10 +713,10 @@ git submodule update --init code-checks
 cargo test --locked                    # Rust 프로그램. 확장의 코드로 만든 금고도 열어 보므로 위의 npm ci 뒤에 실행한다
 ```
 
-macOS 에서는 `vault` 를 빌드하는 데 Swift 도 있어야 한다. 크레이트 `vault-key` 와 `vault-key-code` 는 macOS 와 Linux 에서만 빌드되므로 Windows 에서는 `cargo test --locked -p vault-file -p vault-update -p vault-release -p vault` 로
+macOS 에서는 `vault` 를 빌드하는 데 Swift 도 있어야 한다. 크레이트 `vault-key` 는 macOS 와 Linux 에서만 빌드되므로 Windows 에서는 `cargo test --locked -p vault-file -p vault-update -p vault-release -p vault` 로
 실행한다. 실제 Chrome 으로 하는 테스트는 [extension/README.md](extension/README.md#개발) 에 있다.
 
-GitHub Actions(`.github/workflows/ci.yml`)는 push 와 pull request 마다 macOS 와 Windows 에서 두 테스트를 돌리고, Linux 에서 `vault`, `vault-key`, `vault-key-code` 의 테스트를 돌리고, 설치 스크립트와 설치
+GitHub Actions(`.github/workflows/ci.yml`)는 push 와 pull request 마다 macOS 와 Windows 에서 두 테스트를 돌리고, Linux 에서 `vault` 와 `vault-key` 의 테스트를 돌리고, 설치 스크립트와 설치
 파일을 만들어 실제로 설치해 본다. 설치 파일로 설치한 뒤에는 Chrome 이 호스트를 띄우는지도 본다. 비밀값은 쓰지 않는다. [릴리스](#릴리스)는 다른 워크플로가 한다. 관리자 확인 창에
 답하는 일과 Windows 콘솔에 비밀번호를 치는 일은 자동 테스트가 없다.
 

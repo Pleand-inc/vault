@@ -7,7 +7,6 @@ use vault_key::sealed::Sealed;
 
 pub const VAULT_THAT_GO_WROTE_WITHOUT_A_MASTER_PASSWORD: &str =
     include_str!("../fixtures/made-by-go-without-a-master-password.json");
-pub const RECOVERY_KEY_OF_THE_VAULT_THAT_GO_WROTE: &str = "QD50-5XKP-EEWD-RV2C-QJHE-M8HJ-9N7N-98E2";
 
 #[derive(Serialize, Deserialize)]
 struct PasswordSlot {

@@ -28,7 +28,7 @@ const textBeforeAnEvent = "계정을 가져오고 있어요";
 const textOfAnApproval =
   "승인을 기다리고 있어요. 금고가 열린 기기에서 10분 안에 승인해 주세요";
 const textOfAnEarlierVersion =
-  "이 Mac에 설치된 vault-key가 이전 버전이에요. 새 버전을 설치하거나 금고를 잠금 해제해 주세요";
+  "이 Mac에 설치된 vault가 이전 버전이에요. 새 버전을 설치하거나 금고를 잠금 해제해 주세요";
 const textWithoutALogin = "계정을 받지 못했어요. 다시 눌러 주세요";
 
 const waiting = (text: string) => ({ text, isWaiting: true });
@@ -227,6 +227,23 @@ test("다시 보인 페이지는 이어지는 물음의 상자만 받는다", as
   await computer.says(refusal);
   const before = tab.boxes.length;
   await tab.sends({ type: "inline-shown-again" });
+
+  assert.equal(tab.boxes.length, before);
+});
+
+test("끝난 이유는 10분 동안 그대로 보이고, 같은 출처의 다음 로그인 화면에는 상자가 없다", async (t) => {
+  const { tab } = await tabThatWaitsForAnApproval();
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
+  await computer.says(refusal);
+  const before = tab.boxes.length;
+
+  t.mock.timers.tick(10 * 60 * 1000);
+  await quiet();
+
+  assert.equal(tab.boxes.length, before);
+  assert.deepEqual(tab.box, ended(refusal.message));
+
+  await tab.opens(`${shop}/member/login`);
 
   assert.equal(tab.boxes.length, before);
 });

@@ -1,11 +1,14 @@
 #![cfg(test)]
 
 use crate::support::{
-    asked, key_entry, key_entry_in, names_of, no_service, service, value_of, Recorded, Reply, World,
+    asked, granted_on, key_entry, key_entry_in, names_of, no_service, request, send, service,
+    value_of, Recorded, Reply, World,
 };
 use vault_key::protocol::{Answer, Ask, Why};
 
 const AN_ADDRESS: &str = "https://localhost:1/";
+const PORT_OF_THE_STANDING_ADDRESS: u16 = 18100;
+const HOST_OF_THE_STANDING_ADDRESS: &str = "127.0.0.1:18100";
 
 fn ok(_request: &Recorded) -> Reply {
     Reply::of(200, "the answer of the service")
@@ -60,7 +63,7 @@ fn stand_of(name: &str) -> Ask {
     Ask::Stand {
         name: name.to_owned(),
         then: Vec::new(),
-        port: 18100,
+        port: PORT_OF_THE_STANDING_ADDRESS,
         token: "t".repeat(32),
     }
 }
@@ -77,10 +80,26 @@ fn a_standing_address_of_an_older_vault_key_stands_without_an_environment_and_no
     world.start_agent_for(&service);
     drop(world.grant_of(&names_of(&["first"])).unwrap());
 
-    let of_first = world.ask(&stand_of("first"));
+    let of_first = granted_on(world.connect(), &stand_of("first")).unwrap();
+    let got = send(
+        &of_first.address,
+        &request(
+            "GET",
+            "/v1/models",
+            &[
+                ("host", HOST_OF_THE_STANDING_ADDRESS),
+                ("authorization", &format!("Bearer {}", of_first.token)),
+            ],
+        ),
+    )
+    .unwrap();
     let of_the_asked_key = world.ask(&stand_of("asked"));
 
-    assert!(matches!(of_first, Answer::Run { .. }), "{of_first:?}");
+    assert_eq!(got.status, 200);
+    assert_eq!(
+        service.received().header("authorization"),
+        format!("Bearer {}", value_of("first"))
+    );
     let Answer::Refused {
         why: Why::Trouble { message },
     } = of_the_asked_key

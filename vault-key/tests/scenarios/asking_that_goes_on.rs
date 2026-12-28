@@ -1,6 +1,12 @@
 #![cfg(test)]
 
+pub use crate::device_that_answers::{
+    answer_with_the_login_at, line_with_the_error, EVENT_OF_THE_APPROVAL, EVENT_OF_THE_TURN, PAGE,
+    PASSWORD_OF_THE_LOGIN, USER_NAME,
+};
+
 use crate::connected_mac::asking_device;
+use crate::device_that_answers::LINE_WITH_THE_LOGIN;
 use crate::run_that_asks::ConnectedMac;
 use crate::support::{asker_in, start_agent_in, when, SurroundingsOfARun, ToldOfARun, World};
 use std::os::unix::net::UnixStream;
@@ -14,28 +20,11 @@ use vault_key::record::LineOfALogin;
 use vault_key::sender::Sender;
 use vault_key::signals::Heard;
 
-pub const PAGE: &str = "https://shop.example.com";
-pub const USER_NAME: &str = "main@shop.example.com";
-pub const PASSWORD_OF_THE_LOGIN: &str = "password of 본점 5ecret";
-pub const EVENT_OF_THE_TURN: &str = r#"{"event":"login-waits-for-its-turn"}"#;
-pub const EVENT_OF_THE_APPROVAL: &str = r#"{"event":"login-waits-for-an-approval"}"#;
-pub const LINE_WITH_THE_LOGIN: &str =
-    r#"{"ok":true,"username":"main@shop.example.com","password":"password of 본점 5ecret"}"#;
 const TIME_IN_WHICH_AN_ASKING_ENDS: Duration = Duration::from_secs(40);
 const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(5);
 
-pub fn answer_with_the_login_at(address: &str) -> String {
-    format!(
-        r#"{{"login":{{"url":"{address}","username":"{USER_NAME}","password":"{PASSWORD_OF_THE_LOGIN}"}}}}"#
-    )
-}
-
-pub fn line_with_the_error(error: &str, message: &str) -> String {
-    format!(r#"{{"ok":false,"error":"{error}","message":"{message}"}}"#)
-}
-
 pub struct AskingThatGoesOn {
-    asking: JoinHandle<(Option<String>, Vec<String>)>,
+    asking: JoinHandle<EndedAsking>,
     told: Receiver<ToldOfARun>,
     events: Vec<String>,
     ends: Teller<()>,
@@ -45,6 +34,7 @@ pub struct EndedAsking {
     pub events: Vec<String>,
     pub last_line: Option<String>,
     pub faults: Vec<String>,
+    pub has_given_a_login: bool,
 }
 
 impl EndedAsking {
@@ -79,12 +69,11 @@ impl AskingThatGoesOn {
             assert!(Instant::now() < deadline, "the asking goes on");
             thread::sleep(PAUSE_BETWEEN_LOOKS);
         }
-        let (last_line, faults) = self.asking.join().unwrap();
+        let ended = self.asking.join().unwrap();
         let told = self.told.try_iter().map(|told| told.text());
         EndedAsking {
             events: self.events.into_iter().chain(told).collect(),
-            last_line,
-            faults,
+            ..ended
         }
     }
 
@@ -120,10 +109,14 @@ impl ConnectedMac {
             };
             let end = asker
                 .ask_for_the_login_of(&page, (&SurroundingsOfARun { start, told: tells }, heard));
-            let last_line = end
-                .last_line
-                .map(|line| serde_json::to_string(&line).unwrap());
-            (last_line, end.faults)
+            EndedAsking {
+                events: Vec::new(),
+                has_given_a_login: end.has_given_a_login(),
+                last_line: end
+                    .last_line
+                    .map(|line| serde_json::to_string(&line).unwrap()),
+                faults: end.faults,
+            }
         });
         AskingThatGoesOn {
             asking,

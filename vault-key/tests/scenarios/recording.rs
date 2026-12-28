@@ -5,15 +5,13 @@ use crate::standing::{
     standing_of, standing_of_names, standing_whose_pauses_the_test_ends,
 };
 use crate::support::{
-    ask_on, asked, entries_of, holding_with_its_line, key_entry, key_entry_in, names_in, names_of,
-    no_service, order_of, parts_of_8_characters, request_with_a_body, send, service, value_of,
-    when, Granted, Home, Recorded, Reply, Service, World, PASSWORD,
+    ask_on, asked, entries_of, key_entry, key_entry_in, names_in, names_of, no_service, order_of,
+    parts_of_8_characters, request_with_a_body, send, service, value_of, when, Granted, Recorded,
+    Reply, Service, World, PASSWORD,
 };
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use std::fs;
-use std::io::BufReader;
-use std::os::unix::net::UnixStream;
 use std::thread;
 use std::time::{Duration, Instant};
 use time::macros::datetime;
@@ -180,26 +178,6 @@ fn a_program_that_closes_its_connection_ends_its_run_within_a_second_without_a_s
     assert_eq!(the_end_line(&world).status, None);
 }
 
-#[test]
-fn a_process_that_is_killed_writes_no_line_of_an_end() {
-    let home = Home::with_a_vault();
-    let (mut holding, _line) = holding_with_its_line(&home);
-    let mut connection = BufReader::new(UnixStream::connect(home.socket()).unwrap());
-    let answer = ask_on(
-        &mut connection,
-        &run_without_a_program(names_of(&["measuring-1"])),
-    );
-    assert!(matches!(answer, Answer::Run { .. }), "{answer:?}");
-
-    holding.child.kill().unwrap();
-    holding.child.wait().unwrap();
-
-    let written = fs::read_to_string(home.record_file()).unwrap();
-    let lines: Vec<&str> = written.lines().collect();
-    assert_eq!(lines.len(), 1);
-    assert!(serde_json::from_str::<FirstLine>(lines[0]).is_ok());
-}
-
 fn assert_is_an_id(id: &str) {
     assert_eq!(id.len(), 16, "{id}");
     assert!(
@@ -304,20 +282,22 @@ fn a_run_that_the_person_refused_has_the_time_of_the_refusal() {
     assert_eq!(the_first_line(&world).time, "2026-12-22T09:00:20Z");
 }
 
-fn assert_the_refusal_is(refusal: Refusal, world: &World, (act, program): (Act, Option<&str>)) {
+fn assert_the_refusal_is(refusal: &str, world: &World, (act, program): (Act, Option<&str>)) {
+    let written = world.lines_of_the_record().pop().unwrap();
+    let field = format!(r#""refused":"{refusal}""#);
+    assert!(written.contains(&field), "{field} in {written}");
     let line = world.first_lines().pop().unwrap();
-    assert_eq!(line.refused, Some(refusal));
-    assert_eq!(line.act, act, "{refusal:?}");
-    assert_eq!(line.program.as_deref(), program, "{refusal:?}");
-    assert!(!line.keys.is_empty(), "{refusal:?}");
+    assert_eq!(line.act, act, "{refusal}");
+    assert_eq!(line.program.as_deref(), program, "{refusal}");
+    assert!(!line.keys.is_empty(), "{refusal}");
     for key in line.keys {
-        assert_eq!((key.level, key.by), (None, None), "{refusal:?}");
+        assert_eq!((key.level, key.by), (None, None), "{refusal}");
     }
-    assert!(world.end_lines().is_empty(), "{refusal:?}");
+    assert!(world.end_lines().is_empty(), "{refusal}");
 }
 
-fn assert_a_run_is_refused_as(refusal: Refusal, world: &World, names: &Names) {
-    assert!(world.grant_of(names).is_err(), "{refusal:?}");
+fn assert_a_run_is_refused_as(refusal: &str, world: &World, names: &Names) {
+    assert!(world.grant_of(names).is_err(), "{refusal}");
     assert_the_refusal_is(refusal, world, (Act::Run, Some("a-program")));
 }
 
@@ -327,24 +307,24 @@ fn a_run_that_can_open_no_keys_has_the_word_of_its_refusal() {
     let not_enrolled = World::new();
     not_enrolled.write_vault(&entries_of(&[bearer("first")]));
     not_enrolled.start_agent(no_service());
-    assert_a_run_is_refused_as(Refusal::NotEnrolled, &not_enrolled, &of_first);
+    assert_a_run_is_refused_as("not-enrolled", &not_enrolled, &of_first);
 
     let refused = world_of(&[bearer("first")]);
     refused.refuse_the_next_prompts();
-    assert_a_run_is_refused_as(Refusal::PresenceRefused, &refused, &of_first);
+    assert_a_run_is_refused_as("presence-refused", &refused, &of_first);
 
     let stale = world_of(&[bearer("first")]);
     stale.write_vault_with(&[7; 32], &entries_of(&[bearer("first")]));
-    assert_a_run_is_refused_as(Refusal::PresenceStale, &stale, &of_first);
+    assert_a_run_is_refused_as("presence-stale", &stale, &of_first);
 
     let failed = world_of(&[bearer("first")]);
     failed.end_the_next_prompts_without_the_person();
-    assert_a_run_is_refused_as(Refusal::Trouble, &failed, &of_first);
+    assert_a_run_is_refused_as("trouble", &failed, &of_first);
 
     for settings in [r#"{"keyMinutes":0}"#, r#"{"askedMinutes":0}"#] {
         let out_of_range = world_of(&[bearer("first")]);
         out_of_range.write_the_settings(settings);
-        assert_a_run_is_refused_as(Refusal::MinutesOutOfRange, &out_of_range, &of_first);
+        assert_a_run_is_refused_as("minutes-out-of-range", &out_of_range, &of_first);
     }
 }
 
@@ -357,17 +337,17 @@ fn a_run_whose_names_give_no_keys_has_the_word_of_its_refusal() {
         key_entry("elsewhere", "https://localhost:2/", "bearer"),
     ]);
 
-    for (refusal, names) in [
-        (Refusal::NoKey, names_of(&["absent"])),
+    for (word, names) in [
+        ("no-key", names_of(&["absent"])),
         (
-            Refusal::NoKeyForTheEnvironment,
+            "no-key-for-the-environment",
             names_in("staging", &["first"]),
         ),
-        (Refusal::TwoKeys, names_of(&["twice"])),
-        (Refusal::NamedTwice, names_of(&["first", "first"])),
-        (Refusal::KeysDiffer, names_of(&["first", "elsewhere"])),
+        ("two-keys", names_of(&["twice"])),
+        ("named-twice", names_of(&["first", "first"])),
+        ("keys-differ", names_of(&["first", "elsewhere"])),
     ] {
-        assert_a_run_is_refused_as(refusal, &world, &names);
+        assert_a_run_is_refused_as(word, &world, &names);
     }
 }
 
@@ -377,7 +357,7 @@ fn a_run_of_an_asked_key_whose_code_is_too_old_has_the_word_of_its_refusal() {
     world.start_holding(no_service());
     world.set_minutes_after_the_start(16);
 
-    assert_a_run_is_refused_as(Refusal::NewCodeNeeded, &world, &names_of(&["first"]));
+    assert_a_run_is_refused_as("new-code-needed", &world, &names_of(&["first"]));
 }
 
 #[test]
@@ -388,11 +368,11 @@ fn a_run_before_the_opening_and_a_standing_asked_key_have_the_word_of_their_refu
     let answer = world.ask(&run_without_a_program(names_of(&["first"])));
 
     assert!(matches!(answer, Answer::Refused { .. }), "{answer:?}");
-    assert_the_refusal_is(Refusal::KeysNotOpen, &world, (Act::Run, None));
+    assert_the_refusal_is("keys-not-open", &world, (Act::Run, None));
 
     agent.join().unwrap();
     failure_of_a_stand_of(&world, names_of(&["first"]), &service(ok));
-    assert_the_refusal_is(Refusal::AskedKey, &world, (Act::Stand, None));
+    assert_the_refusal_is("asked-key", &world, (Act::Stand, None));
 }
 
 #[test]

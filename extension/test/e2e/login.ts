@@ -152,12 +152,13 @@ async function lockTheVault() {
 
 function processesOfTheAsking() {
   const all = mac.processes();
-  const hosts = all.filter(({ name }) => name === "vault");
-  return all.filter(
-    ({ id, parent, name }) =>
-      hosts.some((host) => host.id === id) ||
-      (name === "vault-key" && hosts.some((host) => host.id === parent)),
+  const hosts = all.filter(({ words }) =>
+    words[0]?.startsWith("chrome-extension://"),
   );
+  const partsOfAHost = all.filter(({ parent }) =>
+    hosts.some((host) => host.id === parent),
+  );
+  return { hosts, partsOfAHost };
 }
 
 const isStillThere = (id: string) =>
@@ -165,16 +166,17 @@ const isStillThere = (id: string) =>
 
 async function timesUntilTheProcessesEnd(ends: () => Promise<unknown>) {
   const before = processesOfTheAsking();
-  const [host, key] = ["vault", "vault-key"].map((program) =>
-    before.find(({ name }) => name === program),
+  const [host] = before.hosts;
+  const part = before.partsOfAHost.find(
+    ({ words }) => words.join(" ") === "part login ask",
   );
-  assert.ok(host && key, JSON.stringify(before));
+  assert.ok(host && part, JSON.stringify(before));
   const start = Date.now();
   await ends();
   await waitUntil("the host ended", () => !isStillThere(host.id));
   const timeOfTheHost = Date.now() - start;
-  await waitUntil("vault-key ended", () => !isStillThere(key.id));
-  return `호스트 ${timeOfTheHost} ms, vault-key ${Date.now() - start} ms` as const;
+  await waitUntil("the part that asks ended", () => !isStillThere(part.id));
+  return `호스트 ${timeOfTheHost} ms, 로그인을 묻는 vault ${Date.now() - start} ms` as const;
 }
 
 async function connectsTheCommands() {
@@ -312,7 +314,7 @@ async function asksNothingAfterAPressOfAScript() {
   });
   await sleep(milliseconds.of(oneSecond));
   assert.equal(await boxOf(page), null);
-  assert.deepEqual(processesOfTheAsking(), []);
+  assert.deepEqual(processesOfTheAsking(), { hosts: [], partsOfAHost: [] });
   await page.close();
   log("페이지의 스크립트가 누른 아이콘은 아무것도 묻지 않음");
 }
@@ -406,7 +408,8 @@ async function isWithdrawnInItsTabAlone(device: Asked) {
   await pressTheIcon(first.page);
   await sleep(milliseconds.of(oneSecond));
   await untilTheBoxSays(first.page, theApprovalWaits);
-  assert.equal(processesOfTheAsking().length, 2);
+  const { hosts, partsOfAHost } = processesOfTheAsking();
+  assert.deepEqual([hosts.length, partsOfAHost.length], [1, 1]);
   const second = await openedLogin("/member/login");
   await pressTheIcon(second);
   await untilTheBoxSays(second, theTurnWaits);
@@ -597,7 +600,7 @@ async function saysWhyItEnded(device: Asked) {
   mac.unlocksItsScreen();
   await device.approvalAfter(() => pressTheIcon(page));
   await untilTheBoxSays(page, theApprovalWaits);
-  const [host] = processesOfTheAsking().filter(({ name }) => name === "vault");
+  const [host] = processesOfTheAsking().hosts;
   assert.ok(host);
   process.kill(Number(host.id), "SIGKILL");
   await untilTheBoxSays(page, noLoginCame);

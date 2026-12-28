@@ -1,6 +1,6 @@
 # Decisions
 
-The entries below are about the code of the Chrome extension in `extension/`, in the section [Changes of keys](#changes-of-keys) also about the command that adds a key, in the section [Commands of a Mac](#commands-of-a-mac) also about the programs that keep the connection of the commands and the keys that a program adds, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
+The entries below are about the code of the Chrome extension in `extension/`, in the section [Changes of keys](#changes-of-keys) also about the command that adds a key, in the section [Programs of the keys](#programs-of-the-keys) about the programs that do the work of `vault key` and of `vault otp`, in the section [Commands of a Mac](#commands-of-a-mac) also about the code that keeps the connection of the commands and the keys that a program adds, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
 
 Code of the extension, of the app and of the releases that has no entry here has no recorded reason beyond what its names, its tests and the specs in `specs/` say.
 
@@ -159,14 +159,14 @@ The master password and the decryption are handled only inside the extension. Th
 
 ### `../vault/src/host/login_of_another_device.rs` A login that another device gave goes over the pipes alone
 
-It goes from `vault-key login ask` to the app and from the app to Chrome. No argument, file, event or line of the standard error holds it.
+It goes from `vault part login ask` to the app and from the app to Chrome. No argument, file, event or line of the standard error holds it.
 
 - Reason: a pipe is read by no other program, while other programs read the arguments of a process.
 - Rejected: to seal the login for the extension. A key for it would have to come from the extension over the same pipes.
 
 ### `src/asking-of-a-login.ts` `askTheHostForALogin` Each asking has a native port and an app of its own
 
-To disconnect the port withdraws the asking: the app ends, the standard input of its `vault-key` ends with it, and `vault-key` withdraws the approval.
+To disconnect the port withdraws the asking: the app ends, the standard input of the `vault part login ask` that it started ends with it, and that process withdraws the approval.
 
 - Reason: a port tells the other side when nobody waits any more, also when Chrome or the extension ends, and a standard input ends after a SIGKILL of the app too. The port also keeps the service worker while the asking waits.
 - Rejected: `sendNativeMessage`, as for the other requests. Nothing would say that the person gave up, and no event would come.
@@ -276,6 +276,100 @@ The person names the server by the connection of the device, or at `패스키로
 - Reason: such a device cannot take the wrapping of the passkey away from the account. The passkey would be gone from the file and still connect a further device, and the person would think that it is gone.
 - Rejected: to take it out and tell the server later. The device would have to keep what it still has to tell.
 
+## Programs of the keys
+
+The helper is the code that makes and uses the keys that no program can copy, and that has the system ask for the presence of a person. On macOS it is `../vault-key-presence/main.swift`, and under WSL `../vault-key-presence/main.ps1`.
+
+### `../vault/src/key/in_this_process.rs` `run` `vault key <act>` is done in the process of `vault`
+
+What an act writes has no `vault: ` before it, and a misuse of an act ends with 2, while a misuse of the other commands of `vault` ends with 64.
+
+- Reason: the code of the act and `vault` are always of one version. The parent of the process is the program that asked, which the record names, and the terminal, the streams and a signal need no code of their own. Scripts read the lines and the statuses of `vault key`.
+- Rejected: `vault` starts its own file with a word for the act. It would stand between the caller and the act, and would have to hand on signals and be left out of the record.
+- Rejected: 64 for a misuse of an act. It would be one status for all of `vault`, and it would change what a script gets.
+
+### `../vault-key/` The code of the keys is a library of its own
+
+- Reason: `vault` and `vault-key-code` need it, and `vault-key-code` runs as root and should not hold the code of `vault`. It does not build on Windows, where `vault` is built without it.
+- Rejected: a module of `vault`. `vault-key-code` would depend on all of `vault`.
+
+### `../vault/src/key/in_this_process.rs` `helper_of` On macOS the helper is a part of the file `vault`
+
+`vault` starts its own file with `part presence` and the act, so that the window of macOS names `vault` as the program that asks.
+
+- Reason: one file cannot be there without its helper or with a helper of another version. A release and `vault update` carry `vault`, so that each Mac that gets it has every act of `vault key`.
+- The helper is a process of its own, because it ends with a status and writes one answer, which is all that its callers read.
+- Rejected: the helper as a second file in the bundle and in the installer. An installed version refuses a bundle with a file that it does not know (`../vault-update/src/bundle.rs`), so that two releases would be needed one after the other, and the two files could still be of two versions.
+- Cost: a build of `vault` on a Mac, and so its tests, needs the Swift compiler.
+
+### `../vault-key-presence/main.swift` `partOfPresenceBeforeMain` No call passes between Rust and Swift
+
+The loader of macOS runs this function before `main`. With `part presence` as the first two words it does the act and ends the process. At every other start it returns at once.
+
+- Reason: a call from Rust into Swift needs unsafe code in Rust, and a name that Rust can call needs in Swift an attribute that the lint refuses. A pointer to a function in the section `__DATA,__mod_init_func` is what the loader itself reads, so that neither language needs a word for the other.
+- Rejected: a foreign function with an exception in the lint of Rust. It would open the crate that reads every command to unsafe code for one call.
+- Cost: the words `part presence` are read in Swift, and each other word in Rust.
+
+### `../vault/build.rs`, `../.cargo/config.toml` `cargo build` puts the helper into `vault`, for macOS 11 and later
+
+A build for macOS fails when the Swift compiler is missing or refuses the code. The linker takes the compiled helper whole, because nothing in the Rust code names a part of it.
+
+- Reason: a `vault` without its helper would look installed and fail at the first key.
+- Reason for macOS 11: Rust asks for 11 on Apple silicon, and the Swift code compiles for 10.15 and later. One number holds for both processors, because the installer joins them in one file. It stands in `MACOSX_DEPLOYMENT_TARGET`, because the C code of a dependency reads the same variable.
+- Rejected: `../scripts/install.sh` compiles the helper and joins it to `vault`. `cargo build` alone would give a `vault` without a helper, and each script that builds one would need the same lines.
+- Cost: a `cargo` that is started outside the repository does not read `../.cargo/config.toml`, and its build fails when the variable is not set.
+
+### `../vault/Cargo.toml` `stand-ins` The tests put a program in the place of the helper by a feature of the build
+
+With the feature, `vault` on macOS asks the file `vault-key-presence` beside it. No `vault` that is installed or released is built with it.
+
+- Reason: a test needs a helper that answers without a person and that fails when the test wants it to. A `vault` that a person uses must start no file that another program could put beside it.
+- Rejected: a variable of the environment that names the helper. It would be in the program that people use, and any program of the user could set it.
+
+### `../vault/src/key.rs` `is_installed` On Linux the helper is a file beside `vault`, and no act of `vault key` begins without it
+
+`../scripts/install-in-wsl.sh` writes the file `vault-key-presence`, a script that starts the PowerShell of Windows. `add`, `list` and `remove` with `--vault` need no such file.
+
+- Reason: the TPM is reached through Windows, so that `vault` has no code of the helper to hold. The script that installs the helper installs the commands of the keys, so that a Linux without the helper is one on which they were not installed.
+- Rejected: the failure where the helper is first needed. An act would read a value or ask for a password, and then end.
+- Cost: `list`, `remove`, `record`, `state` and `lock`, which start no helper, do not begin without it either.
+
+### `../vault/src/own_file.rs` `PART` The words by which `vault` starts itself begin with `part`
+
+`part agent` is the process that holds the keys, `part asking-device` and `part login ask` do what the host asks, and `part presence` is the helper of macOS. No help names them.
+
+- Reason: `login` is a group of commands that a person types. One word is taken from the names that a command can have, and not four.
+- Rejected: a variable of the environment in the place of the word. The command of a run would inherit it.
+- Cost: a person can type these words. They tell programs apart and keep nobody out.
+
+### `../vault/src/own_file.rs` `as_the_part` A part is started from the file that stands at the path of `vault` at that moment
+
+The path is read when `vault` starts, and its links are followed when a part is started.
+
+- Reason: a process that goes on over an install, such as a standing address, starts the new program.
+
+### `../vault-key-code/src/starter.rs`, `../vault-key-code/src/code_folder.rs` `vault-key-code` starts its own file as the enrolled user
+
+After a right code it starts `vault-key-code part lock` and `vault-key-code part hold` through `sudo`. It looks at the owner and the mode of its own file and of the folders above it, and of no other file.
+
+- Reason: one copy of each program lies on the computer, and the file that is started is the one that root has checked already.
+- Rejected: a second `vault` in the code folder. The two copies would have to be kept equal.
+- Rejected: `/usr/local/bin/vault`. That folder belongs to the user where Homebrew for Intel made it, and `vault-key-code` starts no file that another user than root can replace.
+
+### `../scripts/install.sh` `vault` is signed with the hardened runtime, also for the files of a release
+
+- Reason: the process that holds the keys runs from this file, and the hardened runtime keeps a program of the same user from attaching to it. `vault update` replaces the file, so that a release without the signature would take the hardened runtime away.
+
+### `../scripts/install.sh`, `../scripts/install-in-wsl.sh` An install deletes the programs of an earlier version last, and ends no process
+
+Both scripts delete a file `vault-key`, and `../scripts/install.sh` a file `vault-key-presence` too.
+
+- Reason: a file `vault-key` that stays would answer with old code, and no installed `vault` on a Mac starts a file `vault-key-presence`. They go last, so that an install that ends early leaves a computer whose old programs still find each other.
+- A process of the earlier version that holds the keys goes on, because the new `vault` uses it with the same requests. To close the keys would ask the person for a presence, or for a new code, that nothing needs.
+- An install that deleted the helper of that process says to run `vault key lock`, because the process gives the keys that are open and can ask for no presence any more.
+- Rejected: a file `vault-key` that stays and says the new command. It would be one more program to build, to install and to ship.
+- Cost: a script that starts `vault-key` gets the line of its shell, and not the name of the new command. `vault update` and the installer for macOS delete no such file, so that it stays until an install script runs.
+
 ## Commands of a Mac
 
 ### `src/server-of-asking-devices.ts` The commands of a Mac are an asking device, which is no device of the account
@@ -283,7 +377,7 @@ The person names the server by the connection of the device, or at `패스키로
 An asking device has an id and two key pairs. It gets the key of its own questions and no key of the account, and the server lists it apart from the devices.
 
 - Reason: what an agent can start should hold as little as it needs. An asking device reads no entry, and ending it takes nothing else away. An extension of an earlier version reads the list of the devices and finds none there, so that it wraps no key of a company for one.
-- Rejected: to give `vault-key` a connection as a device has. It would hold the key of the account in a place where the commands of an agent run.
+- Rejected: to give the commands a connection as a device has. It would hold the key of the account in a place where the commands of an agent run.
 
 ### `src/account-keys.ts` `sealsOfAskingDevices` The seal of an asking device has a key of its own
 
@@ -318,10 +412,16 @@ The Secure Enclave uses no key while the screen is locked, as [platform-facts.md
 - Rejected: to read the lock of the screen from the session of the window server. A session over SSH has none, and the refusal of the Secure Enclave is what stops the run.
 - Cost: a person who wants an agent to get approvals while they are away leaves the screen unlocked, and the Mac open to whoever sits down at it. An approval that a person gives after the screen locked is lost.
 
-### `src/commands-of-the-mac.ts`, `../vault/src/host/commands_of_the_mac.rs` The host starts the `vault-key` in its own folder, and every value goes over the standard input and output
+### `src/commands-of-the-mac.ts`, `../vault/src/host/commands_of_the_mac.rs`, `../vault/src/host/login_of_another_device.rs` The host starts the file of `vault` once more for each act on the connection and for each asking, and every value goes over the standard input and output
 
-- Reason: the extension reaches the Mac only through the host. `PATH` of the user could name a `vault-key` that keeps the connection for somebody else. Other programs read the arguments of a process, and a file on the way stays when a program is ended in between.
-- Cost: the signed update does not bring `vault-key`. The host counts one that is missing or of an earlier version as not installed, and the page offers no connection there and does not say why.
+- Reason: the extension reaches the Mac only through the host. The end of the standard input of an asking withdraws it, also when the host is ended by a signal that it cannot hear, and the process that holds the keys has to outlive the host. Other programs read the arguments of a process, and a file on the way stays when a program is ended in between.
+- Rejected: the acts inside the host. An asking waits up to 10 minutes, so that it would need a thread and a second way to withdraw it, and a host that is ended by SIGKILL would leave its approval waiting.
+
+### `../vault/src/host/commands_of_the_mac.rs` `status` Each Mac with `vault` can be connected
+
+- Reason: `installed` says that what makes the keys of a connection is there. On macOS that is a part of `vault`. On Linux it is the file `vault-key-presence`, which can be missing.
+- Rejected: a try of the Secure Enclave at each status. The page asks for the status whenever it is opened, and the press tells of a Mac that makes no key already.
+- Cost: on a Mac without a Secure Enclave the page offers the connection, and the press ends with the sentence for a Mac that makes no keys.
 
 ### `../vault-key/src/connection.rs` One connection for a Mac, in a file of its own that is replaced as a whole
 
@@ -360,7 +460,7 @@ The file stands beside `vault-key.json`. The handles of the keys that wait for a
 
 ### `../vault-key/src/login_of_a_device.rs` `LoginsOfDevices` The process that holds the keys holds a login for its minutes
 
-A held login is no open key. It ends with its minutes, at `vault key lock`, at a `vault-key hold` that opens the keys, and with the connection through which it came.
+A held login is no open key. It ends with its minutes, at `vault key lock`, at a `vault-key-code part hold` that opens the keys, and with the connection through which it came.
 
 - Reason: that process holds what an approval gave already, with a lock and a record. A storage of the extension would outlive the window that asked.
 - The login is given only while the Mac holds the connection that asked for it. A Mac that another person connected would otherwise fill the login of the one before.
@@ -369,10 +469,10 @@ A held login is no open key. It ends with its minutes, at `vault key lock`, at a
 
 ### `../vault-key/src/asking_for_a_login.rs` An asking for a login closes no key that somebody uses
 
-A process of an earlier `vault-key` cannot hold a login. The asking waits up to 10 seconds for one without open keys to end, and ends with `older-process` when it holds one or serves a run.
+A process of a version from before the logins cannot hold one. The asking waits up to 10 seconds for one without open keys to end, and ends with `older-process` when it holds one or serves a run.
 
 - Reason: a press on a page would otherwise cut a run, and nothing would say so.
-- Cost: after an update of `vault-key` a person with open keys gets no login until the keys end or they run `vault key lock`.
+- Cost: after an update from such a version a person with open keys gets no login until the keys end or they run `vault key lock`.
 
 ### `src/connected-macs.ts` `macHoldsAnotherAccount` A Mac of another account is connected after a question
 
@@ -381,7 +481,7 @@ A process of an earlier `vault-key` cannot hold a login. The asking waits up to 
 ### `src/connected-macs.ts` `macsWhenThePageIsOpened` The page ends what its device added and its Mac does not hold
 
 - Reason: an answer that was lost, an end that the server did not take and a Mac that went to another account each leave an asking device that no Mac asks as, and that counts among the ten. Only the page of the device that added it knows both that device and what its Mac holds.
-- It is not done when the host does not say what the Mac holds: a `vault-key` that is being installed again would lose its connection.
+- It is not done when the host does not say what the Mac holds: a Mac whose `vault` is being installed again would lose its connection.
 - Cost: when the storage of an extension is copied to a second Mac, the page on the second one ends the asking device of the first.
 
 ### `src/connected-macs.ts` `sentencesOfTheMacsOf` The question before the end of a device says that the Macs that it connected end too
@@ -395,7 +495,7 @@ A process of an earlier `vault-key` cannot hold a login. The asking waits up to 
 
 ### `src/question-of-an-approval.ts` `question` A question of a login is told by its `kind`, and one of an unknown kind or with a further field is not confirmed
 
-- Reason: a question of a later kind would otherwise be shown as one for keys, with `승인`, and the card would say nothing of a field that it does not know. A question of a run has no `kind`, as `vault-key` wrote it before there was a second kind.
+- Reason: a question of a later kind would otherwise be shown as one for keys, with `승인`, and the card would say nothing of a field that it does not know. A question of a run has no `kind`, as it had none before there was a second kind.
 - `page` is taken only as a browser writes an origin. The asking side takes it from the browser, so that every other text comes from somewhere else, and a path or a user name in it could hide the host.
 
 ### `src/approvals.ts` `list`, `popup/approvals.ts` Asking for the approvals is no use of the vault, and a press on a card is one
@@ -444,13 +544,13 @@ A process of an earlier `vault-key` cannot hold a login. The asking waits up to 
 
 ### `../vault-key/src/added_keys.rs` A key that a program adds is kept in a file beside the vault, sealed to a key of the Mac that asks no person
 
-The file is `added-keys.json` in the folder of the settings file. Each value is sealed with a one-use P-256 key, HKDF-SHA256 and AES-256-GCM to an enclave key of the kind that `vault-key-presence make-asking-keys` makes, and the act `open` of that program opens it.
+The file is `added-keys.json` in the folder of the settings file. Each value is sealed with a one-use P-256 key, HKDF-SHA256 and AES-256-GCM to an enclave key of the kind that the act `make-asking-keys` of the helper makes, and its act `open` opens it. The helper is the one of [Programs of the keys](#programs-of-the-keys).
 
 - Reason: adding an entry to the vault needs the key that opens every entry, and using one needs the vault opened by a person. A program that works for a person has neither at hand.
 - Rejected: wrapping the key of the vault for an enclave key that asks no person. Every entry, the logins and the keys of the level `asked` among them, would open for a program of the same user.
 - Rejected: a public key in the file of the vault to which an addition is sealed and which the next opening takes in. The key would wait for a person before its first use.
 - Rejected: a key in a file of the user. A backup or a copied disk would hold the key beside what it opens.
-- Rejected: an item of the keychain that `vault-key` alone may read. The programs are not signed with a stable identity, so macOS would ask at each new build.
+- Rejected: an item of the keychain that `vault` alone may read. The programs are not signed with a stable identity, so macOS would ask at each new build.
 - Cost: a program of the same user can add a key, replace one and use one, and one that takes the handle of the enclave key from the file can ask the enclave to open a value. An added key is on one Mac.
 
 ### `../vault-key/src/added_keys.rs` `Fields` The fields of a key are bound to its value
@@ -463,7 +563,7 @@ The name, the environment, the scheme, the address, the identifier of the access
 
 A key of the file that is not of the form is no added key, and an add and a removal write it back as it is. A file that as a whole is not of the form stops an add and a removal, with its path. The file is written beside itself and put in its place.
 
-- Reason: nothing is dropped without a word, a file that a later `vault-key` wrote keeps what this one does not know, and an add that is cut off leaves each earlier key.
+- Reason: nothing is dropped without a word, a file that a later `vault` wrote keeps what this one does not know, and an add that is cut off leaves each earlier key.
 
 ### `../vault-key/src/added_keys.rs` `MOST_KEYS`, `Fields::has_ended_at` The file holds 256 keys, and a key may carry the day of its end
 
@@ -507,10 +607,10 @@ A run opens its added keys once, at its start. A run whose names are each an add
 
 The run with one variable puts the value into that variable of its command and listens at no port. A run that names a key in the form of the other scheme ends with 2.
 
-- Reason: the address of a database, a token of a tool and a value that is piped on are not carried by a request that `vault-key` could send. A command that expects an address would get a value in the other form, and one that expects a value would get an address of the Mac.
+- Reason: the address of a database, a token of a tool and a value that is piped on are not carried by a request that `vault` could send. A command that expects an address would get a value in the other form, and one that expects a value would get an address of the Mac.
 - Rejected: a proxy for each protocol.
 - Rejected: writing the value to a file or to the standard input of the command. A variable is what the tools read, and a file would have to be removed again.
-- Cost: the value is in the environment of that command and of what it starts. The record names such a run with `added-as-a-value`, because it alone gives a value out of `vault-key`.
+- Cost: the value is in the environment of that command and of what it starts. The record names such a run with `added-as-a-value`, because it alone gives the value of a key to a command.
 
 ## The app for iPhone
 
@@ -603,7 +703,7 @@ A login or a recipe that holds one of the words is left out on the device. The d
 
 - Reason: the server holds no key that opens an entry, and a change on the server would take that from the account. The device that writes a password today writes a key in the same way.
 - Reason for the alarm: a change of a key needs no tab and no window and takes seconds, while a change of a password may take 15 minutes. On one alarm the keys would wait for the passwords.
-- Rejected: a change by `vault-key`. It runs on a Mac alone, reads the file and never writes it.
+- Rejected: a change by the process that holds the keys of the commands. It does not run on Windows, reads the file and never writes it.
 - Cost: while no connected device has its vault open, no key is changed and no replaced key ended.
 
 ### `src/choice-of-a-key-change.ts` A key is changed only when the person chose a period for it

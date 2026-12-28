@@ -2,10 +2,9 @@
 
 use crate::support::{
     asked, entries_of, key_entry, maker, value_of, with_fields, World, PASSWORD, RECOVERY_KEY,
+    RECOVERY_KEY_OF_THE_VAULT_THAT_GO_WROTE,
 };
-use crate::vault_on_disk::{
-    RECOVERY_KEY_OF_THE_VAULT_THAT_GO_WROTE, VAULT_THAT_GO_WROTE_WITHOUT_A_MASTER_PASSWORD,
-};
+use crate::vault_on_disk::VAULT_THAT_GO_WROTE_WITHOUT_A_MASTER_PASSWORD;
 use std::fs;
 use std::slice;
 use vault_key::keys::{keys_of, Key, Level, Scheme};

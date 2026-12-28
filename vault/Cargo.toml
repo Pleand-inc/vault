@@ -6,6 +6,9 @@ description = "Keeps logins and keys in an encrypted file of this computer"
 license = "Apache-2.0"
 publish = false
 
+[features]
+stand-ins = []
+
 [dependencies]
 base64 = "0.23"
 if-addrs = "0.16"
@@ -18,8 +21,9 @@ vault-update = { path = "../vault-update" }
 zeroize = "1"
 
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", default-features = false, features = ["std", "system", "termios"] }
+rustix = { version = "1", default-features = false, features = ["param", "std", "system", "termios"] }
 signal-hook = { version = "0.4", default-features = false, features = ["iterator"] }
+vault-key = { path = "../vault-key" }
 
 [target.'cfg(windows)'.dependencies]
 crossterm_winapi = "0.9"
@@ -32,6 +36,13 @@ aws-lc-rs = "1"
 rcgen = "0.14"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 unicode-normalization = "0.1"
+vault = { path = ".", features = ["stand-ins"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+hkdf = "0.13"
+p256 = { version = "0.14", features = ["ecdh"] }
+pbkdf2 = "0.13"
+sha2 = "0.11"
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 flate2 = "1"

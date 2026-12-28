@@ -1,11 +1,13 @@
 #![cfg(test)]
 
 use crate::host::{serve, Failure, Host, Network};
+use crate::own_file::OwnFile;
 use crate::surroundings::Surroundings;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde_json::value::RawValue;
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 use std::io::{self, PipeReader, PipeWriter, Read, Write};
 use std::net::{Ipv4Addr, SocketAddrV4, TcpStream, UdpSocket};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
@@ -58,26 +60,33 @@ pub struct ReceivingHost {
     pub port: u16,
 }
 
+fn host_at(port_of_the_questions: u16, places_to_ask: Vec<SocketAddrV4>) -> Host {
+    Host {
+        own_file: OwnFile::of_this_process(),
+        surroundings: Surroundings { value_of: |_| None },
+        network: Network {
+            own_address: Ipv4Addr::LOCALHOST,
+            port_of_the_questions,
+            places_to_ask: Box::new(move || places_to_ask.clone()),
+        },
+        build: Build::with(&ValuesOfABuild {
+            version: None,
+            default_source: None,
+        }),
+    }
+}
+
 impl HostHere {
-    fn start(port_of_the_questions: u16, places_to_ask: Vec<SocketAddrV4>) -> Self {
+    fn start(
+        port_of_the_questions: u16,
+        host_at_the_port: impl FnOnce(u16) -> Host + Send + 'static,
+    ) -> Self {
         let (requests, input) = io::pipe().unwrap();
         let (output, answers) = io::pipe().unwrap();
         let (told, messages) = mpsc::channel();
         thread::spawn(move || tell_each_message(output, &told));
         let serving = thread::spawn(move || {
-            let host = Host {
-                surroundings: Surroundings { value_of: |_| None },
-                network: Network {
-                    own_address: Ipv4Addr::LOCALHOST,
-                    port_of_the_questions,
-                    places_to_ask: Box::new(move || places_to_ask.clone()),
-                },
-                build: Build::with(&ValuesOfABuild {
-                    version: None,
-                    default_source: None,
-                }),
-            };
-            serve(requests, answers, host)
+            serve(requests, answers, host_at_the_port(port_of_the_questions))
         });
         Self {
             port_of_the_questions,
@@ -88,11 +97,20 @@ impl HostHere {
     }
 
     pub fn that_receives_at(port_of_the_questions: u16) -> Self {
-        Self::start(port_of_the_questions, Vec::new())
+        Self::start(port_of_the_questions, |port| host_at(port, Vec::new()))
     }
 
     pub fn that_asks(places: &[SocketAddrV4]) -> Self {
-        Self::start(free_port(), places.to_vec())
+        let places = places.to_vec();
+        Self::start(free_port(), |port| host_at(port, places))
+    }
+
+    pub fn that_does_not_find_its_own_file(value_of: fn(&str) -> Option<OsString>) -> Self {
+        Self::start(free_port(), move |port| Host {
+            own_file: OwnFile::at(Err(io::ErrorKind::NotFound.into())),
+            surroundings: Surroundings { value_of },
+            ..host_at(port, Vec::new())
+        })
     }
 
     pub fn write(&mut self, request: &str) {

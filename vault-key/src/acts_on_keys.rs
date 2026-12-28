@@ -40,27 +40,7 @@ impl ActOnKeys {
     }
 
     #[must_use]
-    pub fn old_word(self) -> &'static str {
-        match self {
-            Self::List => "added",
-            Self::Add
-            | Self::Remove
-            | Self::Run
-            | Self::Stand
-            | Self::Record
-            | Self::State
-            | Self::Lock
-            | Self::Enroll => self.word(),
-        }
-    }
-
-    #[must_use]
     pub fn of_the_word(word: &str) -> Option<Self> {
         Self::EACH.into_iter().find(|act| act.word() == word)
-    }
-
-    #[must_use]
-    pub fn of_the_old_word(word: &str) -> Option<Self> {
-        Self::EACH.into_iter().find(|act| act.old_word() == word)
     }
 }

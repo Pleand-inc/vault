@@ -5,7 +5,7 @@ use crate::written_program;
 use std::env;
 use std::fs::{self, Permissions};
 use std::io::Write;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
@@ -16,7 +16,8 @@ const HELPER_OF_WINDOWS: &str = concat!(
 );
 const FOLDER_OF_POWERSHELL: &str = "windows/System32/WindowsPowerShell/v1.0";
 const HELPER_AS_INSTALLED: &str = "local app's data/vault/vault-key-presence.ps1";
-const PROGRAMS: [&str; 2] = ["vault", "vault-key"];
+const PROGRAMS_OF_AN_EARLIER_INSTALL: [&str; 3] = ["vault", "vault-key", "vault-key-presence"];
+const WAITS_FOR_ITS_INPUT_TO_END: &str = "cat > /dev/null";
 const ANSWERS_THE_FOLDERS_OF_WINDOWS: &str = r#"cat > /dev/null
 printf '%s\n' "$*" >> "$ROOT/asked-of-cmd"
 case "$3" in
@@ -31,7 +32,6 @@ const BUILDS_AS_CARGO_DOES: &str = r#"cat > /dev/null
 printf '%s\n' "$*" > "$ROOT/asked-of-cargo"
 mkdir -p target/release
 printf 'the built vault' > target/release/vault
-printf 'the built vault-key' > target/release/vault-key
 "#;
 const FAILS_AS_A_BUILD_DOES: &str = "exit 101";
 const NOTES_THAT_AN_ADMINISTRATOR_WAS_ASKED: &str = r#"printf '%s\n' "$*" > "$ROOT/asked-of-sudo"
@@ -117,29 +117,47 @@ impl LinuxUnderWsl {
     fn text_of(&self, file: &str) -> String {
         fs::read_to_string(self.root.join(file)).unwrap()
     }
+
+    fn folder_of_an_earlier_install(&self) -> PathBuf {
+        let folder = self.root.join("programs");
+        for name in PROGRAMS_OF_AN_EARLIER_INSTALL {
+            write_a_program(&folder.join(name), "exit 9");
+        }
+        let helper = self.root.join(HELPER_AS_INSTALLED);
+        fs::create_dir_all(helper.parent().unwrap()).unwrap();
+        fs::write(helper, "the earlier helper").unwrap();
+        folder
+    }
+
+    fn files_of_the_install_in(&self, folder: &Path) -> Vec<Option<String>> {
+        PROGRAMS_OF_AN_EARLIER_INSTALL
+            .map(|name| folder.join(name))
+            .into_iter()
+            .chain([self.root.join(HELPER_AS_INSTALLED)])
+            .map(|file| fs::read_to_string(file).ok())
+            .collect()
+    }
 }
 
 fn said(output: &Output) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
-fn assert_holds_the_built_programs(folder: &Path) {
-    for name in PROGRAMS {
-        let program = folder.join(name);
-        assert_eq!(
-            fs::read_to_string(&program).unwrap(),
-            format!("the built {name}")
-        );
-        assert_eq!(
-            fs::metadata(&program).unwrap().permissions().mode() & 0o777,
-            0o755,
-            "{name}"
-        );
-    }
+fn assert_holds_the_built_vault(folder: &Path) {
+    let program = folder.join("vault");
+    assert_eq!(fs::read_to_string(&program).unwrap(), "the built vault");
+    assert_eq!(
+        fs::metadata(&program).unwrap().permissions().mode() & 0o777,
+        0o755
+    );
+}
+
+fn assert_holds_no_vault_key(folder: &Path) {
+    assert!(fs::symlink_metadata(folder.join("vault-key")).is_err());
 }
 
 #[test]
-fn it_builds_both_programs_and_puts_them_and_the_helper_where_each_system_finds_them() {
+fn it_builds_vault_and_puts_it_and_the_helper_where_each_system_finds_them() {
     let linux = LinuxUnderWsl::new();
 
     let installed = linux.installed_into(None);
@@ -147,9 +165,11 @@ fn it_builds_both_programs_and_puts_them_and_the_helper_where_each_system_finds_
     assert_eq!(installed.status.code(), Some(0));
     assert_eq!(
         linux.text_of("asked-of-cargo"),
-        "build --release --locked --package vault --package vault-key\n"
+        "build --release --locked --package vault\n"
     );
-    assert_holds_the_built_programs(&linux.root.join("home/.local/bin"));
+    let programs = linux.root.join("home/.local/bin");
+    assert_holds_the_built_vault(&programs);
+    assert_holds_no_vault_key(&programs);
     assert_eq!(
         linux.text_of(HELPER_AS_INSTALLED),
         fs::read_to_string(HELPER_OF_WINDOWS).unwrap()
@@ -229,24 +249,95 @@ fn a_named_folder_takes_the_programs_and_one_on_the_path_is_not_asked_for() {
     let installed = linux.installed_into(Some(&on_the_path));
 
     assert_eq!(installed.status.code(), Some(0));
-    assert_holds_the_built_programs(&on_the_path);
+    assert_holds_the_built_vault(&on_the_path);
     assert!(on_the_path.join("vault-key-presence").is_file());
     assert!(!linux.root.join("home/.local").exists());
     assert!(!said(&installed).contains("PATH"));
 }
 
 #[test]
-fn files_of_the_names_of_the_programs_are_replaced() {
+fn files_of_the_names_of_an_install_are_replaced_and_the_earlier_vault_key_is_deleted() {
     let linux = LinuxUnderWsl::new();
-    let folder = linux.root.join("programs");
-    for name in PROGRAMS {
-        write_a_program(&folder.join(name), "exit 9");
-    }
+    let folder = linux.folder_of_an_earlier_install();
 
     let installed = linux.installed_into(Some(&folder));
 
     assert_eq!(installed.status.code(), Some(0));
-    assert_holds_the_built_programs(&folder);
+    assert_holds_the_built_vault(&folder);
+    assert_holds_no_vault_key(&folder);
+    assert!(fs::read_to_string(folder.join("vault-key-presence"))
+        .unwrap()
+        .contains(FOLDER_OF_POWERSHELL));
+    assert_eq!(
+        linux.text_of(HELPER_AS_INSTALLED),
+        fs::read_to_string(HELPER_OF_WINDOWS).unwrap()
+    );
+}
+
+#[test]
+fn a_link_named_vault_key_is_deleted_and_the_program_that_it_leads_to_stays() {
+    let linux = LinuxUnderWsl::new();
+    let of_somebody_else = linux.root.join("bin/vault-key");
+    write_a_program(&of_somebody_else, "exit 9");
+    let program_before = fs::read_to_string(&of_somebody_else).unwrap();
+    let folder = linux.folder_of_an_earlier_install();
+    fs::remove_file(folder.join("vault-key")).unwrap();
+    symlink(&of_somebody_else, folder.join("vault-key")).unwrap();
+
+    let installed = linux.installed_into(Some(&folder));
+
+    assert_eq!(installed.status.code(), Some(0));
+    assert_holds_no_vault_key(&folder);
+    assert_eq!(
+        fs::read_to_string(&of_somebody_else).unwrap(),
+        program_before
+    );
+}
+
+#[test]
+fn a_process_of_the_earlier_vault_key_goes_on_over_the_install() {
+    let linux = LinuxUnderWsl::new();
+    let folder = linux.folder_of_an_earlier_install();
+    write_a_program(&folder.join("vault-key"), WAITS_FOR_ITS_INPUT_TO_END);
+    let mut process = Command::new(folder.join("vault-key"))
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+
+    let installed = linux.installed_into(Some(&folder));
+    let ended_during_the_install = process.try_wait().unwrap();
+    drop(process.stdin.take());
+
+    assert_eq!(installed.status.code(), Some(0));
+    assert_holds_no_vault_key(&folder);
+    assert_eq!(ended_during_the_install, None);
+    assert_eq!(process.wait().unwrap().code(), Some(0));
+}
+
+#[test]
+fn an_install_that_fails_leaves_each_file_of_the_earlier_one_as_it_was() {
+    let in_which_the_build_fails = LinuxUnderWsl::new();
+    write_a_program(
+        &in_which_the_build_fails.root.join("bin/cargo"),
+        FAILS_AS_A_BUILD_DOES,
+    );
+    for (linux, locked) in [
+        (in_which_the_build_fails, None),
+        (LinuxUnderWsl::new(), Some("programs")),
+        (LinuxUnderWsl::new(), Some("local app's data/vault")),
+    ] {
+        let folder = linux.folder_of_an_earlier_install();
+        let before = linux.files_of_the_install_in(&folder);
+        if let Some(locked) = locked {
+            fs::set_permissions(linux.root.join(locked), Permissions::from_mode(0o555)).unwrap();
+        }
+
+        let installed = linux.installed_into(Some(&folder));
+
+        assert_ne!(installed.status.code(), Some(0), "{locked:?}");
+        assert!(!said(&installed).contains("설치했습니다"), "{locked:?}");
+        assert_eq!(linux.files_of_the_install_in(&folder), before, "{locked:?}");
+    }
 }
 
 #[test]
@@ -268,7 +359,7 @@ fn another_vault_that_the_path_gives_first_is_named() {
         .unwrap();
 
     assert_eq!(installed.status.code(), Some(0));
-    assert_holds_the_built_programs(&folder);
+    assert_holds_the_built_vault(&folder);
     let warning = format!("PATH 에서 먼저 찾는 vault 는 {} 입니다", another.display());
     assert!(said(&installed).contains(&warning), "{}", said(&installed));
     assert!(!said(&installed).contains("PATH 에 없습니다"));
@@ -291,12 +382,7 @@ fn without_powershell_it_ends_with_1_and_builds_and_installs_nothing() {
 fn a_build_that_fails_ends_the_install_with_its_status_and_an_older_build_is_not_installed() {
     let linux = LinuxUnderWsl::new();
     write_a_program(&linux.root.join("bin/cargo"), FAILS_AS_A_BUILD_DOES);
-    for name in PROGRAMS {
-        write_a_program(
-            &linux.root.join("checkout/target/release").join(name),
-            "exit 9",
-        );
-    }
+    write_a_program(&linux.root.join("checkout/target/release/vault"), "exit 9");
 
     let installed = linux.installed_into(None);
 
@@ -308,18 +394,30 @@ fn a_build_that_fails_ends_the_install_with_its_status_and_an_older_build_is_not
 
 #[test]
 fn a_folder_that_the_person_may_not_write_ends_the_install_and_no_administrator_is_asked() {
-    let linux = LinuxUnderWsl::new();
-    write_a_program(
-        &linux.root.join("bin/sudo"),
-        NOTES_THAT_AN_ADMINISTRATOR_WAS_ASKED,
-    );
-    fs::write(linux.root.join("a-file"), "").unwrap();
+    for (folder_that_is_named, mode_of_the_earlier_one) in
+        [("a-file/programs", 0o755), ("programs", 0o555)]
+    {
+        let linux = LinuxUnderWsl::new();
+        write_a_program(
+            &linux.root.join("bin/sudo"),
+            NOTES_THAT_AN_ADMINISTRATOR_WAS_ASKED,
+        );
+        fs::write(linux.root.join("a-file"), "").unwrap();
+        let earlier = linux.folder_of_an_earlier_install();
+        let before = linux.files_of_the_install_in(&earlier);
+        fs::set_permissions(&earlier, Permissions::from_mode(mode_of_the_earlier_one)).unwrap();
 
-    let installed = linux.installed_into(Some(&linux.root.join("a-file/programs")));
+        let installed = linux.installed_into(Some(&linux.root.join(folder_that_is_named)));
 
-    assert_ne!(installed.status.code(), Some(0));
-    assert!(!said(&installed).contains("설치했습니다"));
-    assert!(!linux.root.join("asked-of-sudo").exists());
+        assert_ne!(installed.status.code(), Some(0), "{folder_that_is_named}");
+        assert!(!said(&installed).contains("설치했습니다"));
+        assert!(!linux.root.join("asked-of-sudo").exists());
+        assert_eq!(
+            linux.files_of_the_install_in(&earlier),
+            before,
+            "{folder_that_is_named}"
+        );
+    }
 }
 
 #[test]
@@ -340,7 +438,7 @@ fn a_folder_of_windows_that_cannot_be_written_ends_the_install_and_asks_windows_
     assert_ne!(installed.status.code(), Some(0));
     assert!(!said(&installed).contains("설치했습니다"));
     assert!(!folder_of_windows.join("vault").exists());
-    for name in PROGRAMS {
+    for name in PROGRAMS_OF_AN_EARLIER_INSTALL {
         assert!(!linux.root.join("home/.local/bin").join(name).exists());
     }
     assert_eq!(

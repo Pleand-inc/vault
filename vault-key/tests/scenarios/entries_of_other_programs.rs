@@ -1,12 +1,16 @@
 #![cfg(test)]
 
 use crate::support::{
-    entries_of, key_entry, key_entry_with_the_value, names_of, sender_to, service, value_of,
-    with_fields, Recorded, Reply, Service, World,
+    entries_of, key_entry, key_entry_with_the_value, maker, names_of, order_of,
+    parts_of_8_characters, sender_to, service, text_of_the_answer_to, value_of, with_fields,
+    Recorded, Reply, Service, ToldOfARun, World,
 };
 use std::fs;
+use std::io;
 use vault_key::client;
 use vault_key::protocol::Why;
+
+const VALUE_THAT_THE_ISSUER_STILL_TAKES: &str = "the-value-before";
 
 const FIELDS_OF_A_COMPANY: &str = r#""company":"company-a","passwordToChangeSince":"2026-12-01T09:00:00.000Z","passkeyToChangeSince":"2026-12-01T09:00:00.000Z""#;
 const FIELDS_OF_A_CHANGED_KEY: &str = r#""change":{"issuer":"test-issuer","days":30},"keyBeingMade":{"name":"db-dev-2","since":"2026-12-22T09:00:00.000Z"},"keysAtTheIssuer":[{"password":"the-value-before","endsAt":"2027-01-01T09:00:00.000Z"}],"passwordChangedAt":"2026-11-21T09:00:00.000Z","changeFailure":{"at":"2026-12-21T09:00:00.000Z","reason":"no-maker"}"#;
@@ -148,19 +152,84 @@ fn a_key_is_served_when_its_moves_lead_back_to_it_through_one_login_or_two() {
 }
 
 #[test]
-fn a_key_that_leaves_the_file_is_served_until_the_keys_are_locked() {
+fn a_key_that_leaves_the_file_is_served_until_a_lock_or_the_end_of_the_window() {
+    let ends_of_the_open_keys: [fn(&World); 2] = [
+        |world| client::lock(&world.places().socket).unwrap(),
+        |world| world.set_minutes_after_the_start(481),
+    ];
+    for end_the_open_keys_of in ends_of_the_open_keys {
+        let service = service(ok);
+        let key = key_entry("records", &service.address("/"), "bearer");
+        let world = World::with_keys(&[with_fields(&key, FIELDS_OF_A_COMPANY)]);
+        let agent = world.start_agent_for(&service);
+        value_that_a_run_of_records_sends(&world, &service);
+
+        world.write_vault(&entries_of(&[]));
+        world.set_minutes_after_the_start(479);
+        let sent_while_it_is_open = value_that_a_run_of_records_sends(&world, &service);
+        end_the_open_keys_of(&world);
+        world.start_agent_after(agent, sender_to(&service));
+        let why = world.grant_of(&names_of(&["records"])).err().unwrap();
+
+        assert_eq!(sent_while_it_is_open, bearer(&value_of("records")));
+        assert!(matches!(why, Why::NoKey { .. }), "{why:?}");
+    }
+}
+
+#[test]
+fn a_run_of_a_name_that_a_key_and_a_maker_have_sends_the_value_of_the_key() {
+    let service = service(ok);
+    let address = service.address("/");
+    let of_the_maker = key_entry_with_the_value("records", &address, ("bearer", "of-the-maker"));
+    let world = World::with_keys(&[
+        maker(&of_the_maker),
+        key_entry("records", &address, "bearer"),
+    ]);
+    world.start_agent_for(&service);
+
+    assert_eq!(
+        value_that_a_run_of_records_sends(&world, &service),
+        bearer(&value_of("records"))
+    );
+}
+
+#[test]
+fn no_answer_of_the_process_and_no_word_of_a_run_holds_a_value_that_the_issuer_still_takes() {
     let service = service(ok);
     let key = key_entry("records", &service.address("/"), "bearer");
-    let world = World::with_keys(&[with_fields(&key, FIELDS_OF_A_COMPANY)]);
-    let agent = world.start_agent_for(&service);
-    value_that_a_run_of_records_sends(&world, &service);
+    let world = World::with_keys(&[with_fields(&key, FIELDS_OF_A_CHANGED_KEY)]);
+    world.start_agent_for(&service);
 
-    world.write_vault(&entries_of(&[]));
-    let sent_while_it_is_open = value_that_a_run_of_records_sends(&world, &service);
-    client::lock(&world.places().socket).unwrap();
-    world.start_agent_after(agent, sender_to(&service));
-    let why = world.grant_of(&names_of(&["records"])).err().unwrap();
+    let run = world.grant_of(&names_of(&["records"])).unwrap();
+    let served = run.sends_after_bearer("/").unwrap();
+    let not_served = run.sends_after_bearer("https://example.com/").unwrap();
+    let mut told: Vec<String> = [&served, &not_served]
+        .map(|got| format!("{:?} {}", got.headers, got.text()))
+        .into();
+    let mut connection = world.connect();
+    told.extend(
+        [
+            r#"{"ask":"state-of-each-key"}"#,
+            r#"{"ask":"run","name":"absent"}"#,
+            r#"{"ask":"run","name":"records"}"#,
+            r#"{"ask":"end-run","status":0}"#,
+        ]
+        .map(|ask| text_of_the_answer_to(&mut connection, ask)),
+    );
+    for (name, is_started) in [("records", true), ("absent", false)] {
+        let order = order_of(names_of(&[name]), "true");
+        let (ended, news) = world.run_that_starts(&order, || {
+            Err(io::Error::other("no process is to be started"))
+        });
+        assert_eq!(ended.is_ok(), is_started, "{name}");
+        told.extend(ended.err().map(|failure| failure.to_string()));
+        told.extend(news.iter().map(ToldOfARun::text));
+    }
+    told.extend(world.lines_of_the_record());
 
-    assert_eq!(sent_while_it_is_open, bearer(&value_of("records")));
-    assert!(matches!(why, Why::NoKey { .. }), "{why:?}");
+    assert_eq!((served.status, not_served.status), (200, 400));
+    let told = told.join("\n");
+    for part in parts_of_8_characters(VALUE_THAT_THE_ISSUER_STILL_TAKES) {
+        assert!(!told.contains(&part), "{part} in {told}");
+    }
 }

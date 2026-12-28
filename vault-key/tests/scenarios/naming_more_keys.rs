@@ -9,7 +9,7 @@ use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 use vault_key::client::{Failure, Order};
-use vault_key::command::{act_from, Act};
+use vault_key::command::{act_on_keys, Act};
 use vault_key::protocol::Why;
 use vault_key::sender::Sender;
 
@@ -55,12 +55,11 @@ fn lines_when_written(file: &Path) -> Vec<String> {
 #[test]
 fn the_names_after_then_are_the_later_keys_of_the_run_in_their_order() {
     let arguments = [
-        "part", "run", "first", "--then", "second", "--then", "third", "ADDRESS", "TOKEN", "--",
-        "true",
+        "run", "first", "--then", "second", "--then", "third", "ADDRESS", "TOKEN", "--", "true",
     ]
     .map(OsString::from);
 
-    let Ok(Act::Run(order)) = act_from(&arguments) else {
+    let Ok(Act::Run(order)) = act_on_keys(&arguments) else {
         panic!("no run was read");
     };
 

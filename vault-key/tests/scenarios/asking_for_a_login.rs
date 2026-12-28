@@ -8,9 +8,10 @@ use crate::server_of_the_tests::{Doing, StateOfAnApproval};
 use crate::support::{when, Reply};
 use std::fs::File;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const TIME_IN_WHICH_NOTHING_HAPPENS: Duration = Duration::from_millis(400);
+const MOST_TIME_OF_A_WITHDRAWAL: Duration = Duration::from_secs(5);
 const LEAST_TIME_WITHOUT_AN_ANSWER: Duration = Duration::from_secs(20);
 const MOST_TIME_WITHOUT_AN_ANSWER: Duration = Duration::from_secs(25);
 
@@ -291,7 +292,10 @@ fn an_asking_withdrawn_before_it_knows_its_approval_leaves_it_to_the_next_reques
     mac.server.does(|_request| Doing::DoneAndHeld);
     let asking = mac.presses_the_icon_on(PAGE);
     mac.until_an_approval_of(&[PAGE]);
-    asking.withdrawn();
+    let input_ended_at = Instant::now();
+    let ended = asking.withdrawn();
+    assert!(input_ended_at.elapsed() < MOST_TIME_OF_A_WITHDRAWAL);
+    assert!(!ended.has_given_a_login);
     assert_eq!(mac.server.requests().len(), 1);
     assert_eq!(mac.approvals()[0].state, StateOfAnApproval::Waits);
     mac.server.does(as_always);

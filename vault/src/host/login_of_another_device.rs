@@ -1,5 +1,5 @@
-use super::commands_of_the_mac::vault_key_beside_this_program;
 use super::messages::Message;
+use crate::own_file::OwnFile;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use std::io::{self, BufRead, BufReader, Write};
@@ -7,7 +7,7 @@ use std::process::{Child, ChildStdin, Stdio};
 use std::sync::mpsc::{self, Sender, SyncSender};
 use std::thread;
 
-const ARGUMENTS: [&str; 2] = ["login", "ask"];
+const PART_THAT_ASKS: [&str; 2] = ["login", "ask"];
 const STATUS_OF_A_REFUSED_PAGE: i32 = 2;
 
 #[derive(Serialize)]
@@ -46,6 +46,7 @@ struct Asking {
 }
 
 pub struct Askings {
+    own_file: OwnFile,
     inputs: Vec<ChildStdin>,
     heard: Heard,
 }
@@ -61,10 +62,10 @@ fn event_of(waiting: &Waiting) -> Message {
     })
 }
 
-fn started_for(page: String) -> io::Result<(Child, Option<ChildStdin>)> {
+fn started_for(page: String, own_file: &OwnFile) -> io::Result<(Child, Option<ChildStdin>)> {
     let line = serde_json::to_string(&Asked { page })?;
-    let mut program = vault_key_beside_this_program()?
-        .args(ARGUMENTS)
+    let mut program = own_file
+        .as_the_part(&PART_THAT_ASKS)?
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()?;
@@ -117,7 +118,7 @@ impl Asking {
 }
 
 impl Askings {
-    pub fn that_say_over(said: SyncSender<Message>) -> Self {
+    pub fn of(own_file: OwnFile, said: SyncSender<Message>) -> Self {
         let (heard, messages) = mpsc::channel::<Option<Message>>();
         thread::spawn(move || {
             for message in messages.iter().map_while(|message| message) {
@@ -127,6 +128,7 @@ impl Askings {
             }
         });
         Self {
+            own_file,
             inputs: Vec::new(),
             heard,
         }
@@ -143,7 +145,7 @@ impl Askings {
                 ..Message::bad_request()
             });
         };
-        let Ok((program, input)) = started_for(page) else {
+        let Ok((program, input)) = started_for(page, &self.own_file) else {
             return self.answer_without_asking(Message { id, ..no_login() });
         };
         self.inputs.extend(input);

@@ -1,7 +1,11 @@
+#[cfg(unix)]
+#[path = "../keys/acts_in_the_process_of_vault.rs"]
+mod acts_in_the_process_of_vault;
 #[cfg(target_os = "macos")]
 mod applying_updates;
 #[cfg(target_os = "macos")]
 mod askings_of_a_login;
+mod building_the_helper;
 #[cfg(target_os = "macos")]
 mod changing_secrets;
 mod checking_for_updates;
@@ -12,7 +16,8 @@ mod command_lines;
 mod commands_as_in_go;
 mod computer;
 #[cfg(unix)]
-mod computer_with_a_key_program;
+#[path = "../keys/computer_with_keys.rs"]
+mod computer_with_keys;
 #[cfg(target_os = "macos")]
 mod connecting_the_commands;
 #[cfg(windows)]
@@ -23,6 +28,11 @@ mod entries_of_other_programs;
 mod folders_of_updates;
 #[cfg(target_os = "macos")]
 mod groups_of_commands;
+#[cfg(unix)]
+#[path = "../keys/helper_beside_vault.rs"]
+mod helper_beside_vault;
+#[cfg(target_os = "macos")]
+mod helper_in_vault;
 mod host_of_the_extension;
 mod host_process;
 #[cfg(target_os = "macos")]
@@ -31,12 +41,12 @@ mod hosts_as_in_go;
 mod installation;
 #[cfg(target_os = "macos")]
 mod installing_updates;
-#[cfg(unix)]
-mod key_commands;
 #[cfg(windows)]
 mod key_commands_on_windows;
 #[cfg(target_os = "macos")]
 mod keys;
+#[cfg(target_os = "macos")]
+mod keys_of_the_vault_beside_added_keys;
 #[cfg(target_os = "macos")]
 mod known_outcomes;
 #[cfg(target_os = "macos")]
@@ -57,6 +67,9 @@ mod old_words;
 mod opening;
 #[cfg(target_os = "macos")]
 mod otp;
+#[cfg(unix)]
+#[path = "../keys/parts_of_vault.rs"]
+mod parts_of_vault;
 mod place_of_the_file;
 mod registration;
 #[cfg(windows)]
@@ -77,6 +90,9 @@ mod typing;
 mod unread_vault;
 #[cfg(target_os = "macos")]
 mod updates_as_in_go;
+#[cfg(target_os = "macos")]
+#[path = "../keys/vault_after_an_update.rs"]
+mod vault_after_an_update;
 #[cfg(target_os = "macos")]
 mod without_a_master_password;
 #[cfg(target_os = "macos")]

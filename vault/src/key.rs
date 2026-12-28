@@ -1,26 +1,21 @@
 #[cfg(unix)]
-mod in_the_place_of_vault;
+mod in_this_process;
 
 #[cfg(unix)]
-pub use in_the_place_of_vault::run;
+pub use in_this_process::{run, run_a_part};
 
+use crate::own_file::{NoPlace, OwnFile};
 use std::fmt;
-use std::path::PathBuf;
-use std::{env, fs, io};
 
-const NAME_OF_THE_PROGRAM: &str = "vault-key";
-const SCRIPT_THAT_INSTALLS: &str = if cfg!(target_os = "macos") {
-    "scripts/install.sh"
-} else {
-    "scripts/install-in-wsl.sh"
-};
+const NAME_OF_THE_HELPER: &str = "vault-key-presence";
 
 #[derive(Debug)]
 pub enum Failure {
     OfMacosAndLinuxAlone,
-    NoPlaceOfThisProgram(io::Error),
+    OwnFile(NoPlace),
     NotInstalled,
-    NotStarted(PathBuf, io::Error),
+    OfAnAct { message: String, status: u8 },
+    Ended { status: u8 },
 }
 
 impl fmt::Display for Failure {
@@ -29,27 +24,32 @@ impl fmt::Display for Failure {
             Self::OfMacosAndLinuxAlone => formatter.write_str(
                 "vault key 는 macOS 와 Linux 에서 씁니다. Windows 에서는 WSL 안에서 쓰세요.",
             ),
-            Self::NoPlaceOfThisProgram(cause) => {
-                write!(formatter, "vault 파일의 위치를 찾지 못했습니다 ({cause})")
-            }
+            Self::OwnFile(cause) => cause.fmt(formatter),
             Self::NotInstalled => write!(
                 formatter,
-                "vault-key 가 설치되어 있지 않습니다. vault 저장소의 {SCRIPT_THAT_INSTALLS} 로 설치하세요"
+                "{NAME_OF_THE_HELPER} 가 설치되어 있지 않습니다. vault 저장소의 scripts/install-in-wsl.sh 로 설치하세요"
             ),
-            Self::NotStarted(program, cause) => write!(
-                formatter,
-                "{} 를 시작하지 못했습니다 ({cause})",
-                program.display()
-            ),
+            Self::OfAnAct { message, .. } => formatter.write_str(message),
+            Self::Ended { status } => write!(formatter, "vault key 가 {status} 로 끝났습니다"),
         }
     }
 }
 
-pub fn file_of_vault_key() -> io::Result<PathBuf> {
-    Ok(fs::canonicalize(env::current_exe()?)?.with_file_name(NAME_OF_THE_PROGRAM))
+pub fn is_installed(own_file: &OwnFile) -> Result<bool, NoPlace> {
+    if cfg!(target_os = "macos") {
+        return Ok(true);
+    }
+    own_file
+        .beside(NAME_OF_THE_HELPER)
+        .map(|helper| helper.is_file())
 }
 
 #[cfg(not(unix))]
 pub fn run(_command: &crate::command_line::CommandOfTheKeys) -> Result<(), Failure> {
     Err(Failure::OfMacosAndLinuxAlone)
+}
+
+#[cfg(not(unix))]
+pub fn run_a_part(_arguments: &[std::ffi::OsString]) -> Option<Result<(), Failure>> {
+    None
 }

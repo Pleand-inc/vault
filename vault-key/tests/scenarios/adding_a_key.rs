@@ -208,6 +208,8 @@ fn an_add_on_a_mac_that_makes_no_key_writes_no_file() {
 
     assert!(matches!(failure, Failure::MacDoesNotOpen { .. }));
     assert!(failure.to_string().contains("열지 못합니다"));
+    let path = mac.file().display().to_string();
+    assert!(failure.to_string().contains(&path), "{failure}");
     assert!(!mac.file().exists());
 }
 
@@ -361,7 +363,8 @@ fn the_added_keys_are_listed_by_name_and_environment_without_a_value_and_without
     mac.world.set_the_time(datetime!(2026-12-01 10:00 UTC));
     let ended = until("2026-12-26", of_the("staging", bearer("records", ADDRESS)));
     mac.add(&ended, "the-value").unwrap();
-    mac.add(&a_value("database"), "the-value").unwrap();
+    let ends_tomorrow = until("2026-12-28", a_value("database"));
+    mac.add(&ends_tomorrow, "the-value").unwrap();
     mac.add(
         &of_the("development", bearer("records", ADDRESS)),
         "the-value",
@@ -373,7 +376,11 @@ fn the_added_keys_are_listed_by_name_and_environment_without_a_value_and_without
     let lines = mac.lines_of_the_added_keys(mac.world.now());
 
     assert_eq!(lines.len(), 3);
-    assert!(lines[0].starts_with("database") && lines[0].contains("variable"));
+    assert!(lines[0].starts_with("database"), "{}", lines[0]);
+    for word in ["variable", "2026-12-28"] {
+        assert!(lines[0].contains(word), "{word} in {}", lines[0]);
+    }
+    assert!(!lines[0].contains(WORD_OF_AN_ENDED_KEY), "{}", lines[0]);
     assert!(lines[1].starts_with("records (development)"));
     assert!(!lines[1].contains(WORD_OF_AN_ENDED_KEY));
     for word in [
@@ -429,6 +436,7 @@ fn an_add_and_a_removal_each_leave_a_line_without_a_value() {
         .add(&records, &mut "the-value".as_bytes())
         .unwrap();
     mac.adder_started_by(Some("/usr/local/bin/claude"))
+        .keys
         .remove(&vault_key::adding::Named {
             name: String::from("records"),
             environment: Some(String::from("staging")),

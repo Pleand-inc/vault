@@ -34,6 +34,7 @@ trap 'rm -rf "$stage"' EXIT
 echo "버전: $VERSION_NAME"
 VAULT_BUILD_VERSION=$VERSION cargo build --locked --release --package vault ${target:+--target "$target"}
 cp "$built/${target:+$target/}release/vault" "$stage/vault"
+codesign --force --sign - --options runtime "$stage/vault"
 
 NODE_RUN=""
 if command -v fnm >/dev/null 2>&1; then
@@ -61,31 +62,20 @@ if [ -n "${VAULT_STAGE_ONLY:-}" ]; then
   exit 0
 fi
 
-cargo build --release --locked --package vault-key --package vault-key-code
-cp "$built/release/vault-key" "$stage/vault-key"
-codesign --force --sign - --options runtime "$stage/vault-key"
+cargo build --release --locked --package vault-key-code
 cp "$built/release/vault-key-code" "$stage/vault-key-code"
 codesign --force --sign - --options runtime "$stage/vault-key-code"
-swiftc -O -swift-version 6 -warnings-as-errors -strict-memory-safety \
-  -o "$stage/vault-key-presence" vault-key-presence/main.swift
-codesign --force --sign - --options runtime "$stage/vault-key-presence"
 
 # shellcheck disable=SC2086
 $SUDO install -d -m 0755 $OWNER "$BIN_DIR"
 # shellcheck disable=SC2086
 $SUDO install -m 0755 $OWNER "$stage/vault" "$BIN_DIR/vault"
-# shellcheck disable=SC2086
-$SUDO install -m 0755 $OWNER "$stage/vault-key" "$BIN_DIR/vault-key"
-# shellcheck disable=SC2086
-$SUDO install -m 0755 $OWNER "$stage/vault-key-presence" "$BIN_DIR/vault-key-presence"
 if [ -z "${VAULT_CODE_DIR:-}" ]; then
   # shellcheck disable=SC2086
   $SUDO install -d -m 0755 $OWNER "$CODE_PARENT"
 fi
 # shellcheck disable=SC2086
 $SUDO install -d -m 0755 $OWNER "$CODE_DIR"
-# shellcheck disable=SC2086
-$SUDO install -m 0755 $OWNER "$stage/vault-key" "$CODE_DIR/vault-key"
 # shellcheck disable=SC2086
 $SUDO install -m 0755 $OWNER "$stage/vault-key-code" "$CODE_DIR/vault-key-code"
 $SUDO mkdir -p "$EXT_DIR"
@@ -103,6 +93,11 @@ else
   "$BIN_DIR/vault" chrome connect >/dev/null
 fi
 
+earlier_helper="$BIN_DIR/vault-key-presence"
+had_a_helper=no
+if [ -e "$earlier_helper" ] || [ -L "$earlier_helper" ]; then had_a_helper=yes; fi
+$SUDO rm -f "$BIN_DIR/vault-key" "$CODE_DIR/vault-key" "$earlier_helper"
+
 echo
 echo "설치했습니다."
 echo "  CLI:  $BIN_DIR/vault"
@@ -116,6 +111,9 @@ echo "  확장: $EXT_DIR ($VERSION_NAME)"
 found=$(command -v vault || true)
 if [ "$found" != "$BIN_DIR/vault" ]; then
   echo "  주의: 셸이 찾는 vault 는 ${found:-없음} 입니다. PATH 에서 $BIN_DIR 가 앞에 오게 하세요."
+fi
+if [ "$had_a_helper" = yes ]; then
+  echo "이전 설치가 연 키가 아직 열려 있으면 vault key lock 으로 닫으세요. 닫기 전에는 Touch ID 를 묻는 실행이 실패합니다."
 fi
 
 prefs_loaded=no

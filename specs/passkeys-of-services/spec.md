@@ -952,7 +952,7 @@ The extension SHALL use a field `passkey` only when it has the six members as te
 
 ### Requirement: The copies of an entry keep its passkey
 
-The vault program and the extension SHALL leave the field `passkey` of each entry as it was, a member that they do not know among them, when they write the file for another reason than a creation. A match, a backup and a restore SHALL carry it as each other field of the entry. `vault-key` and `vault-key-code` SHALL read a file with such an entry as they read one without.
+The vault program and the extension SHALL leave the field `passkey` of each entry as it was, a member that they do not know among them, when they write the file for another reason than a creation. A match, a backup and a restore SHALL carry it as each other field of the entry. `vault key run` and `vault-key-code` SHALL read a file with such an entry as they read one without.
 
 #### Scenario: The vault program writes the file
 

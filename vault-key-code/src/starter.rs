@@ -1,3 +1,4 @@
+use crate::act::Part;
 use crate::enrollment::Enrollment;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -11,7 +12,7 @@ use zeroize::Zeroizing;
 
 pub struct Programs {
     pub sudo: PathBuf,
-    pub vault_key: PathBuf,
+    pub own_file: PathBuf,
 }
 
 #[derive(Debug)]
@@ -28,7 +29,7 @@ impl fmt::Display for Failure {
             Self::SudoNotStarted(cause) => {
                 write!(
                     formatter,
-                    "sudo 로 vault-key 를 시작하지 못했습니다: {cause}"
+                    "sudo 로 vault-key-code 를 시작하지 못했습니다: {cause}"
                 )
             }
             Self::NotLocked(what_it_wrote) => write!(
@@ -36,11 +37,14 @@ impl fmt::Display for Failure {
                 "열려 있던 키를 vault key lock 으로 닫지 못했습니다: {what_it_wrote}"
             ),
             Self::LineNotRead(cause) => {
-                write!(formatter, "vault-key hold 의 답을 읽지 못했습니다: {cause}")
+                write!(
+                    formatter,
+                    "vault-key-code part hold 의 답을 읽지 못했습니다: {cause}"
+                )
             }
             Self::NotHeld(what_it_wrote) => write!(
                 formatter,
-                "vault-key hold 가 키를 열지 못했습니다: {what_it_wrote}"
+                "vault-key-code part hold 가 키를 열지 못했습니다: {what_it_wrote}"
             ),
         }
     }
@@ -52,15 +56,15 @@ fn variable_of_the_vault_file(enrollment: &Enrollment) -> OsString {
     variable
 }
 
-fn as_the_user(programs: &Programs, enrollment: &Enrollment, words: &[&str]) -> Command {
+fn as_the_user(programs: &Programs, enrollment: &Enrollment, part: Part) -> Command {
     let mut command = Command::new(&programs.sudo);
     command
         .env_clear()
         .args(["-n", "-H", "-u"])
         .arg(format!("#{}", enrollment.user))
         .arg(variable_of_the_vault_file(enrollment))
-        .arg(&programs.vault_key)
-        .args(words);
+        .arg(&programs.own_file)
+        .args(part.words());
     command
 }
 
@@ -69,7 +73,7 @@ fn text_of(bytes: &[u8]) -> String {
 }
 
 fn lock(programs: &Programs, enrollment: &Enrollment) -> Result<(), Failure> {
-    let output = as_the_user(programs, enrollment, &["part", "lock"])
+    let output = as_the_user(programs, enrollment, Part::Lock)
         .stdin(Stdio::null())
         .output()
         .map_err(Failure::SudoNotStarted)?;
@@ -114,7 +118,7 @@ fn what_it_wrote_when_it_ended(mut hold: Child) -> Failure {
 }
 
 fn hold(programs: &Programs, enrollment: &Enrollment) -> Result<(), Failure> {
-    let mut hold = as_the_user(programs, enrollment, &["hold"])
+    let mut hold = as_the_user(programs, enrollment, Part::Hold)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

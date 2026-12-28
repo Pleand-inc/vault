@@ -1,9 +1,23 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+
+import {
+  filesUnder,
+  textOfTheFile,
+} from "chrome-vault/test/checks/files-of-the-repository";
+import * as z from "zod";
 
 const repositoryFolder = path.resolve(
   fileURLToPath(import.meta.url),
@@ -97,7 +111,7 @@ test("the job that tests on Windows runs the tests of the helper of the key prog
   assert.doesNotMatch(step, /continue-on-error/u);
 });
 
-test("a job on Linux tests vault and the two key programs, the one of the codes with a folder that the runner alone can write, and no step hides a failure", () => {
+test("a job on Linux tests vault, the library of the keys and the program of the codes, which gets a folder that the runner alone can write, and no step hides a failure", () => {
   const job = jobNamed("key-programs-on-linux");
   const steps = stepsOf(job).filter((step) => /cargo test\b/u.test(step));
 
@@ -113,22 +127,252 @@ test("a job on Linux tests vault and the two key programs, the one of the codes 
   assert.doesNotMatch(job, /continue-on-error|\|\||; /u);
 });
 
-test("no test of the two key programs is left out on a system or marked as ignored", () => {
-  const left = ["vault-key/tests", "vault-key-code/tests"].flatMap((folder) =>
-    readdirSync(path.join(repositoryFolder, folder), {
-      recursive: true,
-      encoding: "utf8",
-    })
-      .filter((file) => file.endsWith(".rs"))
-      .filter((file) =>
-        /#!?\[(?:ignore|cfg(?:_attr)?\((?!test\)))/u.test(
-          readFileSync(path.join(repositoryFolder, folder, file), "utf8"),
-        ),
+const filesOfRustUnder = (folder: string) =>
+  filesUnder(folder).filter((file) => file.endsWith(".rs"));
+
+const filesOfRustWith = (attribute: RegExp, folders: string[]) =>
+  folders
+    .flatMap(filesOfRustUnder)
+    .filter((file) => attribute.test(textOfTheFile(file)));
+
+const testsOfTheKeys = "vault/tests/keys";
+
+test("no test of the keys is left out on a system or marked as ignored, but for the folder of vault, which is for macOS and Linux", () => {
+  assert.deepEqual(
+    [
+      ...filesOfRustWith(/#!?\[(?:ignore|cfg(?:_attr)?\((?!test\)))/u, [
+        "vault-key/tests",
+        "vault-key-code/tests",
+      ]),
+      ...filesOfRustWith(
+        /#!?\[(?:ignore|cfg(?:_attr)?\((?!(?:test|unix)\)))/u,
+        [testsOfTheKeys],
       ),
+      ...filesOfRustWith(
+        /#!?\[(?:ignore|cfg(?:_attr)?\([^\]]*(?:target_|unix|windows))/u,
+        ["vault-key/src", "vault-key-code/src"],
+      ),
+    ],
+    [],
+  );
+});
+
+test("a test of vault that starts an act of the keys without --vault stands in the folder of the keys", () => {
+  const listsOfWords =
+    /\[\s*"key",\s*"(?:add|list|remove|run|stand|record|state|lock|enroll)"[^\]]*\]/gu;
+  const wordsOfAnotherCommand = /"--vault"|"--help"|"-h"/u;
+  const wordsOfAPattern = /,\s*\.\.\s*\]/u;
+
+  const elsewhere = filesOfRustUnder("vault/tests")
+    .filter((file) => !file.startsWith(testsOfTheKeys))
+    .flatMap((file) =>
+      [...textOfTheFile(file).matchAll(listsOfWords)]
+        .map(([words]) => words)
+        .filter(
+          (words) =>
+            !wordsOfAnotherCommand.test(words) && !wordsOfAPattern.test(words),
+        )
+        .map((words) => `${file}: ${words}` as const),
+    );
+
+  assert.deepEqual(elsewhere, []);
+});
+
+const targetsOfThePackages = z
+  .object({
+    packages: z.array(
+      z.object({
+        name: z.string(),
+        targets: z.array(
+          z.object({
+            kind: z.array(z.string()),
+            name: z.string(),
+            src_path: z.string(),
+            test: z.boolean(),
+            "required-features": z.array(z.string()).default([]),
+          }),
+        ),
+      }),
+    ),
+  })
+  .transform(({ packages }) =>
+    packages.flatMap(({ name, targets }) =>
+      targets.map((target) => ({ ...target, package: name })),
+    ),
+  )
+  .parse(
+    JSON.parse(
+      execFileSync(
+        "cargo",
+        ["metadata", "--no-deps", "--locked", "--format-version", "1"],
+        { cwd: repositoryFolder, encoding: "utf8" },
+      ),
+    ),
   );
 
-  assert.deepEqual(left, []);
+test("the package vault-key is a library, and no package builds a program of that name", () => {
+  const ofTheKeys = targetsOfThePackages.filter(
+    (target) => target.package === "vault-key",
+  );
+  const programs = targetsOfThePackages.filter(({ kind }) =>
+    kind.includes("bin"),
+  );
+
+  assert.ok(ofTheKeys.some(({ kind }) => kind.includes("lib")));
+  assert.ok(!programs.some((target) => target.package === "vault-key"));
+  assert.ok(!programs.some(({ name }) => name === "vault-key"));
 });
+
+test("the tests of vault run each file of the folder of the keys", () => {
+  const roots = targetsOfThePackages.filter(
+    (target) => target.package === "vault" && target.kind.includes("test"),
+  );
+  const filesThatRun = roots.flatMap(({ src_path: root }) => {
+    const modules = readFileSync(root, "utf8").matchAll(
+      /(?:#\[path = "([^"]+)"\]\s*)?\bmod (\w+);/gu,
+    );
+    return [
+      root,
+      ...[...modules].map(([, place, name]) =>
+        path.resolve(path.dirname(root), place ?? `${name}.rs`),
+      ),
+    ];
+  });
+
+  assert.ok(roots.every((target) => target.test));
+  assert.deepEqual(
+    roots.flatMap((target) => target["required-features"]),
+    [],
+  );
+  assert.deepEqual(
+    filesOfRustUnder(testsOfTheKeys).filter(
+      (file) => !filesThatRun.includes(path.join(repositoryFolder, file)),
+    ),
+    [],
+  );
+});
+
+const stepOnTheHelper =
+  stepsOf(jobNamed("bundle-macos")).find((step) =>
+    step.startsWith("name: Fail when the vault of a bundle starts a program"),
+  ) ?? "";
+
+test("the step on the program beside the vault of a bundle follows the one that makes the bundles, and hides no failure", () => {
+  const steps = stepsOf(jobNamed("bundle-macos"));
+  const thatMakesThem = steps.findIndex((step) =>
+    step.includes("run: scripts/bundle-macos.sh build"),
+  );
+
+  assert.ok(thatMakesThem >= 0);
+  assert.ok(steps.indexOf(stepOnTheHelper) > thatMakesThem);
+  assert.doesNotMatch(stepOnTheHelper, /continue-on-error|\n {8}if:/u);
+});
+
+const statusOfTheStepOnABundle = (putVaultAt: (file: string) => void) => {
+  const place = mkdtempSync(path.join(os.tmpdir(), "vault-bundle-"));
+  try {
+    const bundled = path.join(place, "bundled");
+    mkdirSync(path.join(bundled, "extension"), { recursive: true });
+    mkdirSync(path.join(place, "build"));
+    putVaultAt(path.join(bundled, "vault"));
+    execFileSync("tar", [
+      "-czf",
+      path.join(place, "build", "vault-1.1.1-darwin-arm64.tar.gz"),
+      "-C",
+      bundled,
+      "vault",
+      "extension",
+    ]);
+    const [, commands = ""] = stepOnTheHelper.split("\n        run: |\n");
+    return spawnSync("bash", ["-e", "-c", commands], {
+      cwd: place,
+      env: { ...process.env, VAULT_FILE: undefined, RUNNER_TEMP: place },
+      stdio: "ignore",
+    }).status;
+  } finally {
+    rmSync(place, { recursive: true, force: true });
+  }
+};
+
+const statusOfTheStepWith = (vault: string) =>
+  statusOfTheStepOnABundle((file) =>
+    writeFileSync(file, `#!/bin/sh\n${vault}\n`, { mode: 0o755 }),
+  );
+
+const statusOfTheStepWithTheVaultBuiltWith = (...options: string[]) =>
+  statusOfTheStepOnABundle((file) => {
+    const target = path.join(repositoryFolder, "target/vault-of-a-bundle");
+    execFileSync(
+      "cargo",
+      ["build", "--quiet", "--locked", "--package", "vault", ...options],
+      {
+        cwd: repositoryFolder,
+        env: { ...process.env, CARGO_TARGET_DIR: target },
+      },
+    );
+    cpSync(path.join(target, "debug/vault"), file);
+  });
+
+const startsTheProgramBesideIt = '"$(dirname "$0")/vault-key-presence"';
+const refusesAnActThatIsNone =
+  'echo "usage: make | agree | make-asking-keys | sign | open" >&2; exit 2';
+
+const vaultThat = (does: {
+  adds: string;
+  makesTheKeysOfAConnection: string;
+  isGivenNoAct: string;
+}) => `case "$*" in
+  "key add records --scheme variable") ${does.adds} ;;
+  "part asking-device keys") ${does.makesTheKeysOfAConnection} ;;
+  "part presence") ${does.isGivenNoAct} ;;
+esac`;
+
+const vaultThatMakesNoKey = {
+  adds: "exit 1",
+  makesTheKeysOfAConnection: "exit 1",
+  isGivenNoAct: refusesAnActThatIsNone,
+};
+
+test("the step on the program beside the vault of a bundle passes a vault that makes no key", () => {
+  assert.equal(statusOfTheStepWith(vaultThat(vaultThatMakesNoKey)), 0);
+});
+
+for (const [name, fault] of [
+  ["starts that program for an add", { adds: startsTheProgramBesideIt }],
+  [
+    "starts that program for the keys of a connection",
+    { makesTheKeysOfAConnection: startsTheProgramBesideIt },
+  ],
+  [
+    "starts that program without an act",
+    {
+      isGivenNoAct: `${startsTheProgramBesideIt}; ${refusesAnActThatIsNone}`,
+    },
+  ],
+  [
+    "ends with another status without an act",
+    { isGivenNoAct: refusesAnActThatIsNone.replace("exit 2", "exit 64") },
+  ],
+  ["names no act of the helper", { isGivenNoAct: "exit 2" }],
+] as const)
+  test(`the step on the program beside the vault of a bundle fails for a vault that ${name}`, () => {
+    assert.notEqual(
+      statusOfTheStepWith(vaultThat({ ...vaultThatMakesNoKey, ...fault })),
+      0,
+    );
+  });
+
+test(
+  "the step on the program beside the vault of a bundle fails for the vault that is built with the feature of the tests, and passes the one without it",
+  { skip: process.platform !== "darwin" },
+  () => {
+    assert.notEqual(
+      statusOfTheStepWithTheVaultBuiltWith("--features", "stand-ins"),
+      0,
+    );
+    assert.equal(statusOfTheStepWithTheVaultBuiltWith(), 0);
+  },
+);
 
 test("the files of a release are built and installed on a runner of their platform", () => {
   const [windows, macOS] = [jobNamed("installer"), jobNamed("bundle-macos")];

@@ -17,6 +17,7 @@ import {
   folderOfTheBuild,
   serverOfABuild,
 } from "chrome-vault/test/copied-extension";
+import { giveTheHostsAHome } from "chrome-vault/test/e2e/home-of-a-host";
 import {
   buildTheProgramIn,
   programIn,
@@ -248,16 +249,11 @@ class ChromeOfOnePerson {
   }
 
   async launch() {
-    execFileSync(
-      VAULT_BIN,
-      [
-        "chrome",
-        "connect",
-        "--dir",
-        path.join(this.dir, "profile", "NativeMessagingHosts"),
-      ],
-      { env: this.environmentWithItsVaultFile },
-    );
+    const hosts = path.join(this.dir, "profile", "NativeMessagingHosts");
+    execFileSync(VAULT_BIN, ["chrome", "connect", "--dir", hosts], {
+      env: this.environmentWithItsVaultFile,
+    });
+    giveTheHostsAHome(hosts, VAULT_BIN, path.join(this.dir, "home"));
     this.browser = await puppeteer.launch({
       executablePath: findChrome(),
       headless: !process.env.HEADFUL,

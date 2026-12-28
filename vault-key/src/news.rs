@@ -39,7 +39,7 @@ impl fmt::Display for News {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::KeysClosedByTheUpdate => {
-                formatter.write_str("vault-key 가 업데이트되어 열려 있던 키를 닫았습니다.")
+                formatter.write_str("vault 가 업데이트되어 열려 있던 키를 닫았습니다.")
             }
             Self::EndNotRecorded { message } => {
                 write!(formatter, "실행의 끝을 기록하지 못했습니다. {message}.")

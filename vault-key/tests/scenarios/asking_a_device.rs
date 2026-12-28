@@ -253,6 +253,25 @@ fn assert_is_refused_at_the_mac(mac: &ConnectedMac, message: &str, words: &[&str
 }
 
 #[test]
+fn a_run_starts_with_an_open_key_of_a_process_of_another_file_and_leaves_that_process() {
+    let mac = ConnectedMac::new();
+    let mut process = mac.world.a_file_named_vault_key_holds_the_keys();
+    let open_first = Ask::Open {
+        name: String::from("first"),
+    };
+    assert_eq!(mac.world.ask(&open_first), Answer::Opened);
+    assert_eq!(mac.world.prompts().len(), 1);
+
+    let ended = mac.starts(&["first"]).ended();
+
+    ended.succeeded();
+    assert_eq!(mac.server.count_of("POST"), 0);
+    assert_eq!(mac.world.prompts().len(), 1);
+    assert!(process.goes_on());
+    process.ends_at_a_lock();
+}
+
+#[test]
 fn a_run_without_a_record_file_to_write_asks_no_device_and_names_the_file() {
     let mac = ConnectedMac::new();
     let record_file = mac.world.places().record_file;

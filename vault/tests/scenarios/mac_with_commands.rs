@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use crate::computer_with_keys::{presence_of_the_tests, NAME_OF_THE_HELPER};
 use crate::host_process::HostProcess;
 use crate::support::{World, PROGRAM};
 use aws_lc_rs::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
@@ -24,7 +25,7 @@ pub const QUESTION_KEY: [u8; 32] = [
     0x9d, 0x1c, 0x4e, 0x70, 0xb3, 0x25, 0xf8, 0x66, 0x0a, 0xd7, 0x5b, 0x31, 0xe2, 0x94, 0x47, 0xcc,
     0x18, 0x6f, 0xa0, 0x3d, 0x82, 0x59, 0xeb, 0x04, 0x77, 0xc6, 0x2f, 0x91, 0x5e, 0x0b, 0xd8, 0xa3,
 ];
-const NAME_OF_THE_WRAPPING: &str = "pleand-vault/approval/question-key/v1";
+pub const NAME_OF_THE_WRAPPING: &str = "pleand-vault/approval/question-key/v1";
 
 #[derive(Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -66,29 +67,6 @@ pub struct KeptKeys {
 pub struct KeptConnection {
     pub question_key: String,
     pub keys: KeptKeys,
-}
-
-fn is_built(program: PathBuf, how: &str) -> PathBuf {
-    assert!(
-        program.is_file(),
-        "{} is not built: {how}",
-        program.display()
-    );
-    program
-}
-
-pub fn vault_key() -> PathBuf {
-    is_built(
-        Path::new(PROGRAM).with_file_name("vault-key"),
-        "cargo build --package vault-key",
-    )
-}
-
-pub fn presence_of_the_tests() -> PathBuf {
-    is_built(
-        Path::new(PROGRAM).with_file_name("examples/presence_of_the_tests"),
-        "cargo build --package vault-key --example presence_of_the_tests",
-    )
 }
 
 pub fn write_a_program(file: &Path, script: &str) {
@@ -199,31 +177,27 @@ pub struct Mac {
 }
 
 impl Mac {
-    pub fn without_its_vault_key() -> Self {
+    pub fn new() -> Self {
         let world = World::new();
         let programs = world.folder.join("programs");
         fs::create_dir(&programs).unwrap();
         fs::copy(PROGRAM, programs.join("vault")).unwrap();
+        fs::copy(presence_of_the_tests(), programs.join(NAME_OF_THE_HELPER)).unwrap();
         Self { world, programs }
     }
 
-    pub fn new() -> Self {
-        let mac = Self::without_its_vault_key();
-        fs::copy(vault_key(), mac.programs.join("vault-key")).unwrap();
-        fs::copy(
-            presence_of_the_tests(),
-            mac.programs.join("vault-key-presence"),
-        )
-        .unwrap();
-        mac
-    }
-
-    pub fn host_at(&self, program: &Path) -> HostProcess {
-        HostProcess::of_the_program(program.to_str().unwrap(), &self.world)
+    pub fn vault(&self) -> PathBuf {
+        self.programs.join("vault")
     }
 
     pub fn host(&self) -> HostProcess {
-        self.host_at(&self.programs.join("vault"))
+        HostProcess::of_the_program(self.vault().to_str().unwrap(), &self.world)
+    }
+
+    pub fn host_that_answers(&self) -> HostProcess {
+        let mut host = self.host();
+        assert_eq!(host.ask(r#"{"type":"ping"}"#)["ok"], "true");
+        host
     }
 
     pub fn connected() -> (Self, HostProcess, Answered) {
@@ -262,7 +236,7 @@ impl Mac {
             signature: String,
         }
         let output = output_with(
-            Command::new(self.programs.join("vault-key-presence")).arg("sign"),
+            Command::new(self.programs.join(NAME_OF_THE_HELPER)).arg("sign"),
             format!(
                 r#"{{"key":"{handle}","text":"{}"}}"#,
                 BASE64_STANDARD.encode(text)

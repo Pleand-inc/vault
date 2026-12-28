@@ -46,9 +46,7 @@ impl Refusal {
     #[must_use]
     pub fn text(self) -> &'static str {
         match self {
-            Self::NotForAProxy => {
-                "vault-key 는 프록시가 아닙니다. 경로로 시작하는 요청만 받습니다.\n"
-            }
+            Self::NotForAProxy => "vault 는 프록시가 아닙니다. 경로로 시작하는 요청만 받습니다.\n",
             Self::BodyWithoutALength => {
                 "본문의 길이를 알 수 없습니다. content-length 를 넣어 보내세요.\n"
             }

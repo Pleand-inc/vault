@@ -27,10 +27,54 @@ const ACTS_OF_THE_GROUPS: [(&str, &[&str]); 7] = [
     ("key", &ACTS_ON_THE_KEYS),
     ("update", &["check", "install", "source"]),
 ];
+const PARTS_OF_NO_SYSTEM: [&[&str]; 5] = [
+    &["part"],
+    &["part", "hold"],
+    &["part", "lock"],
+    &["part", "run", "records", "ADDRESS", "TOKEN", "--", "true"],
+    &["part", "Agent"],
+];
+const PARTS_OF_MACOS: [&[&str]; 2] = [&["part", "presence"], &["part", "presence", "make"]];
+const PARTS_OF_MACOS_AND_LINUX: [&[&str]; 3] = [
+    &["part", "agent"],
+    &["part", "asking-device", "status"],
+    &["part", "login", "ask"],
+];
+pub const WAYS_TO_THE_HELP_OF_THE_CODES: [&[&str]; 9] = [
+    &["otp"],
+    &["--help", "otp"],
+    &["otp", "--help"],
+    &["otp", "-h"],
+    &["otp", "--help", "enroll"],
+    &["otp", "enroll", "--help"],
+    &["otp", "open", "-h"],
+    &["otp", "forget", "now", "--help"],
+    &["otp", "show", "--help"],
+];
+pub const WAYS_TO_THE_HELP_OF_THE_KEYS: [&[&str]; 7] = [
+    &["key"],
+    &["--help", "key"],
+    &["-h", "key", "run", "records"],
+    &["key", "--help"],
+    &["key", "-h"],
+    &["key", "run", "--help"],
+    &["key", "lock", "-h"],
+];
 const COMMAND_OF_VAULT_KEY: &str = include_str!("../../../vault-key/src/command.rs");
 const START_OF_THE_FORMS: &str = "pub const FORMS_OF_VAULT_KEY: &str = \"\\";
 const LINES_BEFORE_THE_FORMS: usize = 3;
 const OPTION_OF_THE_VAULT: &str = "--vault";
+
+pub fn parts_that_the_system_does_not_have() -> Vec<&'static [&'static str]> {
+    let mut lines = PARTS_OF_NO_SYSTEM.to_vec();
+    if !cfg!(target_os = "macos") {
+        lines.extend(PARTS_OF_MACOS);
+    }
+    if cfg!(windows) {
+        lines.extend(PARTS_OF_MACOS_AND_LINUX);
+    }
+    lines
+}
 
 fn words_after(start: &str, text: &str) -> Vec<String> {
     let mut words: Vec<String> = text
@@ -105,6 +149,18 @@ fn each_way_to_the_help_prints_a_line_for_each_command() {
 }
 
 #[test]
+fn a_part_that_the_system_does_not_have_is_a_command_that_vault_does_not_know() {
+    let world = World::new();
+    for line in parts_that_the_system_does_not_have() {
+        assert_eq!(
+            said_by(&mut world.command(line)),
+            refusal(64, "알 수 없는 명령 \"part\". vault help 를 보세요."),
+            "{line:?}"
+        );
+    }
+}
+
+#[test]
 fn each_way_to_the_help_of_the_keys_prints_the_text_that_vault_key_shows_and_the_forms_of_the_vault(
 ) {
     let (_, after) = COMMAND_OF_VAULT_KEY.split_once(START_OF_THE_FORMS).unwrap();
@@ -112,14 +168,7 @@ fn each_way_to_the_help_of_the_keys_prints_the_text_that_vault_key_shows_and_the
     let shown: Vec<&str> = shown.lines().skip(LINES_BEFORE_THE_FORMS).collect();
     assert_holds_the_forms_of("key", &shown.join("\n"));
     let world = World::new();
-    for line in [
-        &["key"][..],
-        &["--help", "key"],
-        &["key", "--help"],
-        &["key", "-h"],
-        &["key", "run", "--help"],
-        &["key", "lock", "-h"],
-    ] {
+    for line in WAYS_TO_THE_HELP_OF_THE_KEYS {
         let said = said_by(&mut world.command(line));
 
         assert_eq!((said.status, said.error.as_str()), (0, ""), "{line:?}");
@@ -135,23 +184,26 @@ fn each_way_to_the_help_of_the_keys_prints_the_text_that_vault_key_shows_and_the
 #[test]
 fn each_way_to_the_help_of_the_codes_prints_their_lines_alone() {
     let world = World::new();
-    for line in [
-        &["otp"][..],
-        &["--help", "otp"],
-        &["otp", "--help"],
-        &["otp", "-h"],
-        &["otp", "--help", "enroll"],
-        &["otp", "enroll", "--help"],
-        &["otp", "open", "-h"],
-        &["otp", "forget", "now", "--help"],
-        &["otp", "show", "--help"],
-    ] {
+    for line in WAYS_TO_THE_HELP_OF_THE_CODES {
         let said = said_by(&mut world.command(line));
 
         assert_eq!((said.status, said.error.as_str()), (0, ""), "{line:?}");
         assert_holds_the_forms_of("otp", &said.output);
         assert_eq!(said.output.lines().count(), 3, "{line:?}");
     }
+}
+
+#[test]
+fn the_option_of_the_vault_after_an_act_of_the_codes_is_answered_with_their_forms() {
+    let world = World::new();
+
+    assert_eq!(
+        said_by(&mut world.command(&["otp", "enroll", "--vault"])),
+        refusal(
+            64,
+            "사용법:\n  vault otp enroll\n  vault otp open <6자리 코드>\n  vault otp forget"
+        )
+    );
 }
 
 #[test]

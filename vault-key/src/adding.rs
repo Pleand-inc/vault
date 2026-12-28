@@ -142,12 +142,16 @@ impl fmt::Display for Failure {
     }
 }
 
-pub struct Adder {
+pub struct AddedKeysHere {
     pub file: PathBuf,
     pub record_file: PathBuf,
-    pub helper: HelperProgram,
     pub now: SystemTime,
     pub program: Option<String>,
+}
+
+pub struct Adder {
+    pub keys: AddedKeysHere,
+    pub helper: HelperProgram,
 }
 
 pub struct Named {
@@ -197,19 +201,9 @@ fn label_of_the_key(fields: &Fields) -> String {
     label_of(&fields.name, fields.environment.as_deref())
 }
 
-impl Adder {
+impl AddedKeysHere {
     fn failure_of_the_file(&self, cause: added_keys::Failure) -> Failure {
         Failure::File {
-            file: self.file.clone(),
-            cause,
-        }
-    }
-
-    fn failure_of_the_mac(&self, cause: enclave::Failure) -> Failure {
-        if matches!(cause, enclave::Failure::ScreenLocked(_)) {
-            return Failure::ScreenLocked;
-        }
-        Failure::MacDoesNotOpen {
             file: self.file.clone(),
             cause,
         }
@@ -235,56 +229,6 @@ impl Adder {
         record::write_of_an_added_key(&self.record_file, &line).map_err(Failure::Record)
     }
 
-    fn sealed_and_opened(
-        &self,
-        (fields, value): (&Fields, &Zeroizing<String>),
-        keys: &mut AddedKeys,
-    ) -> Result<AddedKey, Failure> {
-        if keys.key_of_the_mac().is_none() {
-            let made = self
-                .helper
-                .new_asking_keys()
-                .map_err(|cause| self.failure_of_the_mac(cause))?;
-            keys.keep_the_key_of_the_mac(made.encryption);
-        }
-        let Some(of_the_mac) = keys.key_of_the_mac() else {
-            return Err(self.failure_of_the_mac(enclave::Failure::CiphertextNotOpened));
-        };
-        let key = AddedKey {
-            fields: fields.clone(),
-            added: day_in_utc_of(self.now),
-            sealed: sealed_for(fields, value, of_the_mac)
-                .map_err(|cause| self.failure_of_the_file(cause))?,
-        };
-        let opened = key
-            .value_opened_by(&self.helper, of_the_mac)
-            .map_err(|cause| self.failure_of_the_mac(cause))?;
-        if *opened == **value {
-            Ok(key)
-        } else {
-            Err(self.failure_of_the_mac(enclave::Failure::CiphertextNotOpened))
-        }
-    }
-
-    fn added(&self, fields: &Fields, value: &Zeroizing<String>) -> Result<String, Failure> {
-        let mut keys = self.keys_without_those_that_ended_long_before()?;
-        let takes_the_place_of_one = keys.holds(&fields.name, fields.environment.as_deref());
-        if !takes_the_place_of_one && keys.count() >= MOST_KEYS {
-            return Err(Failure::Full);
-        }
-        let key = self.sealed_and_opened((fields, value), &mut keys)?;
-        keys.put(&key)
-            .map_err(|cause| self.failure_of_the_file(cause))?;
-        self.write_the_line_of(ActOnAnAddedKey::Add, fields)?;
-        added_keys::write(&self.file, &keys).map_err(|cause| self.failure_of_the_file(cause))?;
-        let label = label_of_the_key(fields);
-        Ok(if takes_the_place_of_one {
-            format!("{label} 키를 새 값으로 바꿨습니다.")
-        } else {
-            format!("{label} 키를 넣었습니다.")
-        })
-    }
-
     fn check_the_end_of(&self, fields: &Fields) -> Result<(), Failure> {
         match fields.until {
             Some(until) if until < day_in_utc_of(self.now) => {
@@ -292,21 +236,6 @@ impl Adder {
             }
             Some(_) | None => Ok(()),
         }
-    }
-
-    pub fn add(&self, fields: &Fields, input: &mut impl Read) -> Result<String, Failure> {
-        self.check_the_end_of(fields)?;
-        let value = value_on(input, fields.scheme)?;
-        added_keys::alone_with(&self.file, || self.added(fields, &value))
-            .map_err(|cause| self.failure_of_the_file(cause))?
-    }
-
-    pub fn add_from(&self, fields: &Fields, input: &Stdin) -> Result<String, Failure> {
-        self.check_the_end_of(fields)?;
-        if input.is_terminal() {
-            return Err(Failure::ValueFromATerminal);
-        }
-        self.add(fields, &mut input.lock())
     }
 
     fn removed(&self, named: &Named) -> Result<String, Failure> {
@@ -327,6 +256,84 @@ impl Adder {
     pub fn remove(&self, named: &Named) -> Result<String, Failure> {
         added_keys::alone_with(&self.file, || self.removed(named))
             .map_err(|cause| self.failure_of_the_file(cause))?
+    }
+}
+
+impl Adder {
+    fn failure_of_the_mac(&self, cause: enclave::Failure) -> Failure {
+        if matches!(cause, enclave::Failure::ScreenLocked(_)) {
+            return Failure::ScreenLocked;
+        }
+        Failure::MacDoesNotOpen {
+            file: self.keys.file.clone(),
+            cause,
+        }
+    }
+
+    fn sealed_and_opened(
+        &self,
+        (fields, value): (&Fields, &Zeroizing<String>),
+        keys: &mut AddedKeys,
+    ) -> Result<AddedKey, Failure> {
+        if keys.key_of_the_mac().is_none() {
+            let made = self
+                .helper
+                .new_asking_keys()
+                .map_err(|cause| self.failure_of_the_mac(cause))?;
+            keys.keep_the_key_of_the_mac(made.encryption);
+        }
+        let Some(of_the_mac) = keys.key_of_the_mac() else {
+            return Err(self.failure_of_the_mac(enclave::Failure::CiphertextNotOpened));
+        };
+        let key = AddedKey {
+            fields: fields.clone(),
+            added: day_in_utc_of(self.keys.now),
+            sealed: sealed_for(fields, value, of_the_mac)
+                .map_err(|cause| self.keys.failure_of_the_file(cause))?,
+        };
+        let opened = key
+            .value_opened_by(&self.helper, of_the_mac)
+            .map_err(|cause| self.failure_of_the_mac(cause))?;
+        if *opened == **value {
+            Ok(key)
+        } else {
+            Err(self.failure_of_the_mac(enclave::Failure::CiphertextNotOpened))
+        }
+    }
+
+    fn added(&self, fields: &Fields, value: &Zeroizing<String>) -> Result<String, Failure> {
+        let mut keys = self.keys.keys_without_those_that_ended_long_before()?;
+        let takes_the_place_of_one = keys.holds(&fields.name, fields.environment.as_deref());
+        if !takes_the_place_of_one && keys.count() >= MOST_KEYS {
+            return Err(Failure::Full);
+        }
+        let key = self.sealed_and_opened((fields, value), &mut keys)?;
+        keys.put(&key)
+            .map_err(|cause| self.keys.failure_of_the_file(cause))?;
+        self.keys.write_the_line_of(ActOnAnAddedKey::Add, fields)?;
+        added_keys::write(&self.keys.file, &keys)
+            .map_err(|cause| self.keys.failure_of_the_file(cause))?;
+        let label = label_of_the_key(fields);
+        Ok(if takes_the_place_of_one {
+            format!("{label} 키를 새 값으로 바꿨습니다.")
+        } else {
+            format!("{label} 키를 넣었습니다.")
+        })
+    }
+
+    pub fn add(&self, fields: &Fields, input: &mut impl Read) -> Result<String, Failure> {
+        self.keys.check_the_end_of(fields)?;
+        let value = value_on(input, fields.scheme)?;
+        added_keys::alone_with(&self.keys.file, || self.added(fields, &value))
+            .map_err(|cause| self.keys.failure_of_the_file(cause))?
+    }
+
+    pub fn add_from(&self, fields: &Fields, input: &Stdin) -> Result<String, Failure> {
+        self.keys.check_the_end_of(fields)?;
+        if input.is_terminal() {
+            return Err(Failure::ValueFromATerminal);
+        }
+        self.add(fields, &mut input.lock())
     }
 }
 

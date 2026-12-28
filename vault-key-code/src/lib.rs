@@ -4,6 +4,7 @@ pub mod code;
 pub mod code_folder;
 pub mod enrollment;
 pub mod machine;
+pub mod part;
 pub mod places;
 pub mod program;
 pub mod qr;

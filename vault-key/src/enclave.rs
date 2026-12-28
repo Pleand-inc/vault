@@ -5,9 +5,11 @@ use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use std::fmt;
+use std::fs;
 use std::io::{self, Write};
+use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
-use std::process::{Command, Output, Stdio};
+use std::process::{Child, Command, Output, Stdio};
 use zeroize::Zeroizing;
 
 const STATUS_OF_A_REFUSAL: i32 = 3;
@@ -118,6 +120,7 @@ pub trait Enclave {
 #[derive(Clone)]
 pub struct HelperProgram {
     pub program: PathBuf,
+    pub words: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -165,14 +168,19 @@ impl HelperProgram {
         output_of_a_success(self.asked(act, input)?)
     }
 
-    pub(crate) fn asked(&self, act: &str, input: &[u8]) -> Result<Output, Failure> {
-        let mut helper = Command::new(&self.program)
+    fn started_for(&self, act: &str) -> io::Result<Child> {
+        Command::new(fs::canonicalize(&self.program)?)
+            .arg0(&self.program)
+            .args(&self.words)
             .arg(act)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(Failure::HelperNotStarted)?;
+    }
+
+    pub(crate) fn asked(&self, act: &str, input: &[u8]) -> Result<Output, Failure> {
+        let mut helper = self.started_for(act).map_err(Failure::HelperNotStarted)?;
         if let Some(mut stdin) = helper.stdin.take() {
             stdin.write_all(input).map_err(Failure::HelperNotAsked)?;
         }

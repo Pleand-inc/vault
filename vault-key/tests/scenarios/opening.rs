@@ -1,7 +1,9 @@
 #![cfg(test)]
 
+use crate::mac_with_added_keys::script_that_marks;
 use crate::support::{
-    answer_to_a_line, ask_on, entries_of, key_entry, World, SECONDS_AT_THE_START,
+    answer_to_a_line, ask_on, entries_of, key_entry, names_of, order_of, when, World,
+    SECONDS_AT_THE_START,
 };
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
@@ -199,20 +201,25 @@ fn a_window_outside_its_range_opens_nothing_and_asks_no_presence() {
 }
 
 #[test]
-fn a_key_that_was_added_after_the_presence_is_not_among_the_open_keys() {
+fn a_key_that_was_added_after_the_presence_is_not_among_the_open_keys_until_a_new_presence() {
     let world = World::with_keys(&two_keys());
-    world.start_agent(no_service());
-    let mut connection = world.connect();
-    assert_eq!(
-        ask_on(&mut connection, &open("measuring-1")),
-        Answer::Opened
-    );
+    let agent = world.start_agent(no_service());
+    assert_eq!(world.ask(&open("measuring-1")), Answer::Opened);
+    let started = world.folder.join("started");
+    let order = order_of(names_of(&["later"]), &script_that_marks(&started));
 
     let mut entries = two_keys().to_vec();
     entries.push(key_entry("later", "https://localhost:1/v1/", "x-api-key"));
     world.write_vault(&entries_of(&entries));
-    let why = why_of(ask_on(&mut connection, &run("later")));
+    let refused = world.run(&order).unwrap_err();
+    let was_started_by_the_first_run = started.exists();
+    client::lock(&world.places().socket).unwrap();
+    world.start_agent_after(agent, no_service());
+    let status = world.run(&order);
 
+    let client::Failure::Refused(why) = refused else {
+        panic!("not refused for want of a key: {refused}");
+    };
     let message = why.to_string();
     assert_eq!(
         why,
@@ -222,6 +229,10 @@ fn a_key_that_was_added_after_the_presence_is_not_among_the_open_keys() {
     );
     assert!(message.contains("열린 키 가운데 없습니다"), "{message}");
     assert!(message.contains("vault key lock"), "{message}");
+    assert!(!was_started_by_the_first_run);
+    assert_eq!(status.unwrap(), 0);
+    assert!(started.exists());
+    assert_eq!(world.prompts().len(), 2);
 }
 
 #[test]
@@ -452,4 +463,27 @@ fn a_prompt_that_is_answered_after_more_than_5_seconds_leaves_the_program_its_ne
 
     assert_eq!(opened, Answer::Opened);
     assert!(matches!(given, Answer::Run { .. }), "{given:?}");
+}
+
+#[test]
+fn a_run_starts_its_command_after_a_presence_that_came_5_minutes_after_its_one_prompt() {
+    let world = World::with_keys(&two_keys());
+    world.start_agent(no_service());
+    let started = world.folder.join("started");
+    let order = order_of(names_of(&["measuring-1"]), &script_that_marks(&started));
+    world.hold_the_next_prompts();
+    world.answer_the_next_prompts_after(6);
+
+    let status = thread::scope(|scope| {
+        let run = scope.spawn(|| world.run(&order));
+        when(|| world.prompts().len() == 1);
+        world.set_minutes_after_the_start(5);
+        assert!(!run.is_finished() && !started.exists());
+        world.let_the_held_prompts_end();
+        run.join().unwrap()
+    });
+
+    assert_eq!(status.unwrap(), 0);
+    assert!(started.exists());
+    assert_eq!(world.prompts().len(), 1);
 }

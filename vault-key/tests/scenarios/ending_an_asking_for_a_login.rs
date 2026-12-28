@@ -113,7 +113,7 @@ const ENDS_WITHOUT_A_LOGIN: [EndWithoutALogin; 9] = [
     EndWithoutALogin {
         ends: ends_beside_an_older_process,
         error: "older-process",
-        message: "업데이트하기 전의 vault-key가 아직 키를 열어 두고 있어요. 터미널에서 vault key lock을 실행해 키를 닫은 뒤 다시 눌러 주세요",
+        message: "업데이트하기 전의 vault가 아직 키를 열어 두고 있어요. 터미널에서 vault key lock을 실행해 키를 닫은 뒤 다시 눌러 주세요",
         refused: Refusal::OlderProcess,
     },
     EndWithoutALogin {
@@ -246,6 +246,33 @@ fn an_asking_that_waits_ends_at_a_lock_and_sends_no_request_after_it() {
             .collect()
     });
     assert_eq!(methods, ["POST", "GET"]);
+    assert!(mac.is_connected());
+}
+
+#[test]
+fn an_asking_that_read_its_answer_ends_at_a_lock_before_it_opens_it() {
+    let mac = ConnectedMac::new();
+    let asking = mac.presses_the_icon_on(PAGE);
+    mac.until_an_approval_of(&[PAGE]);
+    let screen = mac.screen.clone();
+    mac.server.with(move |kept| {
+        kept.answer_with(&answer_with_the_login_at(PAGE));
+        kept.does_from_now_on(move |request| {
+            if request.method == "GET" {
+                screen.locks();
+            }
+            Doing::AsAlways
+        });
+    });
+
+    let ended = asking.ended();
+
+    ended.assert_it_ended_with("screen-locked");
+    let last_request = mac.server.requests().pop().unwrap();
+    assert!(last_request.starts_with("GET "), "{last_request}");
+    let state = mac.approvals()[0].state.clone();
+    assert!(matches!(state, StateOfAnApproval::Given(_)));
+    assert!(mac.has_no_process_that_goes_on());
     assert!(mac.is_connected());
 }
 

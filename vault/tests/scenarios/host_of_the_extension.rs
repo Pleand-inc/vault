@@ -510,7 +510,7 @@ fn a_vault_that_cannot_be_written_is_told_as_such() {
 }
 
 #[test]
-fn a_vault_without_a_vault_key_beside_it_cannot_connect_the_commands_of_its_computer() {
+fn a_vault_without_the_helper_beside_it_connects_the_commands_of_a_mac_alone() {
     let world = World::new();
     let program = world.folder.join(format!("vault{EXE_SUFFIX}"));
     copy_the_program_to(&program);
@@ -520,7 +520,10 @@ fn a_vault_without_a_vault_key_beside_it_cannot_connect_the_commands_of_its_comp
 
     assert_eq!(
         answer,
-        r#"{"ok":true,"installed":false,"server":null,"person":null,"device":null}"#
+        format!(
+            r#"{{"ok":true,"installed":{},"server":null,"person":null,"device":null}}"#,
+            cfg!(target_os = "macos")
+        )
     );
 }
 

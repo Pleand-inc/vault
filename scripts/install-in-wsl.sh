@@ -21,18 +21,22 @@ if [ ! -x "$powershell" ]; then
   exit 1
 fi
 
-cargo build --release --locked --package vault --package vault-key
+cargo build --release --locked --package vault
 
 mkdir -p "$programs" "$folder_of_the_helper"
+for folder in "$programs" "$folder_of_the_helper"; do
+  file_of_a_try=$(mktemp "$folder/vault-may-write-here.XXXXXX")
+  rm "$file_of_a_try"
+done
 cp vault-key-presence/main.ps1 "$helper"
 install -m 0755 target/release/vault "$programs/vault"
-install -m 0755 target/release/vault-key "$programs/vault-key"
 {
   echo '#!/bin/sh'
   printf 'exec %s -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File %s "$@"\n' \
     "$(in_single_quotes "$powershell")" "$(in_single_quotes "$(wslpath -w "$helper")")"
 } > "$programs/vault-key-presence"
 chmod 0755 "$programs/vault-key-presence"
+rm -f "$programs/vault-key"
 
 echo "설치했습니다."
 echo "  CLI:    $programs/vault"

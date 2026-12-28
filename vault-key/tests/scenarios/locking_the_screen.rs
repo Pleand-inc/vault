@@ -25,7 +25,7 @@ fn press_yes_and_lock_the_screen_after(uses_of_a_key: u32, mac: &ConnectedMac) {
     mac.server.with(move |kept| {
         let question = kept.waiting().unwrap().question();
         kept.answer_with(&answer_from_a_vault(&question, &vault));
-        kept.does = Box::new(move |request| {
+        kept.does_from_now_on(move |request| {
             if request.method == "GET" {
                 screen.locks_after(uses_of_a_key);
             }

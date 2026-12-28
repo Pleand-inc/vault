@@ -11,7 +11,7 @@ use vault_key::news::News;
 use vault_key::protocol::{Act, Answer, Ask};
 
 const MESSAGE_OF_A_PROCESS_THAT_GOES_ON: &str =
-    "업데이트하기 전의 vault-key 프로세스가 아직 키를 쥐고 있습니다. 잠시 뒤에 다시 실행하세요.";
+    "업데이트하기 전의 vault 프로세스가 아직 키를 쥐고 있습니다. 잠시 뒤에 다시 실행하세요.";
 
 #[test]
 fn a_run_ends_an_older_process_says_so_and_asks_a_device() {

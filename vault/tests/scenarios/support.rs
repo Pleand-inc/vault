@@ -76,8 +76,12 @@ fn folder_of_temporary_files() -> PathBuf {
 
 impl World {
     pub fn new() -> Self {
+        Self::under(&folder_of_temporary_files())
+    }
+
+    pub fn under(parent: &Path) -> Self {
         let number = u64::from_be_bytes(random_bytes().unwrap());
-        let folder = folder_of_temporary_files().join(format!("vault-commands-{number:016x}"));
+        let folder = parent.join(format!("vault-commands-{number:016x}"));
         fs::create_dir(&folder).unwrap();
         fs::create_dir(folder.join("home")).unwrap();
         Self { folder }
@@ -261,7 +265,11 @@ pub struct Said {
 }
 
 pub fn said_by(command: &mut Command) -> Said {
-    let output = output_of(command.stdin(Stdio::null()));
+    said_with(Stdio::null(), command)
+}
+
+pub fn said_with(input: impl Into<Stdio>, command: &mut Command) -> Said {
+    let output = output_of(command.stdin(input));
     Said {
         status: output.status.code().unwrap(),
         output: String::from_utf8(output.stdout).unwrap(),

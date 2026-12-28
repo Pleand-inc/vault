@@ -9,6 +9,7 @@ mod old_words;
 mod on_the_terminal;
 mod other_screen;
 mod otp;
+mod own_file;
 mod place_of_the_file;
 mod registration;
 mod secret_line;
@@ -25,6 +26,7 @@ use command_line::{act_of, Act, CommandOfTheVault, Group};
 use host::{Host, Network};
 use on_the_terminal::until_the_end_or_a_signal;
 pub use otp::ProgramsOfTheCodes;
+use own_file::OwnFile;
 use source_of_updates::SourceOfUpdates;
 use std::env;
 use std::ffi::OsString;
@@ -76,7 +78,17 @@ impl fmt::Display for Failure {
 
 impl Failure {
     #[must_use]
-    pub fn is_told_already(&self) -> bool {
+    pub fn message(&self) -> Option<String> {
+        if self.is_told_already() {
+            None
+        } else if let Self::Key(key::Failure::OfAnAct { message, .. }) = self {
+            Some(message.clone())
+        } else {
+            Some(format!("vault: {self}"))
+        }
+    }
+
+    fn is_told_already(&self) -> bool {
         matches!(
             self,
             Self::Terminal(on_the_terminal::Failure::Interrupted)
@@ -87,6 +99,7 @@ impl Failure {
                         | source_of_updates::Failure::NoToken(terminal::Failure::Cancelled)
                 )
                 | Self::Otp(otp::Failure::Ended { .. })
+                | Self::Key(key::Failure::Ended { .. })
         )
     }
 
@@ -118,8 +131,8 @@ impl Failure {
 
     #[must_use]
     pub fn status(&self) -> u8 {
-        if let Self::Otp(otp::Failure::Ended { status } | otp::Failure::NotEnrolled { status }) =
-            self
+        if let Self::Otp(otp::Failure::Ended { status } | otp::Failure::NotEnrolled { status })
+        | Self::Key(key::Failure::Ended { status } | key::Failure::OfAnAct { status, .. }) = self
         {
             *status
         } else if self.is_of_a_misuse() {
@@ -206,12 +219,17 @@ fn do_the_act(act: Act, build: Build, programs: &ProgramsOfTheCodes) -> Result<(
 }
 
 fn do_what_a_person_wrote(build: Build, programs: &ProgramsOfTheCodes) -> Result<(), Failure> {
-    let act = act_of(env::args_os().skip(1)).map_err(Failure::Misuse)?;
+    let arguments: Vec<OsString> = env::args_os().skip(1).collect();
+    if let Some(done) = key::run_a_part(&arguments) {
+        return done.map_err(Failure::Key);
+    }
+    let act = act_of(arguments.into_iter()).map_err(Failure::Misuse)?;
     do_the_act(act, build, programs)
 }
 
 fn serve_as_a_host(origin: OsString, build: Build) -> Result<(), Failure> {
     let host = Host {
+        own_file: OwnFile::of_this_process(),
         surroundings: surroundings(),
         network: Network::of_this_device(),
         build,

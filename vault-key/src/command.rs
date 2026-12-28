@@ -14,19 +14,12 @@ use ::vault_file::keys::is_an_address_for_a_new_key;
 use std::ffi::OsString;
 use std::fmt;
 
-const PART: &str = "part";
 const THEN: &str = "--then";
 const ENVIRONMENT: &str = "--environment";
 const LAST: &str = "--last";
 const SEPARATOR: &str = "--";
 const NAME_OF_SIGV4: &str = "sigv4";
 const LINES_OF_A_RECORD_WITHOUT_A_COUNT: usize = 20;
-
-pub const USAGE: &str = "\
-vault-key: 명령이 금고의 키를 값을 받지 않고 쓰게 합니다
-
-키를 쓰는 명령은 vault key 로 칩니다. vault key --help 로 볼 수 있습니다.
-";
 
 pub const FORMS_OF_VAULT_KEY: &str = "\
 vault key: 명령이 금고의 키를 값을 받지 않고 쓰게 합니다
@@ -66,7 +59,6 @@ vault key: 명령이 금고의 키를 값을 받지 않고 쓰게 합니다
 #[derive(Debug, PartialEq, Eq)]
 pub enum Failure {
     NoAct,
-    UnknownAct(String),
     UnknownActOnKeys(String),
     RunWithoutItsParts,
     StandWithoutItsParts,
@@ -77,6 +69,7 @@ pub enum Failure {
     RecordWithAnotherWord,
     WordsAfterTheAct(String),
     AskingDeviceWithAnotherWord,
+    LoginWithAnotherWord,
     AddWithoutAName,
     NotAName(String),
     NotAnOptionOfAnAdd(String),
@@ -101,7 +94,6 @@ impl fmt::Display for Failure {
                 write!(formatter, "{act} 뒤에는 아무것도 적지 않습니다")
             }
             Self::NoAct => formatter.write_str("할 일을 적지 않았습니다"),
-            Self::UnknownAct(act) => write!(formatter, "{act} 는 vault-key 의 명령이 아닙니다"),
             Self::UnknownActOnKeys(act) => {
                 write!(formatter, "{act} 는 vault key 의 명령이 아닙니다")
             }
@@ -133,6 +125,7 @@ impl fmt::Display for Failure {
             Self::AskingDeviceWithAnotherWord => formatter.write_str(
                 "asking-device 뒤에는 status, keys, connect, forget 중 하나만 적습니다",
             ),
+            Self::LoginWithAnotherWord => formatter.write_str("login 뒤에는 ask 만 적습니다"),
             Self::AddWithoutAName => formatter.write_str("add 뒤에는 키의 이름이 있어야 합니다"),
             Self::NotAName(word) => write!(
                 formatter,
@@ -193,7 +186,7 @@ impl fmt::Display for Failure {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Misuse {
-    OfVaultKey(Failure),
+    OfAPart(Failure),
     OfAnActOnKeys(Failure),
     Renamed(Renamed),
     WordThatIsNoUtf8,
@@ -202,7 +195,7 @@ pub enum Misuse {
 impl fmt::Display for Misuse {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::OfVaultKey(cause) => write!(formatter, "{cause}.\n\n{USAGE}"),
+            Self::OfAPart(cause) => write!(formatter, "{cause}."),
             Self::OfAnActOnKeys(cause) => write!(formatter, "{cause}.\n\n{FORMS_OF_VAULT_KEY}"),
             Self::Renamed(renamed) => write!(formatter, "{renamed}"),
             Self::WordThatIsNoUtf8 => formatter.write_str("UTF-8 이 아닌 단어는 받지 않습니다."),
@@ -275,7 +268,6 @@ pub enum Act {
     Hold,
     State,
     AskForALogin,
-    Help,
 }
 
 fn environment_of(word: Option<&String>) -> Result<String, Failure> {
@@ -519,18 +511,16 @@ fn act_without_words(act: Act, name: &str, rest: &[String]) -> Result<Act, Failu
 fn act_on_a_login_from(arguments: &[String]) -> Result<Act, Failure> {
     match arguments {
         [ask, rest @ ..] if ask == "ask" => act_without_words(Act::AskForALogin, "login ask", rest),
-        _ => Err(Failure::UnknownAct(String::from("login"))),
+        _ => Err(Failure::LoginWithAnotherWord),
     }
 }
 
-fn act_of_vault_key_from(act: &str, rest: &[String]) -> Result<Act, Failure> {
-    match act {
-        "agent" => act_without_words(Act::Agent, act, rest),
-        "hold" => act_without_words(Act::Hold, act, rest),
-        "asking-device" => act_on_the_connection_from(rest),
-        "login" => act_on_a_login_from(rest),
-        "help" | "--help" | "-h" => Ok(Act::Help),
-        unknown => Err(Failure::UnknownAct(unknown.to_owned())),
+fn act_of_a_part_from(part: &str, rest: &[String]) -> Option<Result<Act, Failure>> {
+    match part {
+        "agent" => Some(act_without_words(Act::Agent, part, rest)),
+        "asking-device" => Some(act_on_the_connection_from(rest)),
+        "login" => Some(act_on_a_login_from(rest)),
+        _ => None,
     }
 }
 
@@ -565,28 +555,25 @@ fn act_on_keys_from(arguments: &[String]) -> Result<Act, Misuse> {
     }
 }
 
-fn act_from_words(words: &[String]) -> Result<Act, Misuse> {
-    let Some((act, rest)) = words.split_first() else {
-        return Err(Misuse::OfVaultKey(Failure::NoAct));
-    };
-    if act == PART {
-        return act_on_keys_from(rest);
-    }
-    if let Some(renamed) = ActOnKeys::of_the_old_word(act) {
-        return Err(Misuse::Renamed(Renamed::Act(renamed)));
-    }
-    act_of_vault_key_from(act, rest).map_err(Misuse::OfVaultKey)
-}
-
-pub fn act_from(arguments: &[OsString]) -> Result<Act, Misuse> {
-    let words: Vec<String> = arguments
+fn words_in(arguments: &[OsString]) -> Vec<String> {
+    arguments
         .iter()
         .map(|word| word.to_string_lossy().into_owned())
-        .collect();
-    let act = act_from_words(&words)?;
+        .collect()
+}
+
+pub fn act_on_keys(arguments: &[OsString]) -> Result<Act, Misuse> {
+    let act = act_on_keys_from(&words_in(arguments))?;
     if arguments.iter().all(|word| word.to_str().is_some()) {
         Ok(act)
     } else {
         Err(Misuse::WordThatIsNoUtf8)
     }
+}
+
+#[must_use]
+pub fn act_of_a_part(arguments: &[OsString]) -> Option<Result<Act, Misuse>> {
+    let words = words_in(arguments);
+    let (part, rest) = words.split_first()?;
+    act_of_a_part_from(part, rest).map(|act| act.map_err(Misuse::OfAPart))
 }

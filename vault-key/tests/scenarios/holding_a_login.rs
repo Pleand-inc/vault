@@ -5,6 +5,7 @@ use crate::asking_that_goes_on::{
 };
 use crate::connected_mac::{asking_device, connect_the_commands};
 use crate::key_of_a_device::{handed, key_from_a_device};
+use crate::keys_of_devices_in_the_process::words_of_the_state;
 use crate::process_before_the_logins::ProcessBeforeTheLogins;
 use crate::run_that_asks::{ConnectedMac, AN_ADDRESS, LINE_OF_THE_SERVER};
 use crate::server_of_the_tests::Doing;
@@ -38,7 +39,7 @@ fn connected_world() -> World {
 }
 
 #[test]
-fn the_process_takes_a_login_for_an_origin_and_gives_it_for_that_one_alone() {
+fn the_process_gives_a_login_that_it_took_to_each_program_for_its_origin_alone() {
     let world = connected_world();
     let page = "https://www.shop.example.com";
     let mut connection = world.connect();
@@ -47,15 +48,21 @@ fn the_process_takes_a_login_for_an_origin_and_gives_it_for_that_one_alone() {
     let taken = text_of_the_answer_to(&mut connection, &serde_json::to_string(&handed).unwrap());
     let given = ask_on(&mut connection, &give_login(page));
     let of_its_address = ask_on(&mut connection, &give_login(PAGE));
+    drop(connection);
+    let given_to_a_second_program = world.ask(&give_login(page));
 
     assert_eq!(taken, "{\"answer\":\"login-held\"}\n");
     assert_eq!(given, Answer::Login(login_to_fill()));
+    assert_eq!(given_to_a_second_program, Answer::Login(login_to_fill()));
     assert_eq!(of_its_address, Answer::NoLoginHeld);
     assert_eq!(world.prompts(), Vec::<String>::new());
-    assert_eq!(world.lines_of_the_record().len(), 1);
-    let line = world.lines_of_logins().pop().unwrap();
-    assert_eq!((line.page.as_str(), line.by), (page, Some(By::Held)));
-    assert_eq!(line.refused, None);
+    assert_eq!(world.lines_of_the_record().len(), 2);
+    let lines = world.lines_of_logins();
+    assert_eq!(lines.len(), 2);
+    for line in lines {
+        assert_eq!((line.page.as_str(), line.by), (page, Some(By::Held)));
+        assert_eq!(line.refused, None);
+    }
 }
 
 #[test]
@@ -432,6 +439,32 @@ fn an_asking_gives_up_on_an_older_process_that_goes_on_or_holds_an_open_key() {
         assert!(!older.has_ended());
         assert!(!older.was_told_to_close());
     }
+}
+
+#[test]
+fn an_asking_fills_beside_an_open_key_of_a_process_of_another_file_and_leaves_its_window() {
+    let mac = ConnectedMac::new();
+    let mut process = mac.world.a_file_named_vault_key_holds_the_keys();
+    let open_first = Ask::Open {
+        name: String::from("first"),
+    };
+    assert_eq!(mac.world.ask(&open_first), Answer::Opened);
+    let before = words_of_the_state(&mac.world);
+
+    mac.is_given_the_login_for(PAGE);
+
+    assert!(process.goes_on());
+    assert_eq!(words_of_the_state(&mac.world), before);
+    mac.world.set_minutes_after_the_start(479);
+    let run_of_first = Ask::RunWithoutAPerson {
+        names: names_of(&["first"]),
+        program: None,
+    };
+    let answer = mac.world.ask(&run_of_first);
+    assert!(matches!(answer, Answer::Run { .. }), "{answer:?}");
+    mac.world.set_minutes_after_the_start(481);
+    when(|| !process.goes_on());
+    assert_eq!(mac.world.prompts().len(), 1);
 }
 
 #[test]

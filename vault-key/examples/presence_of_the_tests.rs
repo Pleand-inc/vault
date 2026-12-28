@@ -1,6 +1,7 @@
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use hkdf::Hkdf;
+use p256::ecdh::SharedSecret;
 use p256::ecdsa::signature::Signer;
 use p256::ecdsa::{Signature, SigningKey};
 use p256::{PublicKey, SecretKey};
@@ -16,6 +17,7 @@ use std::process::ExitCode;
 use std::string::FromUtf8Error;
 use vault_file::sealed::{self, random_bytes, Sealed, IV_BYTES};
 use vault_key::asking_keys::{AskingKey, AskingKeys};
+use vault_key::enclave::{self, secret_from_what_two_keys_agree_on};
 use zeroize::Zeroizing;
 
 const STATUS_OF_A_FAILURE: u8 = 1;
@@ -36,6 +38,7 @@ enum Failure {
     NothingSealed,
     NotText(FromUtf8Error),
     NotDerived(hkdf::InvalidLength),
+    NoSecret(enclave::Failure),
     Sealed(sealed::Failure),
 }
 
@@ -54,6 +57,7 @@ impl fmt::Display for Failure {
             Self::NothingSealed => formatter.write_str("nothing is sealed"),
             Self::NotText(cause) => write!(formatter, "no text: {cause}"),
             Self::NotDerived(cause) => write!(formatter, "no derived key: {cause}"),
+            Self::NoSecret(cause) => write!(formatter, "no secret: {cause}"),
             Self::Sealed(cause) => write!(formatter, "not opened: {cause:?}"),
         }
     }
@@ -74,6 +78,11 @@ struct Request {
 #[derive(Serialize)]
 struct Signed {
     signature: String,
+}
+
+#[derive(Serialize)]
+struct Agreed {
+    secret: String,
 }
 
 #[derive(Serialize)]
@@ -109,11 +118,24 @@ fn signed(request: &Request) -> Result<Signed, Failure> {
     })
 }
 
-fn key_of_the_ciphertext(request: &Request) -> Result<[u8; 32], Failure> {
+fn agreement_with_the_peer(request: &Request) -> Result<SharedSecret, Failure> {
     let own = SecretKey::from_slice(&bytes_of(&request.key)?).map_err(Failure::NotAKey)?;
     let peer = PublicKey::from_sec1_bytes(&bytes_of(&request.public_key_of_the_peer)?)
         .map_err(Failure::NotAKey)?;
-    let agreed = own.diffie_hellman(&peer);
+    Ok(own.diffie_hellman(&peer))
+}
+
+fn agreed_on(request: &Request) -> Result<Agreed, Failure> {
+    let agreed = agreement_with_the_peer(request)?;
+    let secret = secret_from_what_two_keys_agree_on(agreed.raw_secret_bytes().as_slice())
+        .map_err(Failure::NoSecret)?;
+    Ok(Agreed {
+        secret: STANDARD.encode(secret.as_slice()),
+    })
+}
+
+fn key_of_the_ciphertext(request: &Request) -> Result<[u8; 32], Failure> {
+    let agreed = agreement_with_the_peer(request)?;
     let mut key = [0_u8; 32];
     Hkdf::<Sha256>::new(
         Some(&bytes_of(&request.salt)?),
@@ -167,6 +189,8 @@ fn request_for_a_key() -> Result<Request, Failure> {
 
 fn answer() -> Result<String, Failure> {
     match env::args().nth(1).as_deref() {
+        Some("make") => json_of(&new_key()?),
+        Some("agree") => json_of(&agreed_on(&request()?)?),
         Some("make-asking-keys") => json_of(&new_keys()?),
         Some("sign") => json_of(&signed(&request_for_a_key()?)?),
         Some("open") => json_of(&Opened {

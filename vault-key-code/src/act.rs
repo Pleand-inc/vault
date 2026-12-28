@@ -3,8 +3,10 @@ use std::ffi::OsString;
 use std::fmt;
 use std::path::PathBuf;
 
+const PART: &str = "part";
+
 pub const USAGE: &str = "\
-vault-key-code: 인증 앱의 일회용 코드로 vault-key 의 키를 엽니다
+vault-key-code: 인증 앱의 일회용 코드로 vault 의 키를 엽니다
 
   vault otp enroll
       이 Mac 과 인증 앱을 등록합니다. 터미널에서 마스터 비밀번호와 첫 코드를 묻습니다.
@@ -60,34 +62,65 @@ impl fmt::Display for Failure {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum Act {
+pub enum ActOfRoot {
     Enroll(PathBuf),
     Open(String),
     Forget,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    Lock,
+    Hold,
+}
+
+impl Part {
+    const EACH: [Self; 2] = [Self::Lock, Self::Hold];
+
+    #[must_use]
+    pub const fn words(self) -> [&'static str; 2] {
+        match self {
+            Self::Lock => [PART, "lock"],
+            Self::Hold => [PART, "hold"],
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Act {
+    OfRoot(ActOfRoot),
+    OfTheUser(Part),
+}
+
 pub fn act_from(arguments: &[OsString]) -> Result<Act, Failure> {
+    if let Some(part) = Part::EACH
+        .into_iter()
+        .find(|part| arguments == part.words().as_slice())
+    {
+        return Ok(Act::OfTheUser(part));
+    }
     let Some((act, rest)) = arguments.split_first() else {
         return Err(Failure::NoAct);
     };
     match (act.to_str(), rest) {
-        (Some("enroll"), [vault_file]) => Ok(Act::Enroll(PathBuf::from(vault_file))),
+        (Some("enroll"), [vault_file]) => Ok(ActOfRoot::Enroll(PathBuf::from(vault_file))),
         (Some("enroll"), _) => Err(Failure::EnrollWithoutOneVaultFile),
         (Some("open"), [code]) => code
             .to_str()
             .filter(|code| is_a_code(code))
-            .map(|code| Act::Open(code.to_owned()))
+            .map(|code| ActOfRoot::Open(code.to_owned()))
             .ok_or(Failure::OpenWithoutOneCode),
         (Some("open"), _) => Err(Failure::OpenWithoutOneCode),
-        (Some("forget"), []) => Ok(Act::Forget),
+        (Some("forget"), []) => Ok(ActOfRoot::Forget),
         (Some("forget"), _) => Err(Failure::WordsAfterForget),
         (Some(_) | None, _) => Err(Failure::UnknownAct(act.display().to_string())),
     }
+    .map(Act::OfRoot)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{act_from, Act, Failure};
+    use super::{act_from, Act, ActOfRoot, Failure, Part};
     use std::ffi::OsString;
     use std::path::PathBuf;
 
@@ -97,22 +130,48 @@ mod tests {
 
     #[test]
     fn reads_each_act_with_its_word() {
-        assert_eq!(
-            act_of(&["enroll", "/Users/dana/vault.json"]),
-            Ok(Act::Enroll(PathBuf::from("/Users/dana/vault.json")))
-        );
-        assert_eq!(
-            act_of(&["open", "012345"]),
-            Ok(Act::Open(String::from("012345")))
-        );
-        assert_eq!(act_of(&["forget"]), Ok(Act::Forget));
+        let acts: [(&[&str], Act); 5] = [
+            (
+                &["enroll", "/Users/dana/vault.json"],
+                Act::OfRoot(ActOfRoot::Enroll(PathBuf::from("/Users/dana/vault.json"))),
+            ),
+            (
+                &["open", "012345"],
+                Act::OfRoot(ActOfRoot::Open(String::from("012345"))),
+            ),
+            (&["forget"], Act::OfRoot(ActOfRoot::Forget)),
+            (&["part", "lock"], Act::OfTheUser(Part::Lock)),
+            (&["part", "hold"], Act::OfTheUser(Part::Hold)),
+        ];
+
+        for (words, act) in acts {
+            assert_eq!(act_of(words), Ok(act), "{words:?}");
+        }
+    }
+
+    #[test]
+    fn refuses_a_part_without_one_word_that_it_takes_and_repeats_no_word_after_it() {
+        for words in [
+            &["part"][..],
+            &["part", "agent"],
+            &["part", "open", "123456"],
+            &["part", "lock", "now"],
+            &["part", "hold", "now"],
+        ] {
+            assert_eq!(
+                act_of(words),
+                Err(Failure::UnknownAct(String::from("part"))),
+                "{words:?}"
+            );
+        }
     }
 
     #[test]
     fn refuses_each_act_with_other_words() {
-        let misuses: [(&[&str], Failure); 11] = [
+        let misuses: [(&[&str], Failure); 12] = [
             (&[], Failure::NoAct),
             (&["give"], Failure::UnknownAct(String::from("give"))),
+            (&["lock"], Failure::UnknownAct(String::from("lock"))),
             (&["enroll"], Failure::EnrollWithoutOneVaultFile),
             (&["enroll", "a", "b"], Failure::EnrollWithoutOneVaultFile),
             (&["open"], Failure::OpenWithoutOneCode),

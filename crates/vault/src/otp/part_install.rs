@@ -104,7 +104,14 @@ fn check_that_an_install_started_it(machine: &Machine) -> Result<(), Failure> {
     }
 }
 
+fn leads_to(installed_vault: &Path, link: &Path) -> bool {
+    fs::read_link(link).is_ok_and(|target| target == installed_vault)
+}
+
 fn put_a_link_to(installed_vault: &Path, link: &Path) -> io::Result<()> {
+    if leads_to(installed_vault, link) {
+        return Ok(());
+    }
     let new = link.with_file_name(NAME_OF_THE_NEW_LINK);
     link.parent().map_or(Ok(()), make_a_missing_folder)?;
     delete_what_is_there(&new)?;

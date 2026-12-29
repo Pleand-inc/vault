@@ -6,7 +6,7 @@ use crate::support::{
 };
 use std::fs;
 use std::io::Read;
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{symlink, MetadataExt};
 use std::path::{Path, PathBuf};
 use std::process::Output;
 use std::sync::mpsc::{self, TryRecvError};
@@ -62,7 +62,7 @@ fn assert_nothing_changed(mac: &Mac) {
 }
 
 #[test]
-fn a_program_a_link_to_another_file_and_the_link_of_an_earlier_step_become_the_link() {
+fn a_program_and_a_link_to_another_file_become_the_link() {
     let mac = Mac::new();
     let of_somebody_else = mac.path_of("of somebody else");
     fs::write(&of_somebody_else, "of somebody else").unwrap();
@@ -79,9 +79,19 @@ fn a_program_a_link_to_another_file_and_the_link_of_an_earlier_step_become_the_l
         fs::read_to_string(of_somebody_else).unwrap(),
         "of somebody else"
     );
+}
+
+#[test]
+fn the_link_of_an_earlier_step_stays_the_same_link() {
+    let mac = Mac::new();
+    assert_ended_with(0, &mac.install());
+    let number_of_the_link = || fs::symlink_metadata(mac.link()).unwrap().ino();
+    let number_before = number_of_the_link();
 
     assert_ended_with(0, &mac.install());
+
     assert_is_the_link_alone(&mac);
+    assert_eq!(number_of_the_link(), number_before);
 }
 
 #[test]

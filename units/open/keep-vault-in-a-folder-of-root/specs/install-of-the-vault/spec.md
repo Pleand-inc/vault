@@ -23,8 +23,8 @@ The spec `keys-for-commands` states what the build puts into the `vault` of macO
 
 #### Scenario: The command while the link is written
 
-- **WHEN** a program opens `/usr/local/bin/vault` again and again while `vault part install` puts the link into the place of the program of an earlier install
-- **THEN** each time it gets the program of the earlier install or the installed `vault`
+- **WHEN** a program opens `/usr/local/bin/vault` again and again while `vault part install` puts the link into the place of the program of an earlier install, and while `vault part install` is then run again 19 times
+- **THEN** each time it gets the program of the earlier install or the installed `vault`, and the link that the first run wrote is the one that stands there after the last
 
 #### Scenario: A folder of the user
 

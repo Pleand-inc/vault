@@ -84,6 +84,12 @@ Non-Goals:
 - Rejected: `/opt/vault`. It is one more folder for one program, where a folder of `vault` is there.
 - Cost: a person whose `/usr/local/bin` is their own can replace the link. They could replace the program before. What `sudo` and an update start does not go through the link.
 
+### A link that already names the installed `vault` is left as it is
+
+- Reason: on macOS 26.7.3 a program that opens a link while another link is renamed into its place gets `Invalid argument` now and then. In 12 seconds with 1,280 such replacements two readers met it 542 times in 854,209 openings. With a link in the place of a file, and with a file in the place of a file, neither met it, and on macOS 27.2 it did not show at all. Each install after the first one would replace a link by the same link, and a `vault` that is started at that moment would not start.
+- Rejected: to delete the link and to write it again. There would be a moment without a command.
+- Cost: where the link leads to another file, one link still replaces another, and the opening at that moment can fail on macOS 26. The next one does not.
+
 ### One step of the new `vault` finishes each install
 
 - Reason: an update is applied by the version that is replaced. What has to be put right after it is known by the new version alone, so the old one starts a step whose words do not change, and whose work can.

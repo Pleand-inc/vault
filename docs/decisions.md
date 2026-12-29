@@ -397,6 +397,12 @@ The file is `/Library/Application Support/vault/bin/vault`. No install changes t
 - Rejected: `/usr/local/libexec`, because `/usr/local` belongs to the user on some Macs too, and `/opt/vault`, which is one more folder for one program.
 - Cost: where `/usr/local/bin` belongs to the user, a program of the user can replace the link, as it could replace the program there before. What `sudo` and an update start does not go through the link.
 
+### `../crates/vault/src/otp/part_install.rs` A link that already names the installed `vault` is left as it is
+
+- Reason: on macOS 26.7.3 a program that opens a link while another link is renamed into its place gets `Invalid argument` now and then, 542 times in 854,209 openings beside 1,280 replacements. It did not show where the link took the place of a file, nor on macOS 27.2. An install over an install would otherwise keep a `vault` that is started at that moment from starting.
+- Rejected: to delete the link and to write it again. There would be a moment without a command.
+- Cost: where the link leads to another file, one link still replaces another.
+
 ### `../crates/vault/src/otp/part_install.rs` The new `vault` finishes each install on macOS itself
 
 `vault part install`, as root, writes the link, carries an enrollment over and deletes the programs of an earlier version. `../scripts/install.sh`, `../scripts/macos/postinstall` and an update start it.

@@ -417,21 +417,21 @@ The job of `.github/workflows/ci.yml` that runs `scripts/bundle-macos.sh` SHALL 
 
 ### Requirement: The tests of the acts of the codes stand in a folder of their own for macOS alone
 
-The tests of the acts of `vault part code` SHALL stand in the folder `crates/vault/tests/codes` and be compiled for macOS alone. That folder SHALL hold tests of these acts and no other.
+The tests of the acts of `vault part code` and of `vault part install`, which starts one of them, SHALL stand in the folder `crates/vault/tests/codes` and be compiled for macOS alone. That folder SHALL hold tests of these acts and no other.
 
 #### Scenario: The folder of the tests of the codes
 
 - **WHEN** the Rust files under `crates/vault/tests`, and the test modules under `crates/vault/src`, such as one in `crates/vault/src/otp`, are read
-- **THEN** none outside `crates/vault/tests/codes` starts `vault` on macOS with `part code` and words that one of its acts takes, and the tests of that folder are compiled for macOS alone
+- **THEN** none outside `crates/vault/tests/codes` starts `vault` on macOS with `part install`, or with `part code` and words that one of its acts takes, and the tests of that folder are compiled for macOS alone
 
 #### Scenario: A test of another command in that folder
 
 - **WHEN** the Rust files under `crates/vault/tests/codes` are read
-- **THEN** each test that starts `vault key` with one of the nine acts also starts an act of the codes, by `vault otp` or by `vault part code`
+- **THEN** each test that starts `vault key` with one of the nine acts, or another command of `vault` such as `vault file use`, also starts an act of the codes, by `vault otp` or by `vault part code`, or `vault part install`
 
 ### Requirement: `vault` takes the programs and the places of a test of the codes only when it is built with `stand-ins`
 
-In a `vault` that is built with the feature `stand-ins`, the acts of `vault part code` and `vault otp` SHALL take from variables whose names start with `VAULT_OTP_` the programs that stand in the place of `sudo`, `visudo` and `dscl`, the user that they run as, the owner that is trusted beside root, the files and folders that are taken as those of another owner, the code folder, the folder of the rules, the terminal, the clock and the secret. A `vault` that is built without the feature SHALL take none of these from a variable, whatever its name.
+In a `vault` that is built with the feature `stand-ins`, the acts of `vault part code`, `vault part install` and `vault otp` SHALL take from variables whose names start with `VAULT_OTP_` the programs that stand in the place of `sudo`, `visudo` and `dscl`, the user that they run as, the owner that is trusted beside root, the files and folders that are taken as those of another owner, the code folder, the folder of the rules, the place of the installed `vault`, the folder of the link to it, the terminal, the clock and the secret. A `vault` that is built without the feature SHALL take none of these from a variable, whatever its name.
 
 #### Scenario: An enrollment and a code of a test
 
@@ -453,6 +453,11 @@ In a `vault` that is built with the feature `stand-ins`, the acts of `vault part
 - **WHEN** a `vault` that is built with the feature runs `vault part code adopt` on an enrollment of an earlier install, and `vault otp forget` on a Mac that the test enrolled, with programs of the test in the place of `sudo`, `visudo` and `dscl` and folders of the test for the enrollment and the rules
 - **THEN** the programs of the test were started, the rules were written into and deleted from the folder of the test, and each ends with 0
 
+#### Scenario: The last step of an install of a test
+
+- **WHEN** a `vault` that is built with the feature runs `vault part install` with `VAULT_OTP_INSTALLED_VAULT` set to its own file and `VAULT_OTP_FOLDER_OF_THE_LINK` to a folder of the test
+- **THEN** it ends with 0, and the link stands in the folder of the test and names that file
+
 #### Scenario: The `vault` that the script installs
 
 - **WHEN** the bytes of the `vault` that `scripts/install.sh` installed are read
@@ -465,17 +470,17 @@ In a `vault` that is built with the feature `stand-ins`, the acts of `vault part
 
 ### Requirement: The tests of the codes start no program of the system that changes the Mac
 
-No test SHALL start `/usr/bin/sudo`, `/usr/sbin/visudo` or `/usr/bin/dscl`. Each test that starts `vault otp` or `vault part code` on macOS, with words that one of its acts takes, SHALL set `VAULT_OTP_SUDO`, `VAULT_OTP_VISUDO` and `VAULT_OTP_DSCL`, so that `vault` starts none of the three either.
+No test SHALL start `/usr/bin/sudo`, `/usr/sbin/visudo` or `/usr/bin/dscl`. Each test that starts `vault otp`, `vault part install` or `vault part code` on macOS, with words that one of its acts takes, SHALL set `VAULT_OTP_SUDO`, `VAULT_OTP_VISUDO` and `VAULT_OTP_DSCL`, so that `vault` starts none of the three either.
 
 #### Scenario: The programs that a test names
 
-- **WHEN** the Rust files under `crates/vault/tests` are read
+- **WHEN** the Rust files under `crates/vault/tests`, and the test modules under `crates/vault/src` and `crates/vault-update/src`, are read
 - **THEN** none starts `/usr/bin/sudo`, `/usr/sbin/visudo` or `/usr/bin/dscl`
 
 #### Scenario: The programs that `vault` starts in a test
 
 - **WHEN** the Rust files under `crates/vault/tests` are read
-- **THEN** each start of `vault` on macOS with `otp` or `part code`, and words that one of its acts takes, is given `VAULT_OTP_SUDO`, `VAULT_OTP_VISUDO` and `VAULT_OTP_DSCL`
+- **THEN** each start of `vault` on macOS with `otp`, `part install` or `part code`, and words that one of its acts takes, is given `VAULT_OTP_SUDO`, `VAULT_OTP_VISUDO` and `VAULT_OTP_DSCL`
 
 ### Requirement: The root of the repository holds the folders of one list
 

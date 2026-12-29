@@ -16,7 +16,6 @@ const foldersOfTheRoot = [
   "extension",
   "ios",
   "scripts",
-  "spec-units",
   "specs",
   "test-vectors",
   "units",

@@ -1,6 +1,5 @@
 [workspace]
 members = ["crates/*"]
-exclude = ["spec-units"]
 resolver = "3"
 
 [profile.dev.package."*"]

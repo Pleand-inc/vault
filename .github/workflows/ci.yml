@@ -213,8 +213,7 @@ jobs:
       - name: Fail when a document of a unit holds a comment
         if: hashFiles('units/**') != ''
         run: node code-checks/scripts/find-comments.ts --root units
-      - run: cargo build --release --locked --manifest-path spec-units/Cargo.toml
-      - run: spec-units/target/release/spec-units check
+      - run: node code-checks/scripts/run-a-released-tool.ts spec-units check
 
   key-programs-on-linux:
     runs-on: ubuntu-latest

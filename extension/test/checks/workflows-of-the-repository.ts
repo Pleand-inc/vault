@@ -67,3 +67,13 @@ export const namesOfTheWorkflows = () => readdirSync(folderOfTheWorkflows);
 export const workflowOfARelease = workflowForm.parse(
   parse(textOfTheWorkflow("release.yml")),
 );
+
+const anyWorkflowForm = z.looseObject({
+  jobs: z.record(
+    z.string(),
+    z.looseObject({ steps: z.array(z.record(z.string(), z.unknown())) }),
+  ),
+});
+
+export const workflowNamed = (name: string) =>
+  anyWorkflowForm.parse(parse(textOfTheWorkflow(name)));

@@ -340,12 +340,12 @@ With the feature, `vault` on macOS asks the file `vault-key-presence` beside it,
 
 ### `../crates/vault/src/own_file.rs` `PART` The words by which `vault` starts itself begin with `part`
 
-`part agent` is the process that holds the keys, `part asking-device` and `part login ask` do what the host asks, and `part presence` is the helper of macOS. `part lock` and `part hold` close and open the keys after a code of an authenticator app. `part code` does the acts of `vault otp`, and macOS alone has it. No help names them.
+`part agent` is the process that holds the keys, `part asking-device` and `part login ask` do what the host asks, and `part presence` is the helper of macOS. `part lock` and `part hold` close and open the keys after a code of an authenticator app. `part code` does the acts of `vault otp` and `part install` the last step of an install, and macOS alone has these two. No help names them.
 
 - Reason: `login` is a group of commands that a person types. One word is taken from the names that a command can have, and not one for each part.
 - Rejected: a variable of the environment in the place of the word. The command of a run would inherit it.
 - Cost: a person can type these words. They tell programs apart and keep nobody out.
-- Cost: the tests of `part code` run on macOS alone.
+- Cost: the tests of `part code` and `part install` run on macOS alone.
 
 ### `../crates/vault/src/own_file.rs` `as_the_part` A part is started from the file that stands at the path of `vault` at that moment
 
@@ -376,38 +376,74 @@ A rule lets the enrolled user start `vault part code open` with six digits as th
 
 It looks at the owner and the mode of the file of `vault`, of the code folder and of each folder above the two. `vault otp enroll` looks at its own file and the folders above it before `sudo` asks for a password, and the process that writes the rules looks again.
 
-- Reason: the rules name a path. Who can put another file there runs it as the account that reads the enrollment. `/usr/local/bin`, where `vault` lies, belongs to the user where Homebrew for Intel made it.
+- Reason: the rules name a path. Who can put another file there runs it as the account that reads the enrollment.
 - Reason for looking twice: the first look saves a password that would be typed for nothing, and the second one is made by the process that writes the rules.
 - Rejected: a second `vault` in the code folder. The two copies would have to be kept equal.
 - Rejected: a look at `vault otp forget`. A Mac whose folder a user took over must be able to end its enrollment.
-- Cost: where `/usr/local/bin` belongs to the user, the enrollment ends with the line that names `../scripts/install.sh`, which gives the folder to root. Where a folder further above belongs to the user, the person gives it to root by hand.
+- Cost: where the file of `vault`, its folder or the folder of `vault` above it belongs to a user, the enrollment ends with a line that says to install `vault` again. Where a folder further above belongs to a user, the person gives it to root by hand, because no install changes it.
 - Cost: the folder that holds `vault` can be given to a user after the enrollment. The look at a code ends the `vault` of the install, and does not stop a file that was put in its place.
 
 ### `../scripts/install.sh` `vault` is signed with the hardened runtime, also for the files of a release
 
 - Reason: the process that holds the keys runs from this file, and the hardened runtime keeps a program of the same user from attaching to it. `vault update` replaces the file, so that a release without the signature would take the hardened runtime away.
 
-### `../scripts/install.sh`, `../scripts/install-in-wsl.sh` An install deletes the programs of an earlier version last, and ends no process
+### `../scripts/install.sh`, `../scripts/macos/postinstall`, `../crates/vault-update/src/replacing.rs` On macOS `vault` lies in a folder of root, and `/usr/local/bin/vault` is a link to it
 
-Both scripts delete a file `vault-key`, and `../scripts/install.sh` the files `vault-key-presence` and `vault-key-code` too.
+The file is `/Library/Application Support/vault/bin/vault`. No install changes the owner or the mode of a folder `/usr/local/bin` that is there. The registration of the host and the rules of `sudo` name the file and not the link.
+
+- Reason: root owns each folder above the file on a Mac, so that a rule of `sudo` and an update can trust it. `/usr/local/bin` belongs to the user where Homebrew for Intel made it.
+- Rejected: to give `/usr/local/bin` to root at each install. It takes the folder away from Homebrew.
+- Rejected: to choose the place at each install by the owner of `/usr/local/bin`. A Mac could then hold `vault` in one of two places, and Homebrew can be installed later.
+- Rejected: `/usr/local/libexec`, because `/usr/local` belongs to the user on some Macs too, and `/opt/vault`, which is one more folder for one program.
+- Cost: where `/usr/local/bin` belongs to the user, a program of the user can replace the link, as it could replace the program there before. What `sudo` and an update start does not go through the link.
+
+### `../crates/vault/src/otp/part_install.rs` The new `vault` finishes each install on macOS itself
+
+`vault part install`, as root, writes the link, carries an enrollment over and deletes the programs of an earlier version. `../scripts/install.sh`, `../scripts/macos/postinstall` and an update start it.
+
+- Reason: an update is applied by the version that is replaced. What is left to do after it is known by the new version alone, so that the old one starts a step whose words do not change, and whose work can.
+- Reason for running it only from the installed place: it writes a link that names one fixed path, and rules that name its own file.
+- Rejected: the same lines in the two scripts and in Rust. They would be three texts of one behavior, and an update would run the text of the old version.
+- Rejected: `vault` does it at its next start by the person. It does not run as root then.
+- Cost: `vault` runs as root once more at each install.
+- Cost: the first update from a version that lay in `/usr/local/bin` puts the new one there too and starts no such step. The update after it, the installer or `../scripts/install.sh` does.
+
+### `../scripts/macos/postinstall`, `../scripts/install.sh` `manifest.json` of the extension is written after each other file
+
+- Reason: a loaded extension reloads itself when it reads another version from that file. It would load a folder that is written in part.
+
+### `../scripts/macos/postinstall` The installer registers the host for each user of the Mac, in a folder of root
+
+- Reason: a program of the user cannot make that registration name another program. The installer of Windows writes into `HKLM` for the same reason.
+- Cost: Chrome looks at the registration of a user first, so that a Mac on which `../scripts/install.sh` or `vault chrome connect` ran uses that one.
+
+### `../crates/vault/src/otp/part_install.rs`, `../scripts/install-in-wsl.sh` An install deletes the programs of an earlier version last, and ends no process
+
+Both delete a file `vault-key`, and on macOS the files `vault-key-presence` and `vault-key-code` go too.
 
 - Reason: a file `vault-key` that stays would answer with old code, and no installed `vault` on a Mac starts a file `vault-key-presence` or `vault-key-code`. They go last, so that an install that ends early leaves a computer whose old programs still find each other.
 - A process of the earlier version that holds the keys goes on, because the new `vault` uses it with the same requests. To close the keys would ask the person for a presence, or for a new code, that nothing needs.
 - An install that deleted the helper of that process says to run `vault key lock`, because the process gives the keys that are open and can ask for no presence any more.
 - Rejected: a file `vault-key` that stays and says the new command. It would be one more program to build, to install and to ship.
-- Cost: a script that starts `vault-key` gets the line of its shell, and not the name of the new command. `vault update` and the installer for macOS delete none of the three files, so that they stay until an install script runs.
+- Cost: a script that starts `vault-key` gets the line of its shell, and not the name of the new command.
 
-### `../scripts/install.sh` An install gives the enrollment of `vault-key-code` to the account of the codes
+### `../crates/vault/src/otp/part_install.rs` An install carries an enrollment over to the new file of `vault`
 
-Where the code folder held a file `vault-key-code` when the script began, the script starts `vault part code adopt` as root, which makes `_vaultotp`, gives it the enrollment and writes the two rules. Where that fails, or a link stood in the place of that file, the script deletes the file of the rules.
+Where there is an enrollment, `vault part install` starts `vault part code adopt`. Where the enrollment belongs to root, as `vault-key-code` wrote it, `adopt` makes `_vaultotp`, gives it the enrollment and writes the two rules. Where it belongs to `_vaultotp`, `adopt` writes the two rules again for its own file. Where `adopt` fails, and where there is no enrollment, `vault part install` deletes the file of the rules.
 
-- Reason: the person scans no new QR code and types nothing. The file of the enrollment has the form that `vault-key-code` wrote.
-- Reason for deleting the rules: the old one lets `sudo` start a program as root without a password, and the script deletes that program.
+- Reason: the rules name the path of the file, which moved. The person scans no new QR code and types nothing.
+- Reason for deleting the rules: a rule of an earlier version lets `sudo` start a program as root without a password, and the install deletes that program.
 - Rejected: a new enrollment on each such Mac. It needs no act of its own, and asks the person once for the master password, a scan and a code.
-- Rejected: `vault update` carries the enrollment over. An update is applied by the version that is replaced, which does not know the act.
-- Rejected: the installer for macOS carries it over. Of it no reason beyond the size of the change was recorded.
-- Cost: one act that each Mac needs once.
-- Cost: after `vault update` or the installer for macOS alone the person enrolls once more. Until then, or until `vault otp forget` or `../scripts/install.sh`, `sudo` still starts the old program as root without a password.
+- Cost: an enrollment that cannot be carried over ends, and the person enrolls once more.
+
+### `../crates/vault/src/otp/part_code/program.rs` An enrollment of `_vaultotp` is carried over only when the rules already name its user and its vault file
+
+`adopt` compares the file of the rules with the text that an enrollment writes for that user and that vault file, and for its own path or `/usr/local/bin/vault`.
+
+- Reason: `_vaultotp` can write the file of the enrollment, and root alone the rules. Whoever runs code as that account could name another user in the file, and would act as that user through `sudo` after the next install.
+- Rejected: to keep the user and the vault file in a second file of root. The rules hold both already.
+- Rejected: to replace the path in the text of the rules. The comparison of a whole text needs no reading of the form of a rule.
+- Cost: an enrollment whose rules were changed by hand ends at the next install.
 
 ## Commands of a Mac
 

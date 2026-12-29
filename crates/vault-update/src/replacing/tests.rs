@@ -55,8 +55,13 @@ impl Installed {
     }
 }
 
+const THE_NEW_VAULT: &str = "#!/bin/sh\necho \"told by $*\"\n";
+
 fn new(path: &str) -> String {
-    format!("new {path}").repeat(1000)
+    match path {
+        "vault" => THE_NEW_VAULT.to_owned(),
+        another => format!("new {another}").repeat(1000),
+    }
 }
 
 #[test]
@@ -86,6 +91,7 @@ fn the_installed_files_become_those_of_the_bundle_with_the_manifest_last() {
         steps,
         [
             format!("쓰기 {}", program.display()),
+            "told by part install".to_owned(),
             "쓰기 extension/kept.js".to_owned(),
             "쓰기 extension/pages/manifest.json".to_owned(),
             "쓰기 extension/was-a-file/a.js".to_owned(),
@@ -123,14 +129,20 @@ fn the_installed_files_become_those_of_the_bundle_with_the_manifest_last() {
 fn each_reader_can_read_what_the_owner_alone_can_write() {
     let installed = Installed::with(&[("vault/extension/pages/a.js", "old")]);
     let extension = installed.extension();
-    for folder in [&extension, &extension.join("pages")] {
-        fs::set_permissions(folder, Permissions::from_mode(0o700)).unwrap();
+    let root = installed.folder.path.join("installed");
+    for (folder, mode) in [
+        (&extension, 0o700),
+        (&extension.join("pages"), 0o700),
+        (&root, 0o777),
+    ] {
+        fs::set_permissions(folder, Permissions::from_mode(mode)).unwrap();
     }
 
     installed.install(&["vault", "extension/manifest.json", "extension/pages/a.js"]);
 
-    let root = installed.folder.path.join("installed");
     for (path, mode) in [
+        ("", 0o755),
+        ("bin", 0o755),
         ("bin/vault", 0o755),
         ("vault/extension", 0o755),
         ("vault/extension/pages", 0o755),
@@ -179,13 +191,48 @@ fn a_link_is_replaced_and_what_it_leads_to_stays() {
 }
 
 #[test]
+fn a_link_in_the_place_of_the_program_or_of_its_folder_is_replaced_and_what_it_leads_to_stays() {
+    for link in ["bin/vault", "bin"] {
+        let installed = Installed::with(&[("elsewhere/vault", "elsewhere")]);
+        let root = installed.folder.path.join("installed");
+        let elsewhere = root.join("elsewhere");
+        let target = if link == "bin" {
+            elsewhere.clone()
+        } else {
+            fs::create_dir(root.join("bin")).unwrap();
+            elsewhere.join("vault")
+        };
+        symlink(target, root.join(link)).unwrap();
+
+        installed.install(&["vault", "extension/manifest.json"]);
+
+        assert!(!fs::symlink_metadata(root.join(link)).unwrap().is_symlink());
+        assert_eq!(
+            fs::read_to_string(root.join("bin/vault")).unwrap(),
+            THE_NEW_VAULT
+        );
+        assert_eq!(each_under(&elsewhere).unwrap().len(), 1);
+        assert_eq!(
+            fs::read_to_string(elsewhere.join("vault")).unwrap(),
+            "elsewhere"
+        );
+    }
+}
+
+#[test]
 fn a_reader_meets_the_whole_old_file_or_the_whole_new_one() {
     let old = "old".repeat(5000);
     let installed = Installed::with(&[
+        ("bin/vault", &old),
         ("vault/extension/manifest.json", &old),
         ("vault/extension/a.js", &old),
     ]);
-    let files = ["a.js", "manifest.json"].map(|name| installed.extension().join(name));
+    let files = [
+        "bin/vault",
+        "vault/extension/a.js",
+        "vault/extension/manifest.json",
+    ]
+    .map(|path| installed.folder.path.join("installed").join(path));
     let (stop, stopped) = mpsc::channel::<()>();
     let reader = thread::spawn(move || {
         let mut read = Vec::new();
@@ -200,8 +247,13 @@ fn a_reader_meets_the_whole_old_file_or_the_whole_new_one() {
     }
     drop(stop);
 
-    let whole = [old, new("extension/a.js"), new("extension/manifest.json")];
+    let whole = [
+        old,
+        new("vault"),
+        new("extension/a.js"),
+        new("extension/manifest.json"),
+    ];
     let read = reader.join().unwrap();
-    assert!(read.len() > 2);
+    assert!(read.len() > 3);
     assert!(read.iter().all(|text| whole.contains(text)));
 }

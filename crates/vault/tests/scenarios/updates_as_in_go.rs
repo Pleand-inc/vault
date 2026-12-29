@@ -2,7 +2,7 @@
 
 use crate::computer::{Computer, Release};
 use crate::host_process::{HostProcess, ORIGIN};
-use crate::installation::{new_bundle, texts_under, Bundle};
+use crate::installation::{new_bundle_with, texts_under, Bundle};
 use crate::known_outcomes::KnownOutcomes;
 use crate::servers::{Answer, Request, Server};
 use crate::support::{said_by, World};
@@ -16,6 +16,10 @@ const CHECK: &[&str] = &["update", "check"];
 const INSTALL: &[&str] = &["update", "install", "--yes"];
 const LENGTH_OF_A_TIME: usize = "2026-12-24T03:04:05Z".len();
 const TOKEN_OF_THE_REQUESTS_OF_GO: &str = "build:1";
+const NEW_PROGRAM_OF_THE_RUNS_OF_GO: &str = "#!/bin/sh\necho 1.1.9\n";
+const WHERE_TO_RUN_AN_UPDATE: &str =
+    "설치 파일이나 scripts/install.sh 로 vault 를 다시 설치한 뒤 실행하세요";
+const WHERE_GO_SAID_TO_RUN_IT: &str = "scripts/install.sh 로 설치한 vault 에서 실행하세요";
 const OF_GO: KnownOutcomes = KnownOutcomes {
     file: include_str!("../fixtures/updates-by-go.json"),
 };
@@ -80,7 +84,8 @@ impl Runs {
             .replace(self.computer.world.folder.to_str().unwrap(), "<folder>")
             .replace(&self.server.host(), "<server>")
             .replace(&platform, "<platform>")
-            .replace(&platform.replace('-', "/"), "<platform>");
+            .replace(&platform.replace('-', "/"), "<platform>")
+            .replace(WHERE_TO_RUN_AN_UPDATE, WHERE_GO_SAID_TO_RUN_IT);
         without_the_ends_of_folders(&without_times(&text))
     }
 
@@ -312,6 +317,7 @@ fn applied_to_folders_of_the_environment(computer: &Computer, release: &Release)
 #[test]
 fn an_update_that_is_applied() {
     let mut runs = Runs::new();
+    let new_bundle = || new_bundle_with(NEW_PROGRAM_OF_THE_RUNS_OF_GO);
     let good = new_bundle().bytes();
     let release_with = |version: &str, file: &[u8]| runs.computer.release_with(version, file);
     let mut releases: Vec<Release> = ["1.1.9", "1.1.7", "1.0.45"]

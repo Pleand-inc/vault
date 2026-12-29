@@ -86,7 +86,7 @@ fn a_vault_that_no_rule_can_hold_is_refused_and_names_the_script_of_the_install(
         assert_refused_before_a_password(
             &mac,
             &output,
-            "vault 의 경로에 sudo 규칙에 쓸 수 없는 글자가 있습니다. scripts/install.sh",
+            "vault 의 경로에 sudo 규칙에 쓸 수 없는 글자가 있습니다. 설치 파일이나 scripts/install.sh",
         );
         assert!(!text_of(&output.stderr).contains("금고 파일"));
     }

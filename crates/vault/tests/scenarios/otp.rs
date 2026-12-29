@@ -166,25 +166,16 @@ fn enroll_starts_nothing_from_a_file_that_the_user_owns() {
 
 fn places_with_what_to_do_and_what_is_not_said(
     mac: &MacWithCodes,
-) -> [(PathBuf, &'static str, &'static str); 4] {
-    [
-        (mac.program.clone(), SCRIPT_OF_THE_INSTALL, FOR_ROOT_ALONE),
-        (
-            mac.folder_above_vault(1),
-            SCRIPT_OF_THE_INSTALL,
-            FOR_ROOT_ALONE,
-        ),
-        (
-            mac.folder_above_vault(2),
-            FOR_ROOT_ALONE,
-            SCRIPT_OF_THE_INSTALL,
-        ),
-        (
-            mac.folder_above_vault(3),
-            FOR_ROOT_ALONE,
-            SCRIPT_OF_THE_INSTALL,
-        ),
-    ]
+) -> [(PathBuf, &'static str, &'static str); 5] {
+    [0, 1, 2, 3, 4].map(|folders| {
+        let is_given_to_root_by_an_install = folders < 3;
+        let place = mac.folder_above_vault(folders);
+        if is_given_to_root_by_an_install {
+            (place, SCRIPT_OF_THE_INSTALL, FOR_ROOT_ALONE)
+        } else {
+            (place, FOR_ROOT_ALONE, SCRIPT_OF_THE_INSTALL)
+        }
+    })
 }
 
 #[test]

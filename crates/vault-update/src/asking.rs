@@ -32,7 +32,7 @@ impl fmt::Display for Failure {
         match self {
             Self::ChangeableByTheUser(place) => write!(
                 formatter,
-                "관리자 권한으로 실행할 {} 이(가) root 소유가 아니거나 다른 사용자가 쓸 수 있습니다. scripts/install.sh 로 설치한 vault 에서 실행하세요",
+                "관리자 권한으로 실행할 {} 이(가) root 소유가 아니거나 다른 사용자가 쓸 수 있습니다. 설치 파일이나 scripts/install.sh 로 vault 를 다시 설치한 뒤 실행하세요",
                 place.display()
             ),
             Self::NotInTheFolderOfTheVault { program, folder } => write!(

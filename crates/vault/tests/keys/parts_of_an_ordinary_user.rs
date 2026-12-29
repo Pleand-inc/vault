@@ -12,7 +12,7 @@ use std::fs::{self, DirEntry};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const PARTS_OF_A_CODE: [&str; 3] = ["part lock", "part hold", "part code"];
+const PARTS_OF_ROOT: [&str; 4] = ["part lock", "part hold", "part code", "part install"];
 
 fn folders_whose_enrollment_and_rules_are_pipes(home: &Home) -> [(&'static str, PathBuf); 2] {
     let [code_folder, rule_folder] = ["code", "rules"].map(|name| home.folder.join(name));
@@ -76,7 +76,7 @@ fn part_hold_of_an_ordinary_user_opens_another_vault_and_reads_neither_of_the_tw
 }
 
 #[test]
-fn words_that_vault_does_not_take_name_no_part_of_a_code_and_leave_the_keys_open() {
+fn words_that_vault_does_not_take_name_no_part_of_root_and_leave_the_keys_open() {
     let home = Home::with_a_vault();
     let _holding = home.holds_its_keys();
 
@@ -90,7 +90,7 @@ fn words_that_vault_does_not_take_name_no_part_of_a_code_and_leave_the_keys_open
             output_when_it_ended(&mut command_of_the_program_at(&home.vault(), &home, words));
 
         assert!(!output.status.success(), "{words:?}");
-        for part in PARTS_OF_A_CODE {
+        for part in PARTS_OF_ROOT {
             assert!(!error_of(&output).contains(part), "{}", error_of(&output));
         }
     }
@@ -117,12 +117,13 @@ fn holds_hangul(line: &str) -> bool {
 }
 
 #[test]
-fn no_line_for_a_person_names_a_part_of_a_code() {
+fn no_line_for_a_person_names_a_part_of_root() {
     let crate_of_vault = Path::new(env!("CARGO_MANIFEST_DIR"));
 
     let lines: Vec<String> = [
         crate_of_vault.join("src"),
         crate_of_vault.with_file_name("vault-key").join("src"),
+        crate_of_vault.with_file_name("vault-update").join("src"),
     ]
     .iter()
     .flat_map(|folder| files_under(folder))
@@ -140,7 +141,7 @@ fn no_line_for_a_person_names_a_part_of_a_code() {
     assert_ne!(lines, Vec::<String>::new());
     let that_name_a_part: Vec<&String> = lines
         .iter()
-        .filter(|line| PARTS_OF_A_CODE.iter().any(|part| line.contains(part)))
+        .filter(|line| PARTS_OF_ROOT.iter().any(|part| line.contains(part)))
         .collect();
     assert_eq!(that_name_a_part, Vec::<&String>::new());
 }

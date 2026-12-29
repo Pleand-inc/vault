@@ -5,9 +5,15 @@ use crate::support::{
     assert_ended_with, assert_refused_with, mode_of, set_mode, SECONDS_IN_THE_STEP_100, STEP_100,
 };
 use std::fs;
+use std::path::Path;
 
 pub fn rules_for(id: u32, mac: &Mac) -> String {
-    let (vault, vault_file) = (mac.vault.display(), mac.vault_file.display());
+    rules_that_name(&mac.vault, id, mac)
+}
+
+pub fn rules_that_name(vault: &Path, id: u32, mac: &Mac) -> String {
+    let vault = vault.to_str().unwrap().replace(' ', r"\ ");
+    let vault_file = mac.vault_file.display();
     format!(
         "#{id} ALL = (_vaultotp) NOPASSWD: {vault} part code open [0-9][0-9][0-9][0-9][0-9][0-9]\n\
          _vaultotp ALL = (#{id}) NOPASSWD: {vault} part lock, {vault} part hold {vault_file}\n"

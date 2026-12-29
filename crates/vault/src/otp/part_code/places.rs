@@ -1,5 +1,8 @@
 use std::path::{Path, PathBuf};
 
+pub const INSTALLED_VAULT: &str = "/Library/Application Support/vault/bin/vault";
+pub const FOLDER_OF_THE_LINK: &str = "/usr/local/bin";
+pub const NAME_OF_THE_LINK: &str = "vault";
 pub const CODE_FOLDER: &str = "/Library/Application Support/vault/code";
 const NAME_OF_THE_ENROLLMENT_FOLDER: &str = "enrollment";
 const NAME_OF_THE_ENROLLMENT_FILE: &str = "enrollment.json";

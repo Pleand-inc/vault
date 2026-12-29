@@ -116,6 +116,8 @@ pub fn over(machine: Machine) -> Result<Machine, Failure> {
                 .unwrap_or(machine.trust.owner_beside_root),
             owner_of: owner_of_places_or(machine.trust.owner_of)?,
         },
+        installed_vault: path_or("INSTALLED_VAULT", machine.installed_vault),
+        folder_of_the_link: path_or("FOLDER_OF_THE_LINK", machine.folder_of_the_link),
         code_folder: path_or("CODE_FOLDER", machine.code_folder),
         folder_of_the_rules: path_or("RULE_FOLDER", machine.folder_of_the_rules),
         sudo: path_or("SUDO", machine.sudo),

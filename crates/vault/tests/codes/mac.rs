@@ -3,7 +3,7 @@
 use crate::folder_of_a_test;
 use crate::home_of_the_user::Home;
 use crate::support::{
-    code_of, set_mode, text_of, FIXTURE_OF_THE_VAULT, PASSWORD, SECRET,
+    code_of, set_mode, text_of, FIXTURE_OF_THE_VAULT, PASSWORD, SECONDS_IN_THE_STEP_100, SECRET,
     VAULT_KEY_OF_A_WRITTEN_ENROLLMENT,
 };
 use crate::vault_on_disk::VAULT_THAT_GO_WROTE_WITHOUT_A_MASTER_PASSWORD;
@@ -17,7 +17,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 const BUILT_VAULT: &str = env!("CARGO_BIN_EXE_vault");
-const PLACE_OF_VAULT: &str = "usr/local/bin/vault";
+const PLACE_OF_VAULT: &str = "Library/Application Support/vault/bin/vault";
+const FOLDER_OF_THE_LINK: &str = "usr/local/bin";
 const NAME_OF_THE_VAULT_FILE: &str = "vault.json";
 const SUDO_ASKS_FOR_A_PASSWORD: &str = "sudo-asks-for-a-password";
 
@@ -107,7 +108,11 @@ impl Mac {
             me: fs::metadata(&folder).unwrap().uid(),
             folder,
         };
-        for made in [mac.vault.parent().unwrap(), &mac.code_folder] {
+        for made in [
+            mac.vault.parent().unwrap(),
+            &mac.code_folder,
+            &mac.folder_of_the_link(),
+        ] {
             make_folders_that_root_alone_can_write(made, &mac.folder);
         }
         fs::create_dir(&mac.rule_folder).unwrap();
@@ -154,6 +159,14 @@ impl Mac {
 
     pub fn path_of(&self, name: &str) -> PathBuf {
         self.folder.join(name)
+    }
+
+    pub fn folder_of_the_link(&self) -> PathBuf {
+        self.path_of(FOLDER_OF_THE_LINK)
+    }
+
+    pub fn link(&self) -> PathBuf {
+        self.folder_of_the_link().join("vault")
     }
 
     fn at(&self, name: &str) -> String {
@@ -343,6 +356,8 @@ impl Mac {
         let mut command = Command::new(&self.vault);
         command
             .env("VAULT_OTP_TRUSTED_OWNER", self.me.to_string())
+            .env("VAULT_OTP_INSTALLED_VAULT", self.path_of(PLACE_OF_VAULT))
+            .env("VAULT_OTP_FOLDER_OF_THE_LINK", self.folder_of_the_link())
             .env("VAULT_OTP_CODE_FOLDER", &self.code_folder)
             .env("VAULT_OTP_RULE_FOLDER", &self.rule_folder)
             .env("VAULT_OTP_SUDO", self.path_of("sudo"))
@@ -371,6 +386,21 @@ impl Mac {
             .args(words)
             .env("VAULT_OTP_USER", user_of_the_act);
         command
+    }
+
+    pub fn install_command(&self, words: &[&str]) -> Command {
+        let mut command = self.vault_at(SECONDS_IN_THE_STEP_100);
+        command
+            .args(["part", "install"])
+            .args(words)
+            .env("VAULT_OTP_USER", "root")
+            .env_remove("SUDO_UID")
+            .env_remove("SUDO_USER");
+        command
+    }
+
+    pub fn install(&self) -> Output {
+        self.install_command(&[]).output().unwrap()
     }
 
     pub fn vault_otp_command(&self, seconds: u64, words: &[&str]) -> Command {

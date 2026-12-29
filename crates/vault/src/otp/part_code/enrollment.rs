@@ -1,5 +1,6 @@
 use super::code::SECRET_BYTES;
 use super::places::Places;
+use crate::otp::files::{delete_what_is_there, make_a_missing_folder, none_when_missing};
 use rustix::fs::{Mode, OFlags};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -10,7 +11,6 @@ use std::path::{Path, PathBuf};
 use vault_key::vault_file::KEY_BYTES;
 use zeroize::Zeroizing;
 
-const MODE_OF_THE_CODE_FOLDER: u32 = 0o755;
 const MODE_OF_THE_FOLDER: u32 = 0o700;
 const MODE_OF_A_FILE: u32 = 0o600;
 
@@ -80,14 +80,6 @@ pub struct Lock {
     _held_while_it_is_open: File,
 }
 
-fn none_when_missing<Value>(result: io::Result<Value>) -> io::Result<Option<Value>> {
-    match result {
-        Ok(value) => Ok(Some(value)),
-        Err(cause) if cause.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(cause) => Err(cause),
-    }
-}
-
 fn is_a_file_with_one_name(metadata: &Metadata) -> bool {
     metadata.is_file() && metadata.nlink() == 1
 }
@@ -131,17 +123,8 @@ pub fn lock_if_enrolled(places: &Places) -> Result<Option<Lock>, Failure> {
     }
 }
 
-fn make_the_code_folder(code_folder: &Path) -> io::Result<()> {
-    if none_when_missing(fs::metadata(code_folder))?.is_some() {
-        return Ok(());
-    }
-    code_folder.parent().map_or(Ok(()), make_the_code_folder)?;
-    fs::create_dir(code_folder)?;
-    fs::set_permissions(code_folder, Permissions::from_mode(MODE_OF_THE_CODE_FOLDER))
-}
-
 fn make_the_folders(places: &Places) -> io::Result<()> {
-    make_the_code_folder(&places.code_folder)?;
+    make_a_missing_folder(&places.code_folder)?;
     match DirBuilder::new()
         .mode(MODE_OF_THE_FOLDER)
         .create(&places.enrollment_folder)
@@ -180,7 +163,7 @@ pub fn read(places: &Places, _lock: &Lock) -> Result<Option<Enrollment>, Failure
 }
 
 fn put_in_the_place_of_the_old_one(places: &Places, text: &[u8]) -> io::Result<()> {
-    none_when_missing(fs::remove_file(&places.file_being_written))?;
+    delete_what_is_there(&places.file_being_written)?;
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)

@@ -2,15 +2,18 @@
 
 mod account;
 mod adopting;
+mod adopting_from_the_account;
 #[path = "../../src/otp/part_code/code.rs"]
 mod code;
 mod enrolled_user_alone;
 mod enrolling;
 mod enrollment_file;
+mod finishing_an_install;
 #[path = "../../../vault-key/tests/scenarios/folder_of_a_test.rs"]
 mod folder_of_a_test;
 mod forgetting;
 mod home_of_the_user;
+mod linking_the_command;
 mod links;
 mod mac;
 mod once;

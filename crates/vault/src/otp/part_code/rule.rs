@@ -1,4 +1,5 @@
 use super::account::NAME_OF_THE_ACCOUNT;
+use crate::otp::files::{delete_what_is_there, none_when_missing};
 use std::fmt;
 use std::fs::{self, OpenOptions, Permissions};
 use std::io::{self, Write};
@@ -23,13 +24,14 @@ pub enum Failure {
     Refused(String),
     NotWritten(PathBuf, io::Error),
     NotDeleted(PathBuf, io::Error),
+    NotRead(PathBuf, io::Error),
 }
 
 impl fmt::Display for Failure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ProgramThatNoRuleHolds => formatter.write_str(
-                "등록하지 못했습니다. vault 의 경로에 sudo 규칙에 쓸 수 없는 글자가 있습니다. scripts/install.sh 로 다시 설치한 뒤 실행하세요",
+                "등록하지 못했습니다. vault 의 경로에 sudo 규칙에 쓸 수 없는 글자가 있습니다. 설치 파일이나 scripts/install.sh 로 다시 설치한 뒤 실행하세요",
             ),
             Self::VaultFileThatNoRuleHolds => formatter.write_str(
                 "등록하지 못했습니다. 금고 파일의 경로에 sudo 규칙에 쓸 수 없는 글자가 있습니다. 파일을 옮긴 뒤 다시 실행하세요",
@@ -53,7 +55,12 @@ impl fmt::Display for Failure {
             ),
             Self::NotDeleted(file, cause) => write!(
                 formatter,
-                "sudo 규칙 {} 을 지우지 못해 등록 파일도 지우지 않았습니다: {cause}",
+                "sudo 규칙 {} 을 지우지 못했습니다: {cause}",
+                file.display()
+            ),
+            Self::NotRead(file, cause) => write!(
+                formatter,
+                "sudo 규칙 {} 을 읽지 못했습니다: {cause}",
                 file.display()
             ),
         }
@@ -143,11 +150,7 @@ pub fn check_with(visudo: &Path, text: &str) -> Result<(), Failure> {
 
 fn written(folder: &Path, text: &str) -> io::Result<()> {
     let being_written = folder.join(NAME_OF_THE_FILE_BEING_WRITTEN);
-    match fs::remove_file(&being_written) {
-        Ok(()) => Ok(()),
-        Err(cause) if cause.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(cause) => Err(cause),
-    }?;
+    delete_what_is_there(&being_written)?;
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -164,9 +167,14 @@ pub fn write(folder: &Path, text: &str) -> Result<(), Failure> {
 
 pub fn delete(folder: &Path) -> Result<(), Failure> {
     let file = folder.join(NAME_OF_THE_FILE);
-    match fs::remove_file(&file) {
-        Ok(()) => Ok(()),
-        Err(cause) if cause.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(cause) => Err(Failure::NotDeleted(file, cause)),
-    }
+    delete_what_is_there(&file)
+        .map(|_deleted_or_missing| ())
+        .map_err(|cause| Failure::NotDeleted(file, cause))
+}
+
+pub fn is_written_as(text: &str, folder: &Path) -> Result<bool, Failure> {
+    let file = folder.join(NAME_OF_THE_FILE);
+    none_when_missing(fs::read(&file))
+        .map(|found| found.is_some_and(|found| found == text.as_bytes()))
+        .map_err(|cause| Failure::NotRead(file, cause))
 }

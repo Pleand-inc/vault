@@ -32,10 +32,11 @@ const PARTS_OF_NO_SYSTEM: [&[&str]; 3] = [
     &["part", "run", "records", "ADDRESS", "TOKEN", "--", "true"],
     &["part", "Agent"],
 ];
-const PARTS_OF_MACOS: [&[&str]; 3] = [
+const PARTS_OF_MACOS: [&[&str]; 4] = [
     &["part", "presence"],
     &["part", "presence", "make"],
     &["part", "code", "forget"],
+    &["part", "install"],
 ];
 const PARTS_OF_MACOS_AND_LINUX: [&[&str]; 5] = [
     &["part", "agent"],

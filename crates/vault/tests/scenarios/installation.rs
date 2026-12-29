@@ -11,7 +11,10 @@ use std::path::{Path, PathBuf};
 use tar::{Builder, EntryType, Header};
 use vault_update::administrator::{Administrator, PlacesOfTheVault};
 
-pub const THE_NEW_PROGRAM: &str = "#!/bin/sh\necho 1.1.9\n";
+pub const THE_NEW_PROGRAM: &str = r#"#!/bin/sh
+if [ "$1" = part ]; then echo "$*" >>"${0%/*}/../parts.txt"; exit 0; fi
+echo 1.1.9
+"#;
 
 pub struct Bundle {
     packed: Builder<GzEncoder<Vec<u8>>>,
@@ -50,8 +53,12 @@ impl Bundle {
 }
 
 pub fn new_bundle() -> Bundle {
+    new_bundle_with(THE_NEW_PROGRAM)
+}
+
+pub fn new_bundle_with(program: &str) -> Bundle {
     Bundle::new()
-        .and("vault", THE_NEW_PROGRAM)
+        .and("vault", program)
         .and("extension/manifest.json", "{\"version\":\"1.1.9\"}")
         .and("extension/pages/popup.js", "new popup")
 }
@@ -140,6 +147,10 @@ impl Installation {
 
     pub fn assert_that_nothing_was_installed(&self) {
         assert_eq!(self.version(), "1.1.7");
+        self.assert_that_the_extension_is_as_it_was();
+    }
+
+    pub fn assert_that_the_extension_is_as_it_was(&self) {
         assert_eq!(
             texts_under(&self.extension()),
             BTreeMap::from([

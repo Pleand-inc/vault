@@ -163,6 +163,7 @@ fn the_help_and_the_forms_hold_no_part() {
             "part hold",
             "part presence",
             "part code",
+            "part install",
         ] {
             assert!(!said.output.contains(form), "{words:?}: {}", said.output);
             assert!(!said.error.contains(form), "{words:?}: {}", said.error);

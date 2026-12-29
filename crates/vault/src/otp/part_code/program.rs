@@ -4,7 +4,7 @@ use super::check::{check, step_of_a_right_code, Verdict, MOST_WRONG_CODES};
 use super::code::{self, base32_of, in_groups_of_four, is_a_code, step_at};
 use super::enrollment::{self, Enrollment, Lock};
 use super::machine::{self, Machine, Secret, UserOfSudo};
-use super::places::{places_in, Places};
+use super::places::{places_in, Places, NAME_OF_THE_LINK};
 use super::qr::{self, drawing_of};
 use super::replaceable;
 use super::rule::{self, paths_of_the_rules, text_of_the_rules};
@@ -22,7 +22,7 @@ use vault_key::sealed;
 use vault_key::vault_file::{self, KEY_BYTES};
 use zeroize::Zeroizing;
 
-const NAME_OF_ROOT: &str = "root";
+pub const NAME_OF_ROOT: &str = "root";
 const ID_OF_ROOT: u32 = 0;
 
 #[derive(Debug)]
@@ -34,6 +34,7 @@ pub enum Failure {
     ItsOwnFileNotResolved(io::Error),
     Replaceable(replaceable::Failure),
     Rules(rule::Failure),
+    RulesNotDeleted(rule::Failure),
     NoTerminal(io::Error),
     Terminal(terminal::Failure),
     VaultNotRead(io::Error),
@@ -47,6 +48,7 @@ pub enum Failure {
     Enrollment(enrollment::Failure),
     NoEnrollment,
     EnrollmentOfAnotherUser(u32),
+    EnrollmentWithoutItsRules,
     Used(u32),
     Wrong(u32),
     Ended,
@@ -76,6 +78,9 @@ impl fmt::Display for Failure {
             }
             Self::Replaceable(cause) => write!(formatter, "{cause}."),
             Self::Rules(cause) => write!(formatter, "{cause}."),
+            Self::RulesNotDeleted(cause) => {
+                write!(formatter, "{cause}. 등록 파일도 지우지 않았습니다.")
+            }
             Self::NoTerminal(cause) => write!(
                 formatter,
                 "터미널이 없어 마스터 비밀번호나 복구 키를 받지 못했습니다. 터미널에서 직접 실행하세요: {cause}."
@@ -118,6 +123,11 @@ impl fmt::Display for Failure {
                 formatter,
                 "코드를 확인하지 않았습니다. 이 등록은 id {user} 사용자의 것입니다. 그 사용자로 {} 를 실행하세요.",
                 VaultOtp::Open
+            ),
+            Self::EnrollmentWithoutItsRules => write!(
+                formatter,
+                "등록 파일의 사용자와 금고 파일이 sudo 규칙과 맞지 않아 아무것도 바꾸지 않았습니다. 터미널에서 {} 을 실행해 다시 등록하세요.",
+                VaultOtp::Enroll
             ),
             Self::Used(left) => write!(
                 formatter,
@@ -185,7 +195,7 @@ pub fn own_file_of(machine: &Machine) -> Result<PathBuf, Failure> {
 pub fn check_who_can_replace(vault: &Path, machine: &Machine) -> Result<(), Failure> {
     machine
         .trust
-        .check_the_program(vault)
+        .check_the_program(vault, &machine.installed_vault)
         .map_err(Failure::Replaceable)
 }
 
@@ -200,7 +210,7 @@ fn vault_that_root_alone_can_replace(machine: &Machine) -> Result<PathBuf, Failu
     check_who_can_replace(&vault, machine)?;
     machine
         .trust
-        .check_the_code_folder(&machine.code_folder)
+        .check_the_code_folder(&machine.code_folder, &machine.installed_vault)
         .map_err(Failure::Replaceable)?;
     Ok(vault)
 }
@@ -354,7 +364,7 @@ fn open(code: &str, machine: &Machine) -> Result<String, Failure> {
 fn forget(machine: &Machine) -> Result<String, Failure> {
     as_the_user_of(VaultOtp::Forget, machine)?;
     let places = places_in(&machine.code_folder);
-    rule::delete(&machine.folder_of_the_rules).map_err(Failure::Rules)?;
+    rule::delete(&machine.folder_of_the_rules).map_err(Failure::RulesNotDeleted)?;
     if let Some(lock) = enrollment::lock_if_enrolled(&places).map_err(Failure::Enrollment)? {
         enrollment::delete(&places, &lock).map_err(Failure::Enrollment)?;
     }
@@ -383,6 +393,23 @@ fn give_to_the_account(
     rule::write(&machine.folder_of_the_rules, &rules).map_err(Failure::Rules)
 }
 
+fn name_this_vault_in_the_rules(enrollment: &Enrollment, machine: &Machine) -> Result<(), Failure> {
+    let folder = &machine.folder_of_the_rules;
+    let are_written_for = |vault: &Path| {
+        text_of_the_rules(enrollment.user, vault, &enrollment.vault_file)
+            .and_then(|rules| rule::is_written_as(&rules, folder))
+            .map_err(Failure::Rules)
+    };
+    if are_written_for(&own_file_of(machine)?)? {
+        return Ok(());
+    }
+    if !are_written_for(&machine.folder_of_the_link.join(NAME_OF_THE_LINK))? {
+        return Err(Failure::EnrollmentWithoutItsRules);
+    }
+    let rules = checked_rules(&enrollment.vault_file, enrollment.user, machine)?;
+    rule::write(folder, &rules).map_err(Failure::Rules)
+}
+
 fn adopt(machine: &Machine) -> Result<(), Failure> {
     as_the_user_of(VaultOtp::Enroll, machine)?;
     let places = places_in(&machine.code_folder);
@@ -393,9 +420,17 @@ fn adopt(machine: &Machine) -> Result<(), Failure> {
     let Some(lock) = enrollment::lock_if_enrolled(&places).map_err(Failure::Enrollment)? else {
         return Ok(());
     };
-    match enrollment::read(&places, &lock).map_err(Failure::Enrollment)? {
-        Some(enrollment) => give_to_the_account(&enrollment, &lock, machine),
-        None => Ok(()),
+    let Some(enrollment) = enrollment::read(&places, &lock).map_err(Failure::Enrollment)? else {
+        return Ok(());
+    };
+    let is_of_root = machine
+        .trust
+        .is_of_root(&places.enrollment_folder)
+        .map_err(Failure::Replaceable)?;
+    if is_of_root {
+        give_to_the_account(&enrollment, &lock, machine)
+    } else {
+        name_this_vault_in_the_rules(&enrollment, machine)
     }
 }
 

@@ -2,13 +2,13 @@ pub mod account;
 mod act;
 mod check;
 mod code;
-mod enrollment;
+pub mod enrollment;
 pub mod machine;
-mod places;
+pub mod places;
 pub mod program;
 mod qr;
 mod replaceable;
-mod rule;
+pub mod rule;
 #[cfg(feature = "stand-ins")]
 mod stand_ins;
 mod starter;
@@ -51,6 +51,7 @@ impl From<program::Failure> for Failure {
             | program::Failure::ItsOwnFileNotResolved(_)
             | program::Failure::Replaceable(_)
             | program::Failure::Rules(_)
+            | program::Failure::RulesNotDeleted(_)
             | program::Failure::Terminal(_)
             | program::Failure::VaultNotRead(_)
             | program::Failure::Vault(_)
@@ -63,6 +64,7 @@ impl From<program::Failure> for Failure {
             | program::Failure::Enrollment(_)
             | program::Failure::NoEnrollment
             | program::Failure::EnrollmentOfAnotherUser(_)
+            | program::Failure::EnrollmentWithoutItsRules
             | program::Failure::Used(_)
             | program::Failure::Wrong(_)
             | program::Failure::Ended

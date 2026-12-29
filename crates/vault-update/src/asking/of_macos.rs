@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 use vault_file::access::{new_file, FOR_THE_USER_ALONE};
 
 const WRITABLE_BY_OTHERS: u32 = 0o022;
+const PLACES_WHOSE_OWNER_IS_READ: usize = 3;
 const TIME_BETWEEN_TWO_LOOKS: Duration = Duration::from_millis(50);
 const NAME_OF_THE_RECORD: &str = "osascript.log";
 const DECLINED: &str = "(-128)";
@@ -64,7 +65,9 @@ fn said_in(record: &Path) -> String {
 
 impl InstalledProgram {
     pub fn of(program: &Path, administrator: &Administrator) -> Result<Self, Failure> {
-        for place in [Some(program), program.parent()].into_iter().flatten() {
+        let path = fs::canonicalize(program)
+            .map_err(|cause| Failure::PlaceNotRead(program.to_owned(), cause))?;
+        for place in path.ancestors().take(PLACES_WHOSE_OWNER_IS_READ) {
             let metadata = fs::metadata(place)
                 .map_err(|cause| Failure::PlaceNotRead(place.to_owned(), cause))?;
             if metadata.uid() != administrator.user || metadata.mode() & WRITABLE_BY_OTHERS != 0 {
@@ -72,7 +75,7 @@ impl InstalledProgram {
             }
         }
         Ok(Self {
-            path: program.to_owned(),
+            path,
             program_that_asks: administrator.program_that_asks.clone(),
         })
     }
@@ -119,6 +122,9 @@ mod tests {
     use super::{command_for_the_administrator, script_for, InstalledProgram};
     use crate::administrator::Administrator;
     use crate::downloading::Downloaded;
+    use crate::folder_of_a_test::FolderOfATest;
+    use rustix::process::geteuid;
+    use std::env;
     use std::os::unix::fs::symlink;
     use std::path::{Path, PathBuf};
     use std::process::Command;
@@ -171,22 +177,52 @@ mod tests {
         );
     }
 
+    fn sentence_on(program: &Path, administrator: &Administrator) -> String {
+        InstalledProgram::of(program, administrator)
+            .err()
+            .unwrap()
+            .to_string()
+    }
+
     #[test]
-    fn a_program_of_root_in_a_folder_of_the_user_is_refused_with_the_folder() {
-        let folder = std::env::temp_dir().join(format!("vault-of-root-{}", std::process::id()));
-        std::fs::create_dir(&folder).unwrap();
-        let program = folder.join("vault");
-        symlink("/bin/ls", &program).unwrap();
+    fn a_link_in_a_folder_of_the_user_is_followed_to_the_program_of_root() {
+        let folder = FolderOfATest::new();
+        let link = folder.path.join("vault");
+        symlink("/bin/ls", &link).unwrap();
 
-        let refused = InstalledProgram::of(&program, &Administrator::of_the_computer());
-        let taken = InstalledProgram::of(Path::new("/bin/ls"), &Administrator::of_the_computer());
+        let taken = InstalledProgram::of(&link, &Administrator::of_the_computer()).unwrap();
 
-        std::fs::remove_dir_all(&folder).unwrap();
-        let sentence = refused.err().unwrap().to_string();
-        assert!(
-            sentence.contains(&format!("실행할 {} 이(가)", folder.display())),
-            "{sentence}"
-        );
-        assert!(taken.is_ok());
+        assert_eq!(taken.path, Path::new("/bin/ls"));
+    }
+
+    #[test]
+    fn a_program_in_a_folder_of_another_user_or_one_below_it_is_refused_with_that_folder() {
+        let home = PathBuf::from(env::var_os("HOME").unwrap());
+        let folder_of_root = home.parent().unwrap();
+        let administrator = Administrator {
+            user: geteuid().as_raw(),
+            ..Administrator::of_the_computer()
+        };
+
+        for in_the_place_of_the_program in [home.clone(), home.join("Library")] {
+            let sentence = sentence_on(&in_the_place_of_the_program, &administrator);
+
+            assert!(
+                sentence.contains(&format!("실행할 {} 이(가)", folder_of_root.display())),
+                "{sentence}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_program_of_the_user_is_refused_and_both_ways_to_install_are_named() {
+        let folder = FolderOfATest::new();
+        let program = folder.write("vault", "");
+
+        let sentence = sentence_on(&program, &Administrator::of_the_computer());
+
+        for said in [program.to_str().unwrap(), "설치 파일", "scripts/install.sh"] {
+            assert!(sentence.contains(said), "{said} in {sentence}");
+        }
     }
 }

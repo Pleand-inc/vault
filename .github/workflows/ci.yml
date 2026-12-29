@@ -64,28 +64,20 @@ jobs:
       - name: Install into folders of the runner with install.sh
         if: runner.os == 'macOS'
         run: |
-          export VAULT_SUDO= VAULT_BIN_DIR="$RUNNER_TEMP/bin" VAULT_EXT_DIR="$RUNNER_TEMP/ext" VAULT_HOST_DIR="$RUNNER_TEMP/hosts" VAULT_CODE_DIR="$RUNNER_TEMP/code folder"
-          mkdir "$RUNNER_TEMP/bin" "$RUNNER_TEMP/code folder"
-          touch "$RUNNER_TEMP/bin/vault-key" "$RUNNER_TEMP/bin/vault-key-presence" "$RUNNER_TEMP/code folder/vault-key" "$RUNNER_TEMP/code folder/vault-key-code"
+          export VAULT_SUDO= VAULT_BIN_DIR="$RUNNER_TEMP/bin" VAULT_EXT_DIR="$RUNNER_TEMP/ext" VAULT_HOST_DIR="$RUNNER_TEMP/hosts"
           VAULT_STAGE_ONLY="$RUNNER_TEMP/stage" ./scripts/install.sh
           codesign -dv "$RUNNER_TEMP/stage/vault" 2>&1 | grep -q 'flags=0x10002(adhoc,runtime)'
-          for program in vault-key vault-key-code vault-key-presence; do
-            test ! -e "$RUNNER_TEMP/stage/$program"
-          done
-          for earlier in bin/vault-key bin/vault-key-presence "code folder/vault-key" "code folder/vault-key-code"; do
-            test -f "$RUNNER_TEMP/$earlier"
-          done
+          test "$(ls "$RUNNER_TEMP/stage" | tr '\n' ' ')" = 'extension vault '
           ./scripts/install.sh
-          for earlier in bin/vault-key bin/vault-key-presence "code folder/vault-key" "code folder/vault-key-code"; do
-            test ! -e "$RUNNER_TEMP/$earlier"
-          done
+          test "$(ls "$RUNNER_TEMP/bin")" = vault
+          test ! -e "$RUNNER_TEMP/code"
           for program in vault-key vault-key-code vault-key-presence; do
             test ! -e "target/release/$program"
           done
           grep -q '"version_name"' "$RUNNER_TEMP/ext/manifest.json"
           test -f "$RUNNER_TEMP/hosts/com.pleand.vault.json"
           "$RUNNER_TEMP/bin/vault" file where
-          for installed in bin bin/vault "code folder"; do
+          for installed in bin bin/vault; do
             test "$(stat -f %u:%Lp "$RUNNER_TEMP/$installed")" = "$(id -u):755"
           done
           codesign -dv "$RUNNER_TEMP/bin/vault" 2>&1 | grep -q 'flags=0x10002(adhoc,runtime)'
@@ -109,28 +101,45 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           folder="/Library/Application Support/vault"
-          above="$(id -un):775"
-          sudo chown "$(id -un)" /usr/local
-          sudo chmod 775 /usr/local
+          vault="$folder/bin/vault"
+          rules=/etc/sudoers.d/vault-key-code
+          of_the_user="$(id -un):775"
+          above=$(stat -f %Su:%Sg:%Lp "/Library/Application Support")
           sudo mkdir -p "$folder/extension/src" "$folder/code" /usr/local/bin
-          sudo touch "$folder/extension/src/earlier.js" "$folder/code/vault-key" "$folder/code/vault-key-code" /usr/local/bin/vault-key /usr/local/bin/vault-key-presence
-          sudo chown "$(id -un)" "$folder"
+          sudo chown "$(id -un)" /usr/local /usr/local/bin "$folder"
+          sudo chmod 775 /usr/local /usr/local/bin
+          sudo touch "$folder/extension/src/earlier.js" "$folder/code/vault-key" "$folder/code/vault-key-code" /usr/local/bin/vault /usr/local/bin/vault-key /usr/local/bin/vault-key-presence
+          sudo chmod 700 "$folder/code"
+          echo "#$(id -u) ALL = (root) NOPASSWD: /usr/bin/true" | sudo tee "$rules"
+          sudo chmod 440 "$rules"
           for time in first second; do
-            ./scripts/install.sh
-            for installed in /usr/local/bin /usr/local/bin/vault "$folder" "$folder/code"; do
+            ./scripts/install.sh > "$RUNNER_TEMP/said"
+            cat "$RUNNER_TEMP/said"
+            for installed in "$folder" "$folder/bin" "$vault"; do
               test "$(stat -f %Su:%Sg:%Lp "$installed")" = root:wheel:755
             done
-            test "$(stat -f %Su:%Lp /usr/local)" = "$above"
-            for earlier in "$folder/extension/src/earlier.js" "$folder/code/vault-key" "$folder/code/vault-key-code" /usr/local/bin/vault-key /usr/local/bin/vault-key-presence; do
-              test ! -e "$earlier"
+            for kept in /usr/local /usr/local/bin; do
+              test "$(stat -f %Su:%Lp "$kept")" = "$of_the_user"
+            done
+            test "$(stat -f %Su:%Sg:%Lp "/Library/Application Support")" = "$above"
+            test "$(readlink /usr/local/bin/vault)" = "$vault"
+            test "$(stat -f %Su /usr/local/bin/vault)" = root
+            for earlier in "$folder/extension/src/earlier.js" "$folder/code/vault-key" "$folder/code/vault-key-code" /usr/local/bin/vault-key /usr/local/bin/vault-key-presence "$rules"; do
+              sudo test ! -e "$earlier"
             done
             test -f "$folder/extension/manifest.json"
             test -z "$(find "$folder/extension" \( ! -user root -o -perm +022 \))"
-            if [ "$time" = first ]; then sudo rm -r "$folder"; fi
+            if [ "$time" = first ]; then
+              grep -q 'vault key lock' "$RUNNER_TEMP/said"
+              test "$(stat -f %Su:%Lp "$folder/code")" = root:700
+              sudo rm -r "$folder"
+            fi
           done
-          codesign -dv /usr/local/bin/vault 2>&1 | grep -q 'flags=0x10002(adhoc,runtime)'
-          if LC_ALL=C grep -aqE 'VAULT_OTP_|VAULT_SUDO' /usr/local/bin/vault; then echo "the installed vault holds a variable of the tests of the codes or of the script"; exit 1; fi
-          grep -q '"path": "/usr/local/bin/vault"' "$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json"
+          if grep -q 'vault key lock' "$RUNNER_TEMP/said"; then echo "the second install speaks of keys of an earlier one"; exit 1; fi
+          test ! -e "$folder/code"
+          codesign -dv "$vault" 2>&1 | grep -q 'flags=0x10002(adhoc,runtime)'
+          if LC_ALL=C grep -aqE 'VAULT_OTP_|VAULT_SUDO' "$vault"; then echo "the installed vault holds a variable of the tests of the codes or of the script"; exit 1; fi
+          grep -qF "\"path\": \"$vault\"" "$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json"
       - name: Install into a folder of the runner with install.ps1
         if: runner.os == 'Windows'
         shell: pwsh
@@ -419,36 +428,74 @@ jobs:
             if tar -tzf "$bundle" | grep -E '(^|/)\._'; then exit 1; fi
             VAULT_TEST_BUNDLE="$PWD/$bundle" cargo test --locked -p vault-update --test bundle_of_a_build -- --ignored
           done
-      - name: Install the installer twice, as a browser downloaded it
+      - name: Install the installer over what an earlier install left, as a browser downloaded it
         run: |
           package=$(ls build/vault-setup-*.pkg)
-          extension="/Library/Application Support/vault/extension"
-          registration=/Library/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json
+          folder="/Library/Application Support/vault"
+          enrollment="$folder/code/enrollment"
+          rules=/etc/sudoers.d/vault-key-code
+          elsewhere="$RUNNER_TEMP/elsewhere"
           xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Google Chrome;" "$package"
-          vault="/Library/Application Support/vault"
-          enrollment="$vault/code/enrollment"
-          sudo mkdir -p "$enrollment"
-          sudo touch "$vault/beside-the-extension" "$enrollment/enrollment.json"
-          sudo chmod 600 "$vault/beside-the-extension" "$enrollment/enrollment.json"
-          sudo chmod 700 "$vault/code" "$enrollment"
-          sudo chown -R "$(id -un)" "$vault/code"
-          sudo chown "$(id -un)" "$vault"
-          sudo chmod 777 "$vault"
-          sudo mkdir -p /usr/local/bin
+          mkdir "$elsewhere"
+          echo 'of somebody else' > "$elsewhere/vault"
+          sudo mkdir -p "$enrollment" /usr/local/bin
+          sudo ln -s "$elsewhere" "$folder/bin"
+          sudo touch "$folder/beside-the-extension" "$enrollment/enrollment.json" "$folder/code/vault-key" "$folder/code/vault-key-code" /usr/local/bin/vault-key /usr/local/bin/vault-key-presence
+          sudo chmod 600 "$folder/beside-the-extension" "$enrollment/enrollment.json"
+          sudo chmod 700 "$folder/code" "$enrollment"
+          sudo chown -R "$(id -un)" "$folder/code"
           sudo chown "$(id -un)" /usr/local/bin
+          echo "#$(id -u) ALL = (root) NOPASSWD: /Library/Application\\ Support/vault/code/vault-key-code open [0-9][0-9][0-9][0-9][0-9][0-9]" | sudo tee "$rules"
+          sudo chmod 440 "$rules"
+          sudo visudo -cf "$rules"
           sudo installer -pkg "$package" -target /
-          sudo touch "$extension/src/earlier.js"
+          test ! -L "$folder/bin"
+          test "$(ls "$elsewhere")" = vault
+          test "$(cat "$elsewhere/vault")" = 'of somebody else'
+          for earlier in "$folder/code/vault-key" "$folder/code/vault-key-code" /usr/local/bin/vault-key /usr/local/bin/vault-key-presence "$rules"; do
+            sudo test ! -e "$earlier"
+          done
+          sudo grep -a 'vault key lock' /var/log/install.log
+      - name: Fail when an installer whose last step fails goes on
+        run: |
+          package=$(ls build/vault-setup-*.pkg)
+          folder="/Library/Application Support/vault"
+          rules=/etc/sudoers.d/vault-key-code
+          sudo rm /usr/local/bin/vault
+          sudo mkdir /usr/local/bin/vault
+          sudo touch /usr/local/bin/vault/of-somebody-else /usr/local/bin/vault-key "$folder/extension/src/earlier.js"
+          echo "#$(id -u) ALL = (root) NOPASSWD: /usr/bin/true" | sudo tee "$rules"
+          sudo chmod 440 "$rules"
+          if sudo installer -pkg "$package" -target /; then echo "the installer says that it installed"; exit 1; fi
+          for kept in /usr/local/bin/vault/of-somebody-else /usr/local/bin/vault-key "$folder/extension/src/earlier.js" "$rules"; do
+            sudo test -f "$kept"
+          done
+          sudo rm -r /usr/local/bin/vault
+      - name: Install the installer over its own install
+        run: |
+          package=$(ls build/vault-setup-*.pkg)
+          folder="/Library/Application Support/vault"
+          vault="$folder/bin/vault"
+          extension="$folder/extension"
+          enrollment="$folder/code/enrollment"
+          registration=/Library/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json
+          sudo chown "$(id -un)" "$folder" "$folder/bin"
+          sudo chmod 777 "$folder" "$folder/bin"
           sudo installer -pkg "$package" -target /
           test ! -e "$extension/src/earlier.js"
+          test ! -e /usr/local/bin/vault-key
+          sudo test ! -e /etc/sudoers.d/vault-key-code
           test "$(stat -f %Su /usr/local/bin)" = "$(id -un)"
-          for file in /usr/local/bin/vault "$extension/manifest.json" "$extension/src/background.js" "$registration"; do
+          test "$(readlink /usr/local/bin/vault)" = "$vault"
+          for file in "$vault" "$extension/manifest.json" "$extension/src/background.js" "$registration"; do
             test "$(stat -f %Su:%Sg "$file")" = root:wheel
             case $(stat -f %Sp "$file") in ?????w*|????????w*) echo "others can write $file"; exit 1;; esac
             if xattr -p com.apple.quarantine "$file" 2>/dev/null; then echo "$file carries the mark of a download"; exit 1; fi
           done
-          test "$(stat -f '%Su %Lp' "$vault")" = 'root 755'
-          test "$(sudo stat -f '%Su %Lp' "$vault/beside-the-extension")" = 'root 600'
-          test "$(stat -f '%Su %Lp' "$vault/code")" = "$(id -un) 700"
+          test "$(stat -f '%Su %Lp' "$folder")" = 'root 755'
+          test "$(stat -f '%Su %Lp' "$folder/bin")" = 'root 755'
+          test "$(sudo stat -f '%Su %Lp' "$folder/beside-the-extension")" = 'root 600'
+          test "$(stat -f '%Su %Lp' "$folder/code")" = "$(id -un) 700"
           test "$(stat -f '%Su %Lp' "$enrollment")" = "$(id -un) 700"
           test "$(stat -f '%Su %Lp' "$enrollment/enrollment.json")" = "$(id -un) 600"
           test -z "$(find "$extension" ! -user root)"
@@ -456,17 +503,17 @@ jobs:
           test -z "$(find "$extension" -type d ! -perm -555)"
           test -z "$(find "$extension" -perm +022)"
           test -z "$(find "$extension" -name '._*')"
-          test "$(lipo -archs /usr/local/bin/vault)" = 'x86_64 arm64'
-          grep -q '"path": "/usr/local/bin/vault"' "$registration"
+          test "$(lipo -archs "$vault")" = 'x86_64 arm64'
+          grep -qF "\"path\": \"$vault\"" "$registration"
           tar -xzf build/vault-*-darwin-arm64.tar.gz -C "$RUNNER_TEMP" extension/THIRD-PARTY-NOTICES.txt
           cmp "$RUNNER_TEMP/extension/THIRD-PARTY-NOTICES.txt" "$extension/THIRD-PARTY-NOTICES.txt"
           version=$(sed -n -E 's/^ *"version": "([^"]+)".*/\1/p' "$extension/manifest.json")
           grep -q '^p256 ' "$extension/THIRD-PARTY-NOTICES.txt"
-          codesign --verify --strict --all-architectures /usr/local/bin/vault
+          codesign --verify --strict --all-architectures "$vault"
           for processor in arm64 x86_64; do
             test "$(arch "-$processor" /usr/local/bin/vault version)" = "$version"
-            codesign -dv --architecture "$processor" /usr/local/bin/vault 2>&1 | grep -q 'flags=0x10002(adhoc,runtime)'
-            test "$(otool -arch "$processor" -l /usr/local/bin/vault | awk '$1 == "minos" { print $2 }')" = 11.0
+            codesign -dv --architecture "$processor" "$vault" 2>&1 | grep -q 'flags=0x10002(adhoc,runtime)'
+            test "$(otool -arch "$processor" -l "$vault" | awk '$1 == "minos" { print $2 }')" = 11.0
           done
           /usr/local/bin/vault file where
           status=0

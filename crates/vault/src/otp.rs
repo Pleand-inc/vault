@@ -1,10 +1,12 @@
 #[cfg(target_os = "macos")]
+mod files;
+#[cfg(target_os = "macos")]
 mod part_code;
+#[cfg(target_os = "macos")]
+mod part_install;
 #[cfg(target_os = "macos")]
 mod through_sudo;
 
-#[cfg(target_os = "macos")]
-pub use part_code::run_a_part;
 #[cfg(target_os = "macos")]
 pub use through_sudo::run;
 
@@ -47,6 +49,11 @@ impl fmt::Display for Failure {
             Self::Ended { status } => write!(formatter, "sudo 가 {status} 로 끝났습니다"),
         }
     }
+}
+
+#[cfg(target_os = "macos")]
+pub fn run_a_part(arguments: &[std::ffi::OsString]) -> Option<Result<(), Failure>> {
+    part_code::run_a_part(arguments).or_else(|| part_install::run_a_part(arguments))
 }
 
 #[cfg(not(target_os = "macos"))]

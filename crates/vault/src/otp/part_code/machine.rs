@@ -1,5 +1,5 @@
 use super::code::SECRET_BYTES;
-use super::places::CODE_FOLDER;
+use super::places::{CODE_FOLDER, FOLDER_OF_THE_LINK, INSTALLED_VAULT};
 use super::replaceable::Trust;
 use super::terminal::TerminalPlace;
 use crate::own_file::{NoPlace, OwnFile};
@@ -35,6 +35,8 @@ pub struct Machine {
     pub name_of_the_user: Box<dyn Fn() -> Result<String, Failure>>,
     pub trust: Trust,
     pub vault: PathBuf,
+    pub installed_vault: PathBuf,
+    pub folder_of_the_link: PathBuf,
     pub code_folder: PathBuf,
     pub folder_of_the_rules: PathBuf,
     pub sudo: PathBuf,
@@ -94,6 +96,8 @@ fn machine_of_this_mac() -> Result<Machine, Failure> {
             .path()
             .map_err(Failure::ItsOwnFileNotFound)?
             .to_owned(),
+        installed_vault: PathBuf::from(INSTALLED_VAULT),
+        folder_of_the_link: PathBuf::from(FOLDER_OF_THE_LINK),
         code_folder: PathBuf::from(CODE_FOLDER),
         folder_of_the_rules: PathBuf::from(FOLDER_OF_THE_RULES_OF_SUDO),
         sudo: PathBuf::from(PATH_OF_SUDO),

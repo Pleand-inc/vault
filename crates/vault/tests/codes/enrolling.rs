@@ -64,7 +64,7 @@ fn a_vault_whose_login_holds_a_passkey_is_enrolled_and_opens_with_a_code() {
 
 #[test]
 fn a_mac_without_a_code_folder_gets_one_that_root_alone_can_write() {
-    let mac = Mac::new();
+    let mac = Mac::with_the_paths("usr/local/bin/vault", "vault.json");
     let vault_folder = mac.code_folder.parent().unwrap();
     fs::remove_dir_all(vault_folder).unwrap();
     let enroll = mac.enroll_command(SECONDS_IN_THE_STEP_100);

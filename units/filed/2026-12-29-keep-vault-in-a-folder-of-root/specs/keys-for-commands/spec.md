@@ -109,6 +109,35 @@ When `vault part install` deleted a file or a link `vault-key-presence`, its sta
 - **WHEN** `vault part install` is run where `/usr/local/bin` holds no `vault-key-presence`, once where it holds a `vault-key` and once where it holds neither
 - **THEN** each time it ends with 0, and its output is empty
 
+### Requirement: The lines that a person reads name no program `vault-key`
+
+No text that `vault`, the extension or a script of the install writes for a person, and no answer that the address of a run itself makes, SHALL name a program `vault-key` or a program `vault-key-code`. In its place it SHALL name `vault`, or the command of `vault` that the person types. The names of the file `vault-key.json` and of the file of the rules of `sudo`, `/etc/sudoers.d/vault-key-code`, stay in such a text, and that of `vault-key-presence` in one that Linux alone writes. The path of a program of an earlier install stays in the text that says that an install could not delete it.
+
+#### Scenario: The texts of the programs
+
+- **WHEN** each line is read in the files under `crates/vault/src`, `crates/vault-file/src`, `crates/vault-update/src`, `crates/vault-key/src` and `scripts`, in `crates/vault/presence/main.swift`, in the files under `src`, `account`, `content`, `options` and `popup` of `extension`, and in `extension/manifest.json`
+- **THEN** no line that holds a letter of Hangul holds `vault-key` other than in `vault-key-presence`, `vault-key.json` and `/etc/sudoers.d/vault-key-code`, and each other line holds it in these alone, in the name `vault-key-code` of the file of the rules, in the name of another file that the vault keeps, such as `vault-key-record.jsonl`, in the name of a purpose of the cryptography and in the name of a program of an earlier install that `vault part install` or `scripts/install-in-wsl.sh` deletes
+
+#### Scenario: The texts that name `vault-key-presence`
+
+- **WHEN** the same lines are read
+- **THEN** outside `scripts/install-in-wsl.sh` no line with a letter of Hangul holds `vault-key-presence` but the one of `crates/vault/src` that says on Linux that the file is not installed, and no line of the extension and none of `crates/vault/presence/main.swift` holds that name
+
+#### Scenario: What a text names in its place
+
+- **WHEN** the command of a run sends a request with the method `CONNECT` to its address, `vault part hold` is started with the key of the vault while a process holds the keys open, `vault otp open` is run with a right code while the enrolled vault file is gone, `scripts/install.sh` ends with 0, and the edit screen of a key at Neon is opened in a vault without a maker
+- **THEN** the answer to the first holds `vault 는 프록시가 아닙니다.`, the message of the second names `vault key lock`, that of the third holds `키를 쥘 vault 프로세스가 키를 열지 못했습니다: `, the output of the script names the path of the command `vault` followed by `key` and by `otp`, and the sentence of the screen names `vault key add --vault --maker`
+
+#### Scenario: The names of the files that stay
+
+- **WHEN** `vault key stand first` is started with a settings file without `standing`, `vault key list` is run on Linux where no file `vault-key-presence` is beside `vault`, an ordinary user starts `vault part code open 123456` without `sudo`, and `vault part install` is run where a folder that holds a file stands at the file of the rules of `sudo`, and in another run at `vault-key-code` in the code folder
+- **THEN** the message of the first names `vault-key.json`, that of the second `vault-key-presence`, that of the third holds no `vault-key`, that of the fourth names the path of the file of the rules, and that of the fifth the path of `vault-key-code` in the code folder
+
+#### Scenario: The first line of an answer of the address
+
+- **WHEN** the command of a run sends a request with another token than that of the run, one with a full address as its target, one with `transfer-encoding: chunked` and one whose connection the service drops without an answer, and the command of a run of a key of the scheme `sigv4` one with a `content-length` over 64 MiB
+- **THEN** the first lines of the answers are `HTTP/1.1 403 vault`, `HTTP/1.1 400 vault`, `HTTP/1.1 411 vault`, `HTTP/1.1 502 vault` and `HTTP/1.1 413 vault`, in that order
+
 ### Requirement: `vault` starts its own file with words that no person types
 
 On macOS and on Linux `vault` SHALL take, as its first words, `part agent` for the process that holds the keys, `part asking-device` with one of `status`, `keys`, `connect` and `forget` for an act of the host on the connection of the commands, `part login ask` for the asking of a login, `part lock` to close the keys, and `part hold` with the path of a vault file to open them with the key of the vault. On macOS it SHALL also take `part presence` with one of `make`, `agree`, `make-asking-keys`, `sign` and `open` for an act of the helper, and `part code` with one of `enroll`, `open`, `forget` and `adopt` for an act of the codes, which the spec `keys-by-a-code` describes, and `part install` for the last step of an install, which the spec `install-of-the-vault` describes. Where it needs one of these it SHALL start its own file and no program that it finds by a name. Its own file is the one that stands, when the part is started, at the path that `vault` was started from, with each link to it followed, also when that file took the place of the one that `vault` was started as. `part` with no word after it, or with another word than `agent`, `asking-device`, `login`, `lock`, `hold` and, on macOS, `presence`, `code` and `install`, SHALL end as a command that `vault` does not know, and so SHALL each `part` on Windows. A misuse after one of these words, which a word after an act of `presence` is not, SHALL end with 2 and write one line on the standard error, which is `login 뒤에는 ask 만 적습니다.` for `login` without `ask` after it, and which names the five acts for `presence` without one of them after it. After `code` it SHALL write the forms that the spec `keys-by-a-code` gives in the place of that line. The help of `vault` and its messages SHALL hold none of these forms.

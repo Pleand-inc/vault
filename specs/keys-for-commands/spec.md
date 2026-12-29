@@ -2648,12 +2648,12 @@ A build of the crate `vault` for macOS SHALL compile `crates/vault/presence/main
 
 ### Requirement: The lines that a person reads name no program `vault-key`
 
-No text that `vault`, the extension or a script of the install writes for a person, and no answer that the address of a run itself makes, SHALL name a program `vault-key` or a program `vault-key-code`. In its place it SHALL name `vault`, or the command of `vault` that the person types. The names of the file `vault-key.json` and of the file of the rules of `sudo`, `/etc/sudoers.d/vault-key-code`, stay in such a text, and that of `vault-key-presence` in one that Linux alone writes.
+No text that `vault`, the extension or a script of the install writes for a person, and no answer that the address of a run itself makes, SHALL name a program `vault-key` or a program `vault-key-code`. In its place it SHALL name `vault`, or the command of `vault` that the person types. The names of the file `vault-key.json` and of the file of the rules of `sudo`, `/etc/sudoers.d/vault-key-code`, stay in such a text, and that of `vault-key-presence` in one that Linux alone writes. The path of a program of an earlier install stays in the text that says that an install could not delete it.
 
 #### Scenario: The texts of the programs
 
 - **WHEN** each line is read in the files under `crates/vault/src`, `crates/vault-file/src`, `crates/vault-update/src`, `crates/vault-key/src` and `scripts`, in `crates/vault/presence/main.swift`, in the files under `src`, `account`, `content`, `options` and `popup` of `extension`, and in `extension/manifest.json`
-- **THEN** no line that holds a letter of Hangul holds `vault-key` other than in `vault-key-presence`, `vault-key.json` and `/etc/sudoers.d/vault-key-code`, and each other line holds it in these alone, in the name `vault-key-code` of the file of the rules, in the name of another file that the vault keeps, such as `vault-key-record.jsonl`, in the name of a purpose of the cryptography and in the path of a file that a script looks for or deletes
+- **THEN** no line that holds a letter of Hangul holds `vault-key` other than in `vault-key-presence`, `vault-key.json` and `/etc/sudoers.d/vault-key-code`, and each other line holds it in these alone, in the name `vault-key-code` of the file of the rules, in the name of another file that the vault keeps, such as `vault-key-record.jsonl`, in the name of a purpose of the cryptography and in the name of a program of an earlier install that `vault part install` or `scripts/install-in-wsl.sh` deletes
 
 #### Scenario: The texts that name `vault-key-presence`
 
@@ -2662,13 +2662,13 @@ No text that `vault`, the extension or a script of the install writes for a pers
 
 #### Scenario: What a text names in its place
 
-- **WHEN** the command of a run sends a request with the method `CONNECT` to its address, `vault part hold` is started with the key of the vault while a process holds the keys open, and `vault otp open` is run with a right code while the enrolled vault file is gone
-- **THEN** the answer to the first holds `vault 는 프록시가 아닙니다.`, the message of the second names `vault key lock`, and that of the third holds `키를 쥘 vault 프로세스가 키를 열지 못했습니다: `
+- **WHEN** the command of a run sends a request with the method `CONNECT` to its address, `vault part hold` is started with the key of the vault while a process holds the keys open, `vault otp open` is run with a right code while the enrolled vault file is gone, `scripts/install.sh` ends with 0, and the edit screen of a key at Neon is opened in a vault without a maker
+- **THEN** the answer to the first holds `vault 는 프록시가 아닙니다.`, the message of the second names `vault key lock`, that of the third holds `키를 쥘 vault 프로세스가 키를 열지 못했습니다: `, the output of the script names the path of the command `vault` followed by `key` and by `otp`, and the sentence of the screen names `vault key add --vault --maker`
 
 #### Scenario: The names of the files that stay
 
-- **WHEN** `vault key stand first` is started with a settings file without `standing`, `vault key list` is run on Linux where no file `vault-key-presence` is beside `vault`, and an ordinary user starts `vault part code open 123456` without `sudo`
-- **THEN** the message of the first names `vault-key.json`, that of the second `vault-key-presence`, and that of the third holds no `vault-key`
+- **WHEN** `vault key stand first` is started with a settings file without `standing`, `vault key list` is run on Linux where no file `vault-key-presence` is beside `vault`, an ordinary user starts `vault part code open 123456` without `sudo`, and `vault part install` is run where a folder that holds a file stands at the file of the rules of `sudo`, and in another run at `vault-key-code` in the code folder
+- **THEN** the message of the first names `vault-key.json`, that of the second `vault-key-presence`, that of the third holds no `vault-key`, that of the fourth names the path of the file of the rules, and that of the fifth the path of `vault-key-code` in the code folder
 
 #### Scenario: The first line of an answer of the address
 

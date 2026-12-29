@@ -159,7 +159,11 @@ It looks at the file, at `bin` and at the folder `/Library/Application Support/v
 
 21 requirements of the five deltas were searched, with their scenarios. The run returned 122 clauses, 27 of them not shown in full or in part, and 7 behaviors that every scenario passed.
 
+A second run searched the requirement "The lines that a person reads name no program `vault-key`" of `keys-for-commands`, which came into the delta after the first, because its check refused the names of the programs that `vault part install` deletes. It returned 5 clauses, 3 of them shown in part, and no behavior.
+
 Ended: 2026-12-29T00:17:06Z
+
+Ended: 2026-12-29T03:00:13Z
 
 Cut:
 
@@ -168,6 +172,7 @@ Cut:
 - `keys-by-a-code`, "What the message says to do": the runs from another place than the installed one were split off into "A `vault` of another folder", because the clause on that place treats the folders above it in another way.
 - `keys-for-commands`, "The code folder" of the requirement on what `scripts/install.sh` installs: reworded, because the variable `VAULT_CODE_DIR` that it set goes. It shows now that an install for the user alone makes no code folder.
 - `keys-for-commands`, "An install takes away the other programs of an earlier install": each scenario on the deletion was reworded from the script to `vault part install`, which deletes now. "A file that cannot be deleted" was written.
+- `keys-for-commands`, "The lines that a person reads name no program `vault-key`" (before the second run): "The texts of the programs" was reworded, because `vault part install` deletes the programs of an earlier install now and holds their names, and no longer a script on macOS.
 - `keys-by-a-code`, "An install carries the enrollment of an earlier install over": each scenario on the carry-over was reworded from the script to `vault part install`. "Rules that cannot be deleted" was written.
 
 Added:
@@ -197,6 +202,9 @@ Added:
 | Rules that cannot be deleted end the step, with and without an enrollment | "it SHALL end with 1" of the requirement on the carry-over | "Rules that cannot be deleted" |
 | The refusal names the file itself, and one place when two can be replaced | the requirement on what the message says to do | "A `vault` of another folder" and "Two that can be replaced at once" |
 | The tests of the step stand with those of the codes, and start none of the three programs of the system, in the modules of `crates/vault-update/src` too | the requirements of `checks-of-the-extension` | "The folder of the tests of the codes", "A test of another command in that folder" and "The programs that a test names" |
+| A text may not name an earlier program, and the message on a file that cannot be deleted has to | "The path of a program of an earlier install stays in the text that says that an install could not delete it" | the fifth run of "The names of the files that stay" |
+| The path of the file of the rules stays in a text | "The names of the file `vault-key.json` and of the file of the rules of `sudo`" | the fourth run of "The names of the files that stay" |
+| A text of the script and one of the extension name `vault` or its command | "In its place it SHALL name `vault`" | "What a text names in its place", with the script and the edit screen |
 
 Asked:
 

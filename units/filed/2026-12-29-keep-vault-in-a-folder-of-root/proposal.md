@@ -35,7 +35,7 @@ None.
 
 - `install-of-the-vault`: the place of `vault`, the link and `vault part install`.
 - `signed-updates`: the place that an update writes to, and the act that it starts.
-- `keys-for-commands`: what `scripts/install.sh` installs, who deletes the programs of an earlier install, and the word `part install`.
+- `keys-for-commands`: what `scripts/install.sh` installs, who deletes the programs of an earlier install, where the names of these programs stay, and the word `part install`.
 - `keys-by-a-code`: when an enrollment is carried over, which one is, and what a refusal says to do.
 - `checks-of-the-extension`: where the tests of `vault part install` stand, and the places that a test gives it.
 

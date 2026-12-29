@@ -15,7 +15,7 @@ pub const FORMS: [&str; 3] = [
     "vault otp forget",
 ];
 pub const ID_OF_THE_USER: u32 = 7001;
-const FOLDER_OF_VAULT: &str = "usr/local/bin";
+const FOLDER_OF_VAULT: &str = "Library/Application Support/vault/bin";
 const WRITES_ITS_WORDS: &str = r#"printf '%s\n' "$@" > "${0%/*}/words""#;
 
 pub fn set_mode(path: &Path, mode: u32) {
@@ -89,6 +89,7 @@ impl MacWithCodes {
 
     fn variables(&self) -> Vec<(&'static str, String)> {
         let path_of = |name: &str| self.root.join(name).display().to_string();
+        let installed_vault = self.world.folder.join(FOLDER_OF_VAULT).join("vault");
         let place_of_the_user = self.place_of_the_user.as_ref().map(|place| {
             (
                 "VAULT_OTP_OWNER_OF_PLACES",
@@ -100,6 +101,10 @@ impl MacWithCodes {
             ("VAULT_OTP_VISUDO", path_of("visudo")),
             ("VAULT_OTP_DSCL", path_of("dscl")),
             ("VAULT_OTP_TRUSTED_OWNER", self.trusted_owner.to_string()),
+            (
+                "VAULT_OTP_INSTALLED_VAULT",
+                installed_vault.display().to_string(),
+            ),
         ]
         .into_iter()
         .chain(place_of_the_user)

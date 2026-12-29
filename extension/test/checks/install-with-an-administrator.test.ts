@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import {
+  chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -14,10 +18,10 @@ import { after, test } from "node:test";
 
 import {
   isThere,
-  placesOfAnEarlierInstall,
   scriptIn,
   type Variables,
   writeAProgram,
+  writeTheProgramsOfAnEarlierInstall,
 } from "chrome-vault/test/checks/scripts-of-an-install";
 import { repositoryIn } from "chrome-vault/test/repository-of-a-small-vault";
 
@@ -27,12 +31,6 @@ const temporary = mkdtempSync(path.join(os.tmpdir(), "vault-administrator-"));
 after(() => rmSync(temporary, { recursive: true, force: true }));
 
 const newPlace = () => mkdtempSync(path.join(temporary, "place-"));
-
-const lineOnALostEnrollment =
-  "이전 등록을 옮기지 못했습니다. vault otp enroll 로 다시 등록하세요.";
-
-const enrollmentOfAnEarlierInstall = '{ "wrongCodes": 3 }';
-const ruleOfAnEarlierInstall = "#501 ALL = (root) NOPASSWD: ALL\n";
 
 const pathOfTheMac =
   /(?<!\$HOME)\/(?:Library|etc|usr\/local|private)(?![\w-])/gu;
@@ -44,24 +42,24 @@ function keepTheScriptInside(place: string, repository: string) {
       "/Library/Application Support/vault",
       path.join(place, "of the system"),
     )
-    .replaceAll("/etc/sudoers.d", path.join(place, "rules"))
     .replaceAll("/usr/local/bin", path.join(place, "bin"));
   assert.deepEqual(script.replaceAll(place, "").match(pathOfTheMac), null);
   writeFileSync(file, script);
 }
 
-const adoptOfTheVault = '*"/vault part code adopt"';
 const installOfTheVault = "install*/bin/vault";
+const linesOfTheLastStep = "a line of the last step\nanother line of it\n";
 
-const administratorThatFailsAt = (refused: string) => `
-printf '%s\\n' "$*" >> "\${0%/*}/commands"
+const administratorThat = (refuses: string, endsTheLastStep: string) => `
+place="\${0%/*}"
+printf '%s\\n' "$*" >> "$place/commands"
 case "$*" in
-  ${refused}) exit 1 ;;
-  ${adoptOfTheVault}) ls "\${0%/*}/of the system/code" > "\${0%/*}/code folder at adopt"; exit 0 ;;
+  ${refuses}) exit 1 ;;
+  *"/vault part install") ls "$place/hosts" > "$place/hosts at the last step"; ${endsTheLastStep} ;;
   chown*) exit 0 ;;
 esac
 case "$1" in
-  install | mkdir | rsync | chmod | rm | test) ;;
+  install | mkdir | rsync | chmod | rm) ;;
   *) exit 64 ;;
 esac
 for word do
@@ -73,210 +71,198 @@ for word do
 done
 exec "$@"`;
 
-function macWhoseAdministratorFailsAt(refused: string) {
+function macWithAnAdministratorThat({
+  refuses = "nothing",
+  endsTheLastStep = `printf '${linesOfTheLastStep}'; exit 0`,
+}) {
   const { repository } = repositoryIn(newPlace());
   const place = newPlace();
   keepTheScriptInside(place, repository);
-  const codeFolder = path.join(place, "of the system", "code");
+  const folder = path.join(place, "of the system");
   const mac = {
     repository,
     place,
-    codeFolder,
-    vault: path.join(place, "bin", "vault"),
-    codes: path.join(codeFolder, "vault-key-code"),
-    enrollment: path.join(codeFolder, "enrollment", "enrollment.json"),
-    rules: path.join(place, "rules", "vault-key-code"),
+    folder,
+    vault: path.join(folder, "bin", "vault"),
+    codeFolder: path.join(folder, "code"),
+    folderOfTheCommand: path.join(place, "bin"),
+    hosts: path.join(place, "hosts"),
     administrator: path.join(place, "administrator"),
   };
-  writeAProgram(mac.administrator, administratorThatFailsAt(refused));
-  for (const [file, text] of [
-    [mac.enrollment, enrollmentOfAnEarlierInstall],
-    [mac.rules, ruleOfAnEarlierInstall],
-  ] as const) {
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, text);
-  }
+  writeAProgram(mac.administrator, administratorThat(refuses, endsTheLastStep));
   return mac;
 }
 
-type Mac = ReturnType<typeof macWhoseAdministratorFailsAt>;
+type Mac = ReturnType<typeof macWithAnAdministratorThat>;
 
 const installOn = (mac: Mac, variables: Variables = {}) =>
   scriptIn(mac.repository, ["scripts/install.sh"], {
     VAULT_SUDO: mac.administrator,
     VAULT_BIN_DIR: undefined,
     VAULT_EXT_DIR: undefined,
-    VAULT_CODE_DIR: undefined,
-    VAULT_HOST_DIR: path.join(mac.place, "hosts"),
+    VAULT_HOST_DIR: mac.hosts,
     ...variables,
   });
 
-function commandsOf({ place }: Mac) {
-  const file = path.join(place, "commands");
-  return existsSync(file) ? readFileSync(file, "utf8").split("\n") : [];
-}
-
-const adoptOf = ({ vault }: Mac) => `${vault} part code adopt` as const;
-
-const linesOnALostEnrollmentIn = (stdout: string) =>
-  stdout.split("\n").filter((line) => line === lineOnALostEnrollment).length;
-
 const textOf = (file: string) => readFileSync(file, "utf8");
 
-const namesInTheCodeFolderAtAdoptOf = ({ place }: Mac) =>
-  textOf(path.join(place, "code folder at adopt")).trimEnd().split("\n");
-
-function programsOfAnEarlierInstallOn(mac: Mac) {
-  const programs = placesOfAnEarlierInstall({
-    VAULT_BIN_DIR: path.dirname(mac.vault),
-    VAULT_CODE_DIR: mac.codeFolder,
-  });
-  for (const file of programs) writeAProgram(file, "exit 9");
-  return programs;
+function commandsOf({ place }: Mac) {
+  const file = path.join(place, "commands");
+  return existsSync(file) ? textOf(file).split("\n") : [];
 }
 
+const lastStepsOf = (mac: Mac) =>
+  commandsOf(mac).filter((line) => line.endsWith("/vault part install"));
+
+const programsOfAnEarlierInstallOn = (mac: Mac) =>
+  writeTheProgramsOfAnEarlierInstall(mac.folderOfTheCommand, mac.codeFolder);
+
+const textAfterTheInstallIn = (stdout: string) =>
+  stdout.split("\n설치했습니다.\n").slice(1).join("");
+
 test(
-  "install.sh starts adopt of the vault that it installed before it deletes vault-key-code, and leaves the enrollment and the rules to it",
+  "install.sh starts the last step of the vault that it installed once, after the host was registered, and writes what the step said after the install",
   onAMacAlone,
   () => {
-    const mac = macWhoseAdministratorFailsAt("nothing");
-    writeAProgram(mac.codes, "exit 9");
+    const mac = macWithAnAdministratorThat({});
 
     const { status, stdout, stderr } = installOn(mac);
 
     assert.equal(status, 0, stderr);
-    const commands = commandsOf(mac);
-    const [installed, adopted, deleted] = [
-      (line: string) => line.startsWith("install") && line.endsWith(mac.vault),
-      (line: string) => line === adoptOf(mac),
-      (line: string) => line.startsWith("rm") && line.includes(mac.codes),
-    ].map((isIt) => commands.flatMap((line, at) => (isIt(line) ? [at] : [])));
-    assert.deepEqual(
-      [installed, adopted, deleted].map((found) => found?.length),
-      [1, 1, 1],
+    assert.deepEqual(lastStepsOf(mac), [`${mac.vault} part install`]);
+    assert.equal(
+      textOf(path.join(mac.place, "hosts at the last step")),
+      "com.pleand.vault.json\n",
     );
-    assert.ok(Number(installed) < Number(adopted));
-    assert.ok(Number(adopted) < Number(deleted));
-    assert.deepEqual(namesInTheCodeFolderAtAdoptOf(mac), [
-      "enrollment",
-      "vault-key-code",
-    ]);
-    assert.equal(linesOnALostEnrollmentIn(stdout), 0);
-    assert.ok(!isThere(mac.codes));
-    assert.equal(textOf(mac.rules), ruleOfAnEarlierInstall);
-    assert.equal(textOf(mac.enrollment), enrollmentOfAnEarlierInstall);
+    assert.equal(stdout.split(linesOfTheLastStep).length, 2, stdout);
+    assert.ok(textAfterTheInstallIn(stdout).includes(linesOfTheLastStep));
   },
 );
 
 test(
-  "install.sh starts no adopt and leaves the rules where the code folder holds no vault-key-code",
+  "install.sh names the link of the last step as the command, and says nothing of the PATH when a shell finds it there",
   onAMacAlone,
   () => {
-    const mac = macWhoseAdministratorFailsAt(adoptOfTheVault);
+    const mac = macWithAnAdministratorThat({});
+    const command = path.join(mac.folderOfTheCommand, "vault");
+    writeAProgram(command, "exit 9");
 
-    const { status, stdout, stderr } = installOn(mac);
+    const [found, hidden] = [
+      `${mac.folderOfTheCommand}:${process.env.PATH}`,
+      process.env.PATH,
+    ].map((PATH) => installOn(mac, { PATH }).stdout);
 
-    assert.equal(status, 0, stderr);
-    assert.ok(!commandsOf(mac).includes(adoptOf(mac)));
-    assert.equal(linesOnALostEnrollmentIn(stdout), 0);
-    assert.equal(textOf(mac.rules), ruleOfAnEarlierInstall);
-    assert.equal(textOf(mac.enrollment), enrollmentOfAnEarlierInstall);
+    const names = `  CLI:  ${command}\n  키:   ${command} key\n  코드: ${command} otp\n`;
+    assert.ok(found?.includes(names), found);
+    assert.doesNotMatch(String(found), /주의/u);
+    assert.ok(
+      hidden?.includes(`PATH 에서 ${mac.folderOfTheCommand} 가 앞에`),
+      hidden,
+    );
   },
 );
 
 test(
-  "install.sh deletes the rules and says to enroll again when adopt fails",
+  "install.sh fails with its last step, writes what the step wrote, and does not say that it installed",
   onAMacAlone,
   () => {
-    const mac = macWhoseAdministratorFailsAt(adoptOfTheVault);
-    writeAProgram(mac.codes, "exit 9");
+    const mac = macWithAnAdministratorThat({
+      endsTheLastStep: "echo 'on the output'; echo 'on the error' >&2; exit 1",
+    });
 
     const { status, stdout, stderr } = installOn(mac);
 
-    assert.equal(status, 0, stderr);
-    assert.ok(commandsOf(mac).includes(adoptOf(mac)));
-    const [, afterTheInstall = ""] = stdout.split("\n설치했습니다.\n");
-    assert.equal(linesOnALostEnrollmentIn(stdout), 1);
-    assert.equal(linesOnALostEnrollmentIn(afterTheInstall), 1);
-    assert.ok(!isThere(mac.rules));
-    assert.ok(!isThere(mac.codes));
-    assert.equal(textOf(mac.enrollment), enrollmentOfAnEarlierInstall);
+    assert.notEqual(status, 0);
+    assert.match(stdout, /^on the output$/mu);
+    assert.match(stderr, /^on the error$/mu);
+    assert.doesNotMatch(stdout, /설치했습니다/u);
   },
 );
 
-const commandsOnTheEnrollmentOf = (mac: Mac) =>
-  commandsOf(mac).filter((line) => line.includes(path.dirname(mac.enrollment)));
-
-const foldersGivenAwayOn = (mac: Mac) =>
-  commandsOf(mac).flatMap(
-    (line) => /^chown -R root:wheel (.*)$/u.exec(line)?.slice(1) ?? [],
-  );
-
-for (const [name, withAnEnrollment] of [
-  ["says to enroll again beside an enrollment", true],
-  ["says nothing without one", false],
+for (const [name, variable, folderOfTheProgram] of [
+  ["a folder of its own for vault", "VAULT_BIN_DIR", "of the user"],
+  ["no administrator", "VAULT_SUDO", "of the system/bin"],
 ] as const)
   test(
-    `install.sh starts no adopt for a link in the place of vault-key-code, deletes the rules, and ${name}`,
+    `install.sh with ${name} starts no last step, names the file as the command, and leaves the programs of an earlier install`,
     onAMacAlone,
     () => {
-      const mac = macWhoseAdministratorFailsAt("nothing");
-      const ofSomebodyElse = path.join(newPlace(), "a program");
-      writeAProgram(ofSomebodyElse, "cat");
-      symlinkSync(ofSomebodyElse, mac.codes);
-      if (!withAnEnrollment)
-        rmSync(path.dirname(mac.enrollment), { recursive: true });
+      const mac = macWithAnAdministratorThat({});
+      const programs = programsOfAnEarlierInstallOn(mac);
+      const before = programs.map(textOf);
+      const folder = path.join(mac.place, folderOfTheProgram);
+      const vault = path.join(folder, "vault");
 
-      const { status, stdout, stderr } = installOn(mac);
+      const { status, stdout, stderr } = installOn(mac, {
+        [variable]: variable === "VAULT_SUDO" ? "" : folder,
+      });
 
       assert.equal(status, 0, stderr);
-      assert.ok(!commandsOf(mac).includes(adoptOf(mac)));
-      assert.equal(linesOnALostEnrollmentIn(stdout), withAnEnrollment ? 1 : 0);
-      assert.ok(!isThere(mac.rules));
-      assert.ok(!isThere(mac.codes));
-      assert.ok(isThere(ofSomebodyElse));
-      assert.equal(isThere(mac.enrollment), withAnEnrollment);
-      assert.deepEqual(commandsOnTheEnrollmentOf(mac), [
-        `test -e ${mac.enrollment}`,
-      ]);
-      assert.deepEqual(foldersGivenAwayOn(mac), [
-        path.join(path.dirname(mac.codeFolder), "extension"),
-      ]);
+      assert.ok(isThere(vault));
+      assert.deepEqual(lastStepsOf(mac), []);
+      assert.ok(stdout.includes(`  CLI:  ${vault}\n`), stdout);
+      assert.deepEqual(programs.map(textOf), before);
+    },
+  );
+
+for (const [name, putThere] of [
+  [
+    "a link to a folder of somebody else",
+    (place: string, folderOfSomebodyElse: string) =>
+      symlinkSync(folderOfSomebodyElse, place),
+  ],
+  ["a file", (place: string) => writeFileSync(place, "")],
+] as const)
+  test(
+    `install.sh puts a folder into the place of ${name} at bin`,
+    onAMacAlone,
+    () => {
+      const mac = macWithAnAdministratorThat({});
+      const folderOfSomebodyElse = newPlace();
+      const ofSomebodyElse = path.join(folderOfSomebodyElse, "vault");
+      writeAProgram(ofSomebodyElse, "exit 9");
+      const before = textOf(ofSomebodyElse);
+      mkdirSync(mac.folder);
+      putThere(path.dirname(mac.vault), folderOfSomebodyElse);
+
+      const { status, stderr } = installOn(mac);
+
+      assert.equal(status, 0, stderr);
+      assert.ok(lstatSync(path.dirname(mac.vault)).isDirectory());
+      assert.ok(lstatSync(mac.vault).isFile());
+      assert.deepEqual(readdirSync(folderOfSomebodyElse), ["vault"]);
+      assert.equal(textOf(ofSomebodyElse), before);
     },
   );
 
 test(
-  "install.sh without an administrator starts no adopt and leaves the rules",
+  "install.sh makes no folder of the codes, and leaves the owner, the mode and the files of one that is there",
   onAMacAlone,
   () => {
-    const mac = macWhoseAdministratorFailsAt("nothing");
-    writeAProgram(mac.codes, "exit 9");
+    const mac = macWithAnAdministratorThat({});
 
-    const { status, stdout, stderr } = installOn(mac, { VAULT_SUDO: "" });
+    const without = installOn(mac);
 
-    assert.equal(status, 0, stderr);
-    assert.doesNotMatch(stderr, /panicked/u);
-    assert.equal(linesOnALostEnrollmentIn(stdout), 0);
-    assert.equal(textOf(mac.rules), ruleOfAnEarlierInstall);
-  },
-);
+    assert.equal(without.status, 0, without.stderr);
+    assert.ok(!isThere(mac.codeFolder));
 
-test(
-  "install.sh with a code folder of its own starts no adopt and leaves the rules",
-  onAMacAlone,
-  () => {
-    const mac = macWhoseAdministratorFailsAt(adoptOfTheVault);
-    const another = path.join(mac.place, "code");
-    writeAProgram(path.join(another, "vault-key-code"), "exit 9");
+    const enrollment = path.join(mac.codeFolder, "enrollment.json");
+    mkdirSync(mac.codeFolder);
+    writeFileSync(enrollment, "{}");
+    chmodSync(mac.codeFolder, 0o700);
+    const earlier = commandsOf(mac).length;
 
-    const { status, stdout, stderr } = installOn(mac, {
-      VAULT_CODE_DIR: another,
-    });
+    const beside = installOn(mac);
 
-    assert.equal(status, 0, stderr);
-    assert.ok(!commandsOf(mac).includes(adoptOf(mac)));
-    assert.equal(linesOnALostEnrollmentIn(stdout), 0);
-    assert.equal(textOf(mac.rules), ruleOfAnEarlierInstall);
+    assert.equal(beside.status, 0, beside.stderr);
+    assert.equal(statSync(mac.codeFolder).mode & 0o777, 0o700);
+    assert.equal(textOf(enrollment), "{}");
+    assert.deepEqual(
+      commandsOf(mac)
+        .slice(earlier)
+        .filter((line) => line.includes(mac.codeFolder)),
+      [],
+    );
   },
 );
 
@@ -284,23 +270,23 @@ test(
   "install.sh that prepares a folder asks the administrator for nothing",
   onAMacAlone,
   () => {
-    const mac = macWhoseAdministratorFailsAt("nothing");
-    writeAProgram(mac.codes, "exit 9");
+    const mac = macWithAnAdministratorThat({});
+    const programs = programsOfAnEarlierInstallOn(mac);
+    const before = programs.map(textOf);
 
     const { status, stderr } = installOn(mac, { VAULT_STAGE_ONLY: newPlace() });
 
     assert.equal(status, 0, stderr);
     assert.deepEqual(commandsOf(mac), []);
-    assert.ok(isThere(mac.codes));
-    assert.equal(textOf(mac.rules), ruleOfAnEarlierInstall);
+    assert.deepEqual(programs.map(textOf), before);
   },
 );
 
 test(
-  "install.sh leaves the programs of an earlier install when vault is not put in place",
+  "install.sh leaves the programs of an earlier install and starts no last step when vault is not put in place",
   onAMacAlone,
   () => {
-    const mac = macWhoseAdministratorFailsAt(installOfTheVault);
+    const mac = macWithAnAdministratorThat({ refuses: installOfTheVault });
     const programs = programsOfAnEarlierInstallOn(mac);
     const before = programs.map(textOf);
 
@@ -308,32 +294,31 @@ test(
 
     assert.notEqual(status, 0);
     assert.ok(!isThere(mac.vault));
+    assert.deepEqual(lastStepsOf(mac), []);
     assert.deepEqual(programs.map(textOf), before);
-    assert.equal(textOf(mac.rules), ruleOfAnEarlierInstall);
   },
 );
 
 test(
-  "install.sh that ends at the connection of Chrome leaves the programs and the rules of an earlier install, and the next run that connects it deletes the programs",
+  "install.sh that ends at the connection of Chrome leaves the programs of an earlier install and starts no last step, and the next run that connects it starts the step",
   onAMacAlone,
   () => {
-    const mac = macWhoseAdministratorFailsAt(adoptOfTheVault);
+    const mac = macWithAnAdministratorThat({});
     const programs = programsOfAnEarlierInstallOn(mac);
     const before = programs.map(textOf);
-    const fileInThePlaceOfTheFolder = path.join(mac.place, "hosts");
-    writeFileSync(fileInThePlaceOfTheFolder, "");
+    writeFileSync(mac.hosts, "");
 
     const unconnected = installOn(mac);
 
     assert.notEqual(unconnected.status, 0);
     assert.ok(isThere(mac.vault));
+    assert.deepEqual(lastStepsOf(mac), []);
     assert.deepEqual(programs.map(textOf), before);
-    assert.equal(textOf(mac.rules), ruleOfAnEarlierInstall);
 
-    rmSync(fileInThePlaceOfTheFolder);
+    rmSync(mac.hosts);
     const connected = installOn(mac);
 
     assert.equal(connected.status, 0, connected.stderr);
-    assert.deepEqual(programs.filter(isThere), []);
+    assert.deepEqual(lastStepsOf(mac), [`${mac.vault} part install`]);
   },
 );

@@ -36,27 +36,27 @@ export const foldersOfAnInstall = (place: string) => ({
   VAULT_SUDO: "",
   VAULT_BIN_DIR: path.join(place, "bin"),
   VAULT_EXT_DIR: path.join(place, "extension"),
-  VAULT_CODE_DIR: path.join(place, "code"),
   VAULT_HOST_DIR: path.join(place, "hosts"),
 });
-
-export const placesOfAnEarlierInstall = ({
-  VAULT_BIN_DIR,
-  VAULT_CODE_DIR,
-}: Pick<
-  ReturnType<typeof foldersOfAnInstall>,
-  "VAULT_BIN_DIR" | "VAULT_CODE_DIR"
->) => [
-  path.join(VAULT_BIN_DIR, "vault-key"),
-  path.join(VAULT_BIN_DIR, "vault-key-presence"),
-  path.join(VAULT_CODE_DIR, "vault-key"),
-  path.join(VAULT_CODE_DIR, "vault-key-code"),
-];
 
 export const writeAProgram = (file: string, script: string) => {
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
 };
+
+export function writeTheProgramsOfAnEarlierInstall(
+  folderOfTheCommand: string,
+  codeFolder: string,
+) {
+  const programs = [
+    path.join(folderOfTheCommand, "vault-key"),
+    path.join(folderOfTheCommand, "vault-key-presence"),
+    path.join(codeFolder, "vault-key"),
+    path.join(codeFolder, "vault-key-code"),
+  ];
+  for (const file of programs) writeAProgram(file, "exit 9");
+  return programs;
+}
 
 export const isThere = (file: string) =>
   lstatSync(file, { throwIfNoEntry: false }) !== undefined;

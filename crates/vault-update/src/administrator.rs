@@ -29,7 +29,7 @@ impl Administrator {
             program_that_asks: PathBuf::from("/usr/bin/osascript"),
             folder_of_the_copies: PathBuf::from("/private/tmp"),
             places: PlacesOfTheVault {
-                folder_of_the_program: PathBuf::from("/usr/local/bin"),
+                folder_of_the_program: PathBuf::from("/Library/Application Support/vault/bin"),
                 extension: PathBuf::from("/Library/Application Support/vault/extension"),
             },
         }
@@ -62,7 +62,7 @@ mod tests {
                 program_that_asks: "/usr/bin/osascript".into(),
                 folder_of_the_copies: "/private/tmp".into(),
                 places: PlacesOfTheVault {
-                    folder_of_the_program: "/usr/local/bin".into(),
+                    folder_of_the_program: "/Library/Application Support/vault/bin".into(),
                     extension: "/Library/Application Support/vault/extension".into(),
                 },
             }

@@ -6,20 +6,25 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::fs::{self, File, Permissions};
 use std::io;
-use std::os::unix::fs::{fchown, lchown, PermissionsExt};
+use std::os::unix::fs::{chown, fchown, lchown, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use vault_file::access::{new_file, FOR_THE_USER_ALONE};
 use vault_file::sealed::{self, random_bytes};
 
 const MODE_OF_THE_PROGRAM: u32 = 0o755;
 const MODE_OF_A_FOLDER: u32 = 0o755;
 const MODE_OF_A_FILE: u32 = 0o644;
+const WORDS_THAT_FINISH_AN_INSTALL: [&str; 2] = ["part", "install"];
+const INSTALL_AGAIN: &str = "설치 파일이나 scripts/install.sh 로 vault 를 다시 설치하세요";
 
 #[derive(Debug)]
 pub enum Failure {
     NoName(sealed::Failure),
     NotReplaced(PathBuf, io::Error),
     NewFileLeft(Box<Failure>, io::Error),
+    NewVaultNotStarted(PathBuf, io::Error),
+    NotFinished(String),
 }
 
 impl fmt::Display for Failure {
@@ -36,6 +41,15 @@ impl fmt::Display for Failure {
             Self::NewFileLeft(failure, cause) => write!(
                 formatter,
                 "{failure}. 쓰던 새 파일을 지우지 못했습니다 ({cause})"
+            ),
+            Self::NewVaultNotStarted(program, cause) => write!(
+                formatter,
+                "새로 설치한 {} 를 시작하지 못해 설치를 마치지 못했습니다 ({cause}). {INSTALL_AGAIN}",
+                program.display()
+            ),
+            Self::NotFinished(said) => write!(
+                formatter,
+                "새로 설치한 vault 가 설치를 마치지 못했습니다. {INSTALL_AGAIN}\n  {said}"
             ),
         }
     }
@@ -131,6 +145,21 @@ fn delete_each_but(
     Ok(())
 }
 
+fn finish_the_install_with(program: &Path, steps: &mut Vec<String>) -> Result<(), Failure> {
+    let ended = Command::new(program)
+        .args(WORDS_THAT_FINISH_AN_INSTALL)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|cause| Failure::NewVaultNotStarted(program.to_owned(), cause))?;
+    let told = String::from_utf8_lossy(&ended.stdout);
+    steps.extend(told.lines().map(str::to_owned));
+    if ended.status.success() {
+        return Ok(());
+    }
+    let said = String::from_utf8_lossy(&ended.stderr);
+    Err(Failure::NotFinished(said.trim().to_owned()))
+}
+
 impl Replacement {
     fn fill(&self, new: &Path, file: &NewFile) -> io::Result<()> {
         let mut written = new_file(new, FOR_THE_USER_ALONE)?;
@@ -174,9 +203,23 @@ impl Replacement {
         }
     }
 
-    fn put_the_program(&self, bundle: &Bundle) -> Result<PathBuf, Failure> {
+    fn make_the_folder_of_the_program(&self) -> Result<(), Failure> {
         let folder = &self.places.folder_of_the_program;
-        fs::create_dir_all(folder).map_err(not_replaced(folder))?;
+        let Some(owner) = &self.owner else {
+            return fs::create_dir_all(folder).map_err(not_replaced(folder));
+        };
+        if let Some(above) = folder.parent() {
+            fs::create_dir_all(above)
+                .and_then(|()| chown(above, Some(owner.user), Some(owner.group)))
+                .and_then(|()| fs::set_permissions(above, Permissions::from_mode(MODE_OF_A_FOLDER)))
+                .map_err(not_replaced(above))?;
+        }
+        self.make_a_folder(folder).map_err(not_replaced(folder))
+    }
+
+    fn put_the_program(&self, bundle: &Bundle) -> Result<PathBuf, Failure> {
+        self.make_the_folder_of_the_program()?;
+        let folder = &self.places.folder_of_the_program;
         let program = NewFile {
             from: bundle.folder.join(NAME_OF_THE_PROGRAM),
             place: folder.join(NAME_OF_THE_PROGRAM),
@@ -198,6 +241,9 @@ impl Replacement {
     pub fn install(&self, bundle: &Bundle, steps: &mut Vec<String>) -> Result<(), Failure> {
         let program = self.put_the_program(bundle)?;
         steps.push(format!("쓰기 {}", program.display()));
+        if self.owner.is_some() {
+            finish_the_install_with(&program, steps)?;
+        }
 
         let extension = &self.places.extension;
         self.make_a_folder(extension)

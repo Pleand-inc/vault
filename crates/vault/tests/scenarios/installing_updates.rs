@@ -7,17 +7,17 @@ use crate::servers::{Answer, Server};
 use crate::support::{names_in, said_by, wait_for, Said};
 use crate::terminal::Terminal;
 use std::fs::{self, Permissions};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{symlink, PermissionsExt};
 use std::os::unix::process::CommandExt;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-pub const INSTALL: &[&str] = &["update", "install", "--yes"];
+const INSTALL: &[&str] = &["update", "install", "--yes"];
 const APPLY: &str = r#"{"type":"update-apply"}"#;
 const QUESTION: &str = "1.1.9 로 업데이트할까요? (y/N) ";
 const STARTED: &str = "설치를 시작했습니다. 끝나면 vault version 이 1.1.9 를 보여줍니다.\n";
 
-pub fn installation_that_finds(file: &[u8]) -> (Server, Installation, Release) {
+fn installation_that_finds(file: &[u8]) -> (Server, Installation, Release) {
     let server = Server::that_answers(|_| Answer::of(404));
     let computer = Computer::with_the_source(&server);
     let release = computer.release_with("1.1.9", file);
@@ -135,6 +135,24 @@ fn the_installed_program_is_started_as_an_administrator_with_the_two_files() {
 }
 
 #[test]
+fn a_link_in_a_folder_that_others_can_change_names_the_installed_program_in_the_question() {
+    let (_server, mut installation, _release) = installation_that_finds_a_bundle();
+    let folder = installation.world().folder.join("of the user");
+    fs::create_dir(&folder).unwrap();
+    fs::set_permissions(&folder, Permissions::from_mode(0o777)).unwrap();
+    let link = folder.join("vault");
+    symlink(&installation.computer.program, &link).unwrap();
+    let program = std::mem::replace(&mut installation.computer.program, link);
+
+    let said = installation.computer.said(INSTALL);
+
+    assert_eq!((said.status, said.error.as_str()), (0, ""), "{said:?}");
+    let started = format!("\"'{}' update --apply", program.display());
+    assert!(installation.questions().contains(&started));
+    installation.assert_that_the_new_version_was_installed();
+}
+
+#[test]
 fn an_installation_that_fails_gives_its_reason() {
     let bundle = new_bundle().and_a_link("extension/link").bytes();
     let (_server, installation, _release) = installation_that_finds(&bundle);
@@ -206,7 +224,8 @@ fn a_program_that_others_can_change_is_not_started_as_an_administrator() {
     let (_server, installation, _release) = installation_that_finds_a_bundle();
     let program = installation.computer.program.clone();
     let folder = program.parent().unwrap().to_owned();
-    for (fault, mode) in [(&program, 0o775), (&folder, 0o777)] {
+    let folder_above = folder.parent().unwrap().to_owned();
+    for (fault, mode) in [(&program, 0o775), (&folder, 0o777), (&folder_above, 0o775)] {
         fs::set_permissions(fault, Permissions::from_mode(mode)).unwrap();
 
         let said = installation.computer.said(INSTALL);
@@ -214,7 +233,7 @@ fn a_program_that_others_can_change_is_not_started_as_an_administrator() {
         assert_eq!(said.status, 1);
         assert_eq!(
             said.error,
-            format!("vault: 관리자 권한으로 실행할 {} 이(가) root 소유가 아니거나 다른 사용자가 쓸 수 있습니다. scripts/install.sh 로 설치한 vault 에서 실행하세요\n", fault.display())
+            format!("vault: 관리자 권한으로 실행할 {} 이(가) root 소유가 아니거나 다른 사용자가 쓸 수 있습니다. 설치 파일이나 scripts/install.sh 로 vault 를 다시 설치한 뒤 실행하세요\n", fault.display())
         );
         fs::set_permissions(fault, Permissions::from_mode(0o755)).unwrap();
     }

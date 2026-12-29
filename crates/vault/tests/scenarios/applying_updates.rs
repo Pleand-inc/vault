@@ -1,7 +1,9 @@
 #![cfg(test)]
 
 use crate::computer::{Computer, Release};
-use crate::installation::{new_bundle, texts_under, Installation, THE_NEW_PROGRAM};
+use crate::installation::{
+    new_bundle, new_bundle_with, texts_under, Installation, THE_NEW_PROGRAM,
+};
 use crate::support::{names_in, said_by, wait_for, Said};
 use std::fs;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
@@ -173,6 +175,60 @@ fn the_record_holds_each_file_that_was_written_and_deleted() {
     );
 }
 
+fn installation_and_release_of_the_program(program: &str) -> (Installation, Release) {
+    let computer = Computer::with_a_build_without_a_source();
+    let release = computer.release_with("1.1.9", &new_bundle_with(program).bytes());
+    (Installation::on(computer), release)
+}
+
+#[test]
+fn the_new_program_finishes_the_install_once_before_a_file_of_the_extension_is_written() {
+    let (installation, release) = installation_and_release_of_the_program(
+        "#!/bin/sh\necho \"told by $*\"\ncat \"${0%/*}/../vault/extension/manifest.json\"\n",
+    );
+
+    let said = applied(&installation, &release);
+
+    let written = format!("쓰기 {}", installation.computer.program.display());
+    let told = ["told by part install", "{\"version\":\"1.1.7\"}"];
+    assert_eq!((said.status, said.error.as_str()), (0, ""));
+    assert!(
+        said.output.contains(&format!(
+            "  {written}\n  {}\n  {}\n  확장: 파일 2개 쓰기",
+            told[0], told[1]
+        )),
+        "{said:?}"
+    );
+    assert_eq!(
+        installation.record()[2..6],
+        [&written, told[0], told[1], "쓰기 extension/pages/popup.js"]
+    );
+}
+
+#[test]
+fn an_install_that_the_new_program_does_not_finish_ends_with_1_and_leaves_the_extension() {
+    for (program, reason) in [
+        (
+            "#!/bin/sh\necho 'why it failed' >&2\nexit 1\n",
+            "why it failed",
+        ),
+        ("#!/no/such/program\n", "시작하지 못해"),
+    ] {
+        let (installation, release) = installation_and_release_of_the_program(program);
+
+        let said = applied(&installation, &release);
+
+        assert_eq!((said.status, said.output.as_str()), (1, ""));
+        for part in [
+            reason,
+            "설치 파일이나 scripts/install.sh 로 vault 를 다시 설치하세요",
+        ] {
+            assert!(said.error.contains(part), "{part} in {said:?}");
+        }
+        installation.assert_that_the_extension_is_as_it_was();
+    }
+}
+
 #[test]
 fn the_same_version_is_installed_and_a_build_without_one_takes_each() {
     for (installed, version) in [("1.1.7", "1.1.7"), ("dev", "1.1.9")] {
@@ -247,6 +303,7 @@ fn a_user_installs_into_folders_of_the_environment() {
             .collect::<Vec<_>>(),
         ["manifest.json", "pages/popup.js"]
     );
+    assert_eq!(names_in(&other), ["bin", "extension"]);
 }
 
 fn pack_with_tar(folder: &Path) -> Vec<u8> {

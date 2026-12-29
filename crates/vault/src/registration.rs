@@ -191,7 +191,7 @@ mod tests {
             ("scripts/windows/com.pleand.vault.json", "vault.exe"),
             (
                 "scripts/macos/com.pleand.vault.json",
-                "/usr/local/bin/vault",
+                "/Library/Application Support/vault/bin/vault",
             ),
         ] {
             let installed: Installed = serde_json::from_str(&text_of(file)).unwrap();

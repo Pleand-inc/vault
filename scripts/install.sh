@@ -2,13 +2,18 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-BIN_DIR=${VAULT_BIN_DIR:-/usr/local/bin}
-EXT_DIR=${VAULT_EXT_DIR:-"/Library/Application Support/vault/extension"}
-CODE_PARENT="/Library/Application Support/vault"
-CODE_DIR=${VAULT_CODE_DIR:-"$CODE_PARENT/code"}
-RULES_OF_THE_CODES=/etc/sudoers.d/vault-key-code
+APP_DIR="/Library/Application Support/vault"
+BIN_DIR=${VAULT_BIN_DIR:-"$APP_DIR/bin"}
+EXT_DIR=${VAULT_EXT_DIR:-"$APP_DIR/extension"}
 SUDO=${VAULT_SUDO-sudo}
 if [ -n "$SUDO" ]; then OWNER="-o root -g wheel"; else OWNER=""; fi
+if [ -n "$SUDO" ] && [ -z "${VAULT_BIN_DIR:-}" ]; then
+  COMMAND=/usr/local/bin/vault
+  has_a_last_step=yes
+else
+  COMMAND="$BIN_DIR/vault"
+  has_a_last_step=no
+fi
 
 case "${VAULT_GOARCH:-}" in
   "") target="" ;;
@@ -63,16 +68,15 @@ if [ -n "${VAULT_STAGE_ONLY:-}" ]; then
   exit 0
 fi
 
+if [ -z "${VAULT_BIN_DIR:-}" ]; then
+  # shellcheck disable=SC2086
+  $SUDO install -d -m 0755 $OWNER "$APP_DIR"
+  if [ -L "$BIN_DIR" ] || [ -f "$BIN_DIR" ]; then $SUDO rm -f "$BIN_DIR"; fi
+fi
 # shellcheck disable=SC2086
 $SUDO install -d -m 0755 $OWNER "$BIN_DIR"
 # shellcheck disable=SC2086
 $SUDO install -m 0755 $OWNER "$stage/vault" "$BIN_DIR/vault"
-if [ -z "${VAULT_CODE_DIR:-}" ]; then
-  # shellcheck disable=SC2086
-  $SUDO install -d -m 0755 $OWNER "$CODE_PARENT"
-fi
-# shellcheck disable=SC2086
-$SUDO install -d -m 0755 $OWNER "$CODE_DIR"
 $SUDO mkdir -p "$EXT_DIR"
 $SUDO rsync -a --delete --exclude manifest.json "$stage/extension/" "$EXT_DIR/"
 # shellcheck disable=SC2086
@@ -88,39 +92,23 @@ else
   "$BIN_DIR/vault" chrome connect >/dev/null
 fi
 
-earlier_codes="$CODE_DIR/vault-key-code"
-lost_an_enrollment=no
-if [ -n "$SUDO" ] && [ -z "${VAULT_CODE_DIR:-}" ]; then
-  if [ -L "$earlier_codes" ]; then
-    $SUDO rm -f "$RULES_OF_THE_CODES"
-    if $SUDO test -e "$CODE_DIR/enrollment/enrollment.json"; then lost_an_enrollment=yes; fi
-  elif [ -f "$earlier_codes" ] && ! $SUDO "$BIN_DIR/vault" part code adopt; then
-    $SUDO rm -f "$RULES_OF_THE_CODES"
-    lost_an_enrollment=yes
-  fi
+said=""
+if [ "$has_a_last_step" = yes ] && ! said=$($SUDO "$BIN_DIR/vault" part install); then
+  if [ -n "$said" ]; then printf '%s\n' "$said"; fi
+  exit 1
 fi
-
-earlier_helper="$BIN_DIR/vault-key-presence"
-had_a_helper=no
-if [ -e "$earlier_helper" ] || [ -L "$earlier_helper" ]; then had_a_helper=yes; fi
-$SUDO rm -f "$BIN_DIR/vault-key" "$CODE_DIR/vault-key" "$earlier_codes" "$earlier_helper"
 
 echo
 echo "설치했습니다."
-echo "  CLI:  $BIN_DIR/vault"
-echo "  키:   $BIN_DIR/vault key"
-echo "  코드: $BIN_DIR/vault otp"
+echo "  CLI:  $COMMAND"
+echo "  키:   $COMMAND key"
+echo "  코드: $COMMAND otp"
 echo "  확장: $EXT_DIR ($VERSION_NAME)"
 found=$(command -v vault || true)
-if [ "$found" != "$BIN_DIR/vault" ]; then
-  echo "  주의: 셸이 찾는 vault 는 ${found:-없음} 입니다. PATH 에서 $BIN_DIR 가 앞에 오게 하세요."
+if [ "$found" != "$COMMAND" ]; then
+  echo "  주의: 셸이 찾는 vault 는 ${found:-없음} 입니다. PATH 에서 $(dirname "$COMMAND") 가 앞에 오게 하세요."
 fi
-if [ "$had_a_helper" = yes ]; then
-  echo "이전 설치가 연 키가 아직 열려 있으면 vault key lock 으로 닫으세요. 닫기 전에는 Touch ID 를 묻는 실행이 실패합니다."
-fi
-if [ "$lost_an_enrollment" = yes ]; then
-  echo "이전 등록을 옮기지 못했습니다. vault otp enroll 로 다시 등록하세요."
-fi
+if [ -n "$said" ]; then printf '%s\n' "$said"; fi
 
 prefs_loaded=no
 for prefs in "$HOME/Library/Application Support/Google/Chrome/"*/"Secure Preferences"; do

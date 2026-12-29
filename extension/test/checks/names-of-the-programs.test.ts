@@ -23,22 +23,19 @@ const otherFilesOfTheVault =
 const purposesOfTheCryptography =
   /vault-key\/(?:presence|added-key)\/v1|(?<=\bb|\bData\()"vault-key"/gu;
 
-const lineThatNamesOrDeletesEarlierFiles =
-  /^(?:(?:\$SUDO )?rm -f |earlier_\w+=)/u;
-const earlierProgram = /(?<=\/)vault-key(?:-code)?(?=")/gu;
+const earlierProgramsThatAnInstallDeletes =
+  /(?<=^const PROGRAM_OF_THE_(?:KEYS|CODES): &str = ")vault-key(?:-code)?(?=")|(?<=^rm -f "\$programs\/)vault-key(?=")/gu;
 
 function withoutTheNamesThatStay(line: string) {
   const withoutTheFiles = line.replaceAll(filesThatATextNames, "");
   if (letterOfHangul.test(line)) {
     return withoutTheFiles;
   }
-  const ofTheCode = withoutTheFiles
+  return withoutTheFiles
     .replaceAll(otherFilesOfTheVault, "")
     .replaceAll(purposesOfTheCryptography, "")
-    .replaceAll(nameOfTheFileOfTheRules, "");
-  return lineThatNamesOrDeletesEarlierFiles.test(line)
-    ? ofTheCode.replaceAll(earlierProgram, "")
-    : ofTheCode;
+    .replaceAll(nameOfTheFileOfTheRules, "")
+    .replaceAll(earlierProgramsThatAnInstallDeletes, "");
 }
 
 const namesTheProgram = (line: string) =>
@@ -74,6 +71,7 @@ test("a line that names a program vault-key or vault-key-code is found, whatever
     'write_head(writer, &format!("HTTP/1.1 {status} vault-key"), &headers)?;',
     'Command::new("vault-key")',
     'Command::new("vault-key-code")',
+    'const PROGRAM_TO_START: &str = "vault-key";',
     'install -m 0755 "$stage/vault-key" "$BIN_DIR/vault-key"',
     'install -m 0755 "$stage/vault-key-code" "$CODE_DIR/vault-key-code"',
   ];

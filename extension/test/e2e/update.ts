@@ -23,7 +23,6 @@ const env = {
   VAULT_SUDO: "",
   VAULT_BIN_DIR: BIN_DIR,
   VAULT_EXT_DIR: EXT_DIR,
-  VAULT_CODE_DIR: path.join(tmp, "Application Support", "vault", "code"),
   VAULT_HOST_DIR: path.join(PROFILE, "NativeMessagingHosts"),
   VAULT_FILE,
 };

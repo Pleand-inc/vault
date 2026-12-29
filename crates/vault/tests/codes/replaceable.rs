@@ -1,6 +1,7 @@
 #![cfg(test)]
 
-use crate::mac::{owned_by, Enrollment, Mac, USER_WHO_RUNS_NO_TEST};
+use crate::mac::{owned_by, Enrollment, Mac, DANA, USER_WHO_RUNS_NO_TEST};
+use crate::rules::rules_that_name;
 use crate::support::{
     assert_ended_with, assert_refused_with, code_of, mode_of, set_mode, text_of,
     SECONDS_IN_THE_STEP_100, SECRET, STEP_100,
@@ -12,6 +13,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 const SCRIPT_OF_THE_INSTALL: &str = "scripts/install.sh";
+const INSTALLER_AND_SCRIPT: &str =
+    "vault 를 다시 설치한 뒤 다시 실행하세요. 설치 파일과 scripts/install.sh";
 const FOR_ROOT_ALONE: &str = "이 폴더는 root 만 쓸 수 있어야 합니다";
 const NUMBER_OF_THE_ACCOUNT_OF_THE_CODES: u32 = 499;
 
@@ -19,21 +22,15 @@ fn above(path: &Path, folders: usize) -> PathBuf {
     path.ancestors().nth(folders).unwrap().to_owned()
 }
 
-fn places_that_the_script_gives_to_root(mac: &Mac) -> [PathBuf; 4] {
-    [
-        mac.vault.clone(),
-        above(&mac.vault, 1),
-        mac.code_folder.clone(),
-        above(&mac.code_folder, 1),
-    ]
+fn places_that_an_install_gives_to_root(mac: &Mac) -> [PathBuf; 3] {
+    [0, 1, 2].map(|folders| above(&mac.vault, folders))
 }
 
-fn folders_further_above(mac: &Mac) -> [PathBuf; 4] {
+fn folders_that_no_install_changes(mac: &Mac) -> [PathBuf; 3] {
     [
-        above(&mac.vault, 2),
+        mac.code_folder.clone(),
         above(&mac.vault, 3),
-        above(&mac.code_folder, 2),
-        above(&mac.code_folder, 3),
+        above(&mac.vault, 4),
     ]
 }
 
@@ -86,12 +83,12 @@ impl LetsAnotherReplace {
 }
 
 fn assert_is_refused_wherever_another_can_replace(mac: &Mac, command: impl Fn() -> Command) {
-    let given_by_the_script = places_that_the_script_gives_to_root(mac)
-        .map(|place| (place, SCRIPT_OF_THE_INSTALL, FOR_ROOT_ALONE));
-    let further_above =
-        folders_further_above(mac).map(|folder| (folder, FOR_ROOT_ALONE, SCRIPT_OF_THE_INSTALL));
+    let of_an_install = places_that_an_install_gives_to_root(mac)
+        .map(|place| (place, INSTALLER_AND_SCRIPT, FOR_ROOT_ALONE));
+    let of_the_mac = folders_that_no_install_changes(mac)
+        .map(|folder| (folder, FOR_ROOT_ALONE, SCRIPT_OF_THE_INSTALL));
 
-    for (place, what_to_do, not_said) in given_by_the_script.into_iter().chain(further_above) {
+    for (place, what_to_do, not_said) in of_an_install.into_iter().chain(of_the_mac) {
         for way in EACH_WAY {
             let output = way.output_of(&mut command(), &place);
 
@@ -131,6 +128,33 @@ fn enroll_ends_with_1_and_names_what_can_be_replaced_and_what_to_do() {
 }
 
 #[test]
+fn enroll_by_a_vault_of_another_folder_says_to_install_again_for_the_file_and_each_folder_above() {
+    let mac = Mac::with_the_paths("usr/local/bin/vault", "vault.json");
+
+    for folders in 0..=3 {
+        let place = above(&mac.vault, folders);
+
+        let output = output_of_an_enroll_where_the_user_owns(&[&place], &mac);
+
+        assert_refused_with(&message_on_a_place_of_the_user(&place), &output);
+        assert_refused_with(INSTALLER_AND_SCRIPT, &output);
+    }
+    assert_nothing_was_made(&mac);
+}
+
+#[test]
+fn enroll_names_a_folder_above_vault_and_not_the_code_folder_when_a_user_owns_both() {
+    let mac = Mac::new();
+    let above_both = above(&mac.vault, 3);
+
+    let output = output_of_an_enroll_where_the_user_owns(&[&mac.code_folder, &above_both], &mac);
+
+    assert_refused_with(&message_on_a_place_of_the_user(&above_both), &output);
+    let of_the_code_folder = format!("{} 가", mac.code_folder.display());
+    assert!(!text_of(&output.stderr).contains(&of_the_code_folder));
+}
+
+#[test]
 fn enroll_ends_with_1_and_names_the_file_of_a_user_who_is_not_trusted() {
     let mac = Mac::new();
 
@@ -166,19 +190,25 @@ fn enroll_without_a_code_folder_names_the_folder_of_a_user_in_which_it_would_mak
 }
 
 #[test]
-fn enroll_names_the_folder_of_the_file_and_not_the_one_above_when_a_user_owns_both() {
+fn enroll_names_the_file_or_its_folder_and_nothing_above_when_a_user_owns_more_than_one() {
     let mac = Mac::new();
     let [folder, one_above] = [1, 2].map(|folders| above(&mac.vault, folders));
 
-    let output = output_of_an_enroll_where_the_user_owns(&[&one_above, &folder], &mac);
+    for [named, not_named] in [
+        [&folder, &one_above],
+        [&mac.vault, &one_above],
+        [&mac.vault, &mac.code_folder],
+    ] {
+        let output = output_of_an_enroll_where_the_user_owns(&[not_named, named], &mac);
 
-    assert_refused_with(&message_on_a_place_of_the_user(&folder), &output);
-    assert_refused_with(SCRIPT_OF_THE_INSTALL, &output);
-    let message = text_of(&output.stderr);
-    assert!(
-        !message.contains(&format!("{} 가", one_above.display())),
-        "{message}"
-    );
+        assert_refused_with(&message_on_a_place_of_the_user(named), &output);
+        assert_refused_with(SCRIPT_OF_THE_INSTALL, &output);
+        let message = text_of(&output.stderr);
+        assert!(
+            !message.contains(&format!("{} 가", not_named.display())),
+            "{message}"
+        );
+    }
 }
 
 #[test]
@@ -357,20 +387,16 @@ fn enroll_started_by_a_link_names_the_file_of_vault_in_the_rules() {
 
     assert_ended_with(0, &output);
     let rules = fs::read_to_string(mac.rule_file()).unwrap();
-    assert_eq!(
-        rules.matches(&format!("{} part ", file.display())).count(),
-        3
-    );
-    assert!(!rules.contains("link"), "{rules}");
+    assert_eq!(rules, rules_that_name(&file, DANA.id, &mac));
 }
 
 #[test]
 fn vault_otp_forget_takes_an_enrollment_and_its_account_away_whoever_can_replace_the_files() {
     let mac = Mac::with_a_vault_of_its_own();
     mac.type_at_the_terminal(&[]);
-    let places = places_that_the_script_gives_to_root(&mac)
+    let places = places_that_an_install_gives_to_root(&mac)
         .into_iter()
-        .chain(folders_further_above(&mac));
+        .chain(folders_that_no_install_changes(&mac));
 
     for place in places {
         for way in [

@@ -63,12 +63,17 @@ cd vault
 git pull && ./scripts/install.sh  # 새 소스로 업데이트
 ```
 
-`install.sh` 는 새 프로그램을 놓은 뒤, 예전 버전이 설치한 `vault-key`, `vault-key-code`, `vault-key-presence` 가 있으면 지운다. 키를 쥔
-프로세스는 끝내지 않으므로 열려 있던 키는 그대로 쓰인다. `vault-key-presence` 를 지운 설치는 `vault key lock` 을 하라고 말한다. 그 전에는
-인증을 새로 묻는 `run` 이 실패한다. 떠 있던 `vault key stand` 는 그 설치 뒤에 다시 띄운다.
+프로그램은 root 만 바꿀 수 있는 `/Library/Application Support/vault/bin` 에 놓이고, `/usr/local/bin/vault` 는 그 프로그램으로 가는 링크다.
+`/usr/local/bin` 이 이미 있으면 그 폴더의 소유자는 바뀌지 않는다.
 
-예전 버전의 `vault-key-code` 로 [인증 앱에 등록한](#mac-앞에-없을-때-키-열기-vault-otp-macos) 맥은 `install.sh` 가 그 등록을 옮기므로 다시
-등록하지 않는다. 옮기지 못하면 그렇게 말하고 예전 sudo 규칙을 지운다. 그때는 `vault otp enroll` 로 다시 등록한다.
+예전 버전을 설치한 맥에서는 `install.sh`, 설치 파일, `vault update install` 이 모두 마지막에 같은 정리를 한다.
+
+- 예전 버전이 설치한 `vault-key`, `vault-key-code`, `vault-key-presence` 가 있으면 지운다. 키를 쥔 프로세스는 끝내지 않으므로 열려 있던 키는
+  그대로 쓰인다. `vault-key-presence` 를 지웠으면 `vault key lock` 을 하라고 말한다. 그 전에는 인증을 새로 묻는 `run` 이 실패한다. 떠 있던
+  `vault key stand` 는 그 설치 뒤에 다시 띄운다.
+- [인증 앱에 등록한](#mac-앞에-없을-때-키-열기-vault-otp-macos) 맥은 그 등록을 이어 쓰므로 다시 등록하지 않는다. 이어 쓰지 못하면 그렇게 말하고
+  등록이 쓰던 sudo 규칙을 지운다. 그때는 `vault otp enroll` 로 다시 등록한다.
+- 이 말들을 `install.sh` 는 터미널에 쓴다. 설치 파일은 화면에 보여 주지 못해 `/var/log/install.log` 에 남긴다.
 
 ### Windows
 
@@ -96,7 +101,7 @@ git pull; .\scripts\install.ps1   # 새 소스로 업데이트
 
 | 무엇 | macOS | Windows |
 |---|---|---|
-| `vault` | `/usr/local/bin/vault` | `C:\Program Files\vault\vault.exe` |
+| `vault` | `/Library/Application Support/vault/bin/vault` 와 그리로 가는 링크 `/usr/local/bin/vault` | `C:\Program Files\vault\vault.exe` |
 | Chrome 확장 | `/Library/Application Support/vault/extension` | `C:\Program Files\vault\extension` |
 | Chrome 이 호스트를 찾는 설정 | `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json` | `%AppData%\vault\com.pleand.vault.json` 과 레지스트리 `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.pleand.vault` |
 
@@ -122,9 +127,6 @@ git pull; .\scripts\install.ps1   # 새 소스로 업데이트
   보호 및 보안** 의 **그래도 열기** 로 연다.
 - macOS 설치 파일로 설치한 맥에서도 `vault key` 와 `vault otp` 의 명령이 모두 된다.
 - 사용자 폴더(Windows 는 `HKCU`)에도 호스트 설정이 있으면 Chrome 은 그쪽을 먼저 본다.
-- `/usr/local/bin` 이 이미 있으면 macOS 설치 파일은 그 소유자를 바꾸지 않는다. 그 폴더가 root 소유가 아닌 맥에서는 `vault update install` 이
-  설치를 거부하므로, 새 설치 파일로 업데이트한다. `vault otp enroll` 도 등록을 거부한다. 소스의 `scripts/install.sh` 로 설치하면 그 폴더가
-  root 소유가 된다.
 - 설치 파일에는 함께 든 라이브러리의 라이선스를 모은 `THIRD-PARTY-NOTICES.txt` 가 들어 있다.
 - macOS 설치 파일은 `scripts/macos/build-pkg.sh <arm64 폴더> <amd64 폴더> <출력 폴더>` 로 따로 만들 수도 있다. 두 폴더에는
   묶음의 내용인 `vault` 와 버전을 매긴 `extension/` 이 있어야 한다. 릴리스의 묶음을 풀어 넘기면 그 릴리스와 같은 프로그램이 든다.
@@ -491,7 +493,9 @@ AI 코딩 에이전트는 사용자와 **같은 OS 권한**으로 셸을 실행�
 **못 막는 것**
 
 - PATH 앞쪽에 가짜 `vault` 를 끼워 넣는 것. 가짜 `vault` 는 `vault key enroll` 에 치는 마스터 비밀번호나 복구 키를 받는다.
-  `command -v vault` 가 `/usr/local/bin/vault` 인지 확인한다(Windows: `Get-Command vault` 가 `C:\Program Files\vault\vault.exe` 인지).
+  `command -v vault` 가 `/usr/local/bin/vault` 이고 `readlink /usr/local/bin/vault` 가 `/Library/Application Support/vault/bin/vault` 인지
+  확인한다(Windows: `Get-Command vault` 가 `C:\Program Files\vault\vault.exe` 인지). `/usr/local/bin` 이 사용자 소유인 맥(Intel 맥의
+  Homebrew 가 그렇게 둔다)에서는 같은 권한의 프로그램이 그 링크를 바꿀 수 있다.
   등록하라고 알리는 `vault key` 의 말에는 그 말을 한 `vault` 파일의 경로가 있다.
 - 설치 스크립트를 돌리기 전에 같은 권한의 프로그램이 이 저장소의 파일을 고치는 것. 관리자만 쓸 수 있는 곳에 설치되는
   프로그램은 그 파일로 빌드된다. 설치하기 전에 `git status` 와 `git log` 로 받은 그대로인지 확인한다.
@@ -684,15 +688,14 @@ GitHub 에서 [릴리스](#릴리스)의 워크플로로 내려면 1번만 하�
 - **설치**: 사용자 권한으로 받아 서명과 크기, SHA-256 을 확인한 뒤 관리자 확인 창(macOS 암호 창, Windows UAC)을 한 번 띄운다. 관리자
   쪽의 `vault update --apply` 는 서명된 `latest.json` 과 프로그램에 든 공개키만 믿는다. 받은 인자는 파일 경로로만 쓰고, 관리자 전용
   폴더에 복사한 사본으로 다시 확인한다.
-- **macOS** 는 묶음을 풀어 `install.sh` 와 같은 순서로 `vault` 와 확장을 바꾼다. 작업 폴더는 `/private/tmp/vault-update-…` 다.
-  **Windows** 는 설치 파일을 묻지 않는 방식으로 실행하고, 설치 프로그램이 `vault.exe` 호스트를 닫는다. 작업 폴더는
+- **macOS** 는 묶음을 풀어 `vault` 를 바꾸고, 새 `vault` 가 [예전 설치를 정리](#macos)한 뒤에 확장을 바꾼다. 작업 폴더는
+  `/private/tmp/vault-update-…` 다. **Windows** 는 설치 파일을 묻지 않는 방식으로 실행하고, 설치 프로그램이 `vault.exe` 호스트를 닫는다. 작업 폴더는
   `C:\Program Files\vault\update\…` 다. 두 폴더에 기록 `apply.log` 가 남는다.
-- 예전 버전이 설치한 `vault-key`, `vault-key-code`, `vault-key-presence` 는 지우지 않는다. macOS 설치 파일도 그렇다. `vault` 는 그 파일을
-  시작하지 않고, [`scripts/install.sh`](#macos) 가 지운다.
-- 예전 버전의 `vault-key-code` 로 인증 앱에 등록한 맥에서는, 업데이트나 macOS 설치 파일 뒤에 `vault otp open` 이 등록되지 않았다고 말한다.
-  `vault otp enroll` 로 한 번 다시 등록하거나 `scripts/install.sh` 를 실행한다. 그렇게 하거나 `vault otp forget` 을
-  실행할 때까지는 예전 sudo 규칙이 남아 있어, sudo 가 예전 `vault-key-code` 를 비밀번호 없이 root 로 시작한다.
-- 관리자 권한으로 실행할 `vault` 가 root 소유(Windows 는 `C:\Program Files\vault` 의 것)가 아니면 창을 띄우기 전에 거부한다.
+- macOS 의 업데이트는 설치되어 있던 버전이 한다. `vault` 를 `/usr/local/bin` 에 두던 버전(1.1.40 까지)은 새 버전도 거기에 두고 정리를 하지
+  않는다. 그다음 업데이트가 `vault` 를 옮기고 정리한다. 곧바로 옮기려면 새 설치 파일이나 `scripts/install.sh` 로 설치한다.
+- 관리자 권한으로 실행할 `vault` 를 사용자가 바꿀 수 있으면 창을 띄우기 전에 거부한다. macOS 에서는 `vault` 와 그 위의 두 폴더가 root 소유이고
+  다른 사용자가 쓸 수 없어야 하며, Windows 에서는 `vault` 가 `C:\Program Files\vault` 에 있어야 한다. macOS 에서 거부되면 새 설치 파일이나
+  `scripts/install.sh` 로 다시 설치한다.
 - 관리자 확인 없이 설치하는 길은 없다. 관리자 권한으로 늘 떠 있는 서비스가 있어야 하기 때문이다.
 - `cargo build` 로 직접 만든 vault 는 버전이 `dev` 이고, 업데이트를 하지 않으며 확인하러 네트워크에도 가지 않는다.
 - 환경 변수 `VAULT_UPDATE_TOKEN` 은 설정 파일의 토큰보다 먼저 쓰인다. 빌드에는 토큰이 들어가지 않는다.

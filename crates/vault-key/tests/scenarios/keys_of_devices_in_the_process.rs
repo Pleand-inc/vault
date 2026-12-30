@@ -568,7 +568,7 @@ fn the_state_tells_a_key_of_a_device_beside_the_window_and_the_asked_keys_of_a_c
         let words = words_of_the_state(&world);
 
         let of_the_window = "키가 17:00 까지 열려 있습니다.";
-        let of_the_asked_keys = "쓸 때마다 묻는 키는 09:15 까지 열려 있습니다.";
+        let of_the_asked_keys = "중요한 키는 09:15 까지 열려 있습니다.";
         let of_third = "third 키가 17:05 까지 열려 있습니다.";
         if opened_by_a_code {
             assert_eq!(words, [of_the_window, of_the_asked_keys, of_third]);

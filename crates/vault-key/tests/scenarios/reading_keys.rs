@@ -5,17 +5,21 @@ use crate::support::{
     RECOVERY_KEY_OF_THE_VAULT_THAT_GO_WROTE,
 };
 use crate::vault_on_disk::VAULT_THAT_GO_WROTE_WITHOUT_A_MASTER_PASSWORD;
+use ::vault_file::asked_keys::Importance;
 use std::fs;
 use std::slice;
 use vault_key::keys::{keys_of, Key, Level, Scheme};
 use vault_key::vault_file::{self, VaultKey};
 
-fn keys_in(entries: &[String]) -> Vec<Key> {
+pub fn keys_in(entries: &[String]) -> Vec<Key> {
     let world = World::new();
     world.write_vault(&entries_of(entries));
     let vault = vault_file::read(&fs::read_to_string(world.places().vault_file).unwrap()).unwrap();
     let key = VaultKey::from_bytes(&world.vault_key).unwrap();
-    keys_of(vault.entries(&key).unwrap())
+    keys_of(
+        vault.entries(&key).unwrap(),
+        &Importance::of_the_six_types(),
+    )
 }
 
 const NO_NAMES: [&str; 0] = [];
@@ -179,6 +183,19 @@ fn a_key_with_an_environment_or_a_level_of_another_form_is_no_key() {
 }
 
 #[test]
+fn a_key_with_a_type_or_a_choice_of_another_form_is_a_key() {
+    for fields in [
+        r#""type":"other""#,
+        r#""type":7"#,
+        r#""confirmation":"high""#,
+        r#""confirmation":"""#,
+        r#""confirmation":7"#,
+    ] {
+        assert_eq!(names_in(&[key_with(fields)]), ["records"], "{fields}");
+    }
+}
+
+#[test]
 fn a_maker_is_no_key_and_the_key_beside_it_is_one() {
     let entries = [
         key_entry("records", "https://a.example/", "bearer"),
@@ -234,7 +251,10 @@ fn each_key_whose_moves_lead_back_to_it_is_one_and_a_key_that_moved_to_it_is_non
 fn assert_gives_the_key_that_go_wrote(text: &str, typed: &str) {
     let vault = vault_file::read(text).unwrap();
 
-    let keys = keys_of(vault.entries(&vault.key_from(typed).unwrap()).unwrap());
+    let keys = keys_of(
+        vault.entries(&vault.key_from(typed).unwrap()).unwrap(),
+        &Importance::of_the_six_types(),
+    );
 
     let key = keys.first().unwrap();
     assert_eq!(keys.len(), 1);

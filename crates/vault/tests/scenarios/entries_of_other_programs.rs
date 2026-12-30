@@ -99,7 +99,14 @@ fn each_command_keeps_the_fields_of_the_entries_that_it_does_not_change() {
         login("new", "portal"),
         with(&key("key"), &[OF_A_COMPANY]),
         with(&key("changing key"), &[OF_A_CHANGE_OF_A_KEY]),
-        key_of("production", "asked"),
+        with(
+            &key_of("production", "asked"),
+            &[r#""type":"usage-fees","confirmation":"important""#],
+        ),
+        with(
+            &key("key of other words"),
+            &[r#""type":"other","confirmation":"high""#],
+        ),
     ];
     let others = [login("other", "Mail"), key_of("staging", "")];
     for line in [

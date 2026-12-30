@@ -1,18 +1,18 @@
 #![cfg(test)]
 
 use crate::entries_of_other_programs::with;
-use crate::support::{entries_from, fields_of, list_of, Fields, World, MAIL};
+use crate::support::{entries_from, fields_in, fields_of, list_of, Fields, World, MAIL};
 use crate::terminal::{Terminal, PROMPT};
 use vault_file::changing::NewVault;
 use vault_file::entry::{Entry, Field};
 
 const ADDRESS: &str = "https://api.example.com/v1/";
 pub const VALUE: &str = "changed-value-0123456789";
-const ASKED: &str = " 이 키는 쓸 때마다 인증을 묻습니다.";
+const IS_IMPORTANT: &str = " 중요한 키입니다. 인증을 따로 묻습니다.";
 const MAKES_OTHER_KEYS: &str =
     " 이 키는 명령에 주지 않고, 금고가 같은 서비스의 새 키를 만들 때만 씁니다.";
 const COUNTS_LATER: &str =
-    " 바뀐 단계는 키를 다음에 열 때부터 적용됩니다. 바로 적용하려면 vault key lock 을 실행하세요.";
+    " 바꾼 것은 키를 다음에 열 때부터 적용됩니다. 바로 적용하려면 vault key lock 을 실행하세요.";
 const LOGIN_NAMED_RECORDS: &str = r#"{"id":"login","title":"records","url":"https://mail.example.com","username":"alice@example.com","password":"old-secret-1","notes":""}"#;
 const LEVEL_OF_A_LOGIN: &str = "단계는 키에만 있습니다. 키는 vault key add --vault 로 넣으세요.";
 pub const ADD_RECORDS: [&str; 8] = [
@@ -215,6 +215,9 @@ fn a_command_line_that_no_key_and_no_login_can_have_is_refused_before_the_passwo
         "--url 에 https:// 로 시작하고 호스트를 적은 주소를 주세요 (예: https://api.example.com/v1/).";
     let form_of_an_environment = "영어 소문자, 숫자, 하이픈(-)으로 1자에서 32자까지 적으세요.";
     let more_than_one_level = "--asked, --open, --maker 는 함께 쓸 수 없습니다. 하나만 주세요.";
+    let words_of_a_type = " 는 키의 종류가 아닙니다. --type 에 service-management(서비스 관리), sending-and-malls(발송과 쇼핑몰), customer-data(고객 데이터), server-secrets(서버 비밀값), usage-fees(사용료), team-internal(팀 내부), none(없음) 중 하나를 주세요.";
+    let type_beside_maker =
+        "--type 과 --maker 는 함께 쓸 수 없습니다. 발급용 키에는 종류가 없습니다.";
     let key = ["key", "add", "records", "--vault", "--scheme", "bearer"];
     let of_33_letters = "a".repeat(33);
     for (line, more, sentence) in [
@@ -265,6 +268,25 @@ fn a_command_line_that_no_key_and_no_login_can_have_is_refused_before_the_passwo
         (&ADD_RECORDS, &["--asked", "--open"], more_than_one_level),
         (&ADD_RECORDS, &["--asked", "--maker"], more_than_one_level),
         (&ADD_RECORDS, &["--open", "--maker"], more_than_one_level),
+        (&ADD_RECORDS, &["--type", "other"], words_of_a_type),
+        (&ADD_RECORDS, &["--type", "Usage-Fees"], words_of_a_type),
+        (&ADD_RECORDS, &["--type", "사용료"], words_of_a_type),
+        (&ADD_RECORDS, &["--type", ""], words_of_a_type),
+        (
+            &ADD_RECORDS,
+            &["--maker", "--type", "service-management"],
+            type_beside_maker,
+        ),
+        (
+            &ADD_RECORDS,
+            &["--maker", "--type", "none"],
+            type_beside_maker,
+        ),
+        (
+            &ADD_RECORDS,
+            &["--maker", "--type", "other"],
+            type_beside_maker,
+        ),
         (
             &["login", "add", "work-mail"],
             &["--asked"],
@@ -299,6 +321,8 @@ fn an_option_of_a_key_is_taken_in_both_forms() {
             "bearer",
             "--environment",
             "staging",
+            "--type",
+            "usage-fees",
             "--url",
             ADDRESS,
         ],
@@ -313,6 +337,7 @@ fn an_option_of_a_key_is_taken_in_both_forms() {
             "--vault",
             "--scheme=bearer",
             "--environment=staging",
+            "--type=usage-fees",
             &format!("--url={ADDRESS}"),
         ],
         false,
@@ -323,58 +348,365 @@ fn an_option_of_a_key_is_taken_in_both_forms() {
         assert_eq!(
             texts_of(
                 entry,
-                [Field::Kind, Field::Scheme, Field::Environment, Field::Url]
+                [
+                    Field::Kind,
+                    Field::Scheme,
+                    Field::Environment,
+                    Field::Type,
+                    Field::Url
+                ]
             ),
-            ["key", "bearer", "staging", ADDRESS]
+            ["key", "bearer", "staging", "usage-fees", ADDRESS]
         );
     }
 }
 
-#[test]
-fn a_new_key_gets_the_level_of_its_options_or_of_its_environment() {
-    for (entries, is_a_change) in [
-        (String::from("[]"), false),
-        (list_of(&[LOGIN_NAMED_RECORDS]), true),
-    ] {
-        for (options, level) in [
-            (&["--environment", "production"][..], "asked"),
-            (&["--environment", "production", "--open"], ""),
-            (&["--environment", "staging"], ""),
-            (&[], ""),
-            (&["--environment", "staging", "--asked"], "asked"),
-            (&["--asked"], "asked"),
-            (&["--maker"], "maker"),
-            (&["--environment", "production", "--maker"], "maker"),
+fn what_decides_its_use(world: &World, made: &NewVault) -> Fields {
+    let mut fields = fields_of(&the_only_entry(world, made));
+    fields.retain(|name, _| ["level", "type", "confirmation"].contains(&name.as_str()));
+    fields
+}
+
+fn end_of_the_message(said: &str) -> &str {
+    said.split_once('.').unwrap().1
+}
+
+fn assert_a_new_key_and_a_login_that_becomes_one_get(rows: &[(&[&str], &str, &str)]) {
+    for (options, fields, end) in rows {
+        for (entries, is_a_change) in [
+            (String::from("[]"), false),
+            (list_of(&[LOGIN_NAMED_RECORDS]), true),
         ] {
             let (world, made) = World::with_a_vault_of(&entries);
-            let said = adds_a_key(&world, &[&ADD_RECORDS, options].concat(), is_a_change);
-            assert_eq!(the_only_entry(&world, &made).text(Field::Level), level);
-            assert_eq!(said.contains(ASKED), level == "asked", "{said}");
-            assert_eq!(said.contains(MAKES_OTHER_KEYS), level == "maker", "{said}");
-            assert!(!said.contains(COUNTS_LATER), "{said}");
+            let said = adds_a_key(&world, &[&ADD_RECORDS, *options].concat(), is_a_change);
+            assert_eq!(
+                what_decides_its_use(&world, &made),
+                fields_in(fields),
+                "{options:?}"
+            );
+            assert_eq!(end_of_the_message(&said), *end, "{options:?}");
         }
     }
 }
 
 #[test]
-fn a_changed_key_keeps_its_level_unless_an_option_gives_another_one() {
-    for (environment, before, option, after, says_when_it_counts) in [
-        ("staging", "asked", &["--open"][..], "", true),
-        ("staging", "", &["--asked"], "asked", true),
-        ("staging", "asked", &["--asked"], "asked", false),
-        ("staging", "asked", &[], "asked", false),
-        ("production", "", &[], "", false),
-        ("staging", "maker", &[], "maker", false),
-        ("staging", "", &["--maker"], "maker", true),
-        ("staging", "maker", &["--open"], "", true),
+fn a_new_key_gets_the_level_of_its_options_or_of_its_environment() {
+    let chosen = r#"{"level":"asked","confirmation":"important"}"#;
+    assert_a_new_key_and_a_login_that_becomes_one_get(&[
+        (
+            &["--environment", "production"],
+            r#"{"level":"asked"}"#,
+            IS_IMPORTANT,
+        ),
+        (
+            &["--environment", "production", "--open"],
+            r#"{"confirmation":"usual"}"#,
+            "",
+        ),
+        (&["--environment", "staging"], "{}", ""),
+        (&[], "{}", ""),
+        (
+            &["--environment", "staging", "--asked"],
+            chosen,
+            IS_IMPORTANT,
+        ),
+        (&["--asked"], chosen, IS_IMPORTANT),
+        (&["--maker"], r#"{"level":"maker"}"#, MAKES_OTHER_KEYS),
+        (
+            &["--environment", "production", "--maker"],
+            r#"{"level":"maker"}"#,
+            MAKES_OTHER_KEYS,
+        ),
+    ]);
+}
+
+#[test]
+fn a_new_key_with_a_type_gets_no_level_from_production_and_the_one_of_its_options() {
+    assert_a_new_key_and_a_login_that_becomes_one_get(&[
+        (
+            &["--environment", "production", "--type", "usage-fees"],
+            r#"{"type":"usage-fees"}"#,
+            "",
+        ),
+        (
+            &[
+                "--environment",
+                "production",
+                "--type",
+                "service-management",
+            ],
+            r#"{"type":"service-management"}"#,
+            IS_IMPORTANT,
+        ),
+        (
+            &["--environment", "production", "--type", "team-internal"],
+            r#"{"type":"team-internal"}"#,
+            "",
+        ),
+        (
+            &["--type", "team-internal", "--asked"],
+            r#"{"type":"team-internal","level":"asked","confirmation":"important"}"#,
+            IS_IMPORTANT,
+        ),
+        (
+            &["--type", "service-management", "--open"],
+            r#"{"type":"service-management","confirmation":"usual"}"#,
+            "",
+        ),
+    ]);
+}
+
+#[test]
+fn a_new_key_with_the_type_none_is_written_as_one_without_a_word_on_its_type() {
+    assert_a_new_key_and_a_login_that_becomes_one_get(&[
+        (
+            &["--environment", "production", "--type", "none"],
+            r#"{"level":"asked"}"#,
+            IS_IMPORTANT,
+        ),
+        (&["--environment", "staging", "--type", "none"], "{}", ""),
+    ]);
+}
+
+#[test]
+fn each_of_the_six_words_is_written_as_the_type_of_a_new_key() {
+    for (word, end) in [
+        ("service-management", IS_IMPORTANT),
+        ("sending-and-malls", IS_IMPORTANT),
+        ("customer-data", IS_IMPORTANT),
+        ("server-secrets", IS_IMPORTANT),
+        ("usage-fees", ""),
+        ("team-internal", ""),
     ] {
-        let (world, made) = World::with_a_vault_of(&list_of(&[&key_of(environment, before)]));
-        let line = [&ADD_RECORDS, &["--environment", environment][..], option].concat();
+        assert_a_new_key_and_a_login_that_becomes_one_get(&[(
+            &["--type", word],
+            &format!(r#"{{"type":"{word}"}}"#),
+            end,
+        )]);
+    }
+}
+
+struct Change {
+    environment: &'static str,
+    before: &'static str,
+    options: &'static [&'static str],
+    after: &'static str,
+    ends_of_the_message: &'static [&'static str],
+}
+
+fn key_with(environment: &str, fields: &str) -> String {
+    if fields.is_empty() {
+        key_of(environment, "")
+    } else {
+        with(&key_of(environment, ""), &[fields])
+    }
+}
+
+fn assert_changes(changes: &[Change]) {
+    for change in changes {
+        let key = key_with(change.environment, change.before);
+        let (world, made) = World::with_a_vault_of(&list_of(&[&key]));
+        let of_the_environment = ["--environment", change.environment];
+        let environment = if change.environment.is_empty() {
+            &[][..]
+        } else {
+            &of_the_environment
+        };
+        let line = [&ADD_RECORDS, environment, change.options].concat();
         let said = adds_a_key(&world, &line, true);
-        assert_eq!(the_only_entry(&world, &made).text(Field::Level), after);
-        assert_eq!(said.contains(ASKED), after == "asked", "{said}");
-        assert_eq!(said.contains(MAKES_OTHER_KEYS), after == "maker", "{said}");
-        assert_eq!(said.contains(COUNTS_LATER), says_when_it_counts, "{said}");
+
+        let about = format!("{key} {:?}", change.options);
+        assert_eq!(
+            what_decides_its_use(&world, &made),
+            fields_in(&format!("{{{}}}", change.after)),
+            "{about}"
+        );
+        assert_eq!(
+            end_of_the_message(&said),
+            change.ends_of_the_message.concat(),
+            "{about}"
+        );
+    }
+}
+
+#[test]
+fn a_changed_key_gets_the_level_that_an_option_gives() {
+    let asked = r#""level":"asked""#;
+    let chosen = r#""level":"asked","confirmation":"important""#;
+    let maker = r#""level":"maker""#;
+    let usual = r#""confirmation":"usual""#;
+    assert_changes(&[
+        Change {
+            environment: "staging",
+            before: asked,
+            options: &["--open"],
+            after: usual,
+            ends_of_the_message: &[COUNTS_LATER],
+        },
+        Change {
+            environment: "staging",
+            before: "",
+            options: &["--asked"],
+            after: chosen,
+            ends_of_the_message: &[IS_IMPORTANT, COUNTS_LATER],
+        },
+        Change {
+            environment: "staging",
+            before: asked,
+            options: &["--asked"],
+            after: chosen,
+            ends_of_the_message: &[IS_IMPORTANT],
+        },
+        Change {
+            environment: "staging",
+            before: "",
+            options: &["--maker"],
+            after: maker,
+            ends_of_the_message: &[MAKES_OTHER_KEYS, COUNTS_LATER],
+        },
+        Change {
+            environment: "staging",
+            before: maker,
+            options: &["--open"],
+            after: usual,
+            ends_of_the_message: &[COUNTS_LATER],
+        },
+        Change {
+            environment: "",
+            before: r#""level":"asked","confirmation":"important","type":"usage-fees""#,
+            options: &["--maker"],
+            after: maker,
+            ends_of_the_message: &[MAKES_OTHER_KEYS, COUNTS_LATER],
+        },
+        Change {
+            environment: "",
+            before: r#""type":"service-management""#,
+            options: &["--open"],
+            after: r#""type":"service-management","confirmation":"usual""#,
+            ends_of_the_message: &[COUNTS_LATER],
+        },
+    ]);
+}
+
+#[test]
+fn a_changed_key_keeps_the_level_the_choice_and_the_type_that_no_option_names() {
+    let of_a_type_and_a_choice = r#""type":"service-management","confirmation":"usual""#;
+    let kept: [(&str, &str, &[&str]); 5] = [
+        ("production", "", &[]),
+        ("staging", r#""level":"asked""#, &[IS_IMPORTANT]),
+        ("staging", r#""level":"maker""#, &[MAKES_OTHER_KEYS]),
+        ("", of_a_type_and_a_choice, &[]),
+        ("", r#""confirmation":"usual""#, &[]),
+    ];
+    assert_changes(
+        &kept.map(|(environment, fields, ends_of_the_message)| Change {
+            environment,
+            before: fields,
+            options: &[],
+            after: fields,
+            ends_of_the_message,
+        }),
+    );
+}
+
+#[test]
+fn a_changed_key_with_a_word_on_its_type_alone_keeps_its_level_and_its_choice() {
+    let important_type = r#""type":"service-management""#;
+    assert_changes(&[
+        Change {
+            environment: "production",
+            before: r#""type":"usage-fees","level":"asked""#,
+            options: &["--type", "team-internal"],
+            after: r#""type":"team-internal","level":"asked""#,
+            ends_of_the_message: &[IS_IMPORTANT],
+        },
+        Change {
+            environment: "production",
+            before: r#""confirmation":"usual""#,
+            options: &["--type", "team-internal"],
+            after: r#""type":"team-internal","confirmation":"usual""#,
+            ends_of_the_message: &[],
+        },
+        Change {
+            environment: "",
+            before: "",
+            options: &["--type", "service-management"],
+            after: important_type,
+            ends_of_the_message: &[IS_IMPORTANT, COUNTS_LATER],
+        },
+        Change {
+            environment: "",
+            before: r#""level":"asked""#,
+            options: &["--type", "service-management"],
+            after: r#""type":"service-management","level":"asked""#,
+            ends_of_the_message: &[IS_IMPORTANT],
+        },
+        Change {
+            environment: "",
+            before: r#""confirmation":"usual""#,
+            options: &["--type", "service-management"],
+            after: r#""type":"service-management","confirmation":"usual""#,
+            ends_of_the_message: &[],
+        },
+        Change {
+            environment: "staging",
+            before: "",
+            options: &["--type", "service-management"],
+            after: important_type,
+            ends_of_the_message: &[],
+        },
+    ]);
+}
+
+#[test]
+fn the_type_none_takes_the_type_of_a_changed_key_away_and_nothing_else() {
+    assert_changes(&[
+        Change {
+            environment: "",
+            before: r#""type":"usage-fees","level":"asked","confirmation":"important""#,
+            options: &["--type", "none"],
+            after: r#""level":"asked","confirmation":"important""#,
+            ends_of_the_message: &[IS_IMPORTANT],
+        },
+        Change {
+            environment: "",
+            before: "",
+            options: &["--type", "none"],
+            after: "",
+            ends_of_the_message: &[],
+        },
+        Change {
+            environment: "",
+            before: r#""type":"service-management""#,
+            options: &["--type", "none"],
+            after: "",
+            ends_of_the_message: &[COUNTS_LATER],
+        },
+    ]);
+}
+
+#[test]
+fn a_key_that_is_a_maker_is_given_no_type() {
+    let maker = key_of("", "maker").replace("records", "records-maker");
+    let (world, _made) = World::with_a_vault_of(&list_of(&[&maker]));
+    let line = ADD_RECORDS.map(|word| {
+        if word == "records" {
+            "records-maker"
+        } else {
+            word
+        }
+    });
+    for options in [
+        &["--type", "service-management"][..],
+        &["--type", "none"],
+        &["--type", "service-management", "--open"],
+        &["--type", "service-management", "--asked"],
+    ] {
+        is_refused_after_the_password(
+            &world,
+            &[&line, options].concat(),
+            "\"records-maker\" 은 발급용 키라서 종류가 없습니다. 종류를 주려면 먼저 --type 없이 --asked 나 --open 으로 바꾸세요.",
+        );
     }
 }
 
@@ -713,9 +1045,68 @@ fn the_list_marks_a_key_with_its_environment_and_its_level() {
         "\r
 records  ·  https://old.example.com/  [키]\r
 records  ·  preview  ·  https://old.example.com/  [키] [발급용]\r
-records  ·  production  ·  https://old.example.com/  [키] [쓸 때마다 물음]\r
+records  ·  production  ·  https://old.example.com/  [키] [중요한 키]\r
 records  ·  staging  ·  https://old.example.com/  [키]\r
 \r
 4개\r\n"
+    );
+}
+
+#[test]
+fn the_list_names_the_type_of_a_key_and_marks_an_important_one() {
+    let named = |name: &str, fields: &str| key_with("", fields).replace("records", name);
+    let (world, _made) = World::with_a_vault_of(&list_of(&[
+        &named("panel", r#""type":"service-management""#),
+        &named("letters", r#""type":"sending-and-malls""#),
+        &named("members", r#""type":"customer-data""#),
+        &named("signing", r#""type":"server-secrets""#),
+        &named("answers", r#""type":"usage-fees""#),
+        &named("pages", r#""type":"team-internal""#),
+        &named("old", r#""type":"other""#),
+        &named("plain", ""),
+    ]));
+    assert_eq!(
+        shown_by(&world, &["key", "list", "--vault"]),
+        "\r
+answers  ·  https://old.example.com/  ·  사용료  [키]\r
+letters  ·  https://old.example.com/  ·  발송과 쇼핑몰  [키] [중요한 키]\r
+members  ·  https://old.example.com/  ·  고객 데이터  [키] [중요한 키]\r
+old  ·  https://old.example.com/  [키]\r
+pages  ·  https://old.example.com/  ·  팀 내부  [키]\r
+panel  ·  https://old.example.com/  ·  서비스 관리  [키] [중요한 키]\r
+plain  ·  https://old.example.com/  [키]\r
+signing  ·  https://old.example.com/  ·  서버 비밀값  [키] [중요한 키]\r
+\r
+8개\r\n"
+    );
+}
+
+#[test]
+fn the_list_marks_a_key_by_its_choice_before_its_level() {
+    let named = |name: &str, fields: &str| key_with("", fields).replace("records", name);
+    let (world, _made) = World::with_a_vault_of(&list_of(&[
+        &named("first", r#""level":"asked","confirmation":"usual""#),
+        &named("second", r#""confirmation":"important""#),
+    ]));
+    assert_eq!(
+        shown_by(&world, &["key", "list", "--vault"]),
+        "\r
+first  ·  https://old.example.com/  [키]\r
+second  ·  https://old.example.com/  [키] [중요한 키]\r
+\r
+2개\r\n"
+    );
+}
+
+#[test]
+fn a_key_with_a_scheme_of_another_form_is_listed_with_the_keys() {
+    let old = key_of("", "")
+        .replace("records", "old")
+        .replace("bearer", "basic");
+    let (world, _made) = World::with_a_vault_of(&list_of(&[&old]));
+
+    assert_eq!(
+        shown_by(&world, &["key", "list", "--vault"]),
+        "\r\nold  ·  https://old.example.com/  [키]\r\n\r\n1개\r\n"
     );
 }

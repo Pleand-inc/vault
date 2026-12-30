@@ -8,7 +8,7 @@ use time::{OffsetDateTime, UtcOffset};
 
 pub const WORDS_OF_CLOSED_KEYS: &str = "키가 닫혀 있습니다.";
 pub const WORDS_OF_CLOSED_ASKED_KEYS: &str =
-    "쓸 때마다 묻는 키는 닫혔습니다. 인증 앱의 새 코드로 다시 열 수 있습니다.";
+    "중요한 키는 닫혔습니다. 인증 앱의 새 코드로 다시 열 수 있습니다.";
 pub const WORDS_OF_KEYS_OF_AN_OLDER_PROCESS: &str =
     "업데이트하기 전의 vault 가 키를 쥐고 있습니다. vault 가 업데이트되어 다음 실행이 그 키를 닫습니다.";
 
@@ -69,7 +69,7 @@ pub fn words_of_open_asked_keys(
     now: OffsetDateTime,
 ) -> Result<String, Failure> {
     let end = time_of_the_day(until, now)?;
-    Ok(format!("쓸 때마다 묻는 키는 {end} 까지 열려 있습니다."))
+    Ok(format!("중요한 키는 {end} 까지 열려 있습니다."))
 }
 
 fn words_of_an_open_key_of_a_device(

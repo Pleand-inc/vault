@@ -4,6 +4,7 @@ import {
   rowOfAPassword,
   showAtAPress,
 } from "chrome-vault/popup/password-rows";
+import { TypeOnTheEditScreen } from "chrome-vault/popup/type-of-a-key";
 import { UsesInThePopup } from "chrome-vault/popup/uses";
 import {
   bannerText,
@@ -11,6 +12,7 @@ import {
   requestApply,
   requestStatus,
 } from "chrome-vault/src/app-update";
+import { importanceAlikeForEachKey } from "chrome-vault/src/asked-keys";
 import { fillCredentials } from "chrome-vault/src/autofill";
 import type { FillReason } from "chrome-vault/src/autofill";
 import { periodOfTheKeyChange } from "chrome-vault/src/choice-of-a-key-change";
@@ -174,6 +176,8 @@ const uses = new UsesInThePopup({
   held: () => state.issuers,
   now: () => new Date(),
 });
+
+const typeOfTheKey = new TypeOnTheEditScreen();
 
 const SCREENS = [
   "connect",
@@ -858,6 +862,7 @@ function openEdit(entry: Entry | null) {
   input("#edit-username").readOnly = entry
     ? !editControls(entry).includes("edit-username")
     : false;
+  typeOfTheKey.show(entry, importanceAlikeForEachKey);
   renderTheUnsurePassword(entry, now);
   renderTheUsesOf(entry);
   renderTheKeptPasswords(entry, now);
@@ -965,6 +970,7 @@ $("#form-edit").addEventListener("submit", async (event) => {
       recipes: state.recipes,
       issuers: state.issuers,
     },
+    typeAndConfirmation: typeOfTheKey.chosen(),
   } satisfies FormWithAPlace;
   const saved = (entries: Entry[]) => saveEntry(entries, id, form);
   const isSaved = await busy(button("#btn-save"), "저장 중…", () =>

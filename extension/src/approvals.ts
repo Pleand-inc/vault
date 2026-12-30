@@ -1,4 +1,5 @@
 import { sealedAnswer } from "chrome-vault/src/answer-to-an-approval";
+import { importanceAlikeForEachKey } from "chrome-vault/src/asked-keys";
 import { AsksOfAMatch } from "chrome-vault/src/asks-of-a-match";
 import type { AsksOfADevice } from "chrome-vault/src/asks-of-a-match";
 import { base64UrlOf } from "chrome-vault/src/base64url";
@@ -96,7 +97,7 @@ async function vaultBehindTheCards({
   return {
     person: connected.signing.person,
     keyOfTheAccount: connected.keyOfTheAccount,
-    keysNamed: keysNamedIn(file.entries),
+    keysNamed: keysNamedIn(file.entries, importanceAlikeForEachKey),
     loginsFitting: loginsFittingIn(file.entries),
     companies: await companiesOnThisDevice(holder),
   } satisfies VaultBehindACard;

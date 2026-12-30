@@ -2,6 +2,7 @@
 
 mod adding_a_key;
 mod approval_by_the_extension;
+mod asked_keys_by_their_fields;
 mod asking_a_device;
 mod asking_a_server_that_fails;
 mod asking_beside_a_process;

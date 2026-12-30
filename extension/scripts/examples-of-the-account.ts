@@ -14,6 +14,7 @@ import {
 } from "chrome-vault/src/account-keys";
 import type { DerivedKey } from "chrome-vault/src/account-keys";
 import { sealedAnswer } from "chrome-vault/src/answer-to-an-approval";
+import { importanceAlikeForEachKey } from "chrome-vault/src/asked-keys";
 import { keyOfTheQuestionsOf } from "chrome-vault/src/asking-device-keys";
 import { base64UrlOf } from "chrome-vault/src/base64url";
 import { formatRecoveryKey } from "chrome-vault/src/crypto";
@@ -218,7 +219,7 @@ async function examplesOfTheApprovals(
   const ofKeys = async (keys: ReturnType<typeof keyAsked>[]) =>
     exampleOf(
       questionOf(keys, new Date()),
-      answerAboutKeys(keys, keysNamedIn(entries)),
+      answerAboutKeys(keys, keysNamedIn(entries, importanceAlikeForEachKey)),
     );
   const ofALogin = async (asked: string) =>
     exampleOf(

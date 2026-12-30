@@ -24,7 +24,7 @@ In the scenarios V is a vault with the master password `correct horse battery` t
 
 ### Requirement: `vault` prints its help
 
-`vault` SHALL print the list of its commands with their options on the standard output and end with 0 for no command, for `help`, and for a command that it does not know that is given `--help` or `-h`. For a group of commands without an act, and for a group with `--help` or `-h`, it SHALL print the lines of that group alone and end with 0. For the group `otp` that holds with or without an act and whatever other words follow. For the groups `file`, `login`, `master`, `chrome` and `update` it holds with or without an act and wherever `--help` or `-h` stands on the command line, before the group too, other than for `vault update` with an old option, which the requirement of the old words takes, and for a command line with `--key` or with an option that `vault` does not know, which their requirements take. For the group `key` it holds for `--help` or `-h` before `key`, as the first word after `key`, as the first word after an act of the group, and wherever it stands after `add`, `list` or `remove` when `--vault` stands there too: any other one is a word of the act, which gets it with the others. It SHALL ask nothing then, send no request, and open neither the terminal nor the file of the vault.
+`vault` SHALL print the list of its commands with their options on the standard output and end with 0 for no command, for `help`, and for a command that it does not know that is given `--help` or `-h`. For a group of commands without an act, and for a group with `--help` or `-h`, it SHALL print the lines of that group alone and end with 0. For the group `otp` that holds with or without an act and whatever other words follow. For the groups `file`, `login`, `master`, `chrome` and `update` it holds with or without an act and wherever `--help` or `-h` stands on the command line, before the group too, other than for `vault update` with an old option, which the requirement of the old words takes, and for a command line with `--key` or with an option that `vault` does not know, which their requirements take. For the group `key` it holds for `--help` or `-h` before `key`, as the first word after `key`, as the first word after an act of the group, and wherever it stands after `add`, `list` or `remove` when `--vault` stands there too: any other one is a word of the act, which gets it with the others. Below `key add` with `--vault` the help SHALL name the words that `--type` takes: the six types and `none`. It SHALL ask nothing then, send no request, and open neither the terminal nor the file of the vault.
 
 #### Scenario: Each way to the help
 
@@ -34,7 +34,12 @@ In the scenarios V is a vault with the master password `correct horse battery` t
 #### Scenario: The options in the help
 
 - **WHEN** `vault help` is run
-- **THEN** it names `--url` at `login add`, `--scheme`, `--url`, `--environment`, `--asked`, `--open` and `--maker` at `key add` with `--vault`, `--environment` at `key remove` with `--vault`, `--key-file` at `master recover`, `--dir` at `chrome connect` and at `chrome disconnect`, `--yes` at `update install`, `--token` at `update source`, `--scheme`, `--url`, `--environment`, `--until` and `--access-key-id` at `key add` without `--vault`, `--environment` at `key remove` without `--vault`, `--environment` and `--then` at `key run` and at `key stand`, and `--last` at `key record`
+- **THEN** it names `--url` at `login add`, `--scheme`, `--url`, `--environment`, `--type`, `--asked`, `--open` and `--maker` at `key add` with `--vault`, `--environment` at `key remove` with `--vault`, `--key-file` at `master recover`, `--dir` at `chrome connect` and at `chrome disconnect`, `--yes` at `update install`, `--token` at `update source`, `--scheme`, `--url`, `--environment`, `--until` and `--access-key-id` at `key add` without `--vault`, `--environment` at `key remove` without `--vault`, `--environment` and `--then` at `key run` and at `key stand`, and `--last` at `key record`
+
+#### Scenario: The words of a type in the help
+
+- **WHEN** `vault help` and `vault key --help` are run
+- **THEN** each names `service-management`, `sending-and-malls`, `customer-data`, `server-secrets`, `usage-fees`, `team-internal` and `none` at `--type`, in the lines of `key add` with `--vault`
 
 #### Scenario: A group without an act
 
@@ -151,7 +156,7 @@ A command of the vault, `file where`, `chrome connect`, `chrome disconnect` and 
 
 ### Requirement: An option of an entry takes its value in two forms
 
-`vault` SHALL read an option that takes an address, a scheme or an environment as `--url <value>` and as `--url=<value>`. It SHALL read the value of `--dir` and of `--key-file` in the first form alone, and refuse the second as an option that it does not know.
+`vault` SHALL read an option that takes an address, a scheme, an environment or a type as `--url <value>` and as `--url=<value>`. It SHALL read the value of `--dir` and of `--key-file` in the first form alone, and refuse the second as an option that it does not know.
 
 #### Scenario: Both forms of an option
 
@@ -160,13 +165,18 @@ A command of the vault, `file where`, `chrome connect`, `chrome disconnect` and 
 
 #### Scenario: Both forms at a key
 
-- **WHEN** a person runs `vault key add One --vault --scheme bearer --environment staging --url https://api.example.com/v1/` and `vault key add Two --vault --scheme=bearer --environment=staging --url=https://api.example.com/v1/` on V
-- **THEN** both entries are keys with the scheme `bearer`, the environment `staging` and that address
+- **WHEN** a person runs `vault key add One --vault --scheme bearer --environment staging --type usage-fees --url https://api.example.com/v1/` and `vault key add Two --vault --scheme=bearer --environment=staging --type=usage-fees --url=https://api.example.com/v1/` on V
+- **THEN** both entries are keys with the scheme `bearer`, the environment `staging`, the type `usage-fees` and that address
 
 #### Scenario: The second form at a folder and at a file
 
 - **WHEN** `vault chrome connect --dir=hosts` and `vault master recover --key-file=key.txt` are run
 - **THEN** they say `vault: 알 수 없는 옵션: --dir=hosts` and `vault: 알 수 없는 옵션: --key-file=key.txt`, each ends with 64, and no registration is written
+
+#### Scenario: The first form at a folder and at a file
+
+- **WHEN** `vault chrome connect --dir hosts` is run, and a person runs `vault master recover --key-file key.txt` where `key.txt` holds the recovery key of the vault
+- **THEN** the folder `hosts` holds the registration, and the second command asks for a new master password and for no recovery key
 
 ### Requirement: A command of the vault runs in a controlling terminal alone
 
@@ -761,16 +771,16 @@ Where a message of a program of the repository, a text of the extension or of a 
 
 ### Requirement: A login takes no option of a key
 
-`vault login add` and `vault login remove` with `--scheme`, `--environment`, `--asked`, `--open` or `--maker` SHALL ask for nothing, change nothing and end with 1. The message of the first SHALL name `vault key add --vault`, and that of the second `vault key remove <name> --vault` with the name that was given, and with `--environment <word>` when one was given.
+`vault login add` and `vault login remove` with `--scheme`, `--environment`, `--type`, `--asked`, `--open` or `--maker` SHALL ask for nothing, change nothing and end with 1. The message of the first SHALL name `vault key add --vault`, and that of the second `vault key remove <name> --vault` with the name that was given, and with `--environment <word>` when one was given.
 
 #### Scenario: Each option of a key at the add
 
-- **WHEN** a person runs `vault login add work-mail` on V with `--scheme bearer --url https://api.example.com/`, with `--environment staging`, with `--asked`, with `--open` and with `--maker`
+- **WHEN** a person runs `vault login add work-mail` on V with `--scheme bearer --url https://api.example.com/`, with `--environment staging`, with `--type usage-fees`, with `--asked`, with `--open` and with `--maker`
 - **THEN** each ends with 1 and names `vault key add --vault` on the standard error, the terminal shows no question, and the file stays
 
 #### Scenario: Each option of a key at the removal
 
-- **WHEN** a person runs `vault login remove Mail` on V with `--environment staging`, with `--scheme bearer`, with `--asked`, with `--open` and with `--maker`
+- **WHEN** a person runs `vault login remove Mail` on V with `--environment staging`, with `--scheme bearer`, with `--type usage-fees`, with `--asked`, with `--open` and with `--maker`
 - **THEN** each ends with 1, the first names `vault key remove Mail --vault --environment staging` on the standard error and the others `vault key remove Mail --vault` without an environment, the terminal shows no question, and the file stays
 
 ### Requirement: The old option `--key` ends with the option that took its place

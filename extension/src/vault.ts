@@ -76,6 +76,8 @@ export interface Entry {
   scheme?: KeyScheme;
   environment?: string;
   level?: KeyLevel;
+  type?: unknown;
+  confirmation?: unknown;
   createdAt?: string;
   updatedAt?: string;
   company?: string;

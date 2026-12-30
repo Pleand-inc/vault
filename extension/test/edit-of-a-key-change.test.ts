@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { periodOfTheKeyChange } from "chrome-vault/src/choice-of-a-key-change";
 import { saveEntry } from "chrome-vault/src/entry-screens";
 import type { FormWithAPlace } from "chrome-vault/src/entry-screens";
+import { bothAsTheyStood } from "chrome-vault/src/type-and-confirmation";
 import type { Entry } from "chrome-vault/src/vault";
 import {
   keyThatIsDue,
@@ -35,6 +36,7 @@ const formOf = (key: Entry, fields: Partial<FormWithAPlace>) =>
       recipes: recipesOfTheTests,
       issuers: issuersOfTheTests,
     },
+    typeAndConfirmation: bothAsTheyStood,
     ...fields,
   }) satisfies FormWithAPlace;
 

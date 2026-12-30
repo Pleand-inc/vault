@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { setImmediate as nextTurn } from "node:timers/promises";
+
+import { bytesToB64 } from "chrome-vault/src/crypto";
+import { readEntries, writeEntries } from "chrome-vault/src/vault";
+import type { Entry } from "chrome-vault/src/vault";
+import { extensionFolder } from "chrome-vault/test/copied-extension";
+import {
+  controlsShownIn,
+  listOfThePage,
+  openAPage,
+} from "chrome-vault/test/document-of-the-tests";
+import { DeviceWithPasskeys } from "chrome-vault/test/passkey-pages";
+
+type ListenerOfAChange = (changes: object, area: string) => void;
+
+const longestWait = 5000;
+
+const device = new DeviceWithPasskeys();
+const listeners = new Array<ListenerOfAChange>();
+
+Object.assign(globalThis, {
+  window: { scrollTo() {}, close() {} },
+  fetch: async () => Response.json({}),
+});
+Object.assign(chrome.storage, {
+  onChanged: { addListener: listeners.push.bind(listeners) },
+});
+Object.assign(chrome, { tabs: { query: async () => [] } });
+Object.assign(chrome.runtime, {
+  getURL: (name: string) => `chrome-extension://an-extension/${name}` as const,
+  sendMessage: async () => undefined,
+});
+
+openAPage(readFileSync(path.join(extensionFolder, "popup/popup.html"), "utf8"));
+await import("chrome-vault/popup/popup");
+
+function elementOf(selector: string) {
+  const element = document.querySelector<HTMLElement>(selector);
+  assert.ok(element, `the popup has no ${selector}`);
+  return element;
+}
+
+const isShown = (screen: string) => !elementOf(`#screen-${screen}`).hidden;
+
+async function untilItShows(screen: string) {
+  const end = Date.now() + longestWait;
+  while (!isShown(screen)) {
+    assert.ok(Date.now() < end, `the popup shows no screen ${screen} in time`);
+    await nextTurn();
+  }
+}
+
+export function press(name: string) {
+  const found = controlsShownIn("body").find(
+    (each) => each.control.tag === "button" && each.name === name,
+  );
+  assert.ok(found, `the popup shows no button ${name}`);
+  found.control.click();
+}
+
+export async function openThePopupWith(entries: Entry[]) {
+  device.put(await writeEntries(device.file, device.dek, entries));
+  await device.open();
+  for (const listener of listeners)
+    listener({ dek: { newValue: bytesToB64(device.dek) } }, "session");
+  await untilItShows("list");
+}
+
+export async function lockThePopup() {
+  if (isShown("locked")) return;
+  press("잠금");
+  await untilItShows("locked");
+}
+
+export function openTheEditScreenOf({ id }: Entry) {
+  if (isShown("edit")) press("취소");
+  const row = [...document.querySelectorAll<HTMLElement>(".entry")].find(
+    (each) => each.dataset["id"] === id,
+  );
+  const main = row?.querySelector<HTMLElement>(".entry-main");
+  assert.ok(main, `the list of the popup holds no entry ${id}`);
+  main.click();
+  assert.ok(isShown("edit"));
+}
+
+export const controlsOfTheEditScreen = () => controlsShownIn("#screen-edit");
+
+export const namesOfTheControls = () =>
+  controlsOfTheEditScreen().map(({ name }) => name);
+
+function listNamed(name: string) {
+  const shown = controlsOfTheEditScreen().find((each) => each.name === name);
+  assert.ok(shown, `the edit screen shows no list ${name}`);
+  return listOfThePage(`#${shown.control.id}`);
+}
+
+export const choicesOf = (name: string) =>
+  listNamed(name).options.map((option) => option.textContent);
+
+export const standOf = (name: string) =>
+  listNamed(name).optionAtWhichItStands?.textContent;
+
+export const pick = (name: string, choice: string) =>
+  listNamed(name).pick(choice);
+
+export function type(name: string, text: string) {
+  const shown = controlsOfTheEditScreen().find((each) => each.name === name);
+  assert.ok(shown, `the edit screen shows no field ${name}`);
+  shown.control.value = text;
+}
+
+export const entriesOfTheFile = () => readEntries(device.file, device.dek);
+
+export async function save() {
+  press("저장");
+  await untilItShows("list");
+  return entriesOfTheFile();
+}

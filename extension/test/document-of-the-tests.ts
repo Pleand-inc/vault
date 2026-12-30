@@ -20,14 +20,22 @@ const nameInADataset = (attribute: string) =>
 class ElementOfTheTests extends EventTarget {
   readonly tag: string;
   readonly dataset: Record<string, string> = {};
-  value = "";
   parent: ElementOfTheTests | null = null;
+  private held = "";
   private readonly attributes = new Map<string, string>();
   private nodes = new Array<NodeOfTheTests>();
 
   constructor(tag: string) {
     super();
     this.tag = tag;
+  }
+
+  get value() {
+    return this.held;
+  }
+
+  set value(value: string) {
+    this.held = value;
   }
 
   get id() {
@@ -40,6 +48,24 @@ class ElementOfTheTests extends EventTarget {
 
   set className(names: string) {
     this.setAttribute("class", names);
+  }
+
+  get classList() {
+    const names = new Set(this.className.split(" ").filter(Boolean));
+    const keep = () => {
+      this.className = [...names].join(" ");
+    };
+    return {
+      contains: (name: string) => names.has(name),
+      add: (name: string) => {
+        names.add(name);
+        keep();
+      },
+      remove: (name: string) => {
+        names.delete(name);
+        keep();
+      },
+    };
   }
 
   get hidden() {
@@ -147,6 +173,14 @@ class ElementOfTheTests extends EventTarget {
     return this.upwards.find((element) => element.isNamedBy(selector)) ?? null;
   }
 
+  hasChildNodes() {
+    return this.nodes.length > 0;
+  }
+
+  checkVisibility() {
+    return isShown(this);
+  }
+
   focus() {
     documentOfTheTests.focused = this;
   }
@@ -198,6 +232,43 @@ class InputOfTheTests extends ElementOfTheTests {
   }
 }
 
+class TextAreaOfTheTests extends ElementOfTheTests {}
+
+class SelectOfTheTests extends ElementOfTheTests {
+  private picked: ElementOfTheTests | null = null;
+
+  override get value() {
+    return this.optionAtWhichItStands?.value ?? "";
+  }
+
+  override set value(value: string) {
+    this.picked =
+      this.options.find((option) => option.value === value) ??
+      new ElementOfTheTests("option");
+  }
+
+  get options() {
+    return this.querySelectorAll("option");
+  }
+
+  get optionAtWhichItStands() {
+    return this.picked ?? this.options[0];
+  }
+
+  override replaceChildren(...added: NodeOfTheTests[]) {
+    this.picked = null;
+    super.replaceChildren(...added);
+  }
+
+  pick(text: string) {
+    const option = this.options.find((each) => each.textContent === text);
+    if (option === undefined) throw new Error(`the list holds no ${text}`);
+    if (option === this.optionAtWhichItStands) return;
+    this.picked = option;
+    this.dispatchEvent(new Event("change"));
+  }
+}
+
 class DialogOfTheTests extends ElementOfTheTests {
   open = false;
   returnValue = "";
@@ -229,6 +300,8 @@ class ButtonOfTheTests extends ElementOfTheTests {
 
 function createElement(tag: string) {
   if (tag === "input") return new InputOfTheTests(tag);
+  if (tag === "select") return new SelectOfTheTests(tag);
+  if (tag === "textarea") return new TextAreaOfTheTests(tag);
   if (tag === "dialog") return new DialogOfTheTests(tag);
   if (tag === "button") return new ButtonOfTheTests(tag);
   return new ElementOfTheTests(tag);
@@ -289,6 +362,8 @@ Object.assign(globalThis, {
   document: documentOfTheTests,
   HTMLElement: ElementOfTheTests,
   HTMLInputElement: InputOfTheTests,
+  HTMLSelectElement: SelectOfTheTests,
+  HTMLTextAreaElement: TextAreaOfTheTests,
   HTMLButtonElement: ButtonOfTheTests,
   HTMLDialogElement: DialogOfTheTests,
 });
@@ -318,6 +393,32 @@ const isShown = (element: ElementOfTheTests) =>
 
 export const shownWithin = (element: object) =>
   element instanceof ElementOfTheTests ? element.within.filter(isShown) : [];
+
+const tagsOfTheControls = ["input", "select", "textarea", "button"];
+
+function nameOfTheControl(control: ElementOfTheTests) {
+  if (control.tag === "button") return control.textContent ?? "";
+  const label =
+    documentOfTheTests
+      .querySelectorAll("label")
+      .find((each) => each.getAttribute("for") === control.id) ??
+    control.closest("label");
+  return label?.textContent ?? "";
+}
+
+export const controlsShownIn = (selector: string) =>
+  documentOfTheTests
+    .querySelectorAll(selector)
+    .flatMap((element) => shownWithin(element))
+    .filter(({ tag }) => tagsOfTheControls.includes(tag))
+    .map((control) => ({ name: nameOfTheControl(control), control }));
+
+export function listOfThePage(selector: string) {
+  const list = documentOfTheTests.querySelector(selector);
+  if (!(list instanceof SelectOfTheTests))
+    throw new Error(`the page has no list ${selector}`);
+  return list;
+}
 
 export const textsShownWithin = (element: object) =>
   shownWithin(element)

@@ -214,7 +214,7 @@ for (const [name, change, texts] of [
   [
     "became an asked key",
     ({ device, id }) => device.change(id, { level: "asked" }),
-    ["알 수 없는 회사", "쓸 때마다 묻는 키", "15분 동안 열려요"],
+    ["알 수 없는 회사", "중요한 키", "15분 동안 열려요"],
   ],
   [
     "got the name of its company",

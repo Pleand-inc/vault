@@ -1,3 +1,5 @@
+import { isAskedKey } from "chrome-vault/src/asked-keys";
+import type { ImportanceOfTheTypes } from "chrome-vault/src/asked-keys";
 import { entriesInUse } from "chrome-vault/src/moves";
 import type { KeyAsked } from "chrome-vault/src/question-of-an-approval";
 import { z } from "chrome-vault/src/schemas";
@@ -23,9 +25,10 @@ const keyOfAVault = z.object({
 interface NamedKey extends KeyAsked {
   entry: Entry;
   key: z.infer<typeof keyOfAVault>;
+  isAskedEachTime: boolean;
 }
 
-function namedKeysOf(entry: Entry) {
+function namedKeysOf(entry: Entry, isOfAnImportantType: ImportanceOfTheTypes) {
   const { data: key } = keyOfAVault.safeParse(entry);
   if (key === undefined) return [];
   return [
@@ -34,25 +37,28 @@ function namedKeysOf(entry: Entry) {
       environment: key.environment ?? null,
       entry,
       key,
+      isAskedEachTime: isAskedKey(entry, isOfAnImportantType),
     } satisfies NamedKey,
   ];
 }
 
-export function keysNamedIn(entries: Entry[]) {
-  const keys = entriesInUse(entries).flatMap(namedKeysOf);
+export function keysNamedIn(
+  entries: Entry[],
+  isOfAnImportantType: ImportanceOfTheTypes,
+) {
+  const keys = entriesInUse(entries).flatMap((entry) =>
+    namedKeysOf(entry, isOfAnImportantType),
+  );
   return ({ name, environment }: KeyAsked) =>
     keys.filter((key) => key.name === name && key.environment === environment);
 }
 
 export type KeysNamed = ReturnType<typeof keysNamedIn>;
 
-export const isAskedEachTime = ({ key }: Pick<NamedKey, "key">) =>
-  key.level === "asked";
-
 const givenKeyOf = (named: NamedKey) => ({
   name: named.name,
   environment: named.environment,
-  level: isAskedEachTime(named) ? "asked" : "open",
+  level: named.isAskedEachTime ? "asked" : "open",
   kind: named.key.kind,
   url: named.key.url,
   scheme: named.key.scheme,

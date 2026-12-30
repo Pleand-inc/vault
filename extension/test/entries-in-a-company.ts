@@ -6,6 +6,7 @@ import type { Bytes } from "chrome-vault/src/crypto";
 import { saveEntry } from "chrome-vault/src/entry-screens";
 import type { FormWithAPlace } from "chrome-vault/src/entry-screens";
 import type { Generation, Version } from "chrome-vault/src/kinds-of-numbers";
+import { bothAsTheyStood } from "chrome-vault/src/type-and-confirmation";
 import type { Entry } from "chrome-vault/src/vault";
 import {
   addresses,
@@ -66,6 +67,7 @@ export async function saveInThePopupOf(
       recipes: recipesOfTheTests,
       issuers: issuersOfTheTests,
     },
+    typeAndConfirmation: bothAsTheyStood,
     ...fields,
   } satisfies FormWithAPlace;
   await device.hold(saveEntry(await device.entries(), id, form));

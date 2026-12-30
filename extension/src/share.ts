@@ -1,3 +1,4 @@
+import { isConfirmation, isTypeOfAKey } from "chrome-vault/src/asked-keys";
 import { b64ToBytes, bytesToB64, open, seal } from "chrome-vault/src/crypto";
 import type { Box, Bytes } from "chrome-vault/src/crypto";
 import {
@@ -52,6 +53,8 @@ export interface SharedEntry extends Pick<
   | "scheme"
   | "environment"
   | "level"
+  | "type"
+  | "confirmation"
 > {
   passkey?: unknown;
 }
@@ -445,6 +448,8 @@ export async function sendEntry(
     scheme: entry.scheme,
     environment: entry.environment,
     level: entry.level,
+    type: entry.type,
+    confirmation: entry.confirmation,
     passkey: entry.passkey,
   } satisfies SharedEntry;
   await sendWire(ch, {
@@ -486,6 +491,12 @@ export async function receiveNext(ch: Channel, key: CryptoKey) {
       }),
     ...(parsed.kind === "key" &&
       isKeyLevel(parsed.level) && { level: parsed.level }),
+    ...(parsed.kind === "key" &&
+      isTypeOfAKey(parsed.type) && { type: parsed.type }),
+    ...(parsed.kind === "key" &&
+      isConfirmation(parsed.confirmation) && {
+        confirmation: parsed.confirmation,
+      }),
     ...(isAPasskeyOfAService(parsed.passkey) && { passkey: parsed.passkey }),
   } satisfies SharedEntry;
 }

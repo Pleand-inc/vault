@@ -289,7 +289,7 @@ impl fmt::Display for Why {
             ),
             Self::AskedKeyAtAStandingAddress { name } => write!(
                 formatter,
-                "{name} 키는 쓸 때마다 인증을 묻는 키라서 고정 주소로 쓰지 못합니다. vault key run 으로 쓰세요."
+                "{name} 키는 중요한 키라서 고정 주소로 쓰지 못합니다. vault key run 으로 쓰세요."
             ),
             Self::Trouble { message } => write!(formatter, "키를 열지 못했습니다. {message}."),
         }

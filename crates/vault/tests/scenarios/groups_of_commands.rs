@@ -143,7 +143,7 @@ fn a_new_key_of_the_vault_without_a_scheme_is_answered_with_its_form() {
     ] {
         assert_eq!(
             vault.said(line),
-            refusal(64, "사용법: vault key add <이름> --vault --scheme <방식> --url <주소> [--environment <환경>] [--asked | --open | --maker]"),
+            refusal(64, "사용법: vault key add <이름> --vault --scheme <방식> --url <주소> [--environment <환경>] [--type <종류>] [--asked | --open | --maker]"),
             "{line:?}"
         );
     }

@@ -5,7 +5,7 @@ use crate::standing::{
 };
 use crate::support::{
     answer_on, ask_on, asked, entries_of, key_entry, key_entry_in, names_in, names_of, no_service,
-    order_of, service, value_of, when, Granted, Recorded, Reply, Service, World,
+    order_of, service, value_of, when, with_fields, Granted, Recorded, Reply, Service, World,
 };
 use std::io::Write;
 use std::net::TcpStream;
@@ -68,12 +68,11 @@ fn locked_and_started_again(world: &World, agent: JoinHandle<()>) {
     world.start_agent_after(agent, no_service());
 }
 
-#[test]
-fn a_key_that_becomes_an_asked_key_while_the_keys_are_open_is_asked_for_after_the_next_opening() {
+fn assert_first_is_asked_for_after_the_next_opening_when_it_becomes(changed: &str) {
     let (world, agent) = world_of(&[bearer("first"), bearer("second")]);
     assert!(is_let_through(&world, &["second"]));
 
-    world.write_vault(&entries_of(&[asked(&bearer("first")), bearer("second")]));
+    world.write_vault(&entries_of(&[changed.to_owned(), bearer("second")]));
     let before_the_lock = is_let_through(&world, &["first"]);
     let prompts_before_the_lock = world.prompts().len();
     locked_and_started_again(&world, agent);
@@ -90,11 +89,23 @@ fn a_key_that_becomes_an_asked_key_while_the_keys_are_open_is_asked_for_after_th
 }
 
 #[test]
-fn a_key_that_is_no_longer_an_asked_key_is_asked_for_until_the_next_opening() {
+fn a_key_that_gets_the_level_asked_while_the_keys_are_open_is_asked_for_after_the_next_opening() {
+    assert_first_is_asked_for_after_the_next_opening_when_it_becomes(&asked(&bearer("first")));
+}
+
+#[test]
+fn a_key_that_gets_an_important_type_while_the_keys_are_open_is_asked_for_after_the_next_opening() {
+    assert_first_is_asked_for_after_the_next_opening_when_it_becomes(&with_fields(
+        &bearer("first"),
+        r#""type":"service-management""#,
+    ));
+}
+
+fn assert_an_asked_key_is_asked_for_until_the_next_opening_when_it_becomes(changed: &str) {
     let (world, agent) = world_with_the_asked_keys(&["first"]);
     opened_by_the_presence_for_another_key(&world);
 
-    world.write_vault(&entries_of(&[bearer("first"), bearer(NOT_ASKED)]));
+    world.write_vault(&entries_of(&[changed.to_owned(), bearer(NOT_ASKED)]));
     world.refuse_the_next_prompts();
     let before_the_lock = why_of(&world, &["first"]);
     world.let_the_person_answer_the_next_prompts();
@@ -106,6 +117,19 @@ fn a_key_that_is_no_longer_an_asked_key_is_asked_for_until_the_next_opening() {
     assert_eq!(before_the_lock, Why::PresenceRefused);
     assert!(after_the_lock);
     assert_eq!(world.prompts().len(), prompts_of_the_openings);
+}
+
+#[test]
+fn a_key_that_loses_the_level_asked_is_asked_for_until_the_next_opening() {
+    assert_an_asked_key_is_asked_for_until_the_next_opening_when_it_becomes(&bearer("first"));
+}
+
+#[test]
+fn an_asked_key_that_gets_the_choice_usual_is_asked_for_until_the_next_opening() {
+    assert_an_asked_key_is_asked_for_until_the_next_opening_when_it_becomes(&with_fields(
+        &asked(&bearer("first")),
+        r#""confirmation":"usual""#,
+    ));
 }
 
 #[test]
@@ -686,7 +710,11 @@ fn assert_is_refused_a_standing_address(world: &World, names: &[&str]) {
         ),
         "{message}"
     );
-    assert!(message.contains(asked_key), "{message}");
+    assert!(
+        message.contains(&format!("{asked_key} 키는 중요한 키")),
+        "{message}"
+    );
+    assert!(!message.contains("쓸 때마다"), "{message}");
     assert!(message.contains("vault key run"), "{message}");
     assert!(port_has_no_listener, "{names:?}");
 }

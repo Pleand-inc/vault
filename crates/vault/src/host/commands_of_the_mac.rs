@@ -3,12 +3,15 @@ use super::request::Request;
 use crate::key;
 use crate::own_file::OwnFile;
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 use std::io::{self, Write};
 use std::process::{Output, Stdio};
 
 const PART_OF_THE_CONNECTION: &str = "asking-device";
 const ERROR_OF_THE_COMMANDS: &str = "asking-device";
 const STATUS_OF_A_REFUSED_REQUEST: i32 = 2;
+const NOT_A_CONNECTION: &str = "이 Mac의 명령을 연결할 수 없는 값이에요";
+const NOT_SETTINGS_FOR_THIS_MAC: &str = "이 Mac의 명령이 쓸 수 없는 설정이에요";
 
 #[derive(Default, Deserialize)]
 struct Connection {
@@ -43,6 +46,13 @@ struct Offered {
     person: String,
     device: String,
     question_key: String,
+}
+
+#[derive(Serialize)]
+struct CopyOfTheSettings {
+    device: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    settings: Option<Box<RawValue>>,
 }
 
 #[derive(Serialize)]
@@ -123,14 +133,14 @@ impl CommandsHere {
         }
     }
 
-    fn kept_after(&self, word: &str, given: &impl Serialize) -> Message {
+    fn kept_after(&self, (word, refused): (&str, &str), given: &impl Serialize) -> Message {
         let answered = serde_json::to_vec(given)
             .map_err(io::Error::other)
             .and_then(|input| self.output_of(word, &input));
         match answered {
             Ok(output) if output.status.success() => Message::success(),
             Ok(output) if output.status.code() == Some(STATUS_OF_A_REFUSED_REQUEST) => {
-                Message::failure("bad-request", "이 Mac의 명령을 연결할 수 없는 값이에요")
+                Message::failure("bad-request", refused)
             }
             Ok(output) => failure_of(&output),
             Err(cause) => failure(&cause.to_string()),
@@ -139,7 +149,7 @@ impl CommandsHere {
 
     pub fn connect(&self, request: Request) -> Message {
         self.kept_after(
-            "connect",
+            ("connect", NOT_A_CONNECTION),
             &Offered {
                 server: request.server,
                 person: request.person,
@@ -149,9 +159,19 @@ impl CommandsHere {
         )
     }
 
+    pub fn keep_the_settings(&self, request: Request) -> Message {
+        self.kept_after(
+            ("settings", NOT_SETTINGS_FOR_THIS_MAC),
+            &CopyOfTheSettings {
+                device: request.asking_device,
+                settings: request.settings,
+            },
+        )
+    }
+
     pub fn forget(&self, request: Request) -> Message {
         self.kept_after(
-            "forget",
+            ("forget", NOT_A_CONNECTION),
             &Ended {
                 device: request.asking_device,
             },

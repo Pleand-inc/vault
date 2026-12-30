@@ -24,6 +24,12 @@ import {
   failureOf,
 } from "chrome-vault/test/authenticators";
 import {
+  copyOpened,
+  hostsThatTakeNoCopy,
+  macWithTheCommandsOf,
+  macsOfNoAccountOf,
+} from "chrome-vault/test/copies-for-a-mac";
+import {
   buttonOf,
   controlsShownIn,
   openAPage,
@@ -92,6 +98,7 @@ function cardOn(device: DeviceWithPasskeys) {
   const card = new CardOfTheChangedSettings({
     ...device.openPage(),
     card: $("#card"),
+    commands: device.pages.commands,
     holder: async () => (device.isOpen() ? holderOn(device) : null),
     openingOfTheVault: () => device.openPage().isStillOpen,
     whileAsking: async (_, ask) => {
@@ -244,6 +251,83 @@ test("a passkey that is asked once with a check of its user confirms what waits,
   assert.deepEqual(card.saidAboveTheCards, [theChangedSettingsAreFollowed]);
   assert.deepEqual(await followedOn(device), settingsWith(thirtyDays));
 });
+
+test("a confirmation hands the settings with what was confirmed over to the connected commands of the Mac, once and not before", async () => {
+  const { device, card } = await whereThirtyDaysWait();
+  const { mac } = macWithTheCommandsOf(device.pages);
+  card.type("another password");
+  await card.press();
+  await mac.copiesOnceThereAre(0);
+
+  card.type(passwordOfTheTests);
+  await card.press();
+
+  const [copy] = await mac.copiesOnceThereAre(1);
+  assert.deepEqual(copyOpened(holderOn(device), copy), {
+    person: settingsWith(thirtyDays),
+    companies: [{ company, ...settingsWith() }],
+  });
+});
+
+test("the copy after the confirmations of a person and of a company holds the three parts of each as they were set", async () => {
+  const device = await connectedDevice();
+  const ofThePersonAlone = {
+    usual: [1, "hour"],
+    important: [2, "hour"],
+    importantTypes: ["usage-fees"],
+  } satisfies SettingsToSet;
+  const ofTheCompany = {
+    usual: [2, "day"],
+    important: "each-use",
+    importantTypes: [],
+  } satisfies SettingsToSet;
+  await reads(device, ofThePersonAlone, ofTheCompany);
+  const { mac } = macWithTheCommandsOf(device.pages);
+  const card = cardOn(device);
+  await card.draw();
+
+  card.type(passwordOfTheTests);
+  await card.press();
+  card.type(passwordOfTheTests);
+  await card.press();
+
+  const [, copy] = await mac.copiesOnceThereAre(2);
+  assert.deepEqual(copyOpened(holderOn(device), copy), {
+    person: settingsWith(ofThePersonAlone),
+    companies: [{ company, ...settingsWith(ofTheCompany) }],
+  });
+});
+
+for (const name of [
+  "without a connection",
+  "of another person",
+  "of another server",
+] as const)
+  test(`a confirmation beside commands ${name} hands nothing over`, async () => {
+    const { device, card } = await whereThirtyDaysWait();
+    const mac = macsOfNoAccountOf(device.pages)[name];
+    device.pages.mac = mac;
+
+    card.type(passwordOfTheTests);
+    await card.press();
+
+    assert.deepEqual(await followedOn(device), settingsWith(thirtyDays));
+    await mac.copiesOnceThereAre(0);
+  });
+
+for (const [name, answer] of hostsThatTakeNoCopy)
+  test(`a host that ${name} at the copy holds the confirmation not back, and the page tells nothing of it`, async () => {
+    const { device, card } = await whereThirtyDaysWait();
+    const { mac } = macWithTheCommandsOf(device.pages);
+    mac.answersEach("asking-device-settings", answer);
+
+    card.type(passwordOfTheTests);
+    await card.press();
+
+    await mac.copiesOnceThereAre(1);
+    assert.deepEqual(card.texts(), []);
+    assert.deepEqual(card.saidAboveTheCards, [theChangedSettingsAreFollowed]);
+  });
 
 test("the master password confirms each part at once on a vault without a passkey, and no passkey is asked", async () => {
   const device = await connectedDevice();

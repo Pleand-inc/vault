@@ -150,6 +150,7 @@ pub fn places_in(folder: &Path) -> Places {
         settings_file: folder.join("vault-key.json"),
         record_file: folder.join("vault-key-record.jsonl"),
         connection_file: folder.join("vault-key-connection.json"),
+        settings_of_the_owners_file: folder.join("vault-key-settings-of-the-owners.json"),
         waiting_keys_file: folder.join("vault-key-waiting-keys.json"),
         turn_file: folder.join("vault-key-turn-to-ask.lock"),
         added_keys_file: folder.join("added-keys.json"),

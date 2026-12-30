@@ -19,6 +19,7 @@ pub struct Request {
     pub person: String,
     pub asking_device: String,
     pub question_key: String,
+    pub settings: Option<Box<RawValue>>,
     pub page: Option<String>,
 }
 
@@ -36,14 +37,18 @@ fn value_or_default<Value: DeserializeOwned + Default>(
     value_or_none(fields, name).map(Option::unwrap_or_default)
 }
 
+fn raw_or_none(fields: &Fields, name: &str) -> Option<Box<RawValue>> {
+    fields
+        .raw(name)
+        .filter(|value| value.get() != NOTHING)
+        .map(ToOwned::to_owned)
+}
+
 impl Request {
     pub fn read(fields: &Fields) -> Result<Self, Failure> {
         Ok(Self {
             kind: value_or_default(fields, "type")?,
-            vault: fields
-                .raw("vault")
-                .filter(|vault| vault.get() != NOTHING)
-                .map(ToOwned::to_owned),
+            vault: raw_or_none(fields, "vault"),
             base_revision: value_or_none(fields, "baseRevision")?,
             address: value_or_default(fields, "addr")?,
             port: value_or_default(fields, "port")?,
@@ -56,6 +61,7 @@ impl Request {
             person: value_or_default(fields, "person")?,
             asking_device: value_or_default(fields, "device")?,
             question_key: value_or_default(fields, "questionKey")?,
+            settings: raw_or_none(fields, "settings"),
             page: value_or_none(fields, "page")?,
         })
     }
@@ -73,11 +79,12 @@ mod tests {
     #[test]
     fn a_field_that_is_null_counts_as_one_that_is_not_there() {
         let request = read(
-            r#"{"type":null,"vault":null,"baseRevision":null,"addr":null,"port":null,"data":null,"waitMs":null,"name":null,"deviceId":null,"refresh":null,"server":null,"person":null,"device":null,"questionKey":null,"page":null}"#,
+            r#"{"type":null,"vault":null,"baseRevision":null,"addr":null,"port":null,"data":null,"waitMs":null,"name":null,"deviceId":null,"refresh":null,"server":null,"person":null,"device":null,"questionKey":null,"settings":null,"page":null}"#,
         )
         .unwrap();
 
         assert!(request.vault.is_none());
+        assert!(request.settings.is_none());
         assert_eq!((request.base_revision, request.page), (None, None));
         assert_eq!((request.port, request.milliseconds_to_wait), (0, 0));
         assert!(!request.asks_again);

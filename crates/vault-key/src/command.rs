@@ -125,7 +125,7 @@ impl fmt::Display for Failure {
                 record::MOST_LINES
             ),
             Self::AskingDeviceWithAnotherWord => formatter.write_str(
-                "asking-device 뒤에는 status, keys, connect, forget 중 하나만 적습니다",
+                "asking-device 뒤에는 status, keys, connect, settings, forget 중 하나만 적습니다",
             ),
             Self::LoginWithAnotherWord => formatter.write_str("login 뒤에는 ask 만 적습니다"),
             Self::HoldWithoutOneVaultFile => {
@@ -212,6 +212,7 @@ pub enum ActOnTheConnection {
     Status,
     Keys,
     Connect,
+    Settings,
     Forget,
 }
 
@@ -499,6 +500,7 @@ fn act_on_the_connection_from(arguments: &[String]) -> Result<Act, Failure> {
         "status" => Ok(ActOnTheConnection::Status),
         "keys" => Ok(ActOnTheConnection::Keys),
         "connect" => Ok(ActOnTheConnection::Connect),
+        "settings" => Ok(ActOnTheConnection::Settings),
         "forget" => Ok(ActOnTheConnection::Forget),
         _ => Err(Failure::AskingDeviceWithAnotherWord),
     }

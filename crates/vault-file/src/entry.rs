@@ -7,6 +7,7 @@ use serde_json::value::RawValue;
 use std::collections::BTreeMap;
 use zeroize::Zeroizing;
 
+const COMPANY: &str = "company";
 const MOVED_TO: &str = "movedTo";
 const PASSKEY: &str = "passkey";
 const PASSWORD_TO_CHANGE_SINCE: &str = "passwordToChangeSince";
@@ -182,6 +183,11 @@ impl Entry {
             key_type: KeyType::of_the_word(self.text(Field::Type)),
             confirmation: Confirmation::of_the_word(self.text(Field::Confirmation)),
         }
+    }
+
+    #[must_use]
+    pub fn company(&self) -> Option<&str> {
+        self.text_if_any(COMPANY)
     }
 
     #[must_use]

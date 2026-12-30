@@ -222,6 +222,11 @@ impl Mac {
             .join("vault-key-waiting-keys.json")
     }
 
+    pub fn settings_of_the_owners_file(&self) -> PathBuf {
+        self.folder_of_the_settings()
+            .join("vault-key-settings-of-the-owners.json")
+    }
+
     pub fn bytes_of_the_connection(&self) -> Vec<u8> {
         fs::read(self.connection_file()).unwrap()
     }

@@ -4,6 +4,11 @@ use crate::enclave::{self, HelperProgram};
 use crate::places::Places;
 use crate::question_key::{ciphertext_of, AskingDevice, BYTES_OF_THE_KEY};
 use ::vault_file::lock;
+use ::vault_file::sealed::Sealed;
+use ::vault_file::settings_of_the_keys::{
+    is_of_the_form_of_a_copy, settings_in_the_copy, SettingsOfTheOwners,
+};
+use ::vault_file::unlocking::VaultKey;
 use ::vault_file::write::{self, write_whole};
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine;
@@ -25,6 +30,8 @@ pub enum Failure {
     NotAnId,
     NoKeysWait,
     NotAKeyForThisMac,
+    NotACopyOfTheSettings,
+    NotTheAskingDevice,
     Helper(enclave::Failure),
     PublicKeyNotBase64(base64::DecodeError),
     NotAPublicKey(p256::elliptic_curve::Error),
@@ -43,7 +50,9 @@ impl Failure {
             | Self::NotAnAddress
             | Self::NotAnId
             | Self::NoKeysWait
-            | Self::NotAKeyForThisMac => true,
+            | Self::NotAKeyForThisMac
+            | Self::NotACopyOfTheSettings
+            | Self::NotTheAskingDevice => true,
             Self::Helper(_)
             | Self::PublicKeyNotBase64(_)
             | Self::NotAPublicKey(_)
@@ -65,6 +74,12 @@ impl fmt::Display for Failure {
             Self::NoKeysWait => formatter.write_str("연결을 기다리는 키가 없습니다"),
             Self::NotAKeyForThisMac => {
                 formatter.write_str("questionKey 가 이 Mac 의 키로 열리지 않습니다")
+            }
+            Self::NotACopyOfTheSettings => {
+                formatter.write_str("settings 가 암호로 바꾼 설정이 아닙니다")
+            }
+            Self::NotTheAskingDevice => {
+                formatter.write_str("device 가 이 Mac 의 명령을 연결한 기기가 아닙니다")
             }
             Self::Helper(cause) => write!(formatter, "{cause}"),
             Self::PublicKeyNotBase64(cause) => {
@@ -118,6 +133,12 @@ struct Offered {
 #[derive(Deserialize)]
 struct Ended {
     device: String,
+}
+
+#[derive(Deserialize)]
+struct HandedSettings {
+    device: String,
+    settings: Sealed,
 }
 
 fn kept_in<Kept: DeserializeOwned>(file: &Path) -> Result<Option<Kept>, Failure> {
@@ -238,8 +259,44 @@ pub fn connect(places: &Places, helper: &HelperProgram, request: &[u8]) -> Resul
         let connection = connection_offered_by(request, places)?;
         drop(key_of_the_questions(&connection, helper)?);
         fs::remove_file(&places.waiting_keys_file).map_err(Failure::NotRemoved)?;
+        take_away_the_settings(places)?;
         keep(&places.connection_file, &connection)
     })
+}
+
+fn take_away_the_settings(places: &Places) -> Result<(), Failure> {
+    match fs::remove_file(&places.settings_of_the_owners_file) {
+        Ok(()) => Ok(()),
+        Err(cause) if cause.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(cause) => Err(Failure::NotRemoved(cause)),
+    }
+}
+
+pub fn keep_the_settings(places: &Places, request: &[u8]) -> Result<(), Failure> {
+    let handed: HandedSettings = serde_json::from_slice(request).map_err(Failure::NotARequest)?;
+    if !is_of_the_form_of_a_copy(&handed.settings) {
+        return Err(Failure::NotACopyOfTheSettings);
+    }
+    alone_with_the_connection(places, || {
+        if of_the_commands(places)?.is_none_or(|connection| connection.device != handed.device) {
+            return Err(Failure::NotTheAskingDevice);
+        }
+        keep(&places.settings_of_the_owners_file, &handed.settings)
+    })
+}
+
+pub fn settings_that_count(
+    places: &Places,
+    (vault, key): (&str, &VaultKey),
+) -> Result<Option<SettingsOfTheOwners>, Failure> {
+    let Some(connection) = of_the_commands(places)? else {
+        return Ok(None);
+    };
+    let copy: Option<Sealed> = kept_in(&places.settings_of_the_owners_file).ok().flatten();
+    let settings = copy
+        .and_then(|copy| settings_in_the_copy(&copy, key, (vault, &connection.device)))
+        .unwrap_or_else(SettingsOfTheOwners::from_the_start);
+    Ok(Some(settings))
 }
 
 pub fn forget(places: &Places, request: &[u8]) -> Result<(), Failure> {
@@ -250,6 +307,7 @@ pub fn forget(places: &Places, request: &[u8]) -> Result<(), Failure> {
 pub fn take_away_that_of(device: &str, places: &Places) -> Result<(), Failure> {
     alone_with_the_connection(places, || {
         if of_the_commands(places)?.is_some_and(|connection| connection.device == device) {
+            take_away_the_settings(places)?;
             fs::remove_file(&places.connection_file).map_err(Failure::NotRemoved)?;
         }
         Ok(())

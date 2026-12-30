@@ -9,17 +9,23 @@ use ::vault_file::asked_keys::Importance;
 use std::fs;
 use std::slice;
 use vault_key::keys::{keys_of, Key, Level, Scheme};
-use vault_key::vault_file::{self, VaultKey};
+use vault_key::vault_file::{self, Entry, VaultKey};
+
+fn keys_by_the_six_types(entries: Vec<Entry>) -> Vec<Key> {
+    keys_of(entries, &|_owner: Option<&str>| {
+        Importance::of_the_six_types()
+    })
+    .into_iter()
+    .map(|held| held.key)
+    .collect()
+}
 
 pub fn keys_in(entries: &[String]) -> Vec<Key> {
     let world = World::new();
     world.write_vault(&entries_of(entries));
     let vault = vault_file::read(&fs::read_to_string(world.places().vault_file).unwrap()).unwrap();
     let key = VaultKey::from_bytes(&world.vault_key).unwrap();
-    keys_of(
-        vault.entries(&key).unwrap(),
-        &Importance::of_the_six_types(),
-    )
+    keys_by_the_six_types(vault.entries(&key).unwrap())
 }
 
 const NO_NAMES: [&str; 0] = [];
@@ -251,10 +257,7 @@ fn each_key_whose_moves_lead_back_to_it_is_one_and_a_key_that_moved_to_it_is_non
 fn assert_gives_the_key_that_go_wrote(text: &str, typed: &str) {
     let vault = vault_file::read(text).unwrap();
 
-    let keys = keys_of(
-        vault.entries(&vault.key_from(typed).unwrap()).unwrap(),
-        &Importance::of_the_six_types(),
-    );
+    let keys = keys_by_the_six_types(vault.entries(&vault.key_from(typed).unwrap()).unwrap());
 
     let key = keys.first().unwrap();
     assert_eq!(keys.len(), 1);

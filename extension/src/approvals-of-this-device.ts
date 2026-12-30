@@ -1,4 +1,6 @@
 import { ApprovalsOfADevice } from "chrome-vault/src/approvals";
+import { commandsReachedBy } from "chrome-vault/src/commands-of-the-mac";
+import { callHost } from "chrome-vault/src/host";
 import { messageOfTheApprovalsIn } from "chrome-vault/src/messages-of-the-approvals";
 import { showHowManyApprovalsWait } from "chrome-vault/src/number-on-the-icon";
 import {
@@ -15,13 +17,20 @@ const approvals = new ApprovalsOfADevice({
   way: wayToAServer,
   local: storageOf(chrome.storage.local),
   session: storageOf(chrome.storage.session),
+  commands: commandsReachedBy(callHost),
   showHowManyWait: showHowManyApprovalsWait,
 });
 
 const tell = (error: unknown) => console.error(error);
 
 export function askForTheApprovals() {
-  approvals.list({ readsTheMacs: false, readsTheSettings: false }).catch(tell);
+  approvals
+    .list({
+      readsTheMacs: false,
+      isAtAnOpening: false,
+      readsTheSettings: false,
+    })
+    .catch(tell);
 }
 
 export function beginToAskForTheApprovals() {

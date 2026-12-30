@@ -11,7 +11,7 @@ pub const VALUE: &str = "changed-value-0123456789";
 const IS_IMPORTANT: &str = " 중요한 키입니다. 인증을 따로 묻습니다.";
 const MAKES_OTHER_KEYS: &str =
     " 이 키는 명령에 주지 않고, 금고가 같은 서비스의 새 키를 만들 때만 씁니다.";
-const COUNTS_LATER: &str =
+pub const COUNTS_LATER: &str =
     " 바꾼 것은 키를 다음에 열 때부터 적용됩니다. 바로 적용하려면 vault key lock 을 실행하세요.";
 const LOGIN_NAMED_RECORDS: &str = r#"{"id":"login","title":"records","url":"https://mail.example.com","username":"alice@example.com","password":"old-secret-1","notes":""}"#;
 const LEVEL_OF_A_LOGIN: &str = "단계는 키에만 있습니다. 키는 vault key add --vault 로 넣으세요.";
@@ -42,7 +42,7 @@ pub fn give_a_value(terminal: &mut Terminal, value: &str) {
     terminal.answer_twice("키 값", value);
 }
 
-fn adds_a_key(world: &World, arguments: &[&str], is_a_change: bool) -> String {
+pub fn adds_a_key(world: &World, arguments: &[&str], is_a_change: bool) -> String {
     let mut terminal = world.runs(arguments);
     terminal.unlock();
     if is_a_change {

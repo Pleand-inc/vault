@@ -1,0 +1,75 @@
+{
+  "keyOfTheVault": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+  "vault": "11111111-2222-4333-8444-555555555555",
+  "askingDevice": "66666666-7777-4888-9999-aaaaaaaaaaaa",
+  "copy": {
+    "iv": "ZGVmZ2hpamtsbW5v",
+    "ct": "MzmuAwuaOfAcWCTKrxYfnC7gPHGpD5wHyaWOcsiTiWrhhym0bii5YJyKWkLRYKOiazTqk0EkNQrAio6zjuLNqDKurn2zaUYpqQaAM374RYcKDEtN16D+5OWqFKcOYDo+4xTgUw8szB+R1vyw0WzfjQ9N5XqyW+RJnlvw3rfEaalb+uuKU2k5CaomO3Xo7iWgrOWfJDIp5PBT81Mug3LG16RVQzi95ISFDnXHkYoSxajwl6vPUdVw41p0Yj2j7D30sQ1lhd17ACN4TkdBMFSbfGJytGroLX6fjzQgvYGVfpk6RsyPgL9QHHnDKb/cd7roYPol3p2tmen90ncCTEuO/lUOpqIUROS5z3y36ozyZ2DN+G8Q/mINOKRxjg342Kiw5+0KMQgiA7au"
+  },
+  "settings": {
+    "person": {
+      "usual": {
+        "count": 30,
+        "unit": "day"
+      },
+      "important": {
+        "each": "use"
+      },
+      "importantTypes": [
+        "customer-data",
+        "usage-fees"
+      ]
+    },
+    "companies": [
+      {
+        "company": "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff",
+        "usual": {
+          "count": 1,
+          "unit": "hour"
+        },
+        "important": {
+          "count": 90,
+          "unit": "minute"
+        },
+        "importantTypes": []
+      }
+    ]
+  },
+  "periods": [
+    {
+      "period": {
+        "count": 90,
+        "unit": "minute"
+      },
+      "minutes": 90
+    },
+    {
+      "period": {
+        "count": 8,
+        "unit": "hour"
+      },
+      "minutes": 480
+    },
+    {
+      "period": {
+        "count": 7,
+        "unit": "day"
+      },
+      "minutes": 10080
+    },
+    {
+      "period": {
+        "count": 3,
+        "unit": "month"
+      },
+      "minutes": 129600
+    },
+    {
+      "period": {
+        "count": 10,
+        "unit": "year"
+      },
+      "minutes": 5256000
+    }
+  ]
+}

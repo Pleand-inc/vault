@@ -131,7 +131,8 @@ fn another_word_after_asking_device_is_a_misuse() {
         let output = output_of_the_part(&home, misuse);
 
         assert_eq!(output.status.code(), Some(2), "{misuse:?}");
-        assert!(error_of(&output)
-            .contains("asking-device 뒤에는 status, keys, connect, forget 중 하나만 적습니다"));
+        assert!(error_of(&output).contains(
+            "asking-device 뒤에는 status, keys, connect, settings, forget 중 하나만 적습니다"
+        ));
     }
 }

@@ -1,6 +1,7 @@
 mod adding;
 mod adding_a_key;
 mod failure;
+mod importance;
 mod listing;
 mod naming;
 mod new_recovery_key;

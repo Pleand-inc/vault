@@ -1,32 +1,17 @@
 #![cfg(test)]
 
+use crate::command_that_goes_on::{AddressOfARun, Command};
 use crate::device_that_answers::value_from_a_device;
 use crate::key_of_a_device::{handed_for, key_from_a_device};
 use crate::run_that_asks::{ConnectedMac, RunThatGoesOn, EACH_USE};
 use crate::server_of_the_tests::Doing;
 use crate::standing::standing_of;
-use crate::support::{
-    names_in, names_of, no_service, request, send, service, when, Got, Recorded, Reply, Service,
-};
-use std::fs;
-use std::path::PathBuf;
+use crate::support::{names_in, names_of, no_service, service, when, Recorded, Reply, Service};
 use vault_key::client::{self, State};
 use vault_key::protocol::Names;
 
 const MINUTES_OF_25_HOURS: u64 = 25 * 60;
 const EIGHT_HOURS: &str = r#"{"minutes":480}"#;
-
-#[derive(Clone)]
-struct AddressOfARun {
-    address: String,
-    token: String,
-}
-
-struct Command {
-    run: RunThatGoesOn,
-    at: AddressOfARun,
-    end: PathBuf,
-}
 
 fn records() -> Names {
     names_in("production", &["records"])
@@ -37,12 +22,6 @@ fn ok() -> Service {
 }
 
 impl AddressOfARun {
-    fn sends(&self) -> Option<Got> {
-        let bearer = format!("Bearer {}", self.token);
-        let headers = [("host", self.address.as_str()), ("authorization", &bearer)];
-        send(&self.address, &request("GET", "/v1/models", &headers))
-    }
-
     fn is_served_by(&self, service: &Service) -> bool {
         let value = format!("Bearer {}", value_from_a_device("records"));
         self.sends().is_some_and(|got| got.status == 200)
@@ -52,37 +31,11 @@ impl AddressOfARun {
 
 impl Command {
     fn that_goes_on(mac: &ConnectedMac, names: Names, times: &[(&str, &str)]) -> Self {
-        let told = mac.file_of_a_command();
-        let end = mac.file_of_a_command();
-        let script = format!(
-            r#"printf '%s\n' "$ADDRESS" "$TOKEN" > '{told}.part'
-mv '{told}.part' '{told}'
-while [ -e '{told}' ] && [ ! -e '{end}' ]; do sleep 0.02; done"#,
-            told = told.display(),
-            end = end.display()
-        );
-        let run = mac.starts_a_script(names, &script);
-        mac.press_yes_that_opens_for(times);
-        when(|| told.exists());
-        let text = fs::read_to_string(told).unwrap();
-        let (address, token) = text.trim_end().split_once('\n').unwrap();
-        Self {
-            run,
-            at: AddressOfARun {
-                address: address.strip_prefix("http://").unwrap().to_owned(),
-                token: token.to_owned(),
-            },
-            end,
-        }
+        Self::started_after(|mac| mac.press_yes_that_opens_for(times), (mac, names))
     }
 
     fn of_records(mac: &ConnectedMac) -> Self {
         Self::that_goes_on(mac, records(), &[("records", EACH_USE)])
-    }
-
-    fn ends(self) {
-        fs::write(self.end, "").unwrap();
-        self.run.ended().succeeded();
     }
 }
 

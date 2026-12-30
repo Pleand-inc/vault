@@ -13,6 +13,7 @@ import {
   alarmsCleared,
   alarmsMade,
   build,
+  computer,
   device,
   fake,
   icon,
@@ -27,6 +28,7 @@ import {
   tell,
 } from "chrome-vault/test/background-of-a-device";
 import { takeTheServerOutOfTheConnection } from "chrome-vault/test/connections-of-an-earlier-version";
+import { macWithTheCommandsOf } from "chrome-vault/test/copies-for-a-mac";
 import { keyOf } from "chrome-vault/test/popup-of-a-device";
 
 const connectedItem = itemOfTheConnection();
@@ -41,7 +43,11 @@ const mac = await askingMacOf(
 );
 const lineOfTheSettings = "GET /api/settings";
 const lineOfTheApprovals = "GET /api/approvals";
-const list = { type: "approvals-list", readsTheMacs: false };
+const list = {
+  type: "approvals-list",
+  readsTheMacs: false,
+  isAtAnOpening: false,
+};
 
 const asksIn = (lines: string[]) =>
   lines.filter((line) => line === lineOfTheApprovals).length;
@@ -176,6 +182,19 @@ test("a page of the extension reads the cards and sends an answer through the ba
     alarmsMade.some(([name]) => name === LOCK_ALARM),
     false,
   );
+});
+
+test("an opening of the popup has the background script read the settings and hand them to the host", async () => {
+  const { mac: host } = macWithTheCommandsOf(device.pages);
+  computer.mac = host;
+
+  const asked = await linesAfter(() => {
+    send({ ...list, isAtAnOpening: true }, popup);
+  });
+
+  computer.mac = null;
+  assert.deepEqual(asked, ["GET /api/key-confirmation", lineOfTheApprovals]);
+  await host.copiesOnceThereAre(1);
 });
 
 test("a message about the approvals that does not fit is refused", async () => {

@@ -26,6 +26,7 @@ import {
   deviceWithAPopup,
   keyOf,
   lineOfTheSettings,
+  lookOfTheBackground,
   macBeside,
   pass,
   reasonsOfACard,
@@ -99,7 +100,7 @@ for (const [name, look] of [
     },
   ],
 ] satisfies [string, (world: World) => Promise<void>][])
-  test(`an open popup asks for no settings while ${name}`, async () => {
+  test(`an open popup on a computer without connected commands asks for no settings while ${name}`, async () => {
     const world = await deviceWithTypes();
     await look(world);
 
@@ -113,7 +114,7 @@ test("a look of the background script alone asks for no settings", async () => {
   const { mac, popup } = await deviceWithTypes();
   mac.asksFor("first");
 
-  await popup.worker.list({ readsTheMacs: false, readsTheSettings: false });
+  await popup.worker.list(lookOfTheBackground);
 
   assert.equal(popup.asksForTheSettings(), 0);
 });

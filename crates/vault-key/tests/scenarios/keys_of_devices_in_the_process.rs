@@ -25,7 +25,7 @@ use time::OffsetDateTime;
 use vault_key::client::{self, State};
 use vault_key::keys::Level;
 use vault_key::keys_of_a_device::{HandedKey, KeyOfADevice};
-use vault_key::protocol::{Act, Answer, Ask, Names, OpenKeyOfADevice, Why};
+use vault_key::protocol::{Act, Answer, Ask, Names, OpenKey, Why};
 use vault_key::record::{By, KeyOfALine};
 use vault_key::state::words_of_each_open_key;
 
@@ -96,7 +96,8 @@ fn a_process_without_an_open_key_takes_one_of_a_device_serves_it_and_tells_its_e
         answers[1],
         Answer::StateOfEachKey {
             window: None,
-            keys_of_devices: vec![OpenKeyOfADevice {
+            keys_with_their_own_ends: None,
+            keys_of_devices: vec![OpenKey {
                 name: String::from("first"),
                 environment: None,
                 unix_time: SECONDS_AT_THE_START + u64::from(MINUTES_OF_A_KEY) * 60,
@@ -167,6 +168,7 @@ fn assert_no_key_is_open(connection: &mut BufReader<UnixStream>) {
         ask_on(connection, &Ask::StateOfEachKey),
         Answer::StateOfEachKey {
             window: None,
+            keys_with_their_own_ends: None,
             keys_of_devices: Vec::new(),
             holds_a_login: false,
             serves_a_run_with_its_own_keys: false,
@@ -528,6 +530,7 @@ fn a_key_that_a_code_opened_stays_what_it_was_and_no_new_one_is_open() {
 pub fn words_of_the_state(world: &World) -> Vec<String> {
     let State::Open {
         window,
+        keys_with_their_own_ends,
         keys_of_devices,
     } = client::state(&world.places().socket).unwrap()
     else {
@@ -537,7 +540,11 @@ pub fn words_of_the_state(world: &World) -> Vec<String> {
         Ok(OffsetDateTime::from_unix_timestamp(i64::try_from(unix_time).unwrap()).unwrap())
     };
     words_of_each_open_key(
-        (window.as_ref(), &keys_of_devices),
+        (
+            window.as_ref(),
+            keys_with_their_own_ends.as_deref(),
+            &keys_of_devices,
+        ),
         OffsetDateTime::from(world.now()),
         &in_utc,
     )

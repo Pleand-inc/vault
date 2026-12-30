@@ -150,10 +150,29 @@ pub struct Window {
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
-pub struct OpenKeyOfADevice {
+pub struct OpenKey {
     pub name: String,
     pub environment: Option<String>,
     pub unix_time: u64,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct GroupOfOpenKeys {
+    pub keys: Vec<OpenKey>,
+    pub is_whole: bool,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct OpenKeysOfTheVault {
+    pub usual: GroupOfOpenKeys,
+    pub asked: GroupOfOpenKeys,
+}
+
+impl OpenKeysOfTheVault {
+    #[must_use]
+    pub fn are_none(&self) -> bool {
+        self.usual.keys.is_empty() && self.asked.keys.is_empty()
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -173,7 +192,9 @@ pub enum Answer {
     },
     StateOfEachKey {
         window: Option<Window>,
-        keys_of_devices: Vec<OpenKeyOfADevice>,
+        #[serde(default)]
+        keys_with_their_own_ends: Option<Box<OpenKeysOfTheVault>>,
+        keys_of_devices: Vec<OpenKey>,
         #[serde(default)]
         holds_a_login: bool,
         #[serde(default)]

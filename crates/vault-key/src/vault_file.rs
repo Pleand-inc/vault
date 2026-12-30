@@ -164,6 +164,8 @@ pub struct Entry {
     #[serde(rename = "type")]
     pub key_type: Option<Word>,
     pub confirmation: Option<Word>,
+    pub company: Option<Word>,
+    pub change: Option<IgnoredAny>,
 }
 
 pub fn read(text: &str) -> Result<VaultFile, Failure> {

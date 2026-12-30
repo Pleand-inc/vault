@@ -6,11 +6,13 @@ States what a key of the vault holds, how a person puts one in, what the extensi
 
 A run asks at the Mac when it needs a presence for its keys, or a code. Every run does so on a Mac that is not connected, which the spec `connection-of-the-commands` describes. On a connected Mac a run asks another device in that place, and at the Mac only where the spec `runs-that-ask-another-device` says so. That spec also says how the process holds the keys that a device gave. The Mac of each scenario is not connected unless the scenario says so.
 
+On a connected Mac the settings that a person and their companies chose take the place of the window, of `keyMinutes` and `askedMinutes`, and of the table that says which types are important. The spec `settings-on-a-mac` says for how long a presence and a code open each key there, when a run and a standing address ask again, and what `vault key state` says of it. What this spec says of these four holds for every other computer, and for a connected Mac where that spec says nothing else.
+
 The process that holds the keys is one that `vault` started from its own file: `vault part agent` for a run, or `vault part hold <vault file>`, which a right code starts. In the scenarios `vault part hold` is given the path of the vault file in use, unless the scenario says another word.
 
 The helper is the program that makes and uses the keys that no program can copy, and that has macOS ask for the presence of a person. On macOS it is a part of `vault`. On Linux it is `vault-key-presence` beside `vault`, which hands its act to the helper of Windows that the spec `key-program-under-wsl` describes. Where a scenario has the helper end or answer in a way that the scenario gives, a program of the test stands in its place, as the spec `checks-of-the-extension` says.
 
-The keys are open while the window of a presence or of a code goes on. A key that another device gave is an open key too, for its own minutes, and does not make the keys open.
+The keys are open while the window of a presence or of a code goes on, and on a connected Mac while a key that is no asked key and that a presence or a code opened is. A key that another device gave is an open key too, for its own minutes, and does not make the keys open.
 
 The process may also hold logins that another device gave. The spec `logins-that-ask-another-device` says how, and what a run, `vault key stand` and `vault part hold` do with a process that holds one.
 
@@ -2597,7 +2599,7 @@ For a name that a login has and no key, in either case, `vault key remove --vaul
 
 ### Requirement: `vault` starts its own file with words that no person types
 
-On macOS and on Linux `vault` SHALL take, as its first words, `part agent` for the process that holds the keys, `part asking-device` with one of `status`, `keys`, `connect` and `forget` for an act of the host on the connection of the commands, `part login ask` for the asking of a login, `part lock` to close the keys, and `part hold` with the path of a vault file to open them with the key of the vault. On macOS it SHALL also take `part presence` with one of `make`, `agree`, `make-asking-keys`, `sign` and `open` for an act of the helper, and `part code` with one of `enroll`, `open`, `forget` and `adopt` for an act of the codes, which the spec `keys-by-a-code` describes, and `part install` for the last step of an install, which the spec `install-of-the-vault` describes. Where it needs one of these it SHALL start its own file and no program that it finds by a name. Its own file is the one that stands, when the part is started, at the path that `vault` was started from, with each link to it followed, also when that file took the place of the one that `vault` was started as. `part` with no word after it, or with another word than `agent`, `asking-device`, `login`, `lock`, `hold` and, on macOS, `presence`, `code` and `install`, SHALL end as a command that `vault` does not know, and so SHALL each `part` on Windows. A misuse after one of these words, which a word after an act of `presence` is not, SHALL end with 2 and write one line on the standard error, which is `login 뒤에는 ask 만 적습니다.` for `login` without `ask` after it, and which names the five acts for `presence` without one of them after it. After `code` it SHALL write the forms that the spec `keys-by-a-code` gives in the place of that line. The help of `vault` and its messages SHALL hold none of these forms.
+On macOS and on Linux `vault` SHALL take, as its first words, `part agent` for the process that holds the keys, `part asking-device` with one of `status`, `keys`, `connect`, `forget` and `settings` for an act of the host on the connection of the commands, `part login ask` for the asking of a login, `part lock` to close the keys, and `part hold` with the path of a vault file to open them with the key of the vault. On macOS it SHALL also take `part presence` with one of `make`, `agree`, `make-asking-keys`, `sign` and `open` for an act of the helper, and `part code` with one of `enroll`, `open`, `forget` and `adopt` for an act of the codes, which the spec `keys-by-a-code` describes, and `part install` for the last step of an install, which the spec `install-of-the-vault` describes. Where it needs one of these it SHALL start its own file and no program that it finds by a name. Its own file is the one that stands, when the part is started, at the path that `vault` was started from, with each link to it followed, also when that file took the place of the one that `vault` was started as. `part` with no word after it, or with another word than `agent`, `asking-device`, `login`, `lock`, `hold` and, on macOS, `presence`, `code` and `install`, SHALL end as a command that `vault` does not know, and so SHALL each `part` on Windows. A misuse after one of these words, which a word after an act of `presence` is not, SHALL end with 2 and write one line on the standard error, which is `login 뒤에는 ask 만 적습니다.` for `login` without `ask` after it, and which names the five acts for `presence` without one of them after it. After `code` it SHALL write the forms that the spec `keys-by-a-code` gives in the place of that line. The help of `vault` and its messages SHALL hold none of these forms.
 
 #### Scenario: The process that holds the keys
 
@@ -2611,8 +2613,8 @@ On macOS and on Linux `vault` SHALL take, as its first words, `part agent` for t
 
 #### Scenario: The acts of the host
 
-- **WHEN** the host was started through a link in a folder that holds other programs named `vault` and `vault-key`, and gets `asking-device-status`, `asking-device-keys`, `asking-device-connect`, `asking-device-forget` and `login-ask`
-- **THEN** it started the file that the link leads to with `part asking-device status`, `part asking-device keys`, `part asking-device connect`, `part asking-device forget` and `part login ask`, in that order, and none of the other programs
+- **WHEN** the host was started through a link in a folder that holds other programs named `vault` and `vault-key`, and gets `asking-device-status`, `asking-device-keys`, `asking-device-connect`, `asking-device-settings`, `asking-device-forget` and `login-ask`
+- **THEN** it started the file that the link leads to with `part asking-device status`, `part asking-device keys`, `part asking-device connect`, `part asking-device settings`, `part asking-device forget` and `part login ask`, in that order, and none of the other programs
 
 #### Scenario: A file that took the place of the first one
 
@@ -2626,7 +2628,7 @@ On macOS and on Linux `vault` SHALL take, as its first words, `part agent` for t
 
 #### Scenario: Each word that `part` takes
 
-- **WHEN** on macOS `vault part agent`, `vault part asking-device` with each of `status`, `keys`, `connect` and `forget`, `vault part login ask`, `vault part lock`, `vault part hold <vault file>` and `vault part presence` with each of its five acts are run, each with what it takes on its standard input, and an ordinary user runs `vault part code enroll <vault file>`, `vault part code open 123456`, `vault part code forget`, `vault part code adopt` and `vault part install`, and in another run those before `vault part presence` are run on Linux
+- **WHEN** on macOS `vault part agent`, `vault part asking-device` with each of `status`, `keys`, `connect`, `forget` and `settings`, `vault part login ask`, `vault part lock`, `vault part hold <vault file>` and `vault part presence` with each of its five acts are run, each with what it takes on its standard input, and an ordinary user runs `vault part code enroll <vault file>`, `vault part code open 123456`, `vault part code forget`, `vault part code adopt` and `vault part install`, and in another run those before `vault part presence` are run on Linux
 - **THEN** none ends with 2, as a misuse does, or with 64, as a command that `vault` does not know does
 
 #### Scenario: A word after an act of the helper
@@ -2925,7 +2927,7 @@ A key for which none of the four holds SHALL not be an asked key. A `confirmatio
 
 ### Requirement: The type of a key is one of six, of which four are important
 
-The `type` of a key SHALL be one of these words. Which of them are important SHALL be said by this table for the process that holds the keys and for `vault`, and for the extension by the settings that the device follows for the owner of the key, as the spec `settings-of-the-keys` says, whose starting settings are those of the table.
+The `type` of a key SHALL be one of these words. Which of them are important SHALL be said by this table on a computer that is not connected. On a connected Mac the spec `settings-on-a-mac` says it for the process that holds the keys and for `vault`, and in the extension the spec `settings-of-the-keys`, each by the settings of the owner of the key. The starting settings are those of the table.
 
 | Word | Name | Important |
 | --- | --- | --- |
@@ -2950,7 +2952,7 @@ A `type` that is none of the six words SHALL count as none, and is not important
 
 #### Scenario: Settings that count in the extension alone
 
-- **WHEN** a connected device follows settings of its person in which `usage-fees` is an important type and `service-management` is none, the keys are open on a Mac by a presence there, and runs are started of two keys without an environment, a `level` and a `confirmation`, one with the type `service-management` and one with `usage-fees`
+- **WHEN** a connected device follows settings of its person in which `usage-fees` is an important type and `service-management` is none, the commands of its Mac are not connected, the keys are open there by a presence, and runs are started of two keys without an environment, a `level` and a `confirmation`, one with the type `service-management` and one with `usage-fees`
 - **THEN** presence is asked for the first before its command is started, and none for the second
 
 #### Scenario: Settings of two owners in the extension

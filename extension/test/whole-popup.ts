@@ -31,14 +31,20 @@ export const popupOfTheTests = {
   aSettingWaits: false,
   isClosed: false,
   tabsOpened: new Array<string>(),
+  looks: new Array<MessageOfThePopup>(),
+  backgroundIsSilent: false,
 };
 
 interface MessageOfThePopup {
   type: string;
+  isAtAnOpening?: boolean;
 }
 
-function answerOfTheBackground({ type: asked }: MessageOfThePopup) {
-  if (asked !== "approvals-list") return undefined;
+function answerOfTheBackground(message: MessageOfThePopup) {
+  if (message.type !== "approvals-list") return undefined;
+  popupOfTheTests.looks.push(message);
+  if (popupOfTheTests.backgroundIsSilent)
+    return new Promise<ReplyToAList>(() => undefined);
   return {
     kind: "listed",
     cards: [],

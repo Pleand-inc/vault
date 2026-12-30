@@ -8,7 +8,7 @@ use crate::writing_the_file::{vault_with_more_fields, without_spaces, write_the_
 use std::fs;
 use vault_file::changing::NewVault;
 
-const PROMPT_FOR_A_KEY: &str = "복구 키 (입력은 화면에 보이지 않음): ";
+pub const PROMPT_FOR_A_KEY: &str = "복구 키 (입력은 화면에 보이지 않음): ";
 const NEW_PASSWORD: &str = "another long secret";
 const NEW: &str = "새 마스터 비밀번호";
 

@@ -2,7 +2,7 @@ use crate::added_keys::OpenedAddedKey;
 use crate::keys_of_a_device::{HandedKey, KeyOfADevice};
 use crate::login_of_a_device::{HandedLogin, LoginToFill};
 use crate::news::News;
-use crate::protocol::{Act, Answer, Ask, Names, OpenKeyOfADevice, Why, Window};
+use crate::protocol::{Act, Answer, Ask, Names, OpenKey, OpenKeysOfTheVault, Why, Window};
 use crate::relay;
 use crate::standing::Standing;
 use std::fmt;
@@ -158,8 +158,16 @@ pub enum State {
     HeldByAProcessThatTakesNoKeys(Window),
     Open {
         window: Option<Window>,
-        keys_of_devices: Vec<OpenKeyOfADevice>,
+        keys_with_their_own_ends: Option<Box<OpenKeysOfTheVault>>,
+        keys_of_devices: Vec<OpenKey>,
     },
+}
+
+fn has_an_open_key_of_the_vault(
+    window: Option<&Window>,
+    keys_with_their_own_ends: Option<&OpenKeysOfTheVault>,
+) -> bool {
+    window.is_some() || keys_with_their_own_ends.is_some_and(|keys| !keys.are_none())
 }
 
 pub trait Surroundings: Sync {
@@ -344,20 +352,25 @@ pub fn end_an_older_process_at(
             surroundings.tell(&News::KeysClosedByTheUpdate);
             Ok(true)
         }
-        Ok(
-            State::Open { window: None, .. } | State::HeldForALoginAlone | State::HeldForARunAlone,
-        ) => match end_the_older_process(socket, agent, &nothing_ends_it) {
-            Ok(()) => Ok(true),
-            Err(Failure::OlderProcessGoesOn) => Err(Failure::ProcessWithKeysOfDevicesGoesOn),
-            Err(failure) => Err(failure),
-        },
-        Ok(
-            State::Open {
-                window: Some(_), ..
+        Ok(State::Open {
+            window,
+            keys_with_their_own_ends,
+            ..
+        }) if has_an_open_key_of_the_vault(
+            window.as_ref(),
+            keys_with_their_own_ends.as_deref(),
+        ) =>
+        {
+            Ok(false)
+        }
+        Ok(State::Open { .. } | State::HeldForALoginAlone | State::HeldForARunAlone) => {
+            match end_the_older_process(socket, agent, &nothing_ends_it) {
+                Ok(()) => Ok(true),
+                Err(Failure::OlderProcessGoesOn) => Err(Failure::ProcessWithKeysOfDevicesGoesOn),
+                Err(failure) => Err(failure),
             }
-            | State::HeldByAProcessThatTakesNoKeys(_)
-            | State::Closed,
-        ) => Ok(false),
+        }
+        Ok(State::HeldByAProcessThatTakesNoKeys(_) | State::Closed) => Ok(false),
         Err(Failure::NoAnswer(_) | Failure::NotAsked(_)) => Ok(true),
         Err(failure) => Err(failure),
     }
@@ -880,14 +893,18 @@ fn state_told_by(
     let answer = answer_to(&Ask::StateOfEachKey, agent, goes_on)?;
     if let Answer::StateOfEachKey {
         window,
+        keys_with_their_own_ends,
         keys_of_devices,
         holds_a_login,
         serves_a_run_with_its_own_keys,
     } = answer
     {
-        if window.is_some() || !keys_of_devices.is_empty() {
+        let holds_a_key_of_the_vault =
+            has_an_open_key_of_the_vault(window.as_ref(), keys_with_their_own_ends.as_deref());
+        if holds_a_key_of_the_vault || !keys_of_devices.is_empty() {
             return Ok(State::Open {
                 window,
+                keys_with_their_own_ends,
                 keys_of_devices,
             });
         }

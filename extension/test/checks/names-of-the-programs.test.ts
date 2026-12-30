@@ -18,10 +18,10 @@ const nameOfTheFileOfTheRules =
   /(?<=const NAME_OF_THE_FILE\w*: &str = ")vault-key-code(?:\.new)?(?=")/gu;
 
 const otherFilesOfTheVault =
-  /vault-key-(?:record\.jsonl|connection\.json|waiting-keys\.json|turn-to-ask\.lock)(?!\w)/gu;
+  /vault-key-(?:record\.jsonl|connection\.json|waiting-keys\.json|settings-of-the-owners\.json|turn-to-ask\.lock)(?!\w)/gu;
 
 const purposesOfTheCryptography =
-  /vault-key\/(?:presence|added-key)\/v1|(?<=\bb|\bData\()"vault-key"/gu;
+  /vault-key\/(?:presence|added-key|settings-of-the-keys)\/v1|(?<=\bb|\bData\()"vault-key"/gu;
 
 const earlierProgramsThatAnInstallDeletes =
   /(?<=^const PROGRAM_OF_THE_(?:KEYS|CODES): &str = ")vault-key(?:-code)?(?=")|(?<=^rm -f "\$programs\/)vault-key(?=")/gu;

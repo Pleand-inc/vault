@@ -18,6 +18,8 @@ import { entriesInUse } from "chrome-vault/src/moves";
 import type { RecipesOfADevice } from "chrome-vault/src/recipes";
 import { normalizeSiteUrl, siteLabel } from "chrome-vault/src/site";
 import type { Fillability } from "chrome-vault/src/site";
+import { withTypeAndConfirmation } from "chrome-vault/src/type-and-confirmation";
+import type { TypeAndConfirmation } from "chrome-vault/src/type-and-confirmation";
 import { isKey } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
 
@@ -41,6 +43,7 @@ export interface ChoiceOfAChange extends ChoiceForAKey {
 export interface FormWithAPlace extends EntryForm {
   company: string | null;
   change: ChoiceOfAChange;
+  typeAndConfirmation: TypeAndConfirmation;
 }
 
 export interface AnswerOfAPerson {
@@ -132,7 +135,7 @@ function withTheChoice(entry: Entry, change: ChoiceOfAChange) {
 
 function editedEntry(
   entry: Entry,
-  { change, ...form }: Omit<FormWithAPlace, "company">,
+  { change, typeAndConfirmation, ...form }: Omit<FormWithAPlace, "company">,
   now: string,
 ) {
   const isAnotherPassword =
@@ -143,7 +146,10 @@ function editedEntry(
     password: form.password || entry.password,
     updatedAt: now,
   } satisfies Entry;
-  return withTheChoice(edited, change);
+  return withTypeAndConfirmation(
+    withTheChoice(edited, change),
+    typeAndConfirmation,
+  );
 }
 
 export function withTheUnsurePasswordSettled(
@@ -184,7 +190,7 @@ export function saveEntry(
   { company, ...form }: FormWithAPlace,
 ) {
   const now = new Date().toISOString();
-  const { change: _change, ...texts } = form;
+  const { change: _, typeAndConfirmation: __, ...texts } = form;
   if (id === null)
     return [
       ...entries,

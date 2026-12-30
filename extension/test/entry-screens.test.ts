@@ -10,6 +10,7 @@ import {
 } from "chrome-vault/src/entry-screens";
 import type { FormWithAPlace } from "chrome-vault/src/entry-screens";
 import { entryFillability } from "chrome-vault/src/site";
+import { bothAsTheyStood } from "chrome-vault/src/type-and-confirmation";
 import {
   createVault,
   readEntries,
@@ -34,6 +35,18 @@ const ASKED_KEY = {
   id: "k2",
   environment: "production",
   level: "asked",
+} satisfies Entry;
+const KEY_WITH_ALL_FOUR = {
+  ...ASKED_KEY,
+  id: "k3",
+  type: "service-management",
+  confirmation: "usual",
+} satisfies Entry;
+const KEY_OF_ANOTHER_FORM = {
+  ...KEY,
+  id: "k4",
+  type: "other",
+  confirmation: "high",
 } satisfies Entry;
 const LOGIN = {
   id: "l1",
@@ -63,6 +76,7 @@ const form = (fields: Partial<FormWithAPlace>) =>
     password: "",
     company: null,
     change: { chosen: "as-it-stood", recipes: null, issuers: null },
+    typeAndConfirmation: bothAsTheyStood,
     ...fields,
   }) satisfies FormWithAPlace;
 
@@ -149,8 +163,12 @@ test("목록은 키를 이름과 주소로 보여 주고, 로그인은 아이디
 });
 
 for (const [name, key] of Object.entries({
-  "환경과 등급이 있는 키": ASKED_KEY,
-  "환경도 등급도 없는 키": KEY,
+  "환경과 등급과 종류가 있고 쓸 때 확인이 없는 키": {
+    ...ASKED_KEY,
+    type: "usage-fees",
+  },
+  "환경도 등급도 종류도 쓸 때 확인도 없는 키": KEY,
+  "종류와 쓸 때 확인이 확장이 모르는 값인 키": KEY_OF_ANOTHER_FORM,
 }))
   test(`${name}의 이름과 메모를 바꿔 저장해도 나머지 필드는 그대로이고, 없던 필드는 생기지 않는다`, () => {
     const [saved] = saveEntry(
@@ -189,16 +207,16 @@ test("새 항목은 목록 끝에 새 id 로 들어간다", () => {
   assert.notEqual(entries[1]?.id, LOGIN.id);
 });
 
-test("환경과 등급이 있는 키 옆에 새로 저장한 로그인에는 환경도 등급도 없다", () => {
+test("환경, 등급, 종류, 쓸 때 확인이 있는 키 옆에 새로 저장한 로그인에는 넷이 다 없다", () => {
   const [, login] = saveEntry(
-    [ASKED_KEY],
+    [KEY_WITH_ALL_FOUR],
     null,
     form({ title: "위키", password: "pw" }),
   );
 
   assert.ok(login);
-  assert.equal("environment" in login, false);
-  assert.equal("level" in login, false);
+  for (const field of ["environment", "level", "type", "confirmation"])
+    assert.equal(field in login, false, field);
 });
 
 test("회사에 보관한 새 항목은 그 회사의 식별자를 갖고, 개인으로 보관한 새 항목은 회사 필드가 없다", () => {
@@ -294,9 +312,10 @@ test("확장이 다른 항목을 저장해 금고 파일을 쓸 때 회사의 �
   ]);
 });
 
-test("확장이 다른 항목을 저장해 금고 파일을 쓸 때 키는 kind·scheme·환경·등급을 지키고, 환경과 등급이 없던 키에는 생기지 않는다", async () => {
+test("확장이 다른 항목을 저장해 금고 파일을 쓸 때 키는 kind·scheme·환경·등급·종류·쓸 때 확인을 모르는 값까지 지키고, 넷이 없던 키에는 생기지 않는다", async () => {
   const pw = "correct horse battery";
-  const { vault, dek } = await createVault(pw, [ASKED_KEY, KEY, LOGIN]);
+  const keys = [KEY_WITH_ALL_FOUR, KEY, KEY_OF_ANOTHER_FORM];
+  const { vault, dek } = await createVault(pw, [...keys, LOGIN]);
   const entries = await readEntries(vault, dek);
   const edited = saveEntry(
     entries,
@@ -317,5 +336,5 @@ test("확장이 다른 항목을 저장해 금고 파일을 쓸 때 키는 kind�
     written,
     await unlockWithPassword(written, pw),
   );
-  assert.deepEqual(read.slice(0, 2), [ASKED_KEY, KEY]);
+  assert.deepEqual(read.slice(0, 3), keys);
 });

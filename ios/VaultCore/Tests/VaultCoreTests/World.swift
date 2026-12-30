@@ -68,6 +68,21 @@ struct World {
     return id
   }
 
+  func asksForKeysWithATypeOrAChoice() throws -> Identifier {
+    let keys = [
+      EntryOfTheTests.key("panel", holding: "of panel").with(type: "service-management"),
+      .key("pages", holding: "of pages").with(confirmation: .word("important")),
+      .key("letters", holding: "of letters").with(confirmation: .word("usual"), level: "asked"),
+      .key("old", holding: "of old").with(type: "other", confirmation: .number(7)),
+      .key("signing", holding: "of signing").with(type: "server-secrets").inProduction(),
+    ]
+    for (index, key) in keys.enumerated() {
+      try put(key, as: "typed-\(index)", version: 1)
+    }
+    return try asks(
+      RunOfTheTests(for: "panel", "pages", "letters", "old", inProduction: ["signing"]))
+  }
+
   func put(_ entry: EntryOfTheTests, as id: String, version: Int = 2) throws {
     let stored = try account.stored(entry, as: id, version: version)
     server.change { state in
@@ -117,6 +132,16 @@ struct World {
     try confirmed(card).asked
   }
 
+  func textsOfTheKeys(on card: Identifier) throws -> [[String]] {
+    guard case .keys(_, let keys) = try asked(on: card) else {
+      Issue.record("the card asks for no key")
+      return []
+    }
+    return keys.map { key in
+      [key.label, key.whatItGives] + (key.isAskedEachTime ? [WordsOfACard.askedEachTime] : [])
+    }
+  }
+
   func confirmed(_ card: Identifier) throws -> ConfirmedCard {
     guard case .confirmed(let confirmed) = try self.card(card).contents else {
       Issue.record("the card is not confirmed")
@@ -137,5 +162,13 @@ struct World {
     #expect(answers.count == 1)
     let answer = try #require(answers.first)
     return try #require(answer)
+  }
+
+  func fieldsOfTheKeysGiven(to approval: Identifier) throws -> [Set<String>] {
+    let waiting = try #require(server.read().approvals.first { $0.id == approval })
+    let answer = try #require(waiting.answers.compactMap { $0 }.first)
+    let plaintext = try mac.plaintext(of: answer, to: waiting.question, of: approval)
+    let given = try JSONDecoder().decode([String: [[String: String?]]].self, from: plaintext)
+    return try #require(given["keys"]).map { Set($0.keys) }
   }
 }

@@ -39,6 +39,24 @@ struct PressTests {
     #expect(try world.card(approval).presses.isEmpty)
   }
 
+  @Test func keysWithATypeOrAChoiceInTheAnswerAreGivenByTheirLevelAlone() async throws {
+    var world = try World()
+    let approval = try world.asksForKeysWithATypeOrAChoice()
+    try await world.lookAndWaitAMoment()
+
+    try await world.press(.approve, on: approval)
+
+    #expect(
+      try world.givenAnswer(to: approval).keys?.map { [$0.name, $0.level] } == [
+        ["panel", "open"], ["pages", "open"], ["letters", "asked"], ["old", "open"],
+        ["signing", "open"],
+      ])
+    #expect(
+      try world.fieldsOfTheKeysGiven(to: approval).allSatisfy {
+        $0.isDisjoint(with: ["type", "confirmation"])
+      })
+  }
+
   @Test func theReasonsNameTheKeysThatAreNotGivenAndNoOther() async throws {
     var world = try World()
     try world.put(.key("second", holding: "another"), as: "second-2")
@@ -125,6 +143,50 @@ struct PressTests {
     }
   }
 
+  @Test func aKeyThatGetsATypeOrAChoiceWhileTheCardStoodIsGivenAsAnOpenOne() async throws {
+    let first = EntryOfTheTests.key("first", holding: "new value")
+    let signing = EntryOfTheTests.key("signing", holding: "new value").inProduction()
+    let changes = [
+      (RunOfTheTests(for: "first"), "first", first.with(type: "service-management")),
+      (RunOfTheTests(for: "first"), "first", first.with(confirmation: .word("important"))),
+      (RunOfTheTests(for: "first"), "first", first.with(type: "other", confirmation: .number(7))),
+      (
+        RunOfTheTests(inProduction: ["signing"]), "signing", signing.with(type: "server-secrets")
+      ),
+    ]
+    for (question, id, changed) in changes {
+      var world = try World()
+      try world.put(signing, as: "signing", version: 1)
+      let approval = try world.asks(question)
+      try await world.lookAndWaitAMoment()
+      try world.put(changed, as: id)
+
+      try await world.press(.approve, on: approval)
+
+      #expect(
+        try world.givenAnswer(to: approval).keys?.map { [$0.name, $0.level, $0.password] }
+          == [[id, "open", "new value"]])
+    }
+  }
+
+  @Test func aKeyThatGetsAChoiceAndTheLevelWhileTheCardStoodSendsNothingAndIsShownAsAnAskedOne()
+    async throws
+  {
+    var world = try World()
+    let approval = try world.asks(RunOfTheTests(for: "first"))
+    try await world.lookAndWaitAMoment()
+    let changed = EntryOfTheTests.key("first", holding: "value of first")
+    try world.put(changed.with(confirmation: .word("usual"), level: "asked"), as: "first")
+
+    try await world.press(.approve, on: approval)
+
+    #expect(try world.answers(to: approval).isEmpty)
+    #expect(
+      try world.textsOfTheKeys(on: approval) == [["first", "15분 동안 열려요", "쓸 때마다 묻는 키"]])
+    #expect(try world.card(approval).presses.contains(.approve))
+    #expect(try world.card(approval).sentence == PressTests.keysChanged)
+  }
+
   @Test func aKeyThatCameSendsNoReasonAndIsGivenAtTheNextPress() async throws {
     var world = try World()
     let approval = try world.asks(RunOfTheTests(for: "absent"))
@@ -180,6 +242,21 @@ struct PressTests {
       #expect(try world.card(approval).takes(press))
       #expect(try world.card(approval).takes(.refuse))
     }
+  }
+
+  @Test func aChangedEntryWhoseCiphertextCannotBeReadSendsNothing() async throws {
+    var world = try World()
+    let approval = try world.asks(RunOfTheTests(for: "first"))
+    try await world.lookAndWaitAMoment()
+    try world.put(.key("first", holding: "new value"), as: "first")
+    world.server.plan(.status(503), for: "GET /api/entries?id=first")
+    world.forgetWhatWasAsked()
+
+    try await world.press(.approve, on: approval)
+
+    #expect(world.server.asked == ["GET /api/entries", "GET /api/entries?id=first"])
+    #expect(try world.answers(to: approval).isEmpty)
+    #expect(try world.card(approval).sentence == PressTests.away)
   }
 
   @Test func aCardTakesNoOtherPressUntilTheAnswerOfTheFirst() async throws {

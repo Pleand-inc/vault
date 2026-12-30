@@ -7,6 +7,7 @@ import { saveEntry } from "chrome-vault/src/entry-screens";
 import { withoutTheEntry } from "chrome-vault/src/moves";
 import type { PasskeyOfAService } from "chrome-vault/src/passkey-of-a-service";
 import { LOCK_ALARM } from "chrome-vault/src/store";
+import { bothAsTheyStood } from "chrome-vault/src/type-and-confirmation";
 import type { Entry } from "chrome-vault/src/vault";
 import {
   alice,
@@ -373,6 +374,7 @@ test("a passkey with a member that the extension does not know signs in and keep
       password: "another password",
       company: null,
       change: { chosen: "as-it-stood", recipes: null, issuers: null },
+      typeAndConfirmation: bothAsTheyStood,
     }),
   );
   assert.deepEqual((await extension.entry(entry.id)).passkey, passkey);
@@ -395,6 +397,7 @@ test("a login of a company that moved to the person is offered once, without the
       password: "",
       company: null,
       change: { chosen: "as-it-stood", recipes: null, issuers: null },
+      typeAndConfirmation: bothAsTheyStood,
     }),
   );
   const call = callOf(signIn());

@@ -40,7 +40,6 @@ export const wordsOfWhatIsAsked = {
 } satisfies Record<AskedOnACard["kind"], WordsOfWhatIsAsked>;
 
 export const endTheCommands = "명령 연결 끊기";
-export const askedEachTime = "쓸 때마다 묻는 키";
 export const pickALogin = "채울 계정을 골라 주세요";
 export const noUsername = "아이디 없음";
 export const noLoginForTheSite = "이 기기의 금고에 이 사이트의 계정이 없어요";

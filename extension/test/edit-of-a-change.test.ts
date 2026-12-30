@@ -13,6 +13,7 @@ import type {
 import { passwordBeingSetIn } from "chrome-vault/src/fields-of-a-change";
 import { recipesOfADevice } from "chrome-vault/src/recipes";
 import { entryAsReceived } from "chrome-vault/src/share";
+import { bothAsTheyStood } from "chrome-vault/src/type-and-confirmation";
 import { changePassword } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
 import { wordsOfTheShopsOn } from "chrome-vault/src/words-of-the-shops";
@@ -75,6 +76,7 @@ function savedWith(
     password: "",
     company: entry.company ?? null,
     change: { chosen, recipes, issuers: issuersOfTheTests },
+    typeAndConfirmation: bothAsTheyStood,
     ...fields,
   });
   assert.ok(saved);
@@ -467,6 +469,7 @@ test("each write of the extension leaves the fields of a change with a field ins
         recipes,
         issuers: issuersOfTheTests,
       },
+      typeAndConfirmation: bothAsTheyStood,
     }),
   );
   await holdsX();

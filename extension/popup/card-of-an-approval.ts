@@ -20,7 +20,6 @@ import { h, showMessage } from "chrome-vault/src/ui";
 import type { MessageKind } from "chrome-vault/src/ui";
 import { areTheSameLogins } from "chrome-vault/src/what-a-card-shows";
 import {
-  askedEachTime,
   endTheCommands,
   fillsFor,
   opensFor,
@@ -32,6 +31,7 @@ import {
   wordsOfWhatIsAsked,
 } from "chrome-vault/src/words-of-an-approval";
 import type { AnsweringPress } from "chrome-vault/src/words-of-an-approval";
+import { importantKey } from "chrome-vault/src/words-of-the-types";
 import { plain } from "code-checks/values/kind";
 import { milliseconds } from "code-checks/values/time";
 
@@ -90,7 +90,7 @@ const rowOfAKey = (key: KeyOnACard) =>
       { class: "approval-marks" },
       ...[
         key.company,
-        key.isAskedEachTime ? askedEachTime : null,
+        key.isAskedEachTime ? importantKey : null,
         key.opensFor === null ? null : opensFor(key.opensFor),
         whyItIsNotGiven(key),
       ].map((mark) => mark !== null && h("span", {}, mark)),

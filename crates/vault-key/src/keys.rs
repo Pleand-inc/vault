@@ -1,5 +1,6 @@
 use crate::vault_file::{Entry, Word};
-use ::vault_file::keys::{host_and_path_of, KIND_OF_A_KEY, LEVEL_OF_AN_ASKED_KEY};
+use ::vault_file::asked_keys::{Confirmation, Importance, KeyType, LevelInTheFile, UseOfAKey};
+use ::vault_file::keys::{host_and_path_of, KIND_OF_A_KEY};
 pub use ::vault_file::keys::{is_an_environment, Scheme, MOST_CHARACTERS_OF_AN_ENVIRONMENT};
 use ::vault_file::moves::{Moves, Step};
 use serde::{Deserialize, Serialize};
@@ -33,7 +34,7 @@ pub fn label_of(name: &str, environment: Option<&str>) -> String {
 }
 
 fn is_the_level_of_an_asked_key(word: &str) -> bool {
-    word == LEVEL_OF_AN_ASKED_KEY
+    word == LevelInTheFile::Asked.word()
 }
 
 fn is_missing_or(is_of_its_form: fn(&str) -> bool, written: Option<&Word>) -> bool {
@@ -51,13 +52,23 @@ fn text_of(written: Option<&Word>) -> Option<String> {
     }
 }
 
-fn key_of(entry: Entry) -> Option<Key> {
+fn use_of(entry: &Entry) -> UseOfAKey {
+    let word_of = |written: Option<&Word>| text_of(written).unwrap_or_default();
+    UseOfAKey {
+        environment: text_of(entry.environment.as_ref()),
+        level: LevelInTheFile::of_the_word(&word_of(entry.level.as_ref())),
+        key_type: KeyType::of_the_word(&word_of(entry.key_type.as_ref())),
+        confirmation: Confirmation::of_the_word(&word_of(entry.confirmation.as_ref())),
+    }
+}
+
+fn key_of(entry: Entry, importance: &Importance) -> Option<Key> {
     let has_words_of_a_key = is_missing_or(is_an_environment, entry.environment.as_ref())
         && is_missing_or(is_the_level_of_an_asked_key, entry.level.as_ref());
     if !has_words_of_a_key {
         return None;
     }
-    let level = if entry.level.is_some() {
+    let level = if use_of(&entry).is_asked_for(importance) {
         Level::Asked
     } else {
         Level::Open
@@ -114,11 +125,11 @@ fn step_of(entry: &Entry) -> Step {
 }
 
 #[must_use]
-pub fn keys_of(entries: Vec<Entry>) -> Vec<Key> {
+pub fn keys_of(entries: Vec<Entry>, importance: &Importance) -> Vec<Key> {
     let moves = Moves::of(entries.iter().map(step_of).collect());
     entries
         .into_iter()
         .filter(|entry| !moves.is_an_old_entry(&step_of(entry)))
-        .filter_map(key_of)
+        .filter_map(|entry| key_of(entry, importance))
         .collect()
 }

@@ -27,6 +27,20 @@ struct CardOfARunTests {
     #expect(try world.card(approval).presses == [.approve, .refuse])
   }
 
+  @Test func keysWithATypeOrAChoiceOnTheCardAreShownByTheirLevelAlone() async throws {
+    var world = try World()
+    let approval = try world.asksForKeysWithATypeOrAChoice()
+
+    try await world.look()
+
+    #expect(
+      try world.textsOfTheKeys(on: approval) == [
+        ["panel", "8시간 동안 열려요"], ["pages", "8시간 동안 열려요"],
+        ["letters", "15분 동안 열려요", "쓸 때마다 묻는 키"], ["old", "8시간 동안 열려요"],
+        ["signing (production)", "8시간 동안 열려요"],
+      ])
+  }
+
   @Test func theCardsOfTwoMacsStandInTheOrderInWhichTheyCame() async throws {
     var world = try World()
     let other = try MacOfTheTests(named: "집 맥", in: world.account)

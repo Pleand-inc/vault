@@ -1,6 +1,6 @@
 # Decisions
 
-The entries below are about the code of the Chrome extension in `extension/`, in the section [Changes of keys](#changes-of-keys) also about the command that adds a key, in the section [Programs of the keys](#programs-of-the-keys) about the programs that do the work of `vault key` and of `vault otp`, in the section [Commands of a Mac](#commands-of-a-mac) also about the code that keeps the connection of the commands and the keys that a program adds, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
+The entries below are about the code of the Chrome extension in `extension/`, in the section [Types of keys](#types-of-keys) also about the crates that decide and show whether a key is asked for, in the section [Changes of keys](#changes-of-keys) also about the command that adds a key, in the section [Programs of the keys](#programs-of-the-keys) about the programs that do the work of `vault key` and of `vault otp`, in the section [Commands of a Mac](#commands-of-a-mac) also about the code that keeps the connection of the commands and the keys that a program adds, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
 
 Code of the extension, of the app and of the releases that has no entry here has no recorded reason beyond what its names, its tests and the specs in `specs/` say.
 
@@ -583,7 +583,7 @@ A process of a version from before the logins cannot hold one. The asking waits 
 
 - Reason: a Mac that asks again and again could otherwise keep the vault of an unattended device open.
 
-### `src/contents-of-a-card.ts` `confirmedApproval` The level of a key on a card comes from the vault of the device, and a question of a Mac that is not confirmed shows nothing
+### `src/contents-of-a-card.ts` `confirmedApproval` Whether a key on a card is a `중요한 키` comes from the vault of the device, and a question of a Mac that is not confirmed shows nothing
 
 - Reason: the name of the Mac is sealed by a holder of the key of the account, and everything else in a question is what the asking Mac says of itself.
 
@@ -777,6 +777,38 @@ A login or a recipe that holds one of the words is left out on the device. The d
 - Rejected: to let the server decide for each login whether its password may be changed. The server would learn the names of the logins.
 - Rejected: to change passwords without words on a device that never was connected. The program cannot tell a person without customers from one who did not connect yet.
 - Cost: a device without a connection changes no password.
+
+## Types of keys
+
+### `src/asked-keys.ts` `isAskedKey`, `../crates/vault-file/src/asked_keys.rs` `UseOfAKey` The type and the choice of a key are two fields of their own, and the choice comes first, then the level, then the type
+
+- Reason for the fields `type` and `confirmation`: each program that was released takes a key with a level that it does not know as no key, and leaves a field that it does not know as it is.
+- Reason for the order: the choice is what a person said of this key with its type in sight, and a level was said of this key alone too. A type that is added later does not take the question away.
+- Rejected: one field for both. A key can have a type and differ from it, and a person who goes back to `종류대로` keeps the type.
+- Cost: a key of `production` that was added before it got a type is still asked for with a type that is not important, until a person chooses `종류대로`.
+
+### `src/asked-keys.ts` `isOfAnEnvironmentThatCounts`, `../crates/vault-file/src/asked_keys.rs` `is_of_production_or_of_no_environment` A type counts for a key of `production` and for one without an environment
+
+- Reason: a type is important when its keys change the servers and the rights that are in use, reach a customer, or open the data of customers. A key for a trial does none of that, and nothing says of a key without an environment that it is for a trial.
+
+### `src/type-and-confirmation.ts` `withTypeAndConfirmation`, `../crates/vault/src/commands/adding_a_key.rs` `중요한 키` writes the level `asked` beside the choice
+
+- Reason: a program from before the types reads the level alone, and then asks for the key as well.
+- Rejected: to write the level for an important type too. It would stand before the type, and would hold the key when its type changes.
+
+### `popup/type-of-a-key.ts` `TypeOnTheEditScreen` `종류대로` says what the type gives the key
+
+- Reason: whether the type makes the key a `중요한 키` rests on its environment too, for which the edit screen has no control.
+
+### `src/asked-keys.ts` `ImportanceOfTheTypes`, `../crates/vault-file/src/asked_keys.rs` `Importance` The importance of the types is made where the entries are read, and handed to the rule
+
+- Reason: a setting of a person or of a company can then take the place of the table without a change of the rule or of its callers. The extension asks it with the entry, because the company of a key stands there.
+- Rejected: a constant that the rule reads by itself.
+
+### `../test-vectors/asked-keys.json` The extension and the crates decide by one file of cases
+
+- Reason: two pieces of code that say the same thing agree until one of them changes, and a test in one language does not see it.
+- Rejected: code of both languages that is generated from one file. The rule is four lines, and each program would get a step of its build for it.
 
 ## Changes of keys
 

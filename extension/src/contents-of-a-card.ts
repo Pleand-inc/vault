@@ -8,7 +8,6 @@ import { base64UrlOf } from "chrome-vault/src/base64url";
 import type { Bytes } from "chrome-vault/src/crypto";
 import { bytesStoredAs } from "chrome-vault/src/device-keys";
 import { nameInTheList } from "chrome-vault/src/entry-screens";
-import { isAskedEachTime } from "chrome-vault/src/keys-for-an-approval";
 import type { KeysNamed } from "chrome-vault/src/keys-for-an-approval";
 import type { LoginsFitting } from "chrome-vault/src/logins-for-an-approval";
 import type {
@@ -89,16 +88,16 @@ function keyOnACard(
     return {
       ...asked,
       held: "more-than-once",
-      isAskedEachTime: [first, ...further].some(isAskedEachTime),
+      isAskedEachTime: [first, ...further].some((key) => key.isAskedEachTime),
       company: null,
       opensFor: null,
     } satisfies KeyOnACard;
   return {
     ...asked,
     held: "once",
-    isAskedEachTime: isAskedEachTime(first),
+    isAskedEachTime: first.isAskedEachTime,
     company: companyIn(first.entry, companies),
-    opensFor: isAskedEachTime(first) ? askedMinutes : keyMinutes,
+    opensFor: first.isAskedEachTime ? askedMinutes : keyMinutes,
   } satisfies KeyOnACard;
 }
 

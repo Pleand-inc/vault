@@ -4,6 +4,7 @@ use crate::parts::Parts;
 use crate::places;
 use crate::sealed;
 use crate::vault_file::{self, VaultKey};
+use ::vault_file::asked_keys::Importance;
 use ::vault_file::sealed::Failure::NotOpened;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -117,9 +118,10 @@ pub fn opened_by(key: &VaultKey, parts: &Parts) -> Result<Open, Failure> {
     let text = fs::read_to_string(&parts.places.vault_file).map_err(Failure::VaultNotRead)?;
     let vault = vault_file::read(&text).map_err(Failure::Vault)?;
     let entries = vault.entries(key).map_err(failure_of_the_entries)?;
+    let importance = Importance::of_the_six_types();
     let opened_at = (parts.clock)();
     Ok(Open {
-        keys: keys_of(entries),
+        keys: keys_of(entries, &importance),
         until: opened_at + window,
         approvals: Approvals::OfACode {
             until: opened_at + time_of_the_asked_keys,

@@ -82,9 +82,10 @@ fn asked_keys_that_a_code_opened_at_9_are_open_until_9_15_and_then_closed() {
     let words = words_of_open_asked_keys(until, time_of(&world)).unwrap();
     world.set_minutes_after_the_start(80);
 
-    assert_eq!(words, "쓸 때마다 묻는 키는 09:15 까지 열려 있습니다.");
+    assert_eq!(words, "중요한 키는 09:15 까지 열려 있습니다.");
     assert_eq!(asked_keys_of(&world), Some(AskedKeys::Closed));
-    assert!(WORDS_OF_CLOSED_ASKED_KEYS.contains("닫혔습니다"));
+    assert!(WORDS_OF_CLOSED_ASKED_KEYS.contains("중요한 키는 닫혔습니다"));
+    assert!(!WORDS_OF_CLOSED_ASKED_KEYS.contains("쓸 때마다"));
     assert!(WORDS_OF_CLOSED_ASKED_KEYS.contains("새 코드"));
 }
 
@@ -126,7 +127,7 @@ fn asked_keys_that_a_code_opened_until_another_day_are_told_with_its_date_after_
         words_of_the_state(&world),
         [
             "키가 2026-12-22 20:00 까지 열려 있습니다.",
-            "쓸 때마다 묻는 키는 2026-12-22 04:00 까지 열려 있습니다."
+            "중요한 키는 2026-12-22 04:00 까지 열려 있습니다."
         ]
     );
 }

@@ -7,6 +7,7 @@ use crate::protocol::{AskedKeys, Names, Why};
 use crate::record::By;
 use crate::sealed;
 use crate::vault_file::{self, Entry};
+use ::vault_file::asked_keys::Importance;
 use ::vault_file::sealed::Failure::NotOpened;
 use std::collections::BTreeSet;
 use std::fs;
@@ -143,9 +144,10 @@ pub fn opened_by_a_presence(names: &Names, parts: &Parts) -> Result<(Open, Optio
         names.label_of_the_first()
     );
     let entries = entries_by_a_presence(&reason, parts)?;
+    let importance = Importance::of_the_six_types();
     let given_at = (parts.clock)();
     let open = Open {
-        keys: keys_of(entries),
+        keys: keys_of(entries, &importance),
         until: given_at + window,
         approvals: Approvals::OfPresences(Vec::new()),
     };

@@ -3,6 +3,7 @@ use crate::sentences;
 use crate::surroundings::Surroundings;
 use crate::terminal::Terminal;
 use std::path::PathBuf;
+use vault_file::asked_keys::Importance;
 use vault_file::changing::{check_the_length_of, with_entries};
 use vault_file::entry::{entries_in_use, Entry};
 use vault_file::form::Vault;
@@ -27,6 +28,7 @@ pub struct Unlocked {
     pub vault: Vault,
     pub key: VaultKey,
     pub entries: Vec<Entry>,
+    pub importance: Importance,
 }
 
 pub fn is_a_wrong_secret(failure: &opening::Failure) -> bool {
@@ -99,6 +101,7 @@ impl Session {
         let entries = entries_of(&vault, &key).map_err(Failure::Opening)?;
         Ok(Unlocked {
             entries: entries_in_use(&entries).into_iter().cloned().collect(),
+            importance: Importance::of_the_six_types(),
             vault,
             key,
         })

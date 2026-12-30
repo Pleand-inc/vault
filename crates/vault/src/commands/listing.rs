@@ -38,10 +38,11 @@ pub fn list_the_logins(session: &mut Session) -> Result<(), Failure> {
 }
 
 pub fn list_the_keys(session: &mut Session) -> Result<(), Failure> {
-    let lines: Vec<String> = in_order(session.unlock()?.entries)
+    let unlocked = session.unlock()?;
+    let lines: Vec<String> = in_order(unlocked.entries)
         .iter()
         .filter(|entry| entry.is_a_key())
-        .map(line_of_a_key)
+        .map(|key| line_of_a_key(key, &unlocked.importance))
         .collect();
     if lines.is_empty() {
         session.terminal.say(NO_KEY);

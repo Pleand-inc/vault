@@ -103,15 +103,17 @@ pub enum OptionWithAValue {
     Url,
     Scheme,
     Environment,
+    Type,
     Dir,
     KeyFile,
 }
 
 impl OptionWithAValue {
-    const EACH: [Self; 5] = [
+    const EACH: [Self; 6] = [
         Self::Url,
         Self::Scheme,
         Self::Environment,
+        Self::Type,
         Self::Dir,
         Self::KeyFile,
     ];
@@ -121,6 +123,7 @@ impl OptionWithAValue {
             Self::Url => "--url",
             Self::Scheme => "--scheme",
             Self::Environment => "--environment",
+            Self::Type => "--type",
             Self::Dir => "--dir",
             Self::KeyFile => "--key-file",
         }
@@ -128,7 +131,7 @@ impl OptionWithAValue {
 
     fn takes_its_value_in_the_same_word(self) -> bool {
         match self {
-            Self::Url | Self::Scheme | Self::Environment => true,
+            Self::Url | Self::Scheme | Self::Environment | Self::Type => true,
             Self::Dir | Self::KeyFile => false,
         }
     }
@@ -187,6 +190,7 @@ impl fmt::Display for Failure {
                     OptionWithAValue::Url => "주소가",
                     OptionWithAValue::Scheme => "방식이",
                     OptionWithAValue::Environment => "환경이",
+                    OptionWithAValue::Type => "종류가",
                     OptionWithAValue::Dir => "디렉터리가",
                     OptionWithAValue::KeyFile => "복구 키 파일 경로가",
                 };
@@ -221,7 +225,7 @@ impl fmt::Display for Failure {
                 write_below(formatter, help::forms_of(Group::Keys))
             }
             Self::KeyWithoutAScheme => formatter.write_str(
-                "사용법: vault key add <이름> --vault --scheme <방식> --url <주소> [--environment <환경>] [--asked | --open | --maker]",
+                "사용법: vault key add <이름> --vault --scheme <방식> --url <주소> [--environment <환경>] [--type <종류>] [--asked | --open | --maker]",
             ),
         }
     }
@@ -231,6 +235,7 @@ impl fmt::Display for Failure {
 pub enum OptionOfAKey {
     Scheme,
     Environment,
+    Type,
     Level,
 }
 
@@ -254,6 +259,7 @@ pub struct KeyToAdd {
     pub scheme: String,
     pub url: Option<String>,
     pub environment: Option<String>,
+    pub key_type: Option<String>,
     pub levels: Vec<LevelToGive>,
 }
 
@@ -527,6 +533,8 @@ impl Written {
             Some(OptionOfAKey::Scheme)
         } else if self.values.contains_key(&OptionWithAValue::Environment) {
             Some(OptionOfAKey::Environment)
+        } else if self.values.contains_key(&OptionWithAValue::Type) {
+            Some(OptionOfAKey::Type)
         } else if self.levels().is_empty() {
             None
         } else {
@@ -558,6 +566,7 @@ impl Written {
             name: self.first_word(),
             url: self.value_of(OptionWithAValue::Url),
             environment: self.value_of(OptionWithAValue::Environment),
+            key_type: self.value_of(OptionWithAValue::Type),
             levels: self.levels(),
         })
     }
@@ -807,12 +816,15 @@ mod tests {
                 "--open",
                 "--environment",
                 "",
+                "--type",
+                "--asked",
             ]),
             Ok(Act::OnTheVault(CommandOfTheVault::AddAKey(KeyToAdd {
                 name: Some("Mail".to_owned()),
                 scheme: "--open".to_owned(),
                 url: Some(String::new()),
                 environment: Some(String::new()),
+                key_type: Some("--asked".to_owned()),
                 levels: Vec::new(),
             })))
         );

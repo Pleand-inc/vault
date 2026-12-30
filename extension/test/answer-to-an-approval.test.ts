@@ -3,14 +3,19 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
 
 import { sealedAnswer } from "chrome-vault/src/answer-to-an-approval";
-import { importanceAlikeForEachKey } from "chrome-vault/src/asked-keys";
 import { base64UrlOf } from "chrome-vault/src/base64url";
 import { newKeyPairs, publicKeysOf } from "chrome-vault/src/device-keys";
 import {
   answerAboutKeys,
   keysNamedIn,
 } from "chrome-vault/src/keys-for-an-approval";
-import { answerOpenedByNode, keyAsked } from "chrome-vault/test/asking-mac";
+import { startingSettings } from "chrome-vault/src/settings-of-the-keys";
+import type { Entry } from "chrome-vault/src/vault";
+import {
+  answerOpenedByNode,
+  keyAsked,
+  questionOf,
+} from "chrome-vault/test/asking-mac";
 import { bytesAskedAs } from "chrome-vault/test/fake-server";
 import {
   deviceWithAPopup,
@@ -20,6 +25,12 @@ import {
 } from "chrome-vault/test/popup-of-a-device";
 
 const bytes32 = () => new Uint8Array(randomBytes(32));
+
+const answerOf = (entries: Entry[], name: string) =>
+  answerAboutKeys(
+    questionOf([keyAsked(name)], new Date()),
+    keysNamedIn(entries, () => startingSettings),
+  );
 
 async function answerOfTheTests() {
   const pairs = await newKeyPairs();
@@ -66,12 +77,12 @@ test("a maker is no key for an approval, and a key that is being changed is give
       { issuer: "test-issuer", password: "replaced value", until: at },
     ],
   });
-  const named = keysNamedIn([maker, changing], importanceAlikeForEachKey);
+  const answerFor = (name: string) => answerOf([maker, changing], name);
 
-  assert.deepEqual(answerAboutKeys([keyAsked("records-maker")], named), {
+  assert.deepEqual(answerFor("records-maker"), {
     notGiven: [{ ...keyAsked("records-maker"), reason: "no-key" }],
   });
-  const answer = JSON.stringify(answerAboutKeys([keyAsked("records")], named));
+  const answer = JSON.stringify(answerFor("records"));
   assert.equal(answer.includes("present value"), true);
   for (const absent of ["value that is made", "replaced value", "test-issuer"])
     assert.equal(answer.includes(absent), false);
@@ -113,7 +124,7 @@ test("an answer with a changed byte, and one in another place, does not open", a
     assert.throws(() => answerOpenedByNode(answer, { ...place, ...other }));
 });
 
-test("the answer of `승인` holds the eight fields of each key, with null for an environment and a user name that a key does not have", async () => {
+test("the answer of `승인` holds the nine fields of each key, with null for an environment and a user name that a key does not have", async () => {
   const { mac, popup } = await deviceWithAPopup([
     ...keysOfTheVault(),
     keyOf("store", "value of store", { scheme: "sigv4", username: "AKID" }),
@@ -134,6 +145,7 @@ test("the answer of `승인` holds the eight fields of each key, with null for a
         scheme: "sigv4",
         username: "AKID",
         password: "value of store",
+        opensFor: { minutes: 480 },
       },
       {
         name: "records",
@@ -144,6 +156,7 @@ test("the answer of `승인` holds the eight fields of each key, with null for a
         scheme: "bearer",
         username: null,
         password: "value of records",
+        opensFor: { minutes: 15 },
       },
     ],
   });
@@ -171,8 +184,20 @@ test("the answer of `승인` gives a key with a type and a choice the level that
     username: null,
   };
   assert.deepEqual(mac.keysGivenTo(approval), [
-    { ...given, name: "panel", level: "asked", password: "value of panel" },
-    { ...given, name: "pages", level: "open", password: "value of pages" },
+    {
+      ...given,
+      name: "panel",
+      level: "asked",
+      password: "value of panel",
+      opensFor: { minutes: 15 },
+    },
+    {
+      ...given,
+      name: "pages",
+      level: "open",
+      password: "value of pages",
+      opensFor: { minutes: 480 },
+    },
   ]);
 });
 
@@ -186,11 +211,7 @@ test("an entry that `vault-key` reads as no key stands for none", () => {
     keyOf("first", "value", { url: "https://api.example.com/v1?query" }),
     keyOf("first", "value", { environment: "Production" }),
   ])
-    assert.deepEqual(
-      answerAboutKeys(
-        [keyAsked("first")],
-        keysNamedIn([entry], importanceAlikeForEachKey),
-      ),
-      { notGiven: [{ ...keyAsked("first"), reason: "no-key" }] },
-    );
+    assert.deepEqual(answerOf([entry], "first"), {
+      notGiven: [{ ...keyAsked("first"), reason: "no-key" }],
+    });
 });

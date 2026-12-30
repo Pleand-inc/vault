@@ -1,6 +1,6 @@
 use crate::asking_keys::{AskingKey, Ciphertext};
 use crate::keys::label_of;
-use crate::keys_of_a_device::KeyOfADevice;
+use crate::keys_of_a_device::{GivenKey, KeyOfADevice};
 use crate::question::NamedKey;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine;
@@ -31,14 +31,14 @@ pub struct NotGiven {
 }
 
 pub enum AnswerOfADevice {
-    Keys(Vec<KeyOfADevice>),
+    Keys(Vec<GivenKey>),
     NotGiven(Vec<NotGiven>),
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Plaintext {
-    keys: Option<Vec<KeyOfADevice>>,
+    keys: Option<Vec<GivenKey>>,
     not_given: Option<Vec<NotGiven>>,
 }
 
@@ -84,12 +84,12 @@ pub fn ciphertext_of(
     })
 }
 
-fn are_the_asked(keys: &[KeyOfADevice], asked: &[NamedKey]) -> bool {
-    keys.len() == asked.len()
+fn are_the_asked(given: &[GivenKey], asked: &[NamedKey]) -> bool {
+    given.len() == asked.len()
         && asked
             .iter()
-            .all(|asked| keys.iter().any(|key| asked.names(key)))
-        && keys.iter().all(|key| key.as_a_key().is_some())
+            .all(|asked| given.iter().any(|given| asked.names(&given.key)))
+        && given.iter().all(GivenKey::is_of_the_form)
 }
 
 fn in_the_order_of_the_question(

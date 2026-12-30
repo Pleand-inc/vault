@@ -1,5 +1,5 @@
 use crate::keys::{key_of_its_fields, FieldsOfAKey, Key, Level};
-use crate::places::{time_of_a_window, time_of_an_approval_of};
+use crate::places::time_of_a_key_of_a_device;
 use serde::{Deserialize, Serialize};
 use serde_json::Number;
 use std::fmt;
@@ -18,10 +18,56 @@ pub struct KeyOfADevice {
     pub password: Zeroizing<String>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Each {
+    Use,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OpensFor {
+    #[default]
+    #[serde(skip)]
+    TheMinutesOfTheQuestion,
+    Minutes(Number),
+    Each(Each),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GivenKey {
+    #[serde(flatten)]
+    pub key: KeyOfADevice,
+    #[serde(default)]
+    pub opens_for: OpensFor,
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 pub struct HandedKey {
     pub key: KeyOfADevice,
     pub minutes: Number,
+}
+
+fn time_of(minutes: &Number) -> Option<Duration> {
+    minutes.as_i64().and_then(time_of_a_key_of_a_device)
+}
+
+impl GivenKey {
+    #[must_use]
+    pub fn is_of_the_form(&self) -> bool {
+        let has_a_time = match &self.opens_for {
+            OpensFor::TheMinutesOfTheQuestion | OpensFor::Each(Each::Use) => true,
+            OpensFor::Minutes(minutes) => time_of(minutes).is_some(),
+        };
+        has_a_time && self.key.as_a_key().is_some()
+    }
+}
+
+impl fmt::Debug for KeyOfADevice {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} of a device", self.name)
+    }
 }
 
 impl fmt::Debug for HandedKey {
@@ -47,18 +93,10 @@ impl KeyOfADevice {
 }
 
 impl HandedKey {
-    fn time(&self) -> Option<Duration> {
-        let minutes = self.minutes.as_i64()?;
-        match self.key.level {
-            Level::Open => time_of_a_window(minutes),
-            Level::Asked => time_of_an_approval_of(minutes),
-        }
-    }
-
     fn held_from(&self, now: SystemTime) -> Option<HeldKey> {
         Some(HeldKey {
             key: self.key.as_a_key()?,
-            until: now + self.time()?,
+            until: now + time_of(&self.minutes)?,
         })
     }
 }

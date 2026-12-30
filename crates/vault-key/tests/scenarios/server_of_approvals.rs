@@ -37,6 +37,8 @@ pub struct Question {
     pub program: String,
     pub key_minutes: u64,
     pub asked_minutes: u64,
+    #[serde(default)]
+    pub takes_opens_for: bool,
     pub keys: Vec<NamedKey>,
 }
 

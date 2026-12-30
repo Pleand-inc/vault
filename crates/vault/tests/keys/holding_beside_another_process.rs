@@ -2,6 +2,7 @@
 
 use crate::asking_of_a_run::Mac;
 use crate::commands::{command_of_a_run_that_touches, error_of, vault_key};
+use crate::device_that_answers::key_from_a_device;
 use crate::home::Home;
 use crate::older_process::{
     OlderProcess, REQUESTS_BEFORE_THE_ENVIRONMENTS, REQUESTS_BEFORE_THE_KEYS_OF_DEVICES,
@@ -13,13 +14,14 @@ use crate::standing::write_the_settings;
 use crate::starting_a_hold::{line_of, KEY_OF_ANOTHER_VAULT};
 use std::fs;
 use std::io::BufReader;
+use std::net::TcpStream;
 use std::os::unix::net::UnixStream;
 use std::process::Output;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 use vault_key::news::News;
 use vault_key::parts::Parts;
-use vault_key::protocol::Answer;
+use vault_key::protocol::{Answer, Ask, Names};
 
 const REQUESTS_OF_ONE_NAME: &[&str] = &["open", "run", "close"];
 const TIME_TO_GIVE_UP: Duration = Duration::from_secs(15);
@@ -155,6 +157,46 @@ fn a_hold_ends_a_process_with_a_key_of_a_device_alone_and_says_nothing_of_an_upd
         OlderProcess::that_ends_at_once(REQUESTS_WITH_A_KEY_OF_A_DEVICE),
         "",
     );
+}
+
+fn run_with_a_key_for_itself(home: &Home) -> (BufReader<UnixStream>, String) {
+    let ask = Ask::WithKeysOfTheRun {
+        keys: vec![key_from_a_device("third", "https://localhost:1/")],
+        wrapped: Box::new(Ask::RunWithoutAPerson {
+            names: Names {
+                name: String::from("third"),
+                then: Vec::new(),
+                environment: None,
+            },
+            program: None,
+        }),
+    };
+    let mut going = BufReader::new(UnixStream::connect(home.socket()).unwrap());
+    let answer = answer_to_a_line(&mut going, &serde_json::to_string(&ask).unwrap());
+    let Answer::Run { address, .. } = answer else {
+        panic!("the process gave no address: {answer:?}");
+    };
+    (going, address.replace("http://", ""))
+}
+
+#[test]
+fn beside_a_run_with_a_key_for_each_use_alone_the_state_is_closed_and_a_hold_ends_the_run() {
+    let home = Home::with_a_vault();
+    let of_no_process = vault_key(&home, &["state"]);
+    let serving = home.starts_a_process_without_an_open_key();
+    let (_going, address) = run_with_a_key_for_itself(&home);
+
+    let state = vault_key(&home, &["state"]);
+    assert_eq!(state.status.code(), Some(3));
+    assert_eq!(state, of_no_process);
+    assert!(TcpStream::connect(&address).is_ok());
+
+    let holding = home.holds_its_keys();
+
+    assert_eq!(holding.errors(), "");
+    assert!(home.keys_are_open());
+    assert!(serving.is_finished());
+    assert!(TcpStream::connect(&address).is_err());
 }
 
 #[test]

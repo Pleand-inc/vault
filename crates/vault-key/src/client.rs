@@ -1,5 +1,5 @@
 use crate::added_keys::OpenedAddedKey;
-use crate::keys_of_a_device::HandedKey;
+use crate::keys_of_a_device::{HandedKey, KeyOfADevice};
 use crate::login_of_a_device::{HandedLogin, LoginToFill};
 use crate::news::News;
 use crate::protocol::{Act, Answer, Ask, Names, OpenKeyOfADevice, Why, Window};
@@ -153,6 +153,7 @@ pub struct Stand {
 pub enum State {
     Closed,
     HeldForALoginAlone,
+    HeldForARunAlone,
     HeldByAnOlderProcess,
     HeldByAProcessThatTakesNoKeys(Window),
     Open {
@@ -247,6 +248,37 @@ fn with_the_added_keys(ask: Ask, added_keys: &[OpenedAddedKey]) -> Ask {
     }
 }
 
+fn with_each_key_of((order, keys_of_the_run): (&Order, &[KeyOfADevice]), ask: Ask) -> Ask {
+    let ask = with_the_added_keys(ask, &order.added_keys);
+    if keys_of_the_run.is_empty() {
+        return ask;
+    }
+    Ask::WithKeysOfTheRun {
+        keys: keys_of_the_run.to_vec(),
+        wrapped: Box::new(ask),
+    }
+}
+
+fn names_that_come_with_no_key((order, keys_of_the_run): (&Order, &[KeyOfADevice])) -> Vec<String> {
+    let environment = order.names.environment.as_deref();
+    let is_added = |name: &str| {
+        order
+            .added_keys
+            .iter()
+            .any(|added| added.is_named(name, environment))
+    };
+    let is_of_the_run = |name: &str| {
+        keys_of_the_run
+            .iter()
+            .any(|key| key.name == name && key.environment.as_deref() == environment)
+    };
+    iter::once(&order.names.name)
+        .chain(&order.names.then)
+        .filter(|name| !is_added(name) && !is_of_the_run(name))
+        .cloned()
+        .collect()
+}
+
 pub(crate) fn status_of(status: ExitStatus) -> u8 {
     let code = status
         .code()
@@ -312,13 +344,13 @@ pub fn end_an_older_process_at(
             surroundings.tell(&News::KeysClosedByTheUpdate);
             Ok(true)
         }
-        Ok(State::Open { window: None, .. } | State::HeldForALoginAlone) => {
-            match end_the_older_process(socket, agent, &nothing_ends_it) {
-                Ok(()) => Ok(true),
-                Err(Failure::OlderProcessGoesOn) => Err(Failure::ProcessWithKeysOfDevicesGoesOn),
-                Err(failure) => Err(failure),
-            }
-        }
+        Ok(
+            State::Open { window: None, .. } | State::HeldForALoginAlone | State::HeldForARunAlone,
+        ) => match end_the_older_process(socket, agent, &nothing_ends_it) {
+            Ok(()) => Ok(true),
+            Err(Failure::OlderProcessGoesOn) => Err(Failure::ProcessWithKeysOfDevicesGoesOn),
+            Err(failure) => Err(failure),
+        },
         Ok(
             State::Open {
                 window: Some(_), ..
@@ -329,6 +361,15 @@ pub fn end_an_older_process_at(
         Err(Failure::NoAnswer(_) | Failure::NotAsked(_)) => Ok(true),
         Err(failure) => Err(failure),
     }
+}
+
+fn hands_keys_over(ask: &Ask) -> bool {
+    let asked = if let Ask::WithKeysOfTheRun { wrapped, .. } = ask {
+        wrapped
+    } else {
+        ask
+    };
+    matches!(asked, Ask::TakeKeys { .. })
 }
 
 fn opened(
@@ -350,6 +391,13 @@ fn opened(
             Ok(Answer::Refused {
                 why: Why::NotEnrolled,
             }) if has_ended_an_older_process => return Err(Failure::NotEnrolledAfterTheUpdate),
+            Ok(Answer::Refused {
+                why: Why::Trouble { .. },
+            }) if hands_keys_over(ask) && !has_ended_an_older_process => {
+                end_the_older_process(socket, agent, goes_on)?;
+                surroundings.tell(&News::KeysClosedByTheUpdate);
+                has_ended_an_older_process = true;
+            }
             Ok(Answer::Refused { why }) => return Err(Failure::Refused(why)),
             Ok(
                 answer @ (Answer::Run { .. }
@@ -433,6 +481,7 @@ fn keys_held_closed_are_closed(socket: &Path, goes_on: &dyn Fn() -> bool) -> Res
     match state_while(socket, goes_on)? {
         State::Open { .. }
         | State::HeldForALoginAlone
+        | State::HeldForARunAlone
         | State::HeldByAProcessThatTakesNoKeys(_)
         | State::HeldByAnOlderProcess => Ok(()),
         State::Closed => lock_while(socket, goes_on),
@@ -603,35 +652,24 @@ pub enum Look {
 
 pub fn run_without_a_person(
     socket: &Path,
-    order: &Order,
+    (order, keys_of_the_run): (&Order, &[KeyOfADevice]),
     (surroundings, goes_on): (&dyn Surroundings, &dyn Fn() -> bool),
 ) -> Result<Look, Failure> {
-    let ask = with_the_added_keys(
+    let ask = with_each_key_of(
+        (order, keys_of_the_run),
         Ask::RunWithoutAPerson {
             names: order.names.clone(),
             program: order.command.first().cloned(),
         },
-        &order.added_keys,
     );
-    let environment = order.names.environment.as_deref();
-    let is_added = |name: &String| {
-        order
-            .added_keys
-            .iter()
-            .any(|added| added.is_named(name, environment))
-    };
+    let names = names_that_come_with_no_key((order, keys_of_the_run));
     let mut last = Failure::OlderProcessGoesOn;
     for _ in 0..TRIES_TO_BE_ANSWERED {
-        let Ok(agent) = connected(socket) else {
-            return Ok(Look::NeedsAPerson {
-                names: iter::once(&order.names.name)
-                    .chain(&order.names.then)
-                    .filter(|name| !is_added(name))
-                    .cloned()
-                    .collect(),
-            });
+        let mut agent = match connected(socket) {
+            Ok(agent) => BufReader::new(agent),
+            Err(_) if names.is_empty() => reached(socket, surroundings, goes_on)?,
+            Err(_) => return Ok(Look::NeedsAPerson { names }),
         };
-        let mut agent = BufReader::new(agent);
         let answer = match answer_to(&ask, &mut agent, goes_on) {
             Ok(answer) => answer,
             Err(failure @ (Failure::NoAnswer(_) | Failure::NotAsked(_))) if goes_on() => {
@@ -662,10 +700,19 @@ pub fn run_without_a_person(
 
 pub fn hand_over(
     socket: &Path,
-    keys: Vec<HandedKey>,
+    (keys, is_for_a_run_with_its_own_keys): (Vec<HandedKey>, bool),
     around: (&dyn Surroundings, &dyn Fn() -> bool),
 ) -> Result<(), Failure> {
-    opened(socket, &Ask::TakeKeys { keys }, around).map(drop)
+    let taking = Ask::TakeKeys { keys };
+    let ask = if is_for_a_run_with_its_own_keys {
+        Ask::WithKeysOfTheRun {
+            keys: Vec::new(),
+            wrapped: Box::new(taking),
+        }
+    } else {
+        taking
+    };
+    opened(socket, &ask, around).map(drop)
 }
 
 fn tells_that_no_key_is_open(
@@ -674,7 +721,9 @@ fn tells_that_no_key_is_open(
 ) -> Result<bool, Failure> {
     match state_told_by(agent, goes_on)? {
         State::Closed | State::HeldForALoginAlone => Ok(true),
-        State::Open { .. } | State::HeldByAProcessThatTakesNoKeys(_) => Ok(false),
+        State::Open { .. } | State::HeldForARunAlone | State::HeldByAProcessThatTakesNoKeys(_) => {
+            Ok(false)
+        }
         State::HeldByAnOlderProcess => {
             Ok(answer_to(&Ask::State, agent, goes_on)? == Answer::NotOpen)
         }
@@ -747,25 +796,25 @@ pub fn hand_over_a_login(
 
 pub fn run_at_the_mac(
     socket: &Path,
-    order: &Order,
+    (order, keys_of_the_run): (&Order, &[KeyOfADevice]),
     surroundings: &dyn Surroundings,
 ) -> Result<GrantedRun, Failure> {
     let program = order.command.first().cloned();
-    let opening = with_the_added_keys(
+    let opening = with_each_key_of(
+        (order, keys_of_the_run),
         Ask::OpenFor {
             act: Act::Run,
             names: order.names.clone(),
             program: program.clone(),
         },
-        &order.added_keys,
     );
     let mut agent = opened(socket, &opening, (surroundings, &nothing_ends_it))?;
-    let of_the_run = with_the_added_keys(
+    let of_the_run = with_each_key_of(
+        (order, keys_of_the_run),
         Ask::RunOfNames {
             names: order.names.clone(),
             program,
         },
-        &order.added_keys,
     );
     let (address, token) = address_and_token(&of_the_run, &mut agent, &nothing_ends_it)?;
     Ok(GrantedRun {
@@ -833,14 +882,17 @@ fn state_told_by(
         window,
         keys_of_devices,
         holds_a_login,
+        serves_a_run_with_its_own_keys,
     } = answer
     {
-        let holds_an_open_key = window.is_some() || !keys_of_devices.is_empty();
-        return Ok(match (holds_an_open_key, holds_a_login) {
-            (true, _) => State::Open {
+        if window.is_some() || !keys_of_devices.is_empty() {
+            return Ok(State::Open {
                 window,
                 keys_of_devices,
-            },
+            });
+        }
+        return Ok(match (serves_a_run_with_its_own_keys, holds_a_login) {
+            (true, _) => State::HeldForARunAlone,
             (false, true) => State::HeldForALoginAlone,
             (false, false) => State::Closed,
         });

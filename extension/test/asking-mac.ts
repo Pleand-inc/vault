@@ -18,6 +18,10 @@ import { base64UrlOf } from "chrome-vault/src/base64url";
 import type { Bytes } from "chrome-vault/src/crypto";
 import { newKeyPairs, publicKeysOf } from "chrome-vault/src/device-keys";
 import type { StoredKeyPair } from "chrome-vault/src/device-keys";
+import {
+  minutesOfAKey,
+  minutesOfAnAskedKey,
+} from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
 import { onlyOneOf } from "chrome-vault/test/connected-macs";
 import type { ApprovalOfTheFake } from "chrome-vault/test/fake-approvals";
@@ -108,8 +112,9 @@ export const questionOf = (
   nonce: textOf(randomBytes(16)),
   askedAt: now.toISOString(),
   program: "claude",
-  keyMinutes: 480,
-  askedMinutes: 15,
+  takesOpensFor: true as const,
+  keyMinutes: minutesOfAKey.of(480),
+  askedMinutes: minutesOfAnAskedKey.of(15),
   keys,
 });
 
@@ -191,7 +196,7 @@ export class AskingMac {
   }
 
   asksWith(
-    given: Partial<ReturnType<typeof questionOf>>,
+    given: Partial<Record<keyof ReturnType<typeof questionOf>, unknown>>,
     ...names: (string | ReturnType<typeof keyAsked>)[]
   ) {
     return this.asks(

@@ -201,6 +201,12 @@ input[type="file"] {
   outline: none;
 }
 
+.owner-of-the-settings p {
+  margin: 0 0 6px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
 /* 다른 기기 */
 .card h3.sub {
   font-size: 14px;

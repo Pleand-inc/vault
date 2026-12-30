@@ -90,6 +90,7 @@ impl OlderProcess {
                     unix_time: END_OF_ITS_WINDOW,
                 }],
                 holds_a_login: false,
+                serves_a_run_with_its_own_keys: false,
             },
             "end-run" => Answer::EndRecorded,
             "close" => Answer::Closed,

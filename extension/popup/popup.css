@@ -179,6 +179,26 @@ body {
   font-size: 12px;
 }
 
+.changed-settings:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.changed-settings p {
+  margin: 0;
+}
+
+.changed-settings button {
+  flex: none;
+}
+
 .group-label {
   font-size: 11px;
   font-weight: 700;

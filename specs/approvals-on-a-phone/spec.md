@@ -66,7 +66,7 @@ Until the entries were read after an opening, the app SHALL show no card. In the
 
 ### Requirement: The app shows a card as the extension does
 
-For each approval that waits the app SHALL show what these requirements of the spec `approvals-in-the-extension` say: "The popup shows who asks for which key", "The card takes the level of a key from the vault of its device", "The card says for how long each key opens", "The popup offers no answer to an asking device that is not confirmed", "A question of a login names the page and the minutes", "The popup shows which Mac asks for a login for which site", "The card lists the logins of its device that fit the page", "The card shows each login by its name and its user name" and "The card says that the vault of its device holds no login for the site". The card SHALL have no button `명령 연결 끊기`. In the place of what the spec `keys-for-commands` says, an asked key SHALL be for the app a key whose entry holds the `level` `asked`, and no other, whatever the `type` and the `confirmation` of the entry hold. The app SHALL call it `쓸 때마다 묻는 키`, and take an entry with either field as it takes one without.
+For each approval that waits the app SHALL show what these requirements of the spec `approvals-in-the-extension` say: "The popup shows who asks for which key", "The card takes the level of a key from the vault of its device", "The card says for how long each key opens", "The popup offers no answer to an asking device that is not confirmed", "A question of a login names the page and the minutes", "The popup shows which Mac asks for a login for which site", "The card lists the logins of its device that fit the page", "The card shows each login by its name and its user name" and "The card says that the vault of its device holds no login for the site". The card SHALL have no button `명령 연결 끊기`. In the place of what the spec `keys-for-commands` says, an asked key SHALL be for the app a key whose entry holds the `level` `asked`, and no other, whatever the `type` and the `confirmation` of the entry hold. The app SHALL call it `쓸 때마다 묻는 키`, and take an entry with either field as it takes one without. In the place of the settings of the spec `settings-of-the-keys`, which the app does not read, the minutes of the question SHALL say for how long a key opens: `askedMinutes` for an asked key and `keyMinutes` for another, told in hours and minutes without a part that is 0, in `<length> 동안 열려요`. The app SHALL take a question of a run with `takesOpensFor` as it takes one without.
 
 #### Scenario: A run
 
@@ -85,8 +85,13 @@ For each approval that waits the app SHALL show what these requirements of the s
 
 #### Scenario: The scenarios of the extension
 
-- **WHEN** the scenarios of those nine requirements are run with the app, other than those that rest on a `type`, on a `confirmation` or on the words `중요한 키`
+- **WHEN** the scenarios of those nine requirements are run with the app, other than those that rest on a `type`, on a `confirmation`, on the words `중요한 키` or on what a person set of `usual` and of `important`
 - **THEN** each holds, but for the button `명령 연결 끊기`
+
+#### Scenario: The minutes of the question
+
+- **WHEN** the person set 30 days as `usual` and each use as `important` on the web, and A asks for `first` and for `records` of `production` with a question that gives 90 as `keyMinutes`, 5 as `askedMinutes` and `true` as `takesOpensFor`, and in a second run no `takesOpensFor`
+- **THEN** each time the card shows `1시간 30분 동안 열려요` at `first` and `5분 동안 열려요` at `records`, and P sent no `GET /api/key-confirmation`
 
 #### Scenario: Keys with a type or a choice on the card
 
@@ -180,7 +185,7 @@ When more than one held login fits the page, the card SHALL do what these requir
 
 ### Requirement: `승인` on the app gives what the extension would give
 
-On a press of `승인` the app SHALL send one `PUT /api/approvals/<id>` with the answer that these requirements of the spec `approvals-in-the-extension` say: "`승인` gives the keys of the question from the vault of the device", "An answer is sealed for one question and one asking device", "An answer with keys holds what a run needs of each", "`승인` at an approval of a login gives one login" and "An answer with a login holds its address, its user name and its password". In the place of what the spec `keys-for-commands` says, an asked key SHALL be for the app a key whose entry holds the `level` `asked`, and no other, whatever the `type` and the `confirmation` of the entry hold. The app SHALL take an entry with either field as it takes one without.
+On a press of `승인` the app SHALL send one `PUT /api/approvals/<id>` with the answer that these requirements of the spec `approvals-in-the-extension` say: "`승인` gives the keys of the question from the vault of the device", "An answer is sealed for one question and one asking device", "An answer with keys holds what a run needs of each", "`승인` at an approval of a login gives one login" and "An answer with a login holds its address, its user name and its password". In the place of what the spec `keys-for-commands` says, an asked key SHALL be for the app a key whose entry holds the `level` `asked`, and no other, whatever the `type` and the `confirmation` of the entry hold. The app SHALL take an entry with either field as it takes one without. Its answer SHALL hold the eight fields of a key without `opensFor`.
 
 #### Scenario: A run that goes on
 
@@ -194,8 +199,13 @@ On a press of `승인` the app SHALL send one `PUT /api/approvals/<id>` with the
 
 #### Scenario: The scenarios of the extension
 
-- **WHEN** the scenarios of those five requirements are run with the app, other than those that rest on a `type`, on a `confirmation` or on the words `중요한 키`
-- **THEN** each holds
+- **WHEN** the scenarios of those five requirements are run with the app, other than those that rest on a `type`, on a `confirmation`, on the words `중요한 키` or on what a person set of `usual` and of `important`
+- **THEN** each holds, but for the field `opensFor`
+
+#### Scenario: The minutes of a key that the app gave
+
+- **WHEN** the person set 30 days as `usual` on the web, a run of `first` got its approval on P, and runs of `first` are started 470 and 481 minutes after it
+- **THEN** the first of the two asks nobody, and the second adds an approval
 
 #### Scenario: Keys with a type or a choice in the answer
 
@@ -204,12 +214,17 @@ On a press of `승인` the app SHALL send one `PUT /api/approvals/<id>` with the
 
 ### Requirement: A press rests on the account as it stands at the press
 
-On a press of `승인` and of `이유 보내기` the app SHALL do what the requirement "A press rests on the vault as it stands at the press" of the spec `approvals-in-the-extension` says, and for that read `GET /api/entries` and the ciphertext of each entry whose version differs from the held one, and of no other. When it cannot read them, it SHALL send no answer, and the card SHALL show `지금 연결할 수 없어요. 잠시 뒤에 다시 시도해 주세요`. In the place of what the spec `keys-for-commands` says, an asked key SHALL be for the app a key whose entry holds the `level` `asked`, and no other, whatever the `type` and the `confirmation` of the entry hold. The app SHALL take an entry with either field as it takes one without.
+On a press of `승인` and of `이유 보내기` the app SHALL do what the requirement "A press rests on the vault as it stands at the press" of the spec `approvals-in-the-extension` says, without the settings of the spec `settings-of-the-keys` and with `금고가 바뀌어서 아무것도 보내지 않았어요. 키를 확인하고 다시 눌러 주세요` as its sentence for a run, and for that read `GET /api/entries` and the ciphertext of each entry whose version differs from the held one, and of no other. When it cannot read them, it SHALL send no answer, and the card SHALL show `지금 연결할 수 없어요. 잠시 뒤에 다시 시도해 주세요`. In the place of what the spec `keys-for-commands` says, an asked key SHALL be for the app a key whose entry holds the `level` `asked`, and no other, whatever the `type` and the `confirmation` of the entry hold. The app SHALL take an entry with either field as it takes one without.
 
 #### Scenario: A value that changed while the card stood
 
 - **WHEN** the value of `first` is changed on a computer while P shows its card, and the person presses `승인`
 - **THEN** the ciphertext of `first` alone was read, and one answer is sent, which holds the new value
+
+#### Scenario: A setting that changed on the web while the card stood
+
+- **WHEN** P shows a card for `first` and for `records` of `production`, 1 hour is set as `usual` and each use as `important` on the web, and the person presses `승인`
+- **THEN** one answer is sent, which gives the two keys without `opensFor`, the card shows `승인했어요`, and P sent no `GET /api/key-confirmation`
 
 #### Scenario: A key that was deleted while the card stood
 
@@ -233,8 +248,8 @@ On a press of `승인` and of `이유 보내기` the app SHALL do what the requi
 
 #### Scenario: The scenarios of the extension
 
-- **WHEN** the scenarios of that requirement are run with the app, other than those that rest on a `type`, on a `confirmation` or on the words `중요한 키`
-- **THEN** each holds
+- **WHEN** the scenarios of that requirement are run with the app, other than those that rest on a `type`, on a `confirmation`, on the words `중요한 키` or on a setting of the web
+- **THEN** each holds, with that sentence for a run
 
 #### Scenario: A key that gets a type or a choice while the card stood
 

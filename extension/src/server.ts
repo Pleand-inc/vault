@@ -250,14 +250,12 @@ export class WayWithALimit implements WayToAServer {
   readonly now: WayToAServer["now"];
   private readonly way: WayToAServer;
   private readonly limit = new AbortController();
-  private readonly timer = setTimeout(
-    () => this.limit.abort(),
-    plain(longestWaitForAnAnswer),
-  );
+  private readonly timer: ReturnType<typeof setTimeout>;
 
-  constructor(way: WayToAServer) {
+  constructor(way: WayToAServer, longestWait = longestWaitForAnAnswer) {
     this.way = way;
     this.now = way.now;
+    this.timer = setTimeout(() => this.limit.abort(), plain(longestWait));
   }
 
   readonly fetch = async (...[address, letter]: Parameters<typeof fetch>) => {

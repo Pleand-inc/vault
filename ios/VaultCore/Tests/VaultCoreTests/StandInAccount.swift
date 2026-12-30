@@ -202,6 +202,7 @@ struct RunOfTheTests: Encodable {
   var program = "deploy"
   var keyMinutes = 480
   var askedMinutes = 15
+  var takesOpensFor: Bool? = true
   var keys: [Key]
 
   init(for names: String..., inProduction others: [String] = []) {

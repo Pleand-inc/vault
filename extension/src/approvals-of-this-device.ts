@@ -21,7 +21,7 @@ const approvals = new ApprovalsOfADevice({
 const tell = (error: unknown) => console.error(error);
 
 export function askForTheApprovals() {
-  approvals.list({ readsTheMacs: false }).catch(tell);
+  approvals.list({ readsTheMacs: false, readsTheSettings: false }).catch(tell);
 }
 
 export function beginToAskForTheApprovals() {

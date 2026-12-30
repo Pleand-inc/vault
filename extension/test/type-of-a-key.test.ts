@@ -292,6 +292,16 @@ for (const [name, fields, first] of [
     { type: "customer-data", confirmation: "usual" },
     asAnImportantType,
   ],
+  [
+    "An important type at a key of a company, on a device without a connection",
+    { type: "service-management", company: "a-company" },
+    asAnImportantType,
+  ],
+  [
+    "Another type at a key of a company, on a device without a connection",
+    { type: "usage-fees", company: "a-company" },
+    asAUsualType,
+  ],
 ] satisfies [string, Partial<Entry>, string][])
   test(`${name}: the first choice reads \`${first}\``, async () => {
     await openAt(fields);

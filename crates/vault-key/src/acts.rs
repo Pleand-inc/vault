@@ -351,7 +351,7 @@ fn tell_the_state(places: &Places) -> Result<u8, Failure> {
     let state = client::state(&places.socket).map_err(Failure::Client)?;
     let now = local_time_now().map_err(Failure::State)?;
     let words = match state {
-        State::Closed | State::HeldForALoginAlone => {
+        State::Closed | State::HeldForALoginAlone | State::HeldForARunAlone => {
             println!("{WORDS_OF_CLOSED_KEYS}");
             return Ok(STATUS_OF_CLOSED_KEYS);
         }

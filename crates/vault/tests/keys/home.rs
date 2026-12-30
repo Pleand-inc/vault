@@ -7,6 +7,7 @@ use crate::written_program::write_a_program;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use std::fs;
+use std::io;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -152,6 +153,21 @@ printf '{{"secret":"{secret}"}}'"#,
 
     pub fn has_a_process_that_holds_the_keys(&self) -> bool {
         UnixStream::connect(self.socket()).is_ok()
+    }
+
+    pub fn starts_a_process_without_an_open_key(&self) -> JoinHandle<()> {
+        let listener = agent::listener_at(&self.socket()).unwrap().unwrap();
+        let places = self.places();
+        let enclave = self.world.enclave();
+        thread::spawn(move || {
+            let parts = Parts {
+                places,
+                enclave: Box::new(enclave),
+                sender: Sender::with_roots(Vec::new()).unwrap(),
+                clock: Box::new(SystemTime::now),
+            };
+            agent::serve(&listener, &parts, &mut io::sink()).unwrap();
+        })
     }
 
     pub fn opens_its_keys_as_a_code_does(&self) {

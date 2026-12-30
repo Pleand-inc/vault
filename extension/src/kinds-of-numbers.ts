@@ -5,6 +5,7 @@ const fewestIterations = 100_000;
 const mostIterations = 10_000_000;
 const shortestPassword = 12;
 const longestPassword = 64;
+const mostMinutesOfAnOpenKey = 5_256_000;
 const mostMinutesOfAKey = 1440;
 const mostMinutesOfAnAskedKey = 480;
 
@@ -164,7 +165,17 @@ export const numberOfANeonKey = kindOf(
   heldExactlyFromZero,
 );
 
-export const minutesOfAKey = kindOf(["minutesOfAKey"], {
+export const countOfAPeriod = kindOf(["countOfAPeriod"], heldExactlyFromOne);
+
+export type CountOfAPeriod = Kind<typeof countOfAPeriod>;
+
+export const minutesOfAnOpenKey = kindOf(["minutesOfAnOpenKey"], {
+  names: count.names,
+  holds: (value) =>
+    heldExactlyFromOne.holds(value) && value <= mostMinutesOfAnOpenKey,
+});
+
+export const minutesOfAKey = kindOf(["minutesOfAnOpenKey", "minutesOfAKey"], {
   names: count.names,
   holds: (value) =>
     heldExactlyFromOne.holds(value) && value <= mostMinutesOfAKey,
@@ -173,7 +184,7 @@ export const minutesOfAKey = kindOf(["minutesOfAKey"], {
 export type MinutesOfAKey = Kind<typeof minutesOfAKey>;
 
 export const minutesOfAnAskedKey = kindOf(
-  ["minutesOfAKey", "minutesOfAnAskedKey"],
+  ["minutesOfAnOpenKey", "minutesOfAKey", "minutesOfAnAskedKey"],
   {
     names: count.names,
     holds: (value) =>

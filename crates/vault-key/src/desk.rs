@@ -1,7 +1,7 @@
 use crate::choosing::{Chosen, OpenKeys, Source};
 use crate::connection;
 use crate::keys::{label_of, Key, Level};
-use crate::keys_of_a_device::{held_when_each_fits, HandedKey, KeysOfDevices};
+use crate::keys_of_a_device::{held_when_each_fits, HandedKey, KeyOfADevice, KeysOfDevices};
 use crate::login_of_a_device::{HandedLogin, LoginsOfDevices};
 use crate::opening::{opened_by_a_presence, unix_time_of, Approval, Open};
 use crate::parts::Parts;
@@ -36,11 +36,18 @@ struct UsedKey {
     approved_until: Option<SystemTime>,
 }
 
+impl UsedKey {
+    fn is_of_a_device_without_an_end(&self) -> bool {
+        self.by == By::Device && self.approved_until.is_none()
+    }
+}
+
 pub struct Desk {
     keys: OpenKeys,
     approval_of_the_opening: Option<Approval>,
     way: Way,
     logins: LoginsOfDevices,
+    serves_a_run_with_its_own_keys: bool,
 }
 
 fn why_of_the_record(failure: &record::Failure) -> Why {
@@ -90,6 +97,7 @@ fn keys_of_a_run(used: Vec<UsedKey>) -> Result<KeysOfARun, Why> {
     let window = used.iter().filter_map(|used| used.window_until).min();
     let approval = used.iter().filter_map(|used| used.approved_until).min();
     let uses_a_key_of_a_device = used.iter().any(|used| used.by == By::Device);
+    let holds_a_key_for_itself = used.iter().any(UsedKey::is_of_a_device_without_an_end);
     let mut keys = used.into_iter().map(|used| used.key);
     let first = keys.next().ok_or(Why::KeysNotOpen)?;
     let (until, approved_until) = if uses_a_key_of_a_device {
@@ -102,7 +110,16 @@ fn keys_of_a_run(used: Vec<UsedKey>) -> Result<KeysOfARun, Why> {
         then: keys.collect(),
         until,
         approved_until,
+        holds_a_key_for_itself,
     })
+}
+
+fn refusal_of_a_key_of_a_device() -> Answer {
+    Answer::Refused {
+        why: trouble(String::from(
+            "다른 기기의 키가 금고의 키의 형식이 아니거나 키를 여는 시간이 범위를 벗어났습니다",
+        )),
+    }
 }
 
 fn open_key_of_a_device(key: &Key, until: SystemTime) -> Result<OpenKeyOfADevice, SystemTimeError> {
@@ -127,11 +144,17 @@ impl Desk {
                 of_the_vault: open,
                 of_devices: KeysOfDevices::default(),
                 added_for_the_ask: Vec::new(),
+                given_for_the_run: Vec::new(),
             },
             approval_of_the_opening: None,
             way,
             logins: LoginsOfDevices::default(),
+            serves_a_run_with_its_own_keys: false,
         }
+    }
+
+    pub fn note_that_it_serves_a_run_with_its_own_keys(&mut self, serves: bool) {
+        self.serves_a_run_with_its_own_keys = serves;
     }
 
     pub fn forget_the_approval_of_the_opening(&mut self) {
@@ -171,11 +194,13 @@ impl Desk {
         {
             return Ok(());
         }
-        let holds_nothing_of_a_device = self.keys.of_devices.is_empty() && self.logins.is_empty();
+        let holds_nothing_of_a_device = self.keys.of_devices.is_empty()
+            && self.logins.is_empty()
+            && !self.serves_a_run_with_its_own_keys;
         if self.way == Way::ByACode && holds_nothing_of_a_device {
             return Err(Why::KeysNotOpen);
         }
-        let names = self.keys.names_that_are_not_added(&asked.run.names);
+        let names = self.keys.names_that_come_with_no_key(&asked.run.names);
         let (open, approval) = opened_by_a_presence(&names, parts)?;
         self.keys.of_the_vault = Some(open);
         self.approval_of_the_opening = approval;
@@ -241,6 +266,12 @@ impl Desk {
                     by: By::Device,
                     window_until: None,
                     approved_until: Some(until),
+                }),
+                Source::ADeviceForTheRunAlone => Ok(UsedKey {
+                    key,
+                    by: By::Device,
+                    window_until: None,
+                    approved_until: None,
                 }),
                 Source::Added { until } => Ok(UsedKey {
                     key,
@@ -316,11 +347,7 @@ impl Desk {
                 self.keys.of_devices.hold(keys);
                 Answer::Opened
             }
-            None => Answer::Refused {
-                why: trouble(String::from(
-                    "다른 기기의 키가 금고의 키의 형식이 아니거나 키를 여는 시간이 범위를 벗어났습니다",
-                )),
-            },
+            None => refusal_of_a_key_of_a_device(),
         }
     }
 
@@ -398,6 +425,7 @@ impl Desk {
                 .map(|held| open_key_of_a_device(&held.key, held.until))
                 .collect::<Result<_, _>>()?,
             holds_a_login: !self.logins.is_empty(),
+            serves_a_run_with_its_own_keys: self.serves_a_run_with_its_own_keys,
         })
     }
 }
@@ -523,6 +551,15 @@ pub fn answer_to(ask: Ask, desk: &mut Desk, parts: &Parts) -> (Answer, Option<Gr
             desk.keys.added_for_the_ask = keys;
             let answered = answer_to(*wrapped, desk, parts);
             desk.keys.added_for_the_ask = Vec::new();
+            answered
+        }
+        Ask::WithKeysOfTheRun { keys, wrapped } => {
+            let Some(given) = keys.iter().map(KeyOfADevice::as_a_key).collect() else {
+                return (refusal_of_a_key_of_a_device(), None);
+            };
+            desk.keys.given_for_the_run = given;
+            let answered = answer_to(*wrapped, desk, parts);
+            desk.keys.given_for_the_run = Vec::new();
             answered
         }
     }

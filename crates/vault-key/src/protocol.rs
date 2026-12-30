@@ -1,14 +1,15 @@
 use crate::added_keys::OpenedAddedKey;
 use crate::keys::label_of;
-use crate::keys_of_a_device::HandedKey;
+use crate::keys_of_a_device::{HandedKey, KeyOfADevice};
 use crate::login_of_a_device::{HandedLogin, LoginToFill};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-pub const STARTS_OF_THE_REQUESTS_TO_TAKE: [&[u8]; 3] = [
+pub const STARTS_OF_THE_REQUESTS_TO_TAKE: [&[u8]; 4] = [
     br#"{"ask":"take-keys","#,
     br#"{"ask":"take-login","#,
     br#"{"ask":"with-added-keys","#,
+    br#"{"ask":"with-keys-of-the-run","#,
 ];
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -85,6 +86,10 @@ pub enum Ask {
     Close,
     WithAddedKeys {
         keys: Vec<OpenedAddedKey>,
+        wrapped: Box<Ask>,
+    },
+    WithKeysOfTheRun {
+        keys: Vec<KeyOfADevice>,
         wrapped: Box<Ask>,
     },
 }
@@ -171,6 +176,8 @@ pub enum Answer {
         keys_of_devices: Vec<OpenKeyOfADevice>,
         #[serde(default)]
         holds_a_login: bool,
+        #[serde(default)]
+        serves_a_run_with_its_own_keys: bool,
     },
     NeedsAPerson {
         names: Vec<String>,

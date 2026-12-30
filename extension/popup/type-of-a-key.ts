@@ -1,5 +1,10 @@
 import { isConfirmation, typesOfAKey } from "chrome-vault/src/asked-keys";
-import type { ImportanceOfTheTypes } from "chrome-vault/src/asked-keys";
+import {
+  importanceBy,
+  noSettingsOfAnOwner,
+  settingsForAKeyBy,
+} from "chrome-vault/src/settings-of-the-keys";
+import type { SettingsOfTheOwners } from "chrome-vault/src/settings-of-the-keys";
 import {
   bothAsTheyStood,
   confirmationAtWhichItStands,
@@ -24,7 +29,6 @@ import {
 
 interface ShownKey {
   key: Entry;
-  isOfAnImportantType: ImportanceOfTheTypes;
   type: OfferedType;
   confirmation: OfferedConfirmation;
 }
@@ -38,13 +42,22 @@ const typeChosenIn = ({ value }: HTMLSelectElement) =>
 const confirmationChosenIn = ({ value }: HTMLSelectElement) =>
   isConfirmation(value) ? value : ("as-the-type" satisfies OfferedConfirmation);
 
+function keptAt(key: Entry, place: string) {
+  const { company: _, ...keyOfThePerson } = key;
+  return place === ""
+    ? keyOfThePerson
+    : ({ ...keyOfThePerson, company: place } satisfies Entry);
+}
+
 export class TypeOnTheEditScreen {
   private readonly types = requiredElement(HTMLSelectElement, "#edit-type");
   private readonly confirmations = requiredElement(
     HTMLSelectElement,
     "#edit-confirmation",
   );
+  private readonly places = requiredElement(HTMLSelectElement, "#edit-place");
   private readonly asTheType = optionOf("as-the-type", "");
+  private settings: SettingsOfTheOwners = noSettingsOfAnOwner;
   private shown: ShownKey | null = null;
 
   constructor() {
@@ -57,15 +70,20 @@ export class TypeOnTheEditScreen {
       optionOf("important", importantKey),
       optionOf("usual", usualKey),
     );
-    this.types.addEventListener("change", () => this.sayWhatTheTypeGives());
+    for (const list of [this.types, this.places])
+      list.addEventListener("change", () => this.sayWhatTheTypeGives());
   }
 
-  show(entry: Entry | null, isOfAnImportantType: ImportanceOfTheTypes) {
+  follow(settings: SettingsOfTheOwners) {
+    this.settings = settings;
+    this.sayWhatTheTypeGives();
+  }
+
+  show(entry: Entry | null) {
     this.shown =
       entry !== null && takesAType(entry)
         ? {
             key: entry,
-            isOfAnImportantType,
             type: typeAtWhichItStands(entry),
             confirmation: confirmationAtWhichItStands(entry),
           }
@@ -91,10 +109,12 @@ export class TypeOnTheEditScreen {
 
   private sayWhatTheTypeGives() {
     if (this.shown === null) return;
-    const { key, isOfAnImportantType } = this.shown;
-    const type = typeChosenIn(this.types);
     this.asTheType.textContent = asTheTypeSays(
-      isAskedAsTheTypeSays(key, type, isOfAnImportantType),
+      isAskedAsTheTypeSays(
+        keptAt(this.shown.key, this.places.value),
+        typeChosenIn(this.types),
+        importanceBy(settingsForAKeyBy(this.settings)),
+      ),
     );
   }
 }

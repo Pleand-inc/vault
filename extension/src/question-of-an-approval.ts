@@ -33,6 +33,7 @@ const questionOfARun = z.object({
   program: z.string(),
   keyMinutes: z.unknown().refine(minutesOfAKey.is),
   askedMinutes: z.unknown().refine(minutesOfAnAskedKey.is),
+  takesOpensFor: z.literal(true).optional().catch(undefined),
   keys: z.array(keyAsked).min(1),
 });
 

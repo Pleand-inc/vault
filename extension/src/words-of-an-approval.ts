@@ -3,7 +3,9 @@ import type { MinutesOfAKey } from "chrome-vault/src/kinds-of-numbers";
 import type {
   AskedOnACard,
   KeyOnACard,
+  TimeOnACard,
 } from "chrome-vault/src/messages-of-the-approvals";
+import { periodInWords } from "chrome-vault/src/words-of-the-settings-of-the-keys";
 import { plain } from "code-checks/values/kind";
 
 const minutesInAnHour = 60;
@@ -28,7 +30,7 @@ export const wordsOfWhatIsAsked = {
     reasonsEndTheApproval:
       "키가 하나씩 있는 다른 기기에서는 승인할 수 있어요. 이유를 보내면 이 요청은 끝나요",
     theVaultChanged:
-      "금고가 바뀌어서 아무것도 보내지 않았어요. 키를 확인하고 다시 눌러 주세요",
+      "금고나 키 확인 설정이 바뀌어서 아무것도 보내지 않았어요. 키를 확인하고 다시 눌러 주세요",
   },
   login: {
     whoAsks: (name) => `${name}의 Chrome이 로그인하려고 해요` as const,
@@ -58,8 +60,12 @@ function lengthOf(whole: MinutesOfAKey) {
   ].join(" ");
 }
 
-export const opensFor = (length: MinutesOfAKey) =>
-  `${lengthOf(length)} 동안 열려요` as const;
+export function opensFor(time: TimeOnACard) {
+  if ("each" in time) return "이번 명령에만 열려요. 쓸 때마다 물어요";
+  const length =
+    "minutes" in time ? lengthOf(time.minutes) : periodInWords(time);
+  return `${length} 동안 열려요` as const;
+}
 
 export const fillsFor = (length: MinutesOfAKey) =>
   `${lengthOf(length)} 동안 다시 묻지 않고 채워요` as const;

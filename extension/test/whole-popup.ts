@@ -4,8 +4,14 @@ import path from "node:path";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { bytesToB64 } from "chrome-vault/src/crypto";
+import type { ReplyToAList } from "chrome-vault/src/messages-of-the-approvals";
 import { readEntries, writeEntries } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
+import {
+  codeGivenOn,
+  keyToKeep,
+  listOfDevices,
+} from "chrome-vault/test/account-pages";
 import { extensionFolder } from "chrome-vault/test/copied-extension";
 import {
   controlsShownIn,
@@ -21,17 +27,50 @@ const longestWait = 5000;
 const device = new DeviceWithPasskeys();
 const listeners = new Array<ListenerOfAChange>();
 
+export const popupOfTheTests = {
+  aSettingWaits: false,
+  isClosed: false,
+  tabsOpened: new Array<string>(),
+};
+
+interface MessageOfThePopup {
+  type: string;
+}
+
+function answerOfTheBackground({ type: asked }: MessageOfThePopup) {
+  if (asked !== "approvals-list") return undefined;
+  return {
+    kind: "listed",
+    cards: [],
+    connectedMacs: null,
+    aSettingWaits: popupOfTheTests.aSettingWaits,
+  } satisfies ReplyToAList;
+}
+
 Object.assign(globalThis, {
-  window: { scrollTo() {}, close() {} },
+  window: {
+    scrollTo() {},
+    close() {
+      popupOfTheTests.isClosed = true;
+    },
+  },
   fetch: async () => Response.json({}),
 });
 Object.assign(chrome.storage, {
   onChanged: { addListener: listeners.push.bind(listeners) },
 });
-Object.assign(chrome, { tabs: { query: async () => [] } });
+Object.assign(chrome, {
+  tabs: {
+    query: async () => [],
+    create: async ({ url }: { url: string }) => {
+      popupOfTheTests.tabsOpened.push(url);
+    },
+  },
+});
 Object.assign(chrome.runtime, {
   getURL: (name: string) => `chrome-extension://an-extension/${name}` as const,
-  sendMessage: async () => undefined,
+  sendMessage: async (message: MessageOfThePopup) =>
+    answerOfTheBackground(message),
 });
 
 openAPage(readFileSync(path.join(extensionFolder, "popup/popup.html"), "utf8"));
@@ -45,12 +84,32 @@ function elementOf(selector: string) {
 
 const isShown = (screen: string) => !elementOf(`#screen-${screen}`).hidden;
 
-async function untilItShows(screen: string) {
+export async function untilItHolds(what: string, holds: () => boolean) {
   const end = Date.now() + longestWait;
-  while (!isShown(screen)) {
-    assert.ok(Date.now() < end, `the popup shows no screen ${screen} in time`);
+  while (!holds()) {
+    assert.ok(Date.now() < end, `the popup does not come to ${what} in time`);
     await nextTurn();
   }
+}
+
+const untilItShows = (screen: string) =>
+  untilItHolds(`the screen ${screen}`, () => isShown(screen));
+
+export const holderOfThePopup = () => {
+  const { holder } = device.pages;
+  assert.ok(holder.kind === "open");
+  return holder;
+};
+
+export const requestsOfThePopup = () => device.fake.asked.length;
+
+export async function connectThePopup() {
+  const { page, screen } = await codeGivenOn(device.pages);
+  listOfDevices(await page.confirmKept(keyToKeep(screen), true));
+}
+
+export function tellOfAChangedItem(name: string) {
+  for (const listener of listeners) listener({ [name]: {} }, "local");
 }
 
 export function press(name: string) {

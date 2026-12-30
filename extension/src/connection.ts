@@ -12,6 +12,7 @@ import {
   nameOfTheAgreementsOfTheCompaniesOf,
   nameOfTheCompaniesOf,
   nameOfTheLeftPasskeysOf,
+  nameOfTheSettingsOfTheKeysOf,
 } from "chrome-vault/src/store";
 import { nameOfTheWordsOfTheShopsOf } from "chrome-vault/src/words-of-the-shops";
 
@@ -98,6 +99,7 @@ const namesThatGoWithTheConnectionOf = (vault: string) => [
   nameOfTheCompaniesOf(vault),
   nameOfTheAgreementsOfTheCompaniesOf(vault),
   nameOfTheWordsOfTheShopsOf(vault),
+  nameOfTheSettingsOfTheKeysOf(vault),
 ];
 
 const isTheSameServer = (

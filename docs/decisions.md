@@ -527,7 +527,7 @@ The file stands beside `vault-key.json`. The handles of the keys that wait for a
 
 ### `../crates/vault-key/src/keys_of_a_device.rs` A key that a device gave is open for its own minutes, stands behind the key of the vault file, and does not make the keys open
 
-- Reason: a question for each run would teach the person to press without reading. The minutes are those of the question, which the person read, and count on the clock of the day, so that a Mac that slept does not hold the key for longer.
+- Reason: a question for each run would teach the person to press without reading. The minutes are those that the card showed: the ones of the answer, or those of the question for an answer without a time. They count on the clock of the day, so that a Mac that slept does not hold the key for longer.
 - A key of the vault file that is open goes first, so that a program that hands the process a key of its own changes no run while the vault is open.
 - A process that holds such keys alone still asks for a presence for another key. Otherwise one given key would have each other name refused without a question.
 - Cost: whoever runs on that Mac as the user uses the key until its minutes end, as after a presence.
@@ -589,7 +589,8 @@ A process of a version from before the logins cannot hold one. The asking waits 
 
 ### `src/approvals.ts` `prepare` A press reads the vault anew and sends nothing when the card would show another thing
 
-- Reason: a match can change the vault under a card. The press would then give one of two keys of one name or a login that the card shows otherwise, or send a reason that no longer holds. A value or a password that changed stops no press, because the card shows neither.
+- Reason: a match can change the vault under a card, and a person the settings of the keys. The press would then give one of two keys of one name or a login that the card shows otherwise, open a key for another time, or send a reason that no longer holds. A value or a password that changed stops no press, because the card shows neither.
+- One sentence serves a vault and settings that changed. The device compares what the card shows, and would have to keep what each part came from to tell the two apart.
 
 ### `src/logins-for-an-approval.ts` `loginsFittingIn` The logins of a card come from the vault of the approving device, by the rule that fills a form
 
@@ -802,8 +803,37 @@ A login or a recipe that holds one of the words is left out on the device. The d
 
 ### `src/asked-keys.ts` `ImportanceOfTheTypes`, `../crates/vault-file/src/asked_keys.rs` `Importance` The importance of the types is made where the entries are read, and handed to the rule
 
-- Reason: a setting of a person or of a company can then take the place of the table without a change of the rule or of its callers. The extension asks it with the entry, because the company of a key stands there.
+- Reason: a setting of a person or of a company takes the place of the table without a change of the rule or of its callers. The extension asks for it with the entry, because the company of a key stands there. The crates still take the table.
 - Rejected: a constant that the rule reads by itself.
+
+### `src/request-for-the-settings-of-the-keys.ts` The settings are read for a card with keys and at `승인`, for 3 seconds at the most
+
+- Reason: the card has to say what the press gives, and the settings change rarely, so that a reading at an alarm would mostly bring nothing. The kept settings stand in for a server that does not answer, so that a card and a press need not wait the 10 seconds of the other requests.
+- Cost: while a card with keys stands in an open popup, one more request goes to the server every 5 seconds.
+
+### `src/settings-of-the-keys.ts` `afterAReading`, `afterTheConfirmationOf` A stricter setting counts at once, and a looser one after the person confirmed it on the device
+
+- Reason: a web session of somebody else, or a server that was taken over, cannot open keys for longer then. Nobody is harmed by being asked more often. The first reading is compared with the starting settings, because a device that was just connected has followed nothing else.
+- The types are compared by themselves, whatever the two periods are. Neither period that the device follows is longer than one that the person confirmed there or the starting one.
+- A company that an answer does not name gets the stricter of what the device followed and the starting settings. A server could otherwise loosen a company by leaving it out, and a company that is gone could hold a period of years.
+- One fault in an answer leaves the settings of every owner as they are, because a part that is guessed could be looser than what the person set.
+
+### `src/kept-settings-of-the-keys.ts` What a device follows is sealed under the key of the file, beside the connection
+
+- Reason: a device that does not reach the server goes on with it, and a program without the key of the file cannot write it. The identifier of the device in the associated data keeps the settings of an earlier connection from counting after a new one.
+- Rejected: the settings in the file of the vault. A confirmation on one device would count on all.
+- Cost: a program that takes the copy away while the server does not answer brings back the starting settings, and one that puts an earlier copy back brings back what the person had confirmed on this device.
+
+### `src/contents-of-a-card.ts` `keyOnACard` The card and the answer give one time, in the count and the unit of the setting
+
+- Reason: a person finds on the card what they chose on the web, and gets what the card says. A question without `takesOpensFor` comes from a Mac that holds a key for its own minutes, so that its card and its answer give those.
+- A key that the vault changes by itself opens for 7 days at the most, because the replaced key ends at its service seven days after the change.
+
+### `options/card-of-the-changed-settings.ts` `CardOfTheChangedSettings` The options page confirms what it showed, for one owner at a press
+
+- Reason: the popup closes when the window of a passkey takes its focus. A person who loosened the own keys can leave a company as it is, whose settings somebody else changed.
+- What waits is compared with what the page showed at the press. A server could otherwise put 10 years in the place of the 30 days that the person read. A page that is drawn again keeps the lines of an owner until a press for the same reason.
+- The master password takes the place of a passkey that was not given or opens nothing. The device cannot know whether a passkey of the file is on it, and the password opens the whole vault, so that it proves no less.
 
 ### `../test-vectors/asked-keys.json` The extension and the crates decide by one file of cases
 

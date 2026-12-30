@@ -24,7 +24,7 @@ In the scenarios D2 is a connected device whose vault is open and has a master p
 
 ### Requirement: A device reads the settings for a card with keys and for `승인`
 
-The device SHALL send `GET /api/key-confirmation` when the popup asks for the approvals and one of a run waits whose asking device is confirmed, before it shows the card, and on a press of `승인` at such a card, before it makes the answer. It SHALL send it at no other time. The request SHALL be one of those that stand for the requests of one match by the requirement "A device whose clock is off asks with the time of the server" of the spec `approvals-in-the-extension`.
+The device SHALL send `GET /api/key-confirmation` when the popup asks for the approvals and one of a run waits whose asking device is confirmed, before it shows the card, and on a press of `승인` at such a card, before it makes the answer. It SHALL send it at no other time, except once at an opening of the popup on a connected Mac, as the spec `settings-on-a-mac` says. The request SHALL be one of those that stand for the requests of one match by the requirement "A device whose clock is off asks with the time of the server" of the spec `approvals-in-the-extension`.
 
 #### Scenario: A card and a press
 
@@ -38,7 +38,7 @@ The device SHALL send `GET /api/key-confirmation` when the popup asks for the ap
 
 #### Scenario: Nothing that needs the settings
 
-- **WHEN** the popup is open for 15 seconds while no approval waits, in a second run while one of a login waits, in a third while one of a run waits whose asking device has a seal of another key, and in a fourth the popup stays closed for a minute while A asks for `first`
+- **WHEN** the computer of D2 holds no connection of the commands, and the popup is open for 15 seconds while no approval waits, in a second run while one of a login waits, in a third while one of a run waits whose asking device has a seal of another key, and in a fourth the popup stays closed for a minute while A asks for `first`
 - **THEN** D2 sent no `GET /api/key-confirmation`
 
 #### Scenario: The other presses

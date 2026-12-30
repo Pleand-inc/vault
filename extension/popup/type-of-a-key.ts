@@ -1,7 +1,6 @@
 import { isConfirmation, typesOfAKey } from "chrome-vault/src/asked-keys";
 import {
   importanceBy,
-  noSettingsOfAnOwner,
   settingsForAKeyBy,
 } from "chrome-vault/src/settings-of-the-keys";
 import type { SettingsOfTheOwners } from "chrome-vault/src/settings-of-the-keys";
@@ -42,11 +41,16 @@ const typeChosenIn = ({ value }: HTMLSelectElement) =>
 const confirmationChosenIn = ({ value }: HTMLSelectElement) =>
   isConfirmation(value) ? value : ("as-the-type" satisfies OfferedConfirmation);
 
-function keptAt(key: Entry, place: string) {
+export interface PlaceOfAKey {
+  company: string | null;
+  settings: SettingsOfTheOwners;
+}
+
+function keptAt(key: Entry, company: string | null) {
   const { company: _, ...keyOfThePerson } = key;
-  return place === ""
+  return company === null
     ? keyOfThePerson
-    : ({ ...keyOfThePerson, company: place } satisfies Entry);
+    : ({ ...keyOfThePerson, company } satisfies Entry);
 }
 
 export class TypeOnTheEditScreen {
@@ -57,10 +61,11 @@ export class TypeOnTheEditScreen {
   );
   private readonly places = requiredElement(HTMLSelectElement, "#edit-place");
   private readonly asTheType = optionOf("as-the-type", "");
-  private settings: SettingsOfTheOwners = noSettingsOfAnOwner;
+  private readonly placeChosen: () => PlaceOfAKey;
   private shown: ShownKey | null = null;
 
-  constructor() {
+  constructor(placeChosen: () => PlaceOfAKey) {
+    this.placeChosen = placeChosen;
     this.types.replaceChildren(
       optionOf("none", withoutAType),
       ...typesOfAKey.map((type) => optionOf(type, namesOfTheTypes[type])),
@@ -72,11 +77,6 @@ export class TypeOnTheEditScreen {
     );
     for (const list of [this.types, this.places])
       list.addEventListener("change", () => this.sayWhatTheTypeGives());
-  }
-
-  follow(settings: SettingsOfTheOwners) {
-    this.settings = settings;
-    this.sayWhatTheTypeGives();
   }
 
   show(entry: Entry | null) {
@@ -107,13 +107,14 @@ export class TypeOnTheEditScreen {
     } satisfies TypeAndConfirmation;
   }
 
-  private sayWhatTheTypeGives() {
+  sayWhatTheTypeGives() {
     if (this.shown === null) return;
+    const { company, settings } = this.placeChosen();
     this.asTheType.textContent = asTheTypeSays(
       isAskedAsTheTypeSays(
-        keptAt(this.shown.key, this.places.value),
+        keptAt(this.shown.key, company),
         typeChosenIn(this.types),
-        importanceBy(settingsForAKeyBy(this.settings)),
+        importanceBy(settingsForAKeyBy(settings)),
       ),
     );
   }

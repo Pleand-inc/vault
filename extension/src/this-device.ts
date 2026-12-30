@@ -14,7 +14,7 @@ import {
   loadVault,
   readVaultFile,
 } from "chrome-vault/src/store";
-import { InvalidVaultError } from "chrome-vault/src/vault";
+import { InvalidVaultError, validateVault } from "chrome-vault/src/vault";
 import { plain } from "code-checks/values/kind";
 
 export const wayToAServer = {
@@ -42,8 +42,8 @@ export const storageOf = (area: chrome.storage.StorageArea) =>
 export const fileOfThisDevice = {
   keyOfTheFile: getSessionDek,
   file: readVaultFile,
-  write: (vault, baseRevision) =>
-    callHost({ type: "write", vault, baseRevision }),
+  write: async (vault, baseRevision) =>
+    callHost({ type: "write", vault: validateVault(vault), baseRevision }),
 } satisfies DeviceWithAFile;
 
 async function vaultThatCanBeRead() {

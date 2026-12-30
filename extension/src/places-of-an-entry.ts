@@ -31,6 +31,11 @@ export interface PlaceOfAnEntry {
   name: string;
 }
 
+export const placeOfThePersonAlone = {
+  company: null,
+  name: placeOfThePerson,
+} satisfies PlaceOfAnEntry;
+
 export async function companiesOnThisDevice(holder: OpenVault) {
   const isConnected = (await connectedDeviceOf(holder)) !== null;
   return Object.entries(await keptCompaniesOf(holder)).flatMap(
@@ -68,12 +73,7 @@ export function placesFor(
       ? []
       : [{ company: own, name: unknownCompany } satisfies PlaceOfAnEntry]),
   ].toSorted((one, other) => one.name.localeCompare(other.name, "ko"));
-  return places.length === 0
-    ? []
-    : [
-        { company: null, name: placeOfThePerson } satisfies PlaceOfAnEntry,
-        ...places,
-      ];
+  return places.length === 0 ? [] : [placeOfThePersonAlone, ...places];
 }
 
 function markOfThePassword(entry: Entry, now: Date) {

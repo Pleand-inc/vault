@@ -18,13 +18,15 @@ import {
   listOfThePage,
   openAPage,
 } from "chrome-vault/test/document-of-the-tests";
+import { serverAtThisTime } from "chrome-vault/test/fake-server";
 import { DeviceWithPasskeys } from "chrome-vault/test/passkey-pages";
+import { connectedFurtherAccountOn } from "chrome-vault/test/two-accounts";
 
 type ListenerOfAChange = (changes: object, area: string) => void;
 
 const longestWait = 5000;
 
-const device = new DeviceWithPasskeys();
+const device = new DeviceWithPasskeys(serverAtThisTime());
 const listeners = new Array<ListenerOfAChange>();
 
 export const popupOfTheTests = {
@@ -60,7 +62,12 @@ Object.assign(globalThis, {
       popupOfTheTests.isClosed = true;
     },
   },
-  fetch: async () => Response.json({}),
+  fetch: async (...sent: Parameters<typeof fetch>) => {
+    const request = new Request(...sent);
+    return device.fake.addresses.includes(new URL(request.url).origin)
+      ? device.fake.fetch(request)
+      : Response.json({});
+  },
 });
 Object.assign(chrome.storage, {
   onChanged: { addListener: listeners.push.bind(listeners) },
@@ -74,6 +81,7 @@ Object.assign(chrome, {
   },
 });
 Object.assign(chrome.runtime, {
+  getPlatformInfo: async () => ({ os: "mac" }),
   getURL: (name: string) => `chrome-extension://an-extension/${name}` as const,
   sendMessage: async (message: MessageOfThePopup) =>
     answerOfTheBackground(message),
@@ -107,6 +115,15 @@ export const holderOfThePopup = () => {
   return holder;
 };
 
+export const furtherAccountOfThePopup = (entries: Entry[]) =>
+  connectedFurtherAccountOn(
+    { dek: device.dek, file: () => device.file, pages: device.pages },
+    device.further,
+    entries,
+  );
+
+export const hostOfThePopup = device;
+
 export const requestsOfThePopup = () => device.fake.asked.length;
 
 export async function connectThePopup() {
@@ -126,8 +143,12 @@ export function press(name: string) {
   found.control.click();
 }
 
-export async function openThePopupWith(entries: Entry[]) {
+export async function changeTheFileOutsideThePopup(entries: Entry[]) {
   device.put(await writeEntries(device.file, device.dek, entries));
+}
+
+export async function openThePopupWith(entries: Entry[]) {
+  await changeTheFileOutsideThePopup(entries);
   await device.open();
   for (const listener of listeners)
     listener({ dek: { newValue: bytesToB64(device.dek) } }, "session");
@@ -183,4 +204,10 @@ export async function save() {
   press("저장");
   await untilItShows("list");
   return entriesOfTheFile();
+}
+
+export async function deleteTheOpenEntry() {
+  press("삭제");
+  press("한 번 더 누르면 삭제");
+  await untilItShows("list");
 }

@@ -1,5 +1,7 @@
 mod commands_of_the_mac;
 mod file_of_the_vault;
+mod further_files;
+mod kept_file;
 mod login_of_another_device;
 mod messages;
 mod request;
@@ -89,6 +91,9 @@ impl Answering {
         match request.kind.as_str() {
             "read" => file_of_the_vault::read(&file),
             "write" => file_of_the_vault::write(&file, request),
+            "further-list" => further_files::list(&file),
+            "further-read" => further_files::read(&file, &request),
+            "further-write" => further_files::write(&file, request),
             unknown => Message::failure(
                 "unknown-type",
                 format!("vault 앱이 모르는 요청이에요: {unknown:?}"),

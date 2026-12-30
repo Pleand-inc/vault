@@ -1,0 +1,33 @@
+{
+  "keyOfTheFirstVault": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+  "nameOfTheFile": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf.json",
+  "account": {
+    "server": "https://vault.home.example",
+    "address": "name@home.example"
+  },
+  "titles": [
+    "Home"
+  ],
+  "file": {
+    "format": "chrome-vault",
+    "version": 1,
+    "id": "oKGio6SlpqeoqaqrrK2urw==",
+    "createdAt": "2026-12-31T00:00:00.000Z",
+    "updatedAt": "2026-12-31T00:00:00.000Z",
+    "openedBy": {
+      "vault": "ZGVmZ2hpamtsbW5vcHFycw==",
+      "wrapped": {
+        "iv": "NIHPPxSIRROyxMp1",
+        "ct": "4KJu6sz+M04l6dZn8z6X5dgTposQTCfMiSgu4Oy3yjhPo4GtWViutR1I7aPS6Nut"
+      }
+    },
+    "account": {
+      "iv": "HH0zrL/W1KGeblne",
+      "ct": "cen9v+deVXYRUJnUEmb7RXahqHWcWhbpPav0Rhit9vosVxp9BDCYZpFgQb+mzFogupJN9CG4qzAv1ozxTJYua4l/lctxe0/pCYqWbjIho4kWIKL6oQ=="
+    },
+    "data": {
+      "iv": "4hDNLdlcmuJnC3ec",
+      "ct": "esz2tbAdFCx/jia6MZD3NSoyGS7asXz9qxZn47p7IUFAsmCCqvpAEdn5ptJTrlSPxEDHKJEe388s+n8fGUC6a0mSbeI8rEaZKvn1MEnjvDCPQasjLI7+0VfctBhHkgGoSrZHPQQP3ogRlDmQV+aj2V1deHKb1QjW2gRw0QdvIzUkMr8tem09ZgwU2dX2GJlD797g04wXNxEzbI3I+r+Ir920x1FHgIU5868g4SsTsCW2HLhXZ3LesUbHWZtFw2et7FGLYROzmLhnL+TDw90x31xDBmmXM4o19IdW4IyleHNBBdmv6C9dyhncr1099T+19k9XUAp+1A=="
+    }
+  }
+}

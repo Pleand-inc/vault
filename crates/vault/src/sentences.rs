@@ -3,6 +3,7 @@ use vault_file::changing::{self, FEWEST_CHARACTERS_OF_A_PASSWORD};
 use vault_file::configuration;
 use vault_file::fields;
 use vault_file::form;
+use vault_file::further;
 use vault_file::lock;
 use vault_file::opening;
 use vault_file::place;
@@ -61,6 +62,16 @@ pub fn of_the_form(failure: &form::Failure) -> String {
         )
         | form::Failure::Passkeys(_)
         | form::Failure::NoPasswordAndNoPasskey => ANOTHER_FORM.to_owned(),
+    }
+}
+
+pub fn of_a_further_file(failure: &further::Failure) -> String {
+    match failure {
+        further::Failure::NotRead(cause) => format!("계정 파일을 읽지 못했습니다 ({cause})"),
+        further::Failure::Form(cause) => of_the_form(cause),
+        further::Failure::AnotherIdentifier(_)
+        | further::Failure::OpenedInAnotherWay(_)
+        | further::Failure::NameOfAnotherVault => ANOTHER_FORM.to_owned(),
     }
 }
 

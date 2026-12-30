@@ -44,6 +44,10 @@ import type { AuthenticatorOfTheTests } from "chrome-vault/test/authenticators";
 import { serverOfTheTests } from "chrome-vault/test/fake-server";
 import type { ServerOfTheTests } from "chrome-vault/test/fake-server";
 import { storageArea } from "chrome-vault/test/fakes";
+import {
+  FurtherFilesOfTheHost,
+  isAFurtherRequest,
+} from "chrome-vault/test/further-files-of-the-host";
 import type { Minutes } from "code-checks/values/time";
 
 export const passwordOfTheTests = "correct horse battery";
@@ -150,6 +154,7 @@ export class DeviceWithPasskeys {
   readonly authenticator: AuthenticatorOfTheTests;
   readonly local: DeviceOfTheTests["storage"];
   readonly session = storageArea();
+  readonly further = new FurtherFilesOfTheHost();
   readonly messages = new Array<HostRequest>();
   readonly alarms = new Map<string, Minutes>();
   readonly dek = made.dek;
@@ -202,6 +207,7 @@ export class DeviceWithPasskeys {
 
   private answer(message: HostRequest) {
     this.messages.push(message);
+    if (isAFurtherRequest(message)) return this.further.answer(message);
     const answered = { ok: true, revision: this.nameOfTheRevision() };
     if (message.type !== "write")
       return {

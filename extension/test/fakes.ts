@@ -58,8 +58,10 @@ export function storageArea() {
   const data = new Map<string, unknown>();
   return {
     data,
-    async get(key: string) {
-      return data.has(key) ? { [key]: data.get(key) } : {};
+    async get(key: string | null) {
+      return Object.fromEntries(
+        [...data].filter(([name]) => key === null || name === key),
+      );
     },
     async set(items: Record<string, unknown>) {
       for (const [key, value] of Object.entries(items)) data.set(key, value);

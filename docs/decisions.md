@@ -1,6 +1,6 @@
 # Decisions
 
-The entries below are about the code of the Chrome extension in `extension/`, in the section [Types of keys](#types-of-keys) also about the crates that decide and show whether a key is asked for, in the section [Changes of keys](#changes-of-keys) also about the command that adds a key, in the section [Programs of the keys](#programs-of-the-keys) about the programs that do the work of `vault key` and of `vault otp`, in the section [Commands of a Mac](#commands-of-a-mac) also about the code that keeps the connection of the commands, the ends of the open keys and the keys that a program adds, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
+The entries below are about the code of the Chrome extension in `extension/`, in the section [Further accounts](#further-accounts) also about the crates that read and write a further file, in the section [Types of keys](#types-of-keys) also about the crates that decide and show whether a key is asked for, in the section [Changes of keys](#changes-of-keys) also about the command that adds a key, in the section [Programs of the keys](#programs-of-the-keys) about the programs that do the work of `vault key` and of `vault otp`, in the section [Commands of a Mac](#commands-of-a-mac) also about the code that keeps the connection of the commands, the ends of the open keys and the keys that a program adds, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
 
 Code of the extension, of the app and of the releases that has no entry here has no recorded reason beyond what its names, its tests and the specs in `specs/` say.
 
@@ -249,6 +249,72 @@ After it made a vault with a passkey, the options page puts the address into the
 - Rejected: to write the address at the update from the side of the administrator. That side has no key of the file.
 - Rejected: to connect a device again when its connection holds no server. A person who kept no connection key could not come back.
 - Cost: a device that skips that release, or whose vault was not opened before the next one, has to be given the address by its person once. Its connection, keys and entries stay.
+
+## Further accounts
+
+The first file is the file of the vault, and it holds the entries of the first account that a device was connected to. A further file holds those of one more account.
+
+### `src/further-files.ts`, `../crates/vault/src/host/further_files.rs` Each account of a device has a file of its own
+
+- Reason: a program of an earlier version, a second profile of the browser and a filter that is missed in new code each read the first file whole. With the accounts in two files none of them can send an entry of one account to the other, or take an entry of a company for one that was left.
+- Rejected: one file with a mark on the entries of a further account. It keeps a move in one write and needs no request of the app. In a run, a match that did not know the mark made an entry of a company personal, and the next match of the member deleted it at the company for everybody.
+- Cost: the list, the fill, the sign-in and the match read several files, and a move is two writes.
+
+### `src/further-vault.ts` `openedFurtherVault` The key of the first file opens each further file
+
+A further file holds its own key, encrypted under the key of the first file, and no master password, no recovery key and no passkey.
+
+- Reason: the vault is opened once. The key of a file stays when its master password, its recovery key or its passkeys change, so that such a change touches no further file.
+- Rejected: one key for both files. The file could not say by opening which vault it belongs to, and one key would open the entries of both accounts.
+- Cost: a further file cannot be opened without the first. When the first is lost, the entries of a further account come back from its account, and those that were not sent yet do not.
+
+### `src/further-vault.ts` `accountOfAFile` A further file names its account, encrypted
+
+- Reason: a connection belongs to one profile of the browser and goes away when its person ends it, while the file stays. With the account in the file each profile shows the same accounts, and an account that is connected again finds its file.
+- Rejected: the name from the connection alone. In a second profile the file would have no name, and connecting its account there would make a second file with the same entries.
+- Rejected: the account in clear. The app does not need the address of a person.
+
+### `../crates/vault/src/host/request.rs` The requests for the further files have names of their own
+
+- Reason: an app of an earlier version ignores a field that it does not know. It would answer `read` with the first file whichever file a new field names, and `write` would put a further file in the place of the first.
+- Rejected: a field on `read` and `write`, with a question for the version of the app before it.
+
+### `account/account-of-the-page.ts` `keepAFileFor` A further file is made right before the connection of its account is kept
+
+Until then its identifier and its key stand in the memory of the page. When the file is not written, no connection is kept.
+
+- Reason: a person who goes back leaves nothing behind, and no connection names a file that is not there.
+- Rejected: a file at the press of `다른 계정 연결하기`. It leaves an empty file for each try.
+
+### `src/account.ts` The end of a further account leaves its file
+
+- Reason: the entries belong to the person. An end that deleted them would take away the ones that were not sent.
+
+### `account/account-of-the-page.ts` An address that the device has at the same server is refused before a code is asked for
+
+- Reason: two files of one account would show each entry twice.
+- Rejected: taking up the file of that account from the step of the address. The page would change the account that it is open for in the middle of its steps.
+
+### `popup/files-in-the-popup.ts`, `src/background.ts` `namedWithItsFile` An entry is held together with its file
+
+The icon in a form names an entry of a further file by the identifier of the file and that of the entry. The name is compared as a whole and not taken apart.
+
+- Reason: one identifier can stand in two files, after an earlier extension in a second profile connected the first file to the account of a further one, or after a backup was restored.
+- Rejected: the identifier of the entry alone. An edit, a deletion or a fill would take the first of the two that it finds.
+
+### `popup/popup.ts` An entry that moves to another account is added there before it is deleted where it was
+
+- Reason: a cut between the two writes leaves the entry twice and never not at all.
+- Cost: the person deletes the one that was left, as the popup tells them.
+
+### `src/passkey-calls.ts` `viewOfTheVault` A new passkey of a site goes into the first file
+
+- Reason: the question stays as it is on a device with one account, and `보관할 곳` moves the entry with its passkey.
+- Cost: the question does not see that a further file holds a passkey of the same account of the site.
+
+### `../test-vectors/further-file.json` The extension and the crates read one further file
+
+- Reason: the form of the file stands in TypeScript and in Rust, and a test in one language does not see a change in the other.
 
 ## Passkeys of the vault
 

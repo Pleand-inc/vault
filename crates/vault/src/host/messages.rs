@@ -1,4 +1,5 @@
 use super::commands_of_the_mac::CommandsOfTheMac;
+use super::further_files::FurtherFiles;
 use super::login_of_another_device::Login;
 use super::sending::Peer;
 use super::Failure;
@@ -30,6 +31,8 @@ pub struct Message {
     pub revision: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub location: Option<String>,
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    pub further_files: Option<FurtherFiles>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]

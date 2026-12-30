@@ -225,6 +225,10 @@ Windows 는 2·3 이 `%AppData%\vault\config.json`, `%AppData%\vault\vault.json`
 Dock 에서 띄운 Chrome 은 `~/.zshrc` 를 읽지 않으므로 셸의 `VAULT_FILE` 을 모른다. 셸과 Chrome 이 같은 파일을 보게 하려면 `vault file use` 로
 설정 파일에 적는다.
 
+**다른 계정의 파일**: 확장에서 [다른 계정](extension/README.md#한-금고에-계정-여럿)을 연결하면 그 계정의 항목은 금고 파일 옆의 폴더
+`<금고 파일 이름>.further` 에 계정마다 파일 하나로 놓인다. 이 파일은 금고 파일의 키로만 열린다. 터미널의 명령은 이 파일을 읽지 않으므로
+`vault login`, `vault key`, `vault file` 은 금고 파일의 항목만 다룬다. 금고 파일을 옮기거나 지울 때는 이 폴더도 함께 옮기거나 지운다.
+
 ### 명령이 쓰는 키 (`vault key`, macOS)
 
 API 키처럼 명령이 서비스에 보내는 값은 금고에 **키**로 넣는다. 키는 값을 읽지 않고 쓰게 한다: 명령은 이 컴퓨터의

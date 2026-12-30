@@ -4,13 +4,33 @@ import { ConflictError, callHost } from "chrome-vault/src/host";
 import { minutesUntilTheLock } from "chrome-vault/src/kinds-of-numbers";
 import type { MinutesUntilTheLock } from "chrome-vault/src/kinds-of-numbers";
 import { validateVault } from "chrome-vault/src/vault";
-import type { Vault } from "chrome-vault/src/vault";
+import type { Vault, VaultWithEntries } from "chrome-vault/src/vault";
 import { plain } from "code-checks/values/kind";
 
 export const LOCK_ALARM = "auto-lock";
 export const MARK_OF_A_WRITE = "file-written";
 export const STATE_OF_THE_MATCH = "match-of-the-entries";
 export const STATE_OF_THE_COMPANIES = "match-of-the-companies";
+
+const statesOfAMatch = [STATE_OF_THE_MATCH, STATE_OF_THE_COMPANIES] as const;
+
+type StateOfAMatch = (typeof statesOfAMatch)[number];
+
+const stateOfAFurtherVault = <State extends StateOfAMatch>(
+  state: State,
+  vault: string,
+) => `${state}/${vault}` as const;
+
+export function nameInTheSessionOf(vault: string, name: string) {
+  const state = statesOfAMatch.find((each) => each === name);
+  return state === undefined ? name : stateOfAFurtherVault(state, vault);
+}
+
+const isAStateOfAMatch = (name: string) =>
+  statesOfAMatch.some(
+    (state) =>
+      name === state || name.startsWith(stateOfAFurtherVault(state, "")),
+  );
 
 export interface Settings {
   autoLockMinutes: MinutesUntilTheLock;
@@ -41,31 +61,56 @@ export async function loadVault() {
   return (await readVaultFile()).vault;
 }
 
+export const markAWrite = () =>
+  chrome.storage.session.set({ [MARK_OF_A_WRITE]: Date.now() });
+
 export async function writeVaultFile(
-  vault: Vault,
+  vault: VaultWithEntries,
   baseRevision: string | null,
 ) {
-  const res = await callHost({ type: "write", vault, baseRevision });
-  await chrome.storage.session.set({ [MARK_OF_A_WRITE]: Date.now() });
+  const res = await callHost({
+    type: "write",
+    vault: validateVault(vault),
+    baseRevision,
+  });
+  await markAWrite();
   return res.revision ?? null;
 }
 
-export async function updateVault(
-  change: (vault: Vault | null) => Vault | Promise<Vault>,
-  attempts = 3,
+export interface KeptFile<Kept> {
+  read: () => Promise<{ vault: Kept | null; revision: string | null }>;
+  write: (vault: Kept, baseRevision: string | null) => Promise<unknown>;
+}
+
+const attemptsToWrite = 3;
+
+export async function updateAFile<Kept>(
+  file: KeptFile<Kept>,
+  change: (vault: Kept | null) => Kept | Promise<Kept>,
+  attempts = attemptsToWrite,
 ) {
   for (let attempt = 1; ; attempt++) {
-    const { vault, revision } = await readVaultFile();
+    const { vault, revision } = await file.read();
     const next = await change(vault);
     if (next === vault) return next;
     try {
-      await writeVaultFile(next, revision);
+      await file.write(next, revision);
       return next;
     } catch (err) {
       if (!(err instanceof ConflictError) || attempt >= attempts) throw err;
     }
   }
 }
+
+const fileOfTheVault = {
+  read: readVaultFile,
+  write: writeVaultFile,
+} satisfies KeptFile<Vault>;
+
+export const updateVault = (
+  change: (vault: Vault | null) => Vault | Promise<Vault>,
+  attempts = attemptsToWrite,
+) => updateAFile(fileOfTheVault, change, attempts);
 
 export const updateTheVaultOf = (
   id: string,
@@ -155,8 +200,9 @@ export async function unlockSession(dek: Bytes) {
 
 export async function lock() {
   await chrome.storage.session.remove("dek");
-  await chrome.storage.session.remove(STATE_OF_THE_MATCH);
-  await chrome.storage.session.remove(STATE_OF_THE_COMPANIES);
+  const kept = Object.keys(await chrome.storage.session.get(null));
+  for (const name of kept.filter(isAStateOfAMatch))
+    await chrome.storage.session.remove(name);
   await chrome.alarms.clear(LOCK_ALARM);
 }
 

@@ -31,6 +31,8 @@ use vault_key::state::words_of_each_open_key;
 
 const AN_ADDRESS: &str = "https://localhost:1/";
 const TIME_IN_WHICH_NOTHING_HAPPENS: Duration = Duration::from_millis(300);
+const MOST_MINUTES: u32 = 5_256_000;
+const SECONDS_OF_3650_DAYS: u64 = 3650 * 24 * 60 * 60;
 
 fn first() -> HandedKey {
     handed(key_from_a_device("first", AN_ADDRESS))
@@ -100,6 +102,7 @@ fn a_process_without_an_open_key_takes_one_of_a_device_serves_it_and_tells_its_e
                 unix_time: SECONDS_AT_THE_START + u64::from(MINUTES_OF_A_KEY) * 60,
             }],
             holds_a_login: false,
+            serves_a_run_with_its_own_keys: false,
         }
     );
     assert!(matches!(answers[2], Answer::Run { .. }), "{:?}", answers[2]);
@@ -132,11 +135,8 @@ fn keys_of_which_one_is_no_key_or_has_minutes_out_of_range_are_not_taken() {
             environment: Some(String::from("Production")),
             ..a_key()
         }),
-        vec![handed_for(100_000, a_key())],
-        vec![handed_for(
-            481,
-            asked_key_from_a_device("production", "records", AN_ADDRESS),
-        )],
+        vec![handed_for(MOST_MINUTES + 1, a_key())],
+        vec![handed_for(MOST_MINUTES + 1, records().key)],
         vec![
             handed(key_from_a_device("second", AN_ADDRESS)),
             handed_for(0, a_key()),
@@ -169,8 +169,27 @@ fn assert_no_key_is_open(connection: &mut BufReader<UnixStream>) {
             window: None,
             keys_of_devices: Vec::new(),
             holds_a_login: false,
+            serves_a_run_with_its_own_keys: false,
         }
     );
+}
+
+#[test]
+fn a_key_and_an_asked_one_are_open_for_as_long_as_3650_days() {
+    let world = World::new();
+    world.start_agent(no_service());
+    let keys = [first(), records()].map(|handed| handed_for(MOST_MINUTES, handed.key));
+
+    world.take(keys.into());
+
+    let Answer::StateOfEachKey {
+        keys_of_devices, ..
+    } = world.ask(&Ask::StateOfEachKey)
+    else {
+        panic!("the process told no state");
+    };
+    let ends: Vec<_> = keys_of_devices.iter().map(|key| key.unix_time).collect();
+    assert_eq!(ends, [SECONDS_AT_THE_START + SECONDS_OF_3650_DAYS; 2]);
 }
 
 #[test]

@@ -3,12 +3,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
-import {
-  importanceAlikeForEachKey,
-  typesOfAKey,
-} from "chrome-vault/src/asked-keys";
+import { typesOfAKey } from "chrome-vault/src/asked-keys";
 import { keysNamedIn } from "chrome-vault/src/keys-for-an-approval";
 import { z } from "chrome-vault/src/schemas";
+import { startingSettings } from "chrome-vault/src/settings-of-the-keys";
 import { keyAsked } from "chrome-vault/test/asking-mac";
 import { extensionFolder } from "chrome-vault/test/copied-extension";
 
@@ -50,7 +48,7 @@ const keyWith = (fields: object) => ({
 function decidedFor(fields: FieldsOfACase) {
   const [found] = keysNamedIn(
     [keyWith(fields)],
-    importanceAlikeForEachKey,
+    () => startingSettings,
   )(keyAsked("panel", fields.environment ?? null));
   if (found === undefined) return "no-key";
   return found.isAskedEachTime ? "asked" : "not-asked";
@@ -101,6 +99,8 @@ const covered = {
   "the level `maker`": ({ level }) => level === "maker",
   "a level that is no word of its own": ({ level }) =>
     isNoWordOf(["asked", "maker"], level),
+  "an environment that is not of its form": ({ environment }) =>
+    environment === "Production",
 } satisfies Record<string, (entry: FieldsOfACase) => boolean>;
 
 for (const [what, isOne] of Object.entries(covered))

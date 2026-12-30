@@ -23,6 +23,7 @@ import {
   companiesOfTheTests,
   isTooLargeForACompany,
 } from "chrome-vault/test/fake-companies";
+import { settingsOfTheKeysOfTheTests } from "chrome-vault/test/fake-settings-of-the-keys";
 import { kindOf, plain } from "code-checks/values/kind";
 import type { Kind } from "code-checks/values/kind";
 import { count, finite } from "code-checks/values/sets";
@@ -216,6 +217,8 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
       return new Date(time);
     },
   });
+
+  const settingsOfTheKeys = settingsOfTheKeysOfTheTests(companies.companiesOf);
 
   const askingDevices = askingDevicesOfTheTests({
     people,
@@ -599,6 +602,8 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
     if (written !== undefined) return writeAnEntry(person, written, request);
     if (line === "GET /api/words-of-the-shops" && wordsOfTheShops !== null)
       return { status: 200, body: { words: wordsOfTheShops } };
+    if (line === "GET /api/key-confirmation")
+      return { status: 200, body: settingsOfTheKeys.toldTo(person.id) };
     if (line === "GET /api/keys") return keysOf(person);
     if (line === "GET /api/devices")
       return { status: 200, body: { devices: person.devices } };
@@ -656,6 +661,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
     asked,
     people,
     companies,
+    settingsOfTheKeys,
     personOf,
     now: () => moment.of(time),
     advance(length: Milliseconds | MillisecondsMoved) {

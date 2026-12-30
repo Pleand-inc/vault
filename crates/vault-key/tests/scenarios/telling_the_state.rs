@@ -63,6 +63,7 @@ fn asked_keys_of(world: &World) -> Option<AskedKeys> {
         State::Open { window: None, .. }
         | State::Closed
         | State::HeldForALoginAlone
+        | State::HeldForARunAlone
         | State::HeldByAProcessThatTakesNoKeys(_)
         | State::HeldByAnOlderProcess => panic!("the keys are not open"),
     }

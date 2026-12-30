@@ -10,12 +10,14 @@ pub struct OpenKeys {
     pub of_the_vault: Option<Open>,
     pub of_devices: KeysOfDevices,
     pub added_for_the_ask: Vec<OpenedAddedKey>,
+    pub given_for_the_run: Vec<Key>,
 }
 
 pub enum Source {
     TheVault,
     TheVaultWithoutAnApproval,
     ADevice { until: SystemTime },
+    ADeviceForTheRunAlone,
     Added { until: Option<SystemTime> },
 }
 
@@ -93,15 +95,23 @@ impl OpenKeys {
         )
     }
 
+    fn given_for_the_run(&self, (name, environment): (&str, Option<&str>)) -> Option<Chosen> {
+        self.given_for_the_run
+            .iter()
+            .find(|key| key.name == name && key.environment.as_deref() == environment)
+            .map(|key| Chosen {
+                key: key.clone(),
+                source: Source::ADeviceForTheRunAlone,
+            })
+    }
+
     #[must_use]
-    pub fn names_that_are_not_added(&self, names: &Names) -> Names {
+    pub fn names_that_come_with_no_key(&self, names: &Names) -> Names {
         let environment = names.environment.as_deref();
         let mut of_the_vault = names_of_each(names)
             .filter(|name| {
-                !self
-                    .added_for_the_ask
-                    .iter()
-                    .any(|opened| opened.is_named(name, environment))
+                let asked = (name.as_str(), environment);
+                self.of_the_added(asked).is_none() && self.given_for_the_run(asked).is_none()
             })
             .cloned();
         match of_the_vault.next() {
@@ -121,6 +131,9 @@ impl OpenKeys {
     ) -> Result<Chosen, Why> {
         if let Some(added) = self.of_the_added(asked) {
             return added;
+        }
+        if let Some(given) = self.given_for_the_run(asked) {
+            return Ok(given);
         }
         let of_the_vault = self.of_the_vault(asked, now);
         let goes_first = match &of_the_vault {

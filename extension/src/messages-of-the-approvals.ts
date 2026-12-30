@@ -1,5 +1,9 @@
 import { minutesOfAKey } from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
+import {
+  eachUse,
+  periodOfImportantKeys,
+} from "chrome-vault/src/settings-of-the-keys";
 
 const startOfAMessage = "approvals-";
 
@@ -17,7 +21,13 @@ const keyOnACard = z.object({
   held: z.enum(["once", "never", "more-than-once"]),
   isAskedEachTime: z.boolean(),
   company: z.string().nullable(),
-  opensFor: z.unknown().refine(minutesOfAKey.is).nullable(),
+  opensFor: z
+    .union([
+      eachUse,
+      periodOfImportantKeys,
+      z.object({ minutes: z.unknown().refine(minutesOfAKey.is) }),
+    ])
+    .nullable(),
 });
 
 const loginOnACard = z.object({
@@ -66,8 +76,13 @@ const replyToAList = z.discriminatedUnion("kind", [
     kind: z.literal("listed"),
     cards: z.array(contentsOfACard),
     connectedMacs,
+    aSettingWaits: z.boolean(),
   }),
-  z.object({ kind: z.literal("unread"), connectedMacs }),
+  z.object({
+    kind: z.literal("unread"),
+    connectedMacs,
+    aSettingWaits: z.boolean().nullable(),
+  }),
   closed,
 ]);
 
@@ -112,6 +127,8 @@ export const fieldsOfALoginOnACard = loginOnACard.keyof().options;
 export type MacOfACard = z.infer<typeof macOfACard>;
 
 export type KeyOnACard = z.infer<typeof keyOnACard>;
+
+export type TimeOnACard = NonNullable<KeyOnACard["opensFor"]>;
 
 export type LoginOnACard = z.infer<typeof loginOnACard>;
 

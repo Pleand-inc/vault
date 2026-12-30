@@ -26,6 +26,7 @@ use vault_key::sender::Sender;
 use vault_key::signals::Heard;
 
 pub const LINE_OF_AN_ENDED_CONNECTION: &str = "이 Mac의 명령 연결이 끊겨 이 Mac의 인증으로 키를 엽니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.";
+pub const EACH_USE: &str = r#"{"each":"use"}"#;
 const TIME_IN_WHICH_A_RUN_ENDS: Duration = Duration::from_secs(40);
 const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(5);
 
@@ -239,6 +240,21 @@ impl ConnectedMac {
         self.until_an_approval_of(names);
         let plaintext = plaintext.to_owned();
         self.server.with(move |kept| kept.answer_with(&plaintext));
+    }
+
+    pub fn press_yes_that_opens_for(&self, times: &[(&str, &str)]) {
+        let vault = self.vault_of_the_device();
+        let keys: Vec<String> = times
+            .iter()
+            .map(|(name, opens_for)| {
+                let key = vault.iter().find(|key| key.name == *name).unwrap();
+                let fields = serde_json::to_string(key).unwrap();
+                let fields = fields.strip_suffix('}').unwrap();
+                format!(r#"{fields},"opensFor":{opens_for}}}"#)
+            })
+            .collect();
+        let names: Vec<&str> = times.iter().map(|(name, _)| *name).collect();
+        self.answer_at(&names, &format!(r#"{{"keys":[{}]}}"#, keys.join(",")));
     }
 
     pub fn is_given(&self, names: &[&str]) {

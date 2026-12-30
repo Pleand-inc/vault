@@ -37,7 +37,7 @@ import { seconds } from "code-checks/values/time";
 
 const away = "지금 연결할 수 없어요. 잠시 뒤에 다시 시도해 주세요";
 const theVaultChanged =
-  "금고가 바뀌어서 아무것도 보내지 않았어요. 키를 확인하고 다시 눌러 주세요";
+  "금고나 키 확인 설정이 바뀌어서 아무것도 보내지 않았어요. 키를 확인하고 다시 눌러 주세요";
 const isOver = "이미 끝난 요청이에요";
 const mayHaveArrived =
   "이미 끝난 요청이에요. 앞서 보낸 답이 전해졌을 수 있어요";

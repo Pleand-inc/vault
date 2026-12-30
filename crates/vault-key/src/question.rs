@@ -52,6 +52,7 @@ pub struct KeysThatAreAsked {
     pub program: String,
     pub key_minutes: u64,
     pub asked_minutes: u64,
+    pub takes_opens_for: bool,
     pub keys: Vec<NamedKey>,
 }
 

@@ -244,7 +244,7 @@ impl World {
         };
         client::run_without_a_person(
             &self.places().socket,
-            &order_of(names.clone(), "true"),
+            (&order_of(names.clone(), "true"), &[]),
             (&surroundings, &|| true),
         )
     }

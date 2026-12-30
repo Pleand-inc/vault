@@ -252,7 +252,7 @@ export class DeviceWithPasskeys {
     };
   }
 
-  private openPage() {
+  openPage() {
     const locksBefore = this.locks;
     return {
       ...this.page(),

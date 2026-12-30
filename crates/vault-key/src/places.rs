@@ -14,6 +14,7 @@ const FEWEST_MINUTES: i64 = 1;
 const MOST_MINUTES: i64 = 1440;
 const MINUTES_OF_AN_APPROVAL: i64 = 15;
 const MOST_MINUTES_OF_AN_APPROVAL: i64 = 480;
+const MOST_MINUTES_OF_A_KEY_OF_A_DEVICE: i64 = 5_256_000;
 const MINUTES_OF_A_LOGIN: i64 = 15;
 const MOST_MINUTES_OF_A_LOGIN: i64 = 480;
 const SECONDS_OF_A_MINUTE: u64 = 60;
@@ -167,14 +168,17 @@ fn time_of(minutes: i64, most: i64) -> Option<Duration> {
         .map(|minutes| Duration::from_secs(minutes * SECONDS_OF_A_MINUTE))
 }
 
-#[must_use]
-pub fn time_of_a_window(minutes: i64) -> Option<Duration> {
+fn time_of_a_window(minutes: i64) -> Option<Duration> {
     time_of(minutes, MOST_MINUTES)
 }
 
-#[must_use]
-pub fn time_of_an_approval_of(minutes: i64) -> Option<Duration> {
+fn time_of_an_approval_of(minutes: i64) -> Option<Duration> {
     time_of(minutes, MOST_MINUTES_OF_AN_APPROVAL)
+}
+
+#[must_use]
+pub fn time_of_a_key_of_a_device(minutes: i64) -> Option<Duration> {
+    time_of(minutes, MOST_MINUTES_OF_A_KEY_OF_A_DEVICE)
 }
 
 #[must_use]

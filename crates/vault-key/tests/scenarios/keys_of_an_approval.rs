@@ -1,11 +1,14 @@
 #![cfg(test)]
 
 use crate::key_of_a_device::{key_from_a_device, value_from_a_device};
+use crate::keys_of_devices_in_the_process::words_of_the_state;
 use crate::run_that_asks::ConnectedMac;
 use crate::standing::standing_of;
 use crate::support::{names_in, names_of, service, value_of, Recorded, Reply};
+use time::macros::datetime;
 use vault_key::protocol::{Act, Answer, Ask, Names};
 
+const MINUTES_OF_A_DAY: u64 = 24 * 60;
 const MINUTES_OF_9_HOURS: u64 = 540;
 const SENDS_ONE_REQUEST: &str =
     r#"curl -sf -H "authorization: Bearer $TOKEN" "$ADDRESS/v1/models""#;
@@ -68,6 +71,40 @@ fn the_minutes_of_a_key_are_those_of_its_question() {
     mac.press_yes();
     run.ended().succeeded();
     assert_it_asks_from(&mac, &records(), (4, 6));
+}
+
+#[test]
+fn the_minutes_of_an_answer_count_in_the_place_of_those_of_its_question() {
+    let mac = ConnectedMac::new();
+    mac.world
+        .write_the_settings(r#"{"keyMinutes":60,"askedMinutes":5}"#);
+    let of_first = mac.starts(&["first"]);
+    mac.press_yes_that_opens_for(&[("first", r#"{"minutes":43200}"#)]);
+    of_first.ended().succeeded();
+    let of_records = mac.starts_the_asked_key();
+    mac.press_yes_that_opens_for(&[("records", r#"{"minutes":60}"#)]);
+    of_records.ended().succeeded();
+
+    assert_it_asks_from(&mac, &records(), (59, 61));
+    assert_it_asks_from(
+        &mac,
+        &first(),
+        (29 * MINUTES_OF_A_DAY, 31 * MINUTES_OF_A_DAY),
+    );
+}
+
+#[test]
+fn a_key_that_an_answer_opens_for_3650_days_is_open_until_that_date() {
+    let mac = ConnectedMac::new();
+    mac.world.set_the_time(datetime!(2026-12-25 09:00 UTC));
+    let run = mac.starts(&["first"]);
+    mac.press_yes_that_opens_for(&[("first", r#"{"minutes":5256000}"#)]);
+    run.ended().succeeded();
+
+    assert_eq!(
+        words_of_the_state(&mac.world),
+        ["first 키가 2036-12-22 09:00 까지 열려 있습니다."]
+    );
 }
 
 #[test]

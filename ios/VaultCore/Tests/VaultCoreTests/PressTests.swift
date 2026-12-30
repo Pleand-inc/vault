@@ -57,6 +57,20 @@ struct PressTests {
       })
   }
 
+  @Test func aKeyIsGivenWithItsEightFieldsAloneToAMacThatTakesATimeInTheAnswer() async throws {
+    var world = try World()
+    let approval = try world.asks(RunOfTheTests(for: "first", inProduction: ["records"]))
+    try await world.lookAndWaitAMoment()
+
+    try await world.press(.approve, on: approval)
+
+    let fields: Set = [
+      "name", "environment", "level", "kind", "url", "scheme", "username", "password",
+    ]
+    #expect(try world.fieldsOfTheKeysGiven(to: approval) == [fields, fields])
+    #expect(!world.server.asked.contains { $0.contains("key-confirmation") })
+  }
+
   @Test func theReasonsNameTheKeysThatAreNotGivenAndNoOther() async throws {
     var world = try World()
     try world.put(.key("second", holding: "another"), as: "second-2")

@@ -25,7 +25,7 @@ const records = keyAsked("records", "production");
 
 test("an approval that waited before the popup was opened is shown within 2 seconds of the opening", async () => {
   const { mac, popup } = await deviceWithAPopup();
-  await popup.worker.list({ readsTheMacs: false });
+  await popup.worker.list({ readsTheMacs: false, readsTheSettings: false });
   mac.asksFor("first");
 
   await popup.open();
@@ -157,13 +157,22 @@ for (const [name, fields, texts] of [
     assert.deepEqual(popup.card().textsAt("first"), ["8시간 동안 열려요"]);
   });
 
-test("minutes are told in hours and minutes without a part that is 0", async () => {
+test("the minutes of a question without `takesOpensFor` are told in hours and minutes without a part that is 0", async () => {
   const { mac, popup } = await deviceWithAPopup();
-  mac.asksWith({ keyMinutes: 90 }, "first");
+  mac.asksWith(
+    { takesOpensFor: undefined, keyMinutes: 90, askedMinutes: 60 },
+    "first",
+    records,
+  );
 
   await popup.open();
 
   assert.deepEqual(popup.card().textsAt("first"), ["1시간 30분 동안 열려요"]);
+  assert.deepEqual(popup.card().textsAt("records"), [
+    "production",
+    importantKey,
+    "1시간 동안 열려요",
+  ]);
 });
 
 test("names that hold markup are shown as they are written, without an element of theirs", async () => {

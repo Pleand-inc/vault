@@ -860,5 +860,8 @@ export function companiesOfTheTests({ people, nextMoment }: WorldOfTheFake) {
     return company;
   }
 
-  return { told, add };
+  const companiesOf = (person: string) =>
+    companies.filter(({ members }) => members.has(person)).map(({ id }) => id);
+
+  return { told, add, companiesOf };
 }

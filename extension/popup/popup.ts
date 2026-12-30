@@ -1,4 +1,5 @@
 import { CardsOfTheApprovals } from "chrome-vault/popup/approvals";
+import { drawTheChangedSettings } from "chrome-vault/popup/changed-settings";
 import {
   concealTheShownPassword,
   rowOfAPassword,
@@ -12,11 +13,13 @@ import {
   requestApply,
   requestStatus,
 } from "chrome-vault/src/app-update";
-import { importanceAlikeForEachKey } from "chrome-vault/src/asked-keys";
 import { fillCredentials } from "chrome-vault/src/autofill";
 import type { FillReason } from "chrome-vault/src/autofill";
 import { periodOfTheKeyChange } from "chrome-vault/src/choice-of-a-key-change";
-import { connectedDeviceOf } from "chrome-vault/src/connection";
+import {
+  connectedDeviceOf,
+  nameOfTheConnectionOf,
+} from "chrome-vault/src/connection";
 import type { OpenVault } from "chrome-vault/src/connection";
 import type { Bytes } from "chrome-vault/src/crypto";
 import {
@@ -43,6 +46,7 @@ import {
   standOfThePassword,
 } from "chrome-vault/src/fields-of-a-change";
 import { HostUnavailableError } from "chrome-vault/src/host";
+import { settingsOfTheKeysOn } from "chrome-vault/src/kept-settings-of-the-keys";
 import { issuersOfADevice } from "chrome-vault/src/keys-to-change";
 import type { IssuersOfADevice } from "chrome-vault/src/keys-to-change";
 import { messageThatTheMarksWereSeen } from "chrome-vault/src/marks-seen";
@@ -81,6 +85,7 @@ import {
   getSessionDek,
   loadVault,
   lock,
+  nameOfTheSettingsOfTheKeysOf,
   onLockStateChange,
   touch,
   unlockSession,
@@ -143,6 +148,7 @@ import { plain } from "code-checks/values/kind";
 
 class PopupState {
   dek: Bytes | null = null;
+  holder: OpenVault | null = null;
   entries: Entry[] = [];
   companies: CompanyOnThisDevice[] = [];
   activeTabAtOpening: chrome.tabs.Tab | undefined;
@@ -163,8 +169,12 @@ const theVaultChangedBeforeTheDeletion =
 
 const state = new PopupState();
 const question = questionOfThePage();
+drawTheChangedSettings($("#changed-settings"), () =>
+  openOptions("#key-settings"),
+);
 const approvals = new CardsOfTheApprovals({
   place: $("#approvals"),
+  placeOfTheChangedSettings: $("#changed-settings"),
   background: approvalsReachedBy((message) =>
     chrome.runtime.sendMessage(message),
   ),
@@ -269,6 +279,7 @@ async function init() {
 
 function showLocked(message = "") {
   state.dek = null;
+  state.holder = null;
   state.entries = [];
   state.idsPickedToSend = null;
   question.close();
@@ -297,6 +308,8 @@ async function enter(dek: Bytes) {
     state.recipes = recipesOfADevice(words, built);
     state.issuers = issuersOfADevice(words, issuersOfThisDevice);
     state.isConnected = (await connectedDeviceOf(holder)) !== null;
+    state.holder = holder;
+    typeOfTheKey.follow(await settingsOfTheKeysOn(holder));
   } catch {
     await lock();
     showLocked("금고가 바뀌었어요. 잠금을 다시 해제해 주세요");
@@ -862,7 +875,7 @@ function openEdit(entry: Entry | null) {
   input("#edit-username").readOnly = entry
     ? !editControls(entry).includes("edit-username")
     : false;
-  typeOfTheKey.show(entry, importanceAlikeForEachKey);
+  typeOfTheKey.show(entry);
   renderTheUnsurePassword(entry, now);
   renderTheUsesOf(entry);
   renderTheKeptPasswords(entry, now);
@@ -1077,6 +1090,17 @@ $("#btn-reconnect").addEventListener("click", () => init());
 onLockStateChange((unlocked) => {
   if (!unlocked && state.dek) showLocked("금고가 자동으로 잠겼어요");
   else if (unlocked && !state.dek) void init();
+});
+
+chrome.storage.onChanged.addListener(async (changes, area) => {
+  const { holder } = state;
+  if (area !== "local" || holder === null) return;
+  const names = [
+    nameOfTheSettingsOfTheKeysOf(holder.vault),
+    nameOfTheConnectionOf(holder.vault),
+  ];
+  if (names.some((name) => name in changes))
+    typeOfTheKey.follow(await settingsOfTheKeysOn(holder));
 });
 
 void init();

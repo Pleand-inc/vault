@@ -8,7 +8,6 @@ import {
 } from "chrome-vault/src/account-words";
 import type {
   ApprovalsOfTheBackground,
-  AskedOnACard,
   ConfirmedCard,
   ContentsOfACard,
   KeyOnACard,
@@ -18,7 +17,10 @@ import type {
 import type { questionOfThePage } from "chrome-vault/src/question";
 import { h, showMessage } from "chrome-vault/src/ui";
 import type { MessageKind } from "chrome-vault/src/ui";
-import { areTheSameLogins } from "chrome-vault/src/what-a-card-shows";
+import {
+  areTheSameLogins,
+  canBeGiven,
+} from "chrome-vault/src/what-a-card-shows";
 import {
   endTheCommands,
   fillsFor,
@@ -69,11 +71,6 @@ const loginsIn = (contents: ContentsOfACard) =>
   contents.kind === "confirmed" && contents.asked.kind === "login"
     ? contents.asked.logins
     : [];
-
-const canBeGiven = (asked: AskedOnACard) =>
-  asked.kind === "keys"
-    ? asked.keys.every(({ held }) => held === "once")
-    : asked.logins.length > 0;
 
 const rowOfAKey = (key: KeyOnACard) =>
   h(

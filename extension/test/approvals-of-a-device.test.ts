@@ -36,7 +36,7 @@ import { seconds } from "code-checks/values/time";
 type Opened = Awaited<ReturnType<typeof deviceWithAPopup>>;
 
 const lookAt = async ({ popup }: Pick<Opened, "popup">) => {
-  await popup.worker.list({ readsTheMacs: false });
+  await popup.worker.list({ readsTheMacs: false, readsTheSettings: false });
 };
 
 const threeEntriesReceived = () =>
@@ -319,6 +319,7 @@ test("a key of a company is given with its value and without its company, in a r
       scheme: "bearer",
       username: knownTexts.username,
       password: knownTexts.password,
+      opensFor: { minutes: 480 },
     },
   ]);
   assert.equal(popup.card().sentence(), "승인했어요");

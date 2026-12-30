@@ -11,9 +11,11 @@ use vault_key::answer_of_a_device::{
 use vault_key::asking_keys::AskingKey;
 use vault_key::enclave::HelperProgram;
 use vault_key::keys::Level;
+use vault_key::keys_of_a_device::{Each, OpensFor};
 
 const ANSWERED_BY_THE_EXTENSION: &str =
     include_str!("../fixtures/approval-answered-by-the-extension.json");
+const MINUTES_OF_30_DAYS: u64 = 43_200;
 
 #[derive(Deserialize)]
 struct AnsweredApproval {
@@ -24,7 +26,7 @@ struct AnsweredApproval {
 }
 
 #[test]
-fn an_answer_that_the_extension_sealed_opens_to_the_keys_of_the_question() {
+fn an_answer_that_the_extension_sealed_opens_to_the_keys_of_the_question_with_the_time_of_each() {
     let answered: AnsweredApproval = serde_json::from_str(ANSWERED_BY_THE_EXTENSION).unwrap();
     let device = asking_device();
     let approval = Approval {
@@ -56,6 +58,7 @@ fn an_answer_that_the_extension_sealed_opens_to_the_keys_of_the_question() {
     };
     let given: Vec<_> = keys
         .iter()
+        .map(|given| &given.key)
         .map(|key| (key.name.as_str(), key.level, key.password.as_str()))
         .collect();
     assert_eq!(
@@ -65,4 +68,9 @@ fn an_answer_that_the_extension_sealed_opens_to_the_keys_of_the_question() {
             ("second", Level::Asked, "value of second in the extension"),
         ]
     );
+    assert!(matches!(
+        &keys[0].opens_for,
+        OpensFor::Minutes(minutes) if minutes.as_u64() == Some(MINUTES_OF_30_DAYS)
+    ));
+    assert!(matches!(keys[1].opens_for, OpensFor::Each(Each::Use)));
 }

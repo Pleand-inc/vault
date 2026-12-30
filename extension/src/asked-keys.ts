@@ -1,6 +1,6 @@
 import type { Entry } from "chrome-vault/src/vault";
 
-const importanceOfTheTypes = {
+const isImportantFromTheStart = {
   "service-management": true,
   "sending-and-malls": true,
   "customer-data": true,
@@ -9,30 +9,30 @@ const importanceOfTheTypes = {
   "team-internal": false,
 } as const;
 
-export type TypeOfAKey = keyof typeof importanceOfTheTypes;
+export type TypeOfAKey = keyof typeof isImportantFromTheStart;
 
 export type Confirmation = "important" | "usual";
 
 export type ImportanceOfTheTypes = (key: Entry) => boolean;
 
 export const isTypeOfAKey = (value: unknown): value is TypeOfAKey =>
-  typeof value === "string" && Object.hasOwn(importanceOfTheTypes, value);
+  typeof value === "string" && Object.hasOwn(isImportantFromTheStart, value);
 
 export const isConfirmation = (value: unknown): value is Confirmation =>
   value === "important" || value === "usual";
 
-export const typesOfAKey =
-  Object.keys(importanceOfTheTypes).filter(isTypeOfAKey);
+export const typesOfAKey = Object.keys(isImportantFromTheStart).filter(
+  isTypeOfAKey,
+);
+
+export const typesImportantFromTheStart = typesOfAKey.filter(
+  (type) => isImportantFromTheStart[type],
+);
 
 export const typeIn = ({ type }: Entry) => (isTypeOfAKey(type) ? type : null);
 
 export const confirmationIn = ({ confirmation }: Entry) =>
   isConfirmation(confirmation) ? confirmation : null;
-
-export function importanceAlikeForEachKey(key: Entry) {
-  const type = typeIn(key);
-  return type !== null && importanceOfTheTypes[type];
-}
 
 const isOfAnEnvironmentThatCounts = ({ environment }: Entry) =>
   environment === undefined || environment === "production";

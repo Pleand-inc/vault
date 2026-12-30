@@ -48,8 +48,10 @@ export async function companiesOnThisDevice(holder: OpenVault) {
   );
 }
 
-const nameOf = (company: string, companies: CompanyOnThisDevice[]) =>
-  companies.find((each) => each.company === company)?.name ?? unknownCompany;
+export const nameOfTheCompany = (
+  company: string,
+  companies: CompanyOnThisDevice[],
+) => companies.find((each) => each.company === company)?.name ?? unknownCompany;
 
 export function placesFor(
   entry: Entry | null,
@@ -80,7 +82,9 @@ function markOfThePassword(entry: Entry, now: Date) {
 }
 
 export const companyIn = (entry: Entry, companies: CompanyOnThisDevice[]) =>
-  entry.company === undefined ? null : nameOf(entry.company, companies);
+  entry.company === undefined
+    ? null
+    : nameOfTheCompany(entry.company, companies);
 
 export const marksOfTheRow = (
   entry: Entry,

@@ -41,6 +41,27 @@ struct CardOfARunTests {
       ])
   }
 
+  @Test(arguments: [true, nil])
+  func theMinutesOfAQuestionAreToldWhetherOrNotItsMacTakesATimeInTheAnswer(
+    takesOpensFor: Bool?
+  ) async throws {
+    var world = try World()
+    var question = RunOfTheTests(for: "first", inProduction: ["records"])
+    question.keyMinutes = 90
+    question.askedMinutes = 5
+    question.takesOpensFor = takesOpensFor
+    let approval = try world.asks(question)
+
+    try await world.look()
+
+    #expect(
+      try world.textsOfTheKeys(on: approval) == [
+        ["first", "1시간 30분 동안 열려요"],
+        ["records (production)", "5분 동안 열려요", "쓸 때마다 묻는 키"],
+      ])
+    #expect(!world.server.asked.contains { $0.contains("key-confirmation") })
+  }
+
   @Test func theCardsOfTwoMacsStandInTheOrderInWhichTheyCame() async throws {
     var world = try World()
     let other = try MacOfTheTests(named: "집 맥", in: world.account)

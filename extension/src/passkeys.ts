@@ -74,6 +74,11 @@ export interface PageThatAsksFirst extends PageOfAnOpenVault {
   confirm: () => Promise<boolean>;
 }
 
+export type PageThatConfirms = Pick<
+  PageOfAnOpenVault,
+  "authenticator" | "vault" | "isStillOpen"
+>;
+
 export interface PageOfALockedVault extends PageOfPasskeys {
   unlock: (keyOfTheFile: Bytes) => Promise<void>;
 }
@@ -258,7 +263,10 @@ export async function drawAVaultWithAPasskey(page: PageWithoutAVault) {
   }
 }
 
-async function givenOn(page: PageOfPasskeys, reasons: ReasonsOfAnAsk) {
+async function givenOn(
+  page: Pick<PageOfPasskeys, "authenticator" | "vault">,
+  reasons: ReasonsOfAnAsk,
+) {
   const vault = await page.vault();
   const rpId = rpIdOf(vault);
   if (rpId === null) throw new Error(reasons.opensNothing);
@@ -301,7 +309,7 @@ export async function openWithAPasskey(page: PageOfALockedVault) {
 }
 
 async function withoutAWordAfterALock<Result>(
-  page: PageOfAnOpenVault,
+  page: Pick<PageOfAnOpenVault, "isStillOpen">,
   step: () => Promise<Step<Result>>,
 ) {
   try {
@@ -375,6 +383,17 @@ export const drawANewRecoveryKey = (page: PageOfAnOpenVault) =>
       isDone: true,
       result: await rotateRecoveryKey(vault, keyOfTheFile),
     } as const;
+  });
+
+export const keyOfTheFileByAPasskey = (
+  page: PageThatConfirms,
+  reasonOfNoKey: string,
+) =>
+  withoutAWordAfterALock(page, async () => {
+    const given = await givenOn(page, oneReason(reasonOfNoKey));
+    const keyOfTheFile = await given.keyOfTheFile(await page.vault());
+    await requireAnOpenVault(page);
+    return { isDone: true, result: keyOfTheFile } as const;
   });
 
 const rowsOfThePasskeysOf = (vault: Vault, now: Date) =>

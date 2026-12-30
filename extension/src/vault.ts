@@ -76,6 +76,8 @@ export interface Entry {
   scheme?: KeyScheme;
   environment?: string;
   level?: KeyLevel;
+  type?: unknown;
+  confirmation?: unknown;
   createdAt?: string;
   updatedAt?: string;
   company?: string;
@@ -89,6 +91,9 @@ export const isKey = (entry: Entry) => entry.kind === "key";
 
 export const isMaker = (entry: Entry) =>
   isKey(entry) && entry.level === "maker";
+
+export const notTheMasterPassword =
+  "비밀번호가 맞지 않아요. 다시 입력해 주세요";
 
 export class WrongSecretError extends Error {
   constructor(message: string) {
@@ -288,8 +293,7 @@ export async function unlockWithPassword(vault: Vault, password: string) {
           vault.password.wrapped,
           aad(vault, "dek/password"),
         );
-  if (dek === null)
-    throw new WrongSecretError("비밀번호가 맞지 않아요. 다시 입력해 주세요");
+  if (dek === null) throw new WrongSecretError(notTheMasterPassword);
   return dek;
 }
 

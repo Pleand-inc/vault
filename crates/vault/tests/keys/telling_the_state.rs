@@ -18,7 +18,7 @@ fn a_code_writes_a_second_line_for_a_vault_with_an_asked_key_alone() {
 
     for (home, begins_of_the_lines) in [
         (without_an_asked_key, &["키가 "][..]),
-        (with_an_asked_key, &["키가 ", "쓸 때마다 묻는 키는 "]),
+        (with_an_asked_key, &["키가 ", "중요한 키는 "]),
     ] {
         home.opens_its_keys_as_a_code_does();
 

@@ -1,14 +1,15 @@
 use crate::added_keys::OpenedAddedKey;
 use crate::keys::label_of;
-use crate::keys_of_a_device::HandedKey;
+use crate::keys_of_a_device::{HandedKey, KeyOfADevice};
 use crate::login_of_a_device::{HandedLogin, LoginToFill};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-pub const STARTS_OF_THE_REQUESTS_TO_TAKE: [&[u8]; 3] = [
+pub const STARTS_OF_THE_REQUESTS_TO_TAKE: [&[u8]; 4] = [
     br#"{"ask":"take-keys","#,
     br#"{"ask":"take-login","#,
     br#"{"ask":"with-added-keys","#,
+    br#"{"ask":"with-keys-of-the-run","#,
 ];
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -87,6 +88,10 @@ pub enum Ask {
         keys: Vec<OpenedAddedKey>,
         wrapped: Box<Ask>,
     },
+    WithKeysOfTheRun {
+        keys: Vec<KeyOfADevice>,
+        wrapped: Box<Ask>,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -145,10 +150,29 @@ pub struct Window {
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
-pub struct OpenKeyOfADevice {
+pub struct OpenKey {
     pub name: String,
     pub environment: Option<String>,
     pub unix_time: u64,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct GroupOfOpenKeys {
+    pub keys: Vec<OpenKey>,
+    pub is_whole: bool,
+}
+
+#[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct OpenKeysOfTheVault {
+    pub usual: GroupOfOpenKeys,
+    pub asked: GroupOfOpenKeys,
+}
+
+impl OpenKeysOfTheVault {
+    #[must_use]
+    pub fn are_none(&self) -> bool {
+        self.usual.keys.is_empty() && self.asked.keys.is_empty()
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -168,9 +192,13 @@ pub enum Answer {
     },
     StateOfEachKey {
         window: Option<Window>,
-        keys_of_devices: Vec<OpenKeyOfADevice>,
+        #[serde(default)]
+        keys_with_their_own_ends: Option<Box<OpenKeysOfTheVault>>,
+        keys_of_devices: Vec<OpenKey>,
         #[serde(default)]
         holds_a_login: bool,
+        #[serde(default)]
+        serves_a_run_with_its_own_keys: bool,
     },
     NeedsAPerson {
         names: Vec<String>,
@@ -289,7 +317,7 @@ impl fmt::Display for Why {
             ),
             Self::AskedKeyAtAStandingAddress { name } => write!(
                 formatter,
-                "{name} 키는 쓸 때마다 인증을 묻는 키라서 고정 주소로 쓰지 못합니다. vault key run 으로 쓰세요."
+                "{name} 키는 중요한 키라서 고정 주소로 쓰지 못합니다. vault key run 으로 쓰세요."
             ),
             Self::Trouble { message } => write!(formatter, "키를 열지 못했습니다. {message}."),
         }

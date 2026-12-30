@@ -17,6 +17,7 @@ use std::process::{Child, ChildStdin, Output, Stdio};
 use vault_key::enclave::HelperProgram;
 use vault_key::enroll::enroll;
 use vault_key::escapes::hex_of;
+use vault_key::sealed::seal;
 
 fn assert_holds_no_part_of_a_secret(home: &Home, outputs: &[Output]) {
     let secrets = [
@@ -141,6 +142,19 @@ fn no_part_that_does_its_work_prints_a_part_of_a_secret() {
             device.person, device.device, device.question_key
         ),
     );
+    let copy = seal(
+        &home.world.vault_key,
+        value_of("first").as_bytes(),
+        "a copy",
+    );
+    let followed = of_the_device(
+        "settings",
+        &format!(
+            r#"{{"device":"{}","settings":{}}}"#,
+            device.device,
+            serde_json::to_string(&copy.unwrap()).unwrap()
+        ),
+    );
     let forgotten = of_the_device("forget", &format!(r#"{{"device":"{}"}}"#, device.device));
     assert!(!home.connection_file().exists());
     let of_a_presence = outputs_of_the_process_that_opens_the_keys_for_a_run_and_of_its_lock(home);
@@ -153,7 +167,8 @@ fn no_part_that_does_its_work_prints_a_part_of_a_secret() {
     for output in of_a_presence.iter().chain(&of_a_hold) {
         assert_eq!(output.status.code(), Some(0), "{output:?}");
     }
-    assert_holds_no_part_of_a_secret(home, &[login, status, keys, connected, forgotten]);
+    assert_holds_no_part_of_a_secret(home, &[login, status, keys]);
+    assert_holds_no_part_of_a_secret(home, &[connected, followed, forgotten]);
     assert_holds_no_part_of_a_secret(home, &of_a_presence);
     assert_holds_no_part_of_a_secret(home, &of_a_hold);
 }

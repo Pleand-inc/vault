@@ -257,7 +257,14 @@ for (const scheme of [
 const fieldsOfAKeyIn = (entry: Entry) =>
   Object.fromEntries(
     Object.entries(entry).filter(([name]) =>
-      ["kind", "scheme", "environment", "level"].includes(name),
+      [
+        "kind",
+        "scheme",
+        "environment",
+        "level",
+        "type",
+        "confirmation",
+      ].includes(name),
     ),
   );
 
@@ -273,7 +280,18 @@ for (const [name, fields] of Object.entries({
     level: "asked",
   },
   "등급 maker 가 있는 키": { ...keyWithNeither, level: "maker" },
-  "환경도 등급도 없는 키": keyWithNeither,
+  "종류 service-management 와 쓸 때 확인 usual 이 있는 키": {
+    ...keyWithNeither,
+    type: "service-management",
+    confirmation: "usual",
+  },
+  "쓸 때 확인 important 가 있는 키": {
+    ...keyWithNeither,
+    level: "asked",
+    confirmation: "important",
+  },
+  "종류 usage-fees 만 있는 키": { ...keyWithNeither, type: "usage-fees" },
+  "환경도 등급도 종류도 쓸 때 확인도 없는 키": keyWithNeither,
   로그인: {},
 } satisfies Record<string, Partial<Entry>>))
   test(`보낸 항목(${name})의 필드만 받는 쪽이 저장한 항목에 있다`, async () => {
@@ -281,11 +299,13 @@ for (const [name, fields] of Object.entries({
     assert.deepEqual(fieldsOfAKeyIn(saved), fields);
   });
 
-test("보내는 로그인에 환경과 등급이 적혀 있어도 받는 쪽은 저장하지 않는다", async () => {
+test("보내는 로그인에 환경, 등급, 종류, 쓸 때 확인이 적혀 있어도 받는 쪽은 저장하지 않는다", async () => {
   const saved = await savedOnTheOtherDevice({
     ...ENTRY,
     environment: "production",
     level: "asked",
+    type: "service-management",
+    confirmation: "usual",
   });
   assert.deepEqual(fieldsOfAKeyIn(saved), {});
 });
@@ -423,6 +443,8 @@ for (const odd of [
   { environment: "Production" },
   { environment: "a".repeat(33) },
   { level: "open" },
+  { type: "other", confirmation: "high" },
+  { type: 7, confirmation: 7 },
 ])
   test(`받은 키의 ${JSON.stringify(odd)} 는 저장하지 않는다`, async () => {
     const { a, b, sender, receiver } = await greeted(() => "ok");

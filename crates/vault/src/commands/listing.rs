@@ -1,4 +1,5 @@
 use super::failure::Failure;
+use super::importance::ImportanceHere;
 use super::naming::{line_of_a_key, line_of_a_login};
 use super::session::Session;
 use vault_file::entry::{Entry, Field};
@@ -38,10 +39,12 @@ pub fn list_the_logins(session: &mut Session) -> Result<(), Failure> {
 }
 
 pub fn list_the_keys(session: &mut Session) -> Result<(), Failure> {
-    let lines: Vec<String> = in_order(session.unlock()?.entries)
+    let unlocked = session.unlock()?;
+    let importance = ImportanceHere::read(session, &unlocked)?;
+    let lines: Vec<String> = in_order(unlocked.entries)
         .iter()
         .filter(|entry| entry.is_a_key())
-        .map(line_of_a_key)
+        .map(|key| line_of_a_key(key, &importance.for_the(key)))
         .collect();
     if lines.is_empty() {
         session.terminal.say(NO_KEY);

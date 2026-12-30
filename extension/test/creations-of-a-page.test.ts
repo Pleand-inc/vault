@@ -5,6 +5,7 @@ import { beforeEach, test } from "node:test";
 import { saveEntry } from "chrome-vault/src/entry-screens";
 import { passkeyIn } from "chrome-vault/src/passkey-of-a-service";
 import { LOCK_ALARM } from "chrome-vault/src/store";
+import { bothAsTheyStood } from "chrome-vault/src/type-and-confirmation";
 import type { Entry } from "chrome-vault/src/vault";
 import {
   alice,
@@ -594,6 +595,7 @@ test("a passkey goes into the entry that the chosen one moved to while the quest
       password: "",
       company,
       change: { chosen: "as-it-stood", recipes: null, issuers: null },
+      typeAndConfirmation: bothAsTheyStood,
     }),
   );
 

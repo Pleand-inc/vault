@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 
+import type { Entry } from "chrome-vault/src/vault";
 import { keyAsked, questionOf } from "chrome-vault/test/asking-mac";
 import {
   answersOfACard,
@@ -9,6 +10,7 @@ import {
   keyOf,
   keysOfTheVault,
   lineOfTheApprovals,
+  lookOfTheBackground,
   macBeside,
   pass,
   popupInACompany,
@@ -19,12 +21,12 @@ import { seconds } from "code-checks/values/time";
 
 const notConfirmed =
   "확인할 수 없는 승인 요청이 있어요. 회사 계정 페이지에서 명령을 연결한 Mac을 확인해 주세요";
-const askedEachTime = "쓸 때마다 묻는 키";
+const importantKey = "중요한 키";
 const records = keyAsked("records", "production");
 
 test("an approval that waited before the popup was opened is shown within 2 seconds of the opening", async () => {
   const { mac, popup } = await deviceWithAPopup();
-  await popup.worker.list({ readsTheMacs: false });
+  await popup.worker.list(lookOfTheBackground);
   mac.asksFor("first");
 
   await popup.open();
@@ -101,7 +103,7 @@ test("a key is shown with its environment, its level and its minutes from the va
   assert.deepEqual(popup.card().textsAt("first"), ["8시간 동안 열려요"]);
   assert.deepEqual(popup.card().textsAt("records"), [
     "production",
-    askedEachTime,
+    importantKey,
     "15분 동안 열려요",
   ]);
 });
@@ -118,18 +120,60 @@ test("a level that differs between two devices is shown on each as its own vault
 
   assert.deepEqual(popup.card().textsAt("first"), ["8시간 동안 열려요"]);
   assert.deepEqual(other.card().textsAt("first"), [
-    askedEachTime,
+    importantKey,
     "15분 동안 열려요",
   ]);
 });
 
-test("minutes are told in hours and minutes without a part that is 0", async () => {
+for (const [name, fields, texts] of [
+  [
+    "A key that its type makes an asked key",
+    { type: "service-management" },
+    [importantKey, "15분 동안 열려요"],
+  ],
+  [
+    "A key whose own choice is `usual`",
+    { type: "service-management", level: "asked", confirmation: "usual" },
+    ["8시간 동안 열려요"],
+  ],
+  [
+    "A key whose own choice is `important`",
+    { confirmation: "important" },
+    [importantKey, "15분 동안 열려요"],
+  ],
+  [
+    "An important type of another environment",
+    { environment: "staging", type: "service-management" },
+    ["staging", "8시간 동안 열려요"],
+  ],
+] satisfies [string, Partial<Entry>, string[]][])
+  test(`${name}: the card shows ${texts.join(", ")} at it, and no mark at another key`, async () => {
+    const panel = keyOf("panel", "value of panel", fields);
+    const { mac, popup } = await deviceWithAPopup([...keysOfTheVault(), panel]);
+    mac.asksFor("first", keyAsked("panel", panel.environment ?? null));
+
+    await popup.open();
+
+    assert.deepEqual(popup.card().textsAt("panel"), texts);
+    assert.deepEqual(popup.card().textsAt("first"), ["8시간 동안 열려요"]);
+  });
+
+test("the minutes of a question without `takesOpensFor` are told in hours and minutes without a part that is 0", async () => {
   const { mac, popup } = await deviceWithAPopup();
-  mac.asksWith({ keyMinutes: 90 }, "first");
+  mac.asksWith(
+    { takesOpensFor: undefined, keyMinutes: 90, askedMinutes: 60 },
+    "first",
+    records,
+  );
 
   await popup.open();
 
   assert.deepEqual(popup.card().textsAt("first"), ["1시간 30분 동안 열려요"]);
+  assert.deepEqual(popup.card().textsAt("records"), [
+    "production",
+    importantKey,
+    "1시간 동안 열려요",
+  ]);
 });
 
 test("names that hold markup are shown as they are written, without an element of theirs", async () => {

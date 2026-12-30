@@ -1,3 +1,4 @@
+import { CardOfTheChangedSettings } from "chrome-vault/options/card-of-the-changed-settings";
 import { titleOfThePage as titleOfTheAccount } from "chrome-vault/src/account-words";
 import {
   lastApply,
@@ -8,8 +9,13 @@ import {
 } from "chrome-vault/src/app-update";
 import type { AppUpdateStatus } from "chrome-vault/src/app-update";
 import { authenticatorOfTheBrowser } from "chrome-vault/src/authenticator";
+import { commandsReachedBy } from "chrome-vault/src/commands-of-the-mac";
 import type { Bytes } from "chrome-vault/src/crypto";
-import { ConflictError, HostUnavailableError } from "chrome-vault/src/host";
+import {
+  ConflictError,
+  HostUnavailableError,
+  callHost,
+} from "chrome-vault/src/host";
 import {
   minutesUntilTheLock,
   partOfADate,
@@ -61,7 +67,11 @@ import {
   updateTheVaultOf,
   writeVaultFile,
 } from "chrome-vault/src/store";
-import { storageOf, wayToAServer } from "chrome-vault/src/this-device";
+import {
+  openVaultOfThisDevice,
+  storageOf,
+  wayToAServer,
+} from "chrome-vault/src/this-device";
 import {
   $,
   h,
@@ -216,6 +226,8 @@ async function render() {
   $("#export-meta").textContent = lastReadVault
     ? `마지막 변경: ${formatTime(lastReadVault.updatedAt)}`
     : "";
+  if (state === "unlocked" && !pending) await changedSettings.draw();
+  else changedSettings.takeAway();
   await renderPasskeys(state);
   showMessage($(state === "unlocked" ? "#unlock-msg" : "#passkeys-msg"), "");
   await renderLegacy(state);
@@ -548,6 +560,18 @@ const pageOfAnOpenVault = () =>
     isStillOpen: openingOfTheVault(),
     change: updateTheVaultOf,
   }) satisfies PageOfAnOpenVault;
+
+const changedSettings = new CardOfTheChangedSettings({
+  card: $("#card-key-settings"),
+  authenticator: authenticatorOfTheBrowser,
+  vault: requireVault,
+  commands: commandsReachedBy(callHost),
+  holder: openVaultOfThisDevice,
+  openingOfTheVault,
+  whileAsking,
+  sayAboveTheCards: pageMessage,
+  focusWhatIsLeft: () => focusUnlessHeld(button("#btn-lock-now")),
+});
 
 async function tellOnTheCardOfThePasskeys(step: Step<string>) {
   const sentence = step.isDone ? step.result : step.reason;
@@ -1324,6 +1348,7 @@ window.addEventListener("focus", () => {
 });
 
 const HASH_TARGETS = new Map([
+  ["#key-settings", "#card-key-settings"],
   ["#setup", "#card-setup"],
   ["#recover", "#card-recover"],
   ["#restore", "#card-restore"],

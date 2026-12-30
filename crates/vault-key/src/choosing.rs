@@ -1,7 +1,8 @@
 use crate::added_keys::OpenedAddedKey;
 use crate::keys::Key;
 use crate::keys_of_a_device::KeysOfDevices;
-use crate::opening::{is_of_the_address_and_the_scheme_of, Open};
+use crate::open::{Access, Open};
+use crate::opening::is_of_the_address_and_the_scheme_of;
 use crate::protocol::{Act, Names, Why};
 use std::iter;
 use std::time::SystemTime;
@@ -10,12 +11,15 @@ pub struct OpenKeys {
     pub of_the_vault: Option<Open>,
     pub of_devices: KeysOfDevices,
     pub added_for_the_ask: Vec<OpenedAddedKey>,
+    pub given_for_the_run: Vec<Key>,
 }
 
 pub enum Source {
     TheVault,
+    TheVaultForTheRunAlone,
     TheVaultWithoutAnApproval,
     ADevice { until: SystemTime },
+    ADeviceForTheRunAlone,
     Added { until: Option<SystemTime> },
 }
 
@@ -47,6 +51,13 @@ fn is_of_a_key_that_is_not_open(why: &Why) -> bool {
     }
 }
 
+fn waits_for_a_person(chosen: &Result<Chosen, Why>) -> bool {
+    match chosen {
+        Ok(chosen) => matches!(chosen.source, Source::TheVaultWithoutAnApproval),
+        Err(why) => is_of_a_key_that_is_not_open(why),
+    }
+}
+
 impl OpenKeys {
     fn of_a_device(&self, (name, environment): (&str, Option<&str>)) -> Option<Chosen> {
         self.of_devices.named(name, environment).map(|held| Chosen {
@@ -62,10 +73,11 @@ impl OpenKeys {
     ) -> Result<Chosen, Why> {
         let open = self.of_the_vault.as_ref().ok_or(Why::KeysNotOpen)?;
         let key = open.the_one_key(name, environment)?;
-        let source = if open.gives_without_a_person(&key, now) {
-            Source::TheVault
-        } else {
-            Source::TheVaultWithoutAnApproval
+        let source = match open.access_to(&key, now) {
+            Access::WithoutAPerson => Source::TheVault,
+            Access::ForTheRunAlone => Source::TheVaultForTheRunAlone,
+            Access::AfterAnApproval => Source::TheVaultWithoutAnApproval,
+            Access::AfterAnOpening => return Err(Why::KeysNotOpen),
         };
         Ok(Chosen { key, source })
     }
@@ -93,25 +105,46 @@ impl OpenKeys {
         )
     }
 
-    #[must_use]
-    pub fn names_that_are_not_added(&self, names: &Names) -> Names {
-        let environment = names.environment.as_deref();
-        let mut of_the_vault = names_of_each(names)
-            .filter(|name| {
-                !self
-                    .added_for_the_ask
-                    .iter()
-                    .any(|opened| opened.is_named(name, environment))
+    fn given_for_the_run(&self, (name, environment): (&str, Option<&str>)) -> Option<Chosen> {
+        self.given_for_the_run
+            .iter()
+            .find(|key| key.name == name && key.environment.as_deref() == environment)
+            .map(|key| Chosen {
+                key: key.clone(),
+                source: Source::ADeviceForTheRunAlone,
             })
-            .cloned();
-        match of_the_vault.next() {
+    }
+
+    #[must_use]
+    pub fn names_that_are_not_open(
+        &self,
+        names: &Names,
+        for_the_act_at: (Act, SystemTime),
+    ) -> Names {
+        let mut not_open = names_of_each(names)
+            .zip(self.each_chosen(names, for_the_act_at))
+            .filter(|(_, chosen)| waits_for_a_person(chosen))
+            .map(|(name, _)| name.clone());
+        match not_open.next() {
             Some(first) => Names {
                 name: first,
-                then: of_the_vault.collect(),
+                then: not_open.collect(),
                 environment: names.environment.clone(),
             },
             None => names.clone(),
         }
+    }
+
+    #[must_use]
+    pub fn wait_for_an_opening(&self, names: &Names, for_the_act_at: (Act, SystemTime)) -> bool {
+        let chosen = self.each_chosen(names, for_the_act_at);
+        let is_refused = chosen
+            .iter()
+            .any(|chosen| chosen.is_err() && !waits_for_a_person(chosen));
+        !is_refused
+            && chosen
+                .iter()
+                .any(|chosen| matches!(chosen, Err(Why::KeysNotOpen)))
     }
 
     fn chosen(
@@ -122,9 +155,12 @@ impl OpenKeys {
         if let Some(added) = self.of_the_added(asked) {
             return added;
         }
+        if let Some(given) = self.given_for_the_run(asked) {
+            return Ok(given);
+        }
         let of_the_vault = self.of_the_vault(asked, now);
         let goes_first = match &of_the_vault {
-            Ok(chosen) => matches!(chosen.source, Source::TheVault),
+            Ok(chosen) => !matches!(chosen.source, Source::TheVaultWithoutAnApproval),
             Err(why) => !is_of_a_key_that_is_not_open(why),
         };
         if goes_first || act == Act::Stand {
@@ -168,20 +204,20 @@ impl OpenKeys {
         let mut needed = Vec::new();
         let chosen = self.each_chosen(names, (Act::Run, now));
         for (name, chosen) in names_of_each(names).zip(chosen) {
-            let needs_a_person = match chosen {
-                Ok(chosen) => matches!(chosen.source, Source::TheVaultWithoutAnApproval),
-                Err(why) if is_of_a_key_that_is_not_open(&why) => true,
-                Err(why) => return Err(why),
-            };
-            if needs_a_person {
+            if waits_for_a_person(&chosen) {
                 needed.push(name.clone());
+            } else {
+                chosen?;
             }
         }
         Ok(needed)
     }
 
     pub fn close_those_that_ended(&mut self, now: SystemTime) {
-        self.of_the_vault = self.of_the_vault.take().filter(|open| now < open.until);
+        self.of_the_vault = self.of_the_vault.take().filter(|open| open.goes_on(now));
+        if let Some(open) = &mut self.of_the_vault {
+            open.drop_the_values_that_wait_for_an_opening(now);
+        }
         self.of_devices.close_those_that_ended(now);
     }
 

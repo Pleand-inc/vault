@@ -211,32 +211,62 @@ fn the_option_of_the_vault_after_an_act_of_the_codes_is_answered_with_their_form
     );
 }
 
+fn text_at(command: &str, help: &str) -> String {
+    let lines: Vec<&str> = help.lines().collect();
+    let (words, is_wanted_on_the_vault) = command
+        .strip_suffix(" --vault")
+        .map_or((command, false), |words| (words, true));
+    lines
+        .iter()
+        .enumerate()
+        .filter(|(_, line)| {
+            line.strip_prefix("  vault ")
+                .and_then(|form| form.strip_prefix(words))
+                .is_some_and(|rest| rest.starts_with(' '))
+                && is_of_the_vault(line) == is_wanted_on_the_vault
+        })
+        .flat_map(|(start, first)| {
+            lines[start + 1..]
+                .iter()
+                .take_while(|line| line.starts_with("     "))
+                .chain([first])
+        })
+        .copied()
+        .collect()
+}
+
+#[test]
+fn both_helps_name_the_words_of_a_type_and_call_an_asked_key_important() {
+    let world = World::new();
+    for line in [&["help"][..], &["key", "--help"]] {
+        let help = said_by(&mut world.command(line)).output;
+
+        let at_the_add = text_at("key add --vault", &help);
+        for words in [
+            "service-management(서비스 관리)",
+            "sending-and-malls(발송과 쇼핑몰)",
+            "customer-data(고객 데이터)",
+            "server-secrets(서버 비밀값)",
+            "usage-fees(사용료)",
+            "team-internal(팀 내부)",
+            "none(없음)",
+            "--asked 는 종류와 상관없이 중요한 키, --open 은 보통 키",
+        ] {
+            assert!(at_the_add.contains(words), "{line:?} {words}");
+        }
+        for command in ["key run", "key stand"] {
+            assert!(
+                text_at(command, &help).contains("중요한 키는"),
+                "{line:?} {command}"
+            );
+        }
+        assert!(!help.contains("쓸 때마다"), "{help}");
+    }
+}
+
 #[test]
 fn the_help_names_the_options_at_their_commands() {
     let help = help();
-    let lines: Vec<&str> = help.lines().collect();
-    let text_at = |command: &str| {
-        let (words, is_wanted_on_the_vault) = command
-            .strip_suffix(" --vault")
-            .map_or((command, false), |words| (words, true));
-        lines
-            .iter()
-            .enumerate()
-            .filter(|(_, line)| {
-                line.strip_prefix("  vault ")
-                    .and_then(|form| form.strip_prefix(words))
-                    .is_some_and(|rest| rest.starts_with(' '))
-                    && is_of_the_vault(line) == is_wanted_on_the_vault
-            })
-            .flat_map(|(start, first)| {
-                lines[start + 1..]
-                    .iter()
-                    .take_while(|line| line.starts_with("     "))
-                    .chain([first])
-            })
-            .copied()
-            .collect::<String>()
-    };
     for (command, options) in [
         ("login add", &["--url"][..]),
         (
@@ -245,6 +275,7 @@ fn the_help_names_the_options_at_their_commands() {
                 "--scheme",
                 "--url",
                 "--environment",
+                "--type",
                 "--asked",
                 "--open",
                 "--maker",
@@ -272,7 +303,10 @@ fn the_help_names_the_options_at_their_commands() {
         ("key record", &["--last"]),
     ] {
         for option in options {
-            assert!(text_at(command).contains(option), "{command} {option}");
+            assert!(
+                text_at(command, &help).contains(option),
+                "{command} {option}"
+            );
         }
     }
 }
@@ -302,6 +336,7 @@ fn an_option_without_its_value_is_named() {
         (&["login", "add"][..], "--url"),
         (&["key", "add", "--vault"], "--scheme"),
         (&["key", "remove", "--vault"], "--environment"),
+        (&["key", "add", "--vault"], "--type"),
         (&["chrome", "connect"], "--dir"),
         (&["master", "recover"], "--key-file"),
     ] {

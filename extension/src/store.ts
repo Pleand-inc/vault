@@ -88,6 +88,9 @@ export const nameOfTheCompaniesOf = (vault: string) =>
 export const nameOfTheAgreementsOfTheCompaniesOf = (vault: string) =>
   `account-companies-agreements/${vault}` as const;
 
+export const nameOfTheSettingsOfTheKeysOf = (vault: string) =>
+  `account-settings-of-the-keys/${vault}` as const;
+
 export const nameOfTheLeftCompaniesOf = (vault: string) =>
   `account-companies-left/${vault}` as const;
 

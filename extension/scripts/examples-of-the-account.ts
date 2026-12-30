@@ -42,6 +42,7 @@ import {
 import type { AnswerAboutALogin } from "chrome-vault/src/logins-for-an-approval";
 import { headersOfADevice, secondsOf } from "chrome-vault/src/server";
 import type { Letter, Server } from "chrome-vault/src/server";
+import { startingSettings } from "chrome-vault/src/settings-of-the-keys";
 import type { Entry } from "chrome-vault/src/vault";
 import {
   keyAsked,
@@ -215,11 +216,11 @@ async function examplesOfTheApprovals(
       gives: JSON.stringify(contents),
     };
   };
-  const ofKeys = async (keys: ReturnType<typeof keyAsked>[]) =>
-    exampleOf(
-      questionOf(keys, new Date()),
-      answerAboutKeys(keys, keysNamedIn(entries)),
-    );
+  const keysNamed = keysNamedIn(entries, () => startingSettings);
+  const ofKeys = async (keys: ReturnType<typeof keyAsked>[]) => {
+    const question = questionOf(keys, new Date());
+    return exampleOf(question, answerAboutKeys(question, keysNamed));
+  };
   const ofALogin = async (asked: string) =>
     exampleOf(
       questionOfALogin(asked, new Date()),

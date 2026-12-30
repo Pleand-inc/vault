@@ -114,6 +114,7 @@ impl Answering {
             "asking-device-status" => self.commands.status(),
             "asking-device-keys" => self.commands.new_keys(),
             "asking-device-connect" => self.commands.connect(request),
+            "asking-device-settings" => self.commands.keep_the_settings(request),
             "asking-device-forget" => self.commands.forget(request),
             _ => self.on_the_file(request),
         }

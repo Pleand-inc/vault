@@ -30,10 +30,12 @@ pub struct KeysOfARun {
     pub then: Vec<Key>,
     pub until: Option<SystemTime>,
     pub approved_until: Option<SystemTime>,
+    pub holds_a_key_for_itself: bool,
 }
 
 pub struct Granted {
     pub id: String,
+    pub holds_a_key_for_itself: bool,
     listener: TcpListener,
     address_of_the_listener: SocketAddr,
     run: Run,
@@ -165,6 +167,7 @@ impl Granted {
         let (requests_sent_on, requests) = mpsc::channel();
         Ok(Self {
             id: new_id()?,
+            holds_a_key_for_itself: keys.holds_a_key_for_itself,
             listener,
             address_of_the_listener,
             run,

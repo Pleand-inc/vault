@@ -1,4 +1,5 @@
 pub mod access;
+pub mod asked_keys;
 pub mod changing;
 pub mod configuration;
 pub mod entry;
@@ -18,6 +19,7 @@ pub mod recovery_key;
 pub mod recovery_key_file;
 pub mod sealed;
 pub mod settings;
+pub mod settings_of_the_keys;
 pub mod slots;
 pub mod stored;
 pub mod unlocking;

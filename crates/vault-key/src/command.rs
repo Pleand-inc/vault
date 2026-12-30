@@ -38,14 +38,14 @@ vault key: 명령이 금고의 키를 값을 받지 않고 쓰게 합니다
       명령을 시작하고, 두 환경 변수에 이 실행의 주소와 토큰을 넣습니다.
       --environment 가 없으면 환경이 없는 키를 쓰고, 있으면 적은 이름마다 그 환경의 키를 씁니다.
       서비스가 429 로 답하면 같은 요청을 --then 의 다음 키로 다시 보냅니다.
-      쓸 때마다 묻는 키는 키가 열려 있어도 인증을 따로 묻습니다.
+      중요한 키는 키가 열려 있어도 인증을 따로 묻습니다.
       이 Mac 에 넣은 키는 인증을 묻지 않고 먼저 씁니다.
   vault key run <이름> [--environment <환경>] <변수> -- <명령>
       방식이 variable 인 넣은 키의 값을 그 환경 변수에 넣어 명령을 시작합니다.
   vault key stand <이름> [--environment <환경>] [--then <이름> …]
       vault-key.json 의 standing 에 적은 포트와 토큰으로 고정 주소를 엽니다.
       키가 닫히면 인증을 다시 묻습니다. Ctrl-C 로 끝냅니다.
-      쓸 때마다 묻는 키는 받지 않습니다.
+      중요한 키는 받지 않습니다.
   vault key record [--last <줄 수>]
       실행의 기록에서 마지막 20줄, 또는 적은 수만큼의 줄을 보여 줍니다.
   vault key state
@@ -125,7 +125,7 @@ impl fmt::Display for Failure {
                 record::MOST_LINES
             ),
             Self::AskingDeviceWithAnotherWord => formatter.write_str(
-                "asking-device 뒤에는 status, keys, connect, forget 중 하나만 적습니다",
+                "asking-device 뒤에는 status, keys, connect, settings, forget 중 하나만 적습니다",
             ),
             Self::LoginWithAnotherWord => formatter.write_str("login 뒤에는 ask 만 적습니다"),
             Self::HoldWithoutOneVaultFile => {
@@ -212,6 +212,7 @@ pub enum ActOnTheConnection {
     Status,
     Keys,
     Connect,
+    Settings,
     Forget,
 }
 
@@ -499,6 +500,7 @@ fn act_on_the_connection_from(arguments: &[String]) -> Result<Act, Failure> {
         "status" => Ok(ActOnTheConnection::Status),
         "keys" => Ok(ActOnTheConnection::Keys),
         "connect" => Ok(ActOnTheConnection::Connect),
+        "settings" => Ok(ActOnTheConnection::Settings),
         "forget" => Ok(ActOnTheConnection::Forget),
         _ => Err(Failure::AskingDeviceWithAnotherWord),
     }

@@ -1,21 +1,16 @@
 use crate::choosing::{Chosen, OpenKeys, Source};
 use crate::connection;
 use crate::keys::{label_of, Key, Level};
-use crate::keys_of_a_device::{held_when_each_fits, HandedKey, KeysOfDevices};
+use crate::keys_of_a_device::{held_when_each_fits, HandedKey, KeyOfADevice, KeysOfDevices};
 use crate::login_of_a_device::{HandedLogin, LoginsOfDevices};
-use crate::opening::{opened_by_a_presence, unix_time_of, Approval, Open};
+use crate::open::{open_key, EndOfAnApproval, Open};
+use crate::opening::{approval_by_a_person, opened_by_a_presence};
 use crate::parts::Parts;
 use crate::places::Places;
-use crate::protocol::{Act, Answer, Ask, Names, OpenKeyOfADevice, Why, Window};
+use crate::protocol::{Act, Answer, Ask, Names, Why, Window};
 use crate::record::{self, By, FirstLine, KeyOfALine, LineOfALogin, Refusal, RunToRecord};
 use crate::serving::{new_id, trouble, Granted, KeysOfARun, StandingAt};
 use std::time::{SystemTime, SystemTimeError};
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Way {
-    ByAPresence,
-    ByACode,
-}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Person {
@@ -29,18 +24,62 @@ struct Asked {
     person: Person,
 }
 
+enum Closing {
+    WithTheWindow {
+        until: SystemTime,
+        approved_until: Option<SystemTime>,
+    },
+    OfItsOwn {
+        until: SystemTime,
+    },
+    WithTheRun,
+    OfAnAddedKey {
+        until: Option<SystemTime>,
+    },
+}
+
 struct UsedKey {
     key: Key,
     by: By,
-    window_until: Option<SystemTime>,
-    approved_until: Option<SystemTime>,
+    closing: Closing,
+}
+
+impl Closing {
+    fn ends_the_run_at(&self) -> Option<SystemTime> {
+        match self {
+            Self::WithTheWindow { until, .. } => Some(*until),
+            Self::OfAnAddedKey { until } => *until,
+            Self::OfItsOwn { .. } | Self::WithTheRun => None,
+        }
+    }
+
+    fn ends_the_requests_at(&self) -> Option<SystemTime> {
+        match self {
+            Self::WithTheWindow { approved_until, .. } => *approved_until,
+            Self::OfItsOwn { until } => Some(*until),
+            Self::OfAnAddedKey { .. } | Self::WithTheRun => None,
+        }
+    }
+
+    fn lets_an_answer_go_on(&self) -> bool {
+        matches!(self, Self::OfItsOwn { .. } | Self::WithTheRun)
+    }
+
+    fn has_closed_the_key(&self, now: SystemTime) -> bool {
+        let until = match self {
+            Self::WithTheWindow { until, .. } | Self::OfItsOwn { until } => Some(*until),
+            Self::OfAnAddedKey { until } => *until,
+            Self::WithTheRun => None,
+        };
+        until.is_some_and(|until| now >= until)
+    }
 }
 
 pub struct Desk {
     keys: OpenKeys,
-    approval_of_the_opening: Option<Approval>,
-    way: Way,
+    asks_for_a_code_alone: bool,
     logins: LoginsOfDevices,
+    serves_a_run_with_its_own_keys: bool,
 }
 
 fn why_of_the_record(failure: &record::Failure) -> Why {
@@ -87,30 +126,33 @@ fn key_of_a_line(used: &UsedKey) -> KeyOfALine {
 }
 
 fn keys_of_a_run(used: Vec<UsedKey>) -> Result<KeysOfARun, Why> {
-    let window = used.iter().filter_map(|used| used.window_until).min();
-    let approval = used.iter().filter_map(|used| used.approved_until).min();
-    let uses_a_key_of_a_device = used.iter().any(|used| used.by == By::Device);
+    let closings = || used.iter().map(|used| &used.closing);
+    let end = closings().filter_map(Closing::ends_the_run_at).min();
+    let end_of_the_requests = closings().filter_map(Closing::ends_the_requests_at).min();
+    let lets_an_answer_go_on = closings().any(Closing::lets_an_answer_go_on);
+    let holds_a_key_for_itself = closings().any(|closing| matches!(closing, Closing::WithTheRun));
     let mut keys = used.into_iter().map(|used| used.key);
     let first = keys.next().ok_or(Why::KeysNotOpen)?;
-    let (until, approved_until) = if uses_a_key_of_a_device {
-        (None, window.into_iter().chain(approval).min())
+    let (until, approved_until) = if lets_an_answer_go_on {
+        (None, end.into_iter().chain(end_of_the_requests).min())
     } else {
-        (window, approval)
+        (end, end_of_the_requests)
     };
     Ok(KeysOfARun {
         first,
         then: keys.collect(),
         until,
         approved_until,
+        holds_a_key_for_itself,
     })
 }
 
-fn open_key_of_a_device(key: &Key, until: SystemTime) -> Result<OpenKeyOfADevice, SystemTimeError> {
-    Ok(OpenKeyOfADevice {
-        name: key.name.clone(),
-        environment: key.environment.clone(),
-        unix_time: unix_time_of(until)?,
-    })
+fn refusal_of_a_key_of_a_device() -> Answer {
+    Answer::Refused {
+        why: trouble(String::from(
+            "다른 기기의 키가 금고의 키의 형식이 아니거나 키를 여는 시간이 범위를 벗어났습니다",
+        )),
+    }
 }
 
 fn answer_when_the_times_are_read(answer: Result<Answer, SystemTimeError>) -> Answer {
@@ -121,21 +163,30 @@ fn answer_when_the_times_are_read(answer: Result<Answer, SystemTimeError>) -> An
 
 impl Desk {
     #[must_use]
-    pub fn new(open: Option<Open>, way: Way) -> Self {
+    pub fn new(open: Option<Open>) -> Self {
         Self {
+            asks_for_a_code_alone: open
+                .as_ref()
+                .is_some_and(Open::closes_with_the_window_of_a_code),
             keys: OpenKeys {
                 of_the_vault: open,
                 of_devices: KeysOfDevices::default(),
                 added_for_the_ask: Vec::new(),
+                given_for_the_run: Vec::new(),
             },
-            approval_of_the_opening: None,
-            way,
             logins: LoginsOfDevices::default(),
+            serves_a_run_with_its_own_keys: false,
         }
     }
 
+    pub fn note_that_it_serves_a_run_with_its_own_keys(&mut self, serves: bool) {
+        self.serves_a_run_with_its_own_keys = serves;
+    }
+
     pub fn forget_the_approval_of_the_opening(&mut self) {
-        self.approval_of_the_opening = None;
+        if let Some(open) = &mut self.keys.of_the_vault {
+            open.forget_the_approval_of_the_opening();
+        }
     }
 
     pub fn close_those_that_ended(&mut self, now: SystemTime) {
@@ -165,21 +216,34 @@ impl Desk {
                 .is_ok_and(|names| names.is_empty())
     }
 
+    fn waits_for_an_opening(&self, run: &RunToRecord, now: SystemTime) -> bool {
+        if self.keys.of_the_vault.is_some() {
+            self.keys.wait_for_an_opening(&run.names, (run.act, now))
+        } else {
+            !self.gives_without_a_person(run, now)
+        }
+    }
+
     fn open_for(&mut self, asked: &Asked, parts: &Parts) -> Result<(), Why> {
-        if self.keys.of_the_vault.is_some()
-            || self.gives_without_a_person(&asked.run, (parts.clock)())
-        {
+        let now = (parts.clock)();
+        if !self.waits_for_an_opening(&asked.run, now) {
             return Ok(());
         }
-        let holds_nothing_of_a_device = self.keys.of_devices.is_empty() && self.logins.is_empty();
-        if self.way == Way::ByACode && holds_nothing_of_a_device {
+        let holds_nothing_of_a_device = self.keys.of_devices.is_empty()
+            && self.logins.is_empty()
+            && !self.serves_a_run_with_its_own_keys;
+        if self.asks_for_a_code_alone && holds_nothing_of_a_device {
             return Err(Why::KeysNotOpen);
         }
-        let names = self.keys.names_that_are_not_added(&asked.run.names);
-        let (open, approval) = opened_by_a_presence(&names, parts)?;
+        let names = self
+            .keys
+            .names_that_are_not_open(&asked.run.names, (asked.run.act, now));
+        let mut open = opened_by_a_presence(&names, parts)?;
+        if let Some(before) = &self.keys.of_the_vault {
+            open.keep_the_asked_keys_of(before, (parts.clock)());
+        }
         self.keys.of_the_vault = Some(open);
-        self.approval_of_the_opening = approval;
-        self.way = Way::ByAPresence;
+        self.asks_for_a_code_alone = false;
         Ok(())
     }
 
@@ -195,38 +259,58 @@ impl Desk {
         (asked, now, parts): (&Asked, SystemTime, &Parts),
     ) -> Result<UsedKey, Why> {
         let open = self.keys.of_the_vault.as_mut().ok_or(Why::KeysNotOpen)?;
-        let approved_until = match (key.level, asked.run.act, asked.person) {
-            (Level::Open, _, _) => None,
+        let end = match (key.level, asked.run.act, asked.person) {
             (Level::Asked, Act::Stand, _) => {
                 return Err(Why::AskedKeyAtAStandingAddress {
                     name: label_of(&key.name, key.environment.as_deref()),
                 })
             }
-            (Level::Asked, Act::Run, Person::IsNotAsked) => Some(
-                open.end_of_the_approval_of(&key, now)
-                    .ok_or(Why::KeysNotOpen)?,
-            ),
             (Level::Asked, Act::Run, Person::MayBeAsked) => {
-                Some(open.until_when_the_key_is_approved(&key, parts)?)
+                approval_by_a_person(open, &key, parts)?
+            }
+            (Level::Open, _, _) | (Level::Asked, Act::Run, Person::IsNotAsked) => {
+                EndOfAnApproval::At(open.end_of(&key, now).ok_or(Why::KeysNotOpen)?)
             }
         };
-        Ok(UsedKey {
-            by: open.way_of(key.level),
-            key,
-            window_until: Some(open.until),
-            approved_until,
-        })
+        let closing = match (end, open.window(), asked.run.act) {
+            (EndOfAnApproval::WithTheRun, _, _) => Closing::WithTheRun,
+            (EndOfAnApproval::At(until), Some(window), _) => Closing::WithTheWindow {
+                until: window,
+                approved_until: (key.level == Level::Asked).then_some(until),
+            },
+            (EndOfAnApproval::At(until), None, Act::Stand) => Closing::WithTheWindow {
+                until,
+                approved_until: None,
+            },
+            (EndOfAnApproval::At(until), None, Act::Run) => Closing::OfItsOwn { until },
+        };
+        let by = match closing {
+            Closing::WithTheRun => By::Presence,
+            Closing::WithTheWindow { .. }
+            | Closing::OfItsOwn { .. }
+            | Closing::OfAnAddedKey { .. } => {
+                open.by_what_it_was_opened(&key).ok_or(Why::KeysNotOpen)?
+            }
+        };
+        Ok(UsedKey { key, by, closing })
     }
 
     fn used_keys(&mut self, asked: &Asked, parts: &Parts) -> Result<Vec<UsedKey>, Why> {
-        if asked.run.act == Act::Run {
-            if let Some(open) = &mut self.keys.of_the_vault {
-                self.approval_of_the_opening
-                    .take()
-                    .into_iter()
-                    .for_each(|approval| open.approvals.add(approval));
-            }
+        if let (Act::Run, Some(open)) = (asked.run.act, &mut self.keys.of_the_vault) {
+            open.give_the_run_what_the_opening_approved();
         }
+        let used = self.used_keys_after_the_opening(asked, parts);
+        if let Some(open) = &mut self.keys.of_the_vault {
+            open.forget_the_key_of_the_run_alone();
+        }
+        used
+    }
+
+    fn used_keys_after_the_opening(
+        &mut self,
+        asked: &Asked,
+        parts: &Parts,
+    ) -> Result<Vec<UsedKey>, Why> {
         let now = (parts.clock)();
         let chosen: Vec<Chosen> = self
             .keys
@@ -239,14 +323,22 @@ impl Desk {
                 Source::ADevice { until } => Ok(UsedKey {
                     key,
                     by: By::Device,
-                    window_until: None,
-                    approved_until: Some(until),
+                    closing: Closing::OfItsOwn { until },
+                }),
+                Source::ADeviceForTheRunAlone => Ok(UsedKey {
+                    key,
+                    by: By::Device,
+                    closing: Closing::WithTheRun,
+                }),
+                Source::TheVaultForTheRunAlone => Ok(UsedKey {
+                    key,
+                    by: By::Presence,
+                    closing: Closing::WithTheRun,
                 }),
                 Source::Added { until } => Ok(UsedKey {
                     key,
                     by: By::Added,
-                    window_until: until,
-                    approved_until: None,
+                    closing: Closing::OfAnAddedKey { until },
                 }),
                 Source::TheVault | Source::TheVaultWithoutAnApproval => {
                     self.used_of_the_vault(key, (asked, now, parts))
@@ -254,12 +346,7 @@ impl Desk {
             })
             .collect::<Result<_, _>>()?;
         let now = (parts.clock)();
-        let has_ended = |until: Option<SystemTime>| until.is_some_and(|until| now >= until);
-        let one_closed_meanwhile = used.iter().any(|used| {
-            has_ended(used.window_until)
-                || (used.by == By::Device && has_ended(used.approved_until))
-        });
-        if one_closed_meanwhile {
+        if used.iter().any(|used| used.closing.has_closed_the_key(now)) {
             Err(Why::KeysNotOpen)
         } else {
             Ok(used)
@@ -316,11 +403,7 @@ impl Desk {
                 self.keys.of_devices.hold(keys);
                 Answer::Opened
             }
-            None => Answer::Refused {
-                why: trouble(String::from(
-                    "다른 기기의 키가 금고의 키의 형식이 아니거나 키를 여는 시간이 범위를 벗어났습니다",
-                )),
-            },
+            None => refusal_of_a_key_of_a_device(),
         }
     }
 
@@ -350,54 +433,53 @@ impl Desk {
         Ok(Answer::Login(login))
     }
 
-    fn state(&self) -> Answer {
-        self.told_when_open(|open| {
-            open.unix_time_of_its_end()
-                .map(|unix_time| Answer::OpenUntil { unix_time })
+    fn state(&self, now: SystemTime) -> Answer {
+        self.told_when_open(now, |window| Answer::OpenUntil {
+            unix_time: window.unix_time,
         })
     }
 
     fn state_of_keys(&self, now: SystemTime) -> Answer {
-        self.told_when_open(|open| {
-            Ok(Answer::KeysOpenUntil {
-                unix_time: open.unix_time_of_its_end()?,
-                asked_keys: open.asked_keys_of_a_code(now)?,
-            })
+        self.told_when_open(now, |window| Answer::KeysOpenUntil {
+            unix_time: window.unix_time,
+            asked_keys: window.asked_keys,
         })
     }
 
-    fn told_when_open(&self, tell: impl Fn(&Open) -> Result<Answer, SystemTimeError>) -> Answer {
-        self.keys
-            .of_the_vault
-            .as_ref()
-            .map_or(Answer::NotOpen, |open| {
-                answer_when_the_times_are_read(tell(open))
-            })
+    fn told_when_open(&self, now: SystemTime, tell: impl Fn(Window) -> Answer) -> Answer {
+        let answer = self
+            .window(now)
+            .map(|window| window.map_or(Answer::NotOpen, tell));
+        answer_when_the_times_are_read(answer)
     }
 
     fn window(&self, now: SystemTime) -> Result<Option<Window>, SystemTimeError> {
-        self.keys
-            .of_the_vault
-            .as_ref()
-            .map(|open| {
-                Ok(Window {
-                    unix_time: open.unix_time_of_its_end()?,
-                    asked_keys: open.asked_keys_of_a_code(now)?,
-                })
-            })
-            .transpose()
+        let Some(open) = &self.keys.of_the_vault else {
+            return Ok(None);
+        };
+        let asked_keys = open.asked_keys_of_a_code(now)?;
+        Ok(open
+            .last_end_of_the_usual_keys(now)?
+            .map(|unix_time| Window {
+                unix_time,
+                asked_keys,
+            }))
     }
 
     fn state_of_each_key(&self, now: SystemTime) -> Result<Answer, SystemTimeError> {
+        let of_the_vault = self.keys.of_the_vault.as_ref();
         Ok(Answer::StateOfEachKey {
             window: self.window(now)?,
+            keys_with_their_own_ends: of_the_vault
+                .map_or(Ok(None), |open| open.keys_with_their_own_ends(now))?,
             keys_of_devices: self
                 .keys
                 .of_devices
                 .each()
-                .map(|held| open_key_of_a_device(&held.key, held.until))
+                .map(|held| open_key(&held.key, held.until))
                 .collect::<Result<_, _>>()?,
             holds_a_login: !self.logins.is_empty(),
+            serves_a_run_with_its_own_keys: self.serves_a_run_with_its_own_keys,
         })
     }
 }
@@ -466,7 +548,7 @@ pub fn answer_to(ask: Ask, desk: &mut Desk, parts: &Parts) -> (Answer, Option<Gr
                     .map_err(Why::for_an_older_program),
             )
         }
-        Ask::State => (desk.state(), None),
+        Ask::State => (desk.state((parts.clock)()), None),
         Ask::OpenFor {
             act,
             names,
@@ -523,6 +605,15 @@ pub fn answer_to(ask: Ask, desk: &mut Desk, parts: &Parts) -> (Answer, Option<Gr
             desk.keys.added_for_the_ask = keys;
             let answered = answer_to(*wrapped, desk, parts);
             desk.keys.added_for_the_ask = Vec::new();
+            answered
+        }
+        Ask::WithKeysOfTheRun { keys, wrapped } => {
+            let Some(given) = keys.iter().map(KeyOfADevice::as_a_key).collect() else {
+                return (refusal_of_a_key_of_a_device(), None);
+            };
+            desk.keys.given_for_the_run = given;
+            let answered = answer_to(*wrapped, desk, parts);
+            desk.keys.given_for_the_run = Vec::new();
             answered
         }
     }

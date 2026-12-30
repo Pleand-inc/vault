@@ -1,11 +1,40 @@
 use super::refusal::{KeysToPick, Refusal};
 use crate::site;
+use vault_file::asked_keys::{Importance, LevelInTheFile};
 use vault_file::entry::{moves_in, Entry, Field};
-use vault_file::keys::{is_an_environment, LEVEL_OF_AN_ASKED_KEY, LEVEL_OF_A_MAKER};
+use vault_file::keys::is_an_environment;
 
 const BETWEEN_THE_PARTS_OF_A_LINE: &str = "  ·  ";
 const BETWEEN_COMMANDS: &str = " 또는 ";
 const MARKS_WITHOUT_QUOTES: [char; 4] = ['-', '_', '.', '@'];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum KindOfAKey {
+    Important,
+    Usual,
+    Maker,
+}
+
+impl KindOfAKey {
+    pub fn of(key: &Entry, importance: &Importance) -> Self {
+        let use_of_the_key = key.use_of_the_key();
+        if use_of_the_key.level == Some(LevelInTheFile::Maker) {
+            Self::Maker
+        } else if use_of_the_key.is_asked_for(importance) {
+            Self::Important
+        } else {
+            Self::Usual
+        }
+    }
+
+    fn mark(self) -> &'static str {
+        match self {
+            Self::Important => " [중요한 키]",
+            Self::Usual => "",
+            Self::Maker => " [발급용]",
+        }
+    }
+}
 
 pub fn has_the_name(entry: &Entry, name: &str) -> bool {
     entry.text(Field::Title).to_lowercase() == name.to_lowercase()
@@ -65,18 +94,17 @@ pub fn label_of(entry: &Entry) -> String {
     )
 }
 
-pub fn line_of_a_key(key: &Entry) -> String {
+pub fn line_of_a_key(key: &Entry, importance: &Importance) -> String {
     let mut parts = vec![key.text(Field::Title)];
     if !key.text(Field::Environment).is_empty() {
         parts.push(key.text(Field::Environment));
     }
     parts.push(key.text(Field::Url));
+    if let Some(key_type) = key.use_of_the_key().key_type {
+        parts.push(key_type.name());
+    }
     let line = parts.join(BETWEEN_THE_PARTS_OF_A_LINE);
-    let mark = match key.text(Field::Level) {
-        LEVEL_OF_AN_ASKED_KEY => " [쓸 때마다 물음]",
-        LEVEL_OF_A_MAKER => " [발급용]",
-        _ => "",
-    };
+    let mark = KindOfAKey::of(key, importance).mark();
     format!("{line}  [키]{mark}")
 }
 

@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
-use vault_key::protocol::{Answer, OpenKeyOfADevice};
+use vault_key::protocol::{Answer, OpenKey};
 
 const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(5);
 const END_OF_ITS_WINDOW: u64 = 4_000_000_000;
@@ -84,12 +84,14 @@ impl OlderProcess {
             },
             "state-of-each-key" => Answer::StateOfEachKey {
                 window: None,
-                keys_of_devices: vec![OpenKeyOfADevice {
+                keys_with_their_own_ends: None,
+                keys_of_devices: vec![OpenKey {
                     name: String::from("third"),
                     environment: None,
                     unix_time: END_OF_ITS_WINDOW,
                 }],
                 holds_a_login: false,
+                serves_a_run_with_its_own_keys: false,
             },
             "end-run" => Answer::EndRecorded,
             "close" => Answer::Closed,

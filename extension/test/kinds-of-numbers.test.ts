@@ -108,6 +108,11 @@ const numbersOf = {
   countOfApprovals: wholeFromZero,
   countOfKeysWithAMark: wholeFromZero,
   numberOfANeonKey: wholeFromZero,
+  countOfAPeriod: wholeFromOne,
+  minutesOfAnOpenKey: {
+    accepted: [1, 1441, 5_256_000],
+    refused: [-1, 0, 5_256_001, ...outsideOfEachWholeSet],
+  },
   minutesOfAKey: {
     accepted: [1, 480, 1440],
     refused: [-1, 0, 1441, ...outsideOfEachWholeSet],

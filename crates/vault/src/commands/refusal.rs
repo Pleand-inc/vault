@@ -1,8 +1,10 @@
 use crate::command_line::OptionOfAKey;
 use crate::site;
 use std::fmt;
+use vault_file::asked_keys::KeyType;
 use vault_file::keys::{Scheme, MOST_CHARACTERS_OF_AN_ENVIRONMENT};
 
+pub const WORD_OF_NO_TYPE: &str = "none";
 const FORM_OF_THE_ADDRESS_OF_A_KEY: &str =
     "--url 에 https:// 로 시작하고 호스트를 적은 주소를 주세요 (예: https://api.example.com/v1/).";
 
@@ -34,6 +36,11 @@ pub enum Refusal {
     NotAnAddressOfAKey(String),
     NotAnEnvironment(String),
     MoreThanOneLevel,
+    NotAType(String),
+    TypeBesideMaker,
+    TypeOfAMaker {
+        label: String,
+    },
     NoAccessKeyId,
     TwoKeys {
         label: String,
@@ -63,8 +70,15 @@ fn subject_of(option: OptionOfAKey) -> &'static str {
     match option {
         OptionOfAKey::Scheme => "방식은",
         OptionOfAKey::Environment => "환경은",
+        OptionOfAKey::Type => "종류는",
         OptionOfAKey::Level => "단계는",
     }
+}
+
+fn words_of_the_types_with_their_names() -> String {
+    KeyType::EACH
+        .map(|key_type| format!("{}({})", key_type.word(), key_type.name()))
+        .join(", ")
 }
 
 impl fmt::Display for Refusal {
@@ -117,6 +131,18 @@ impl fmt::Display for Refusal {
             ),
             Self::MoreThanOneLevel => formatter
                 .write_str("--asked, --open, --maker 는 함께 쓸 수 없습니다. 하나만 주세요."),
+            Self::NotAType(written) => write!(
+                formatter,
+                "{written:?} 는 키의 종류가 아닙니다. --type 에 {}, {WORD_OF_NO_TYPE}(없음) 중 하나를 주세요.",
+                words_of_the_types_with_their_names()
+            ),
+            Self::TypeBesideMaker => formatter.write_str(
+                "--type 과 --maker 는 함께 쓸 수 없습니다. 발급용 키에는 종류가 없습니다.",
+            ),
+            Self::TypeOfAMaker { label } => write!(
+                formatter,
+                "{label} 은 발급용 키라서 종류가 없습니다. 종류를 주려면 먼저 --type 없이 --asked 나 --open 으로 바꾸세요."
+            ),
             Self::NoAccessKeyId => {
                 formatter.write_str("sigv4 키에는 액세스 키 ID 가 필요합니다.")
             }

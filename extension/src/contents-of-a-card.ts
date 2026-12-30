@@ -8,7 +8,7 @@ import { base64UrlOf } from "chrome-vault/src/base64url";
 import type { Bytes } from "chrome-vault/src/crypto";
 import { bytesStoredAs } from "chrome-vault/src/device-keys";
 import { nameInTheList } from "chrome-vault/src/entry-screens";
-import { isAskedEachTime } from "chrome-vault/src/keys-for-an-approval";
+import { timeOfTheKey } from "chrome-vault/src/keys-for-an-approval";
 import type { KeysNamed } from "chrome-vault/src/keys-for-an-approval";
 import type { LoginsFitting } from "chrome-vault/src/logins-for-an-approval";
 import type {
@@ -29,9 +29,12 @@ import type {
 } from "chrome-vault/src/question-of-an-approval";
 import { siteLabel } from "chrome-vault/src/site";
 
-export interface VaultBehindACard {
+interface AccountOfADevice {
   person: string;
   keyOfTheAccount: Bytes;
+}
+
+export interface VaultBehindACard {
   keysNamed: KeysNamed;
   loginsFitting: LoginsFitting;
   companies: CompanyOnThisDevice[];
@@ -42,14 +45,15 @@ export interface AskedApproval {
   question: Bytes;
 }
 
-interface ConfirmedApproval {
-  card: ConfirmedCard;
-  asked: QuestionOfARun | QuestionOfALogin;
-  keyOfTheQuestions: Bytes;
-}
-
 interface SealedMac extends SealedDevice {
   id: string;
+}
+
+export interface OpenedApproval extends AskedApproval {
+  mac: SealedMac;
+  name: string;
+  asked: QuestionOfARun | QuestionOfALogin;
+  keyOfTheQuestions: Bytes;
 }
 
 export const sealedMacOf = (mac: MacOfACard) =>
@@ -72,7 +76,7 @@ const macOfACard = (mac: SealedMac) =>
 
 function keyOnACard(
   { name, environment }: KeyAsked,
-  { keyMinutes, askedMinutes }: QuestionOfARun,
+  question: QuestionOfARun,
   { keysNamed, companies }: VaultBehindACard,
 ) {
   const [first, ...further] = keysNamed({ name, environment });
@@ -89,16 +93,16 @@ function keyOnACard(
     return {
       ...asked,
       held: "more-than-once",
-      isAskedEachTime: [first, ...further].some(isAskedEachTime),
+      isAskedEachTime: [first, ...further].some((key) => key.isAskedEachTime),
       company: null,
       opensFor: null,
     } satisfies KeyOnACard;
   return {
     ...asked,
     held: "once",
-    isAskedEachTime: isAskedEachTime(first),
+    isAskedEachTime: first.isAskedEachTime,
     company: companyIn(first.entry, companies),
-    opensFor: isAskedEachTime(first) ? askedMinutes : keyMinutes,
+    opensFor: timeOfTheKey(first, question),
   } satisfies KeyOnACard;
 }
 
@@ -148,41 +152,46 @@ function askedOnACard(
   } satisfies AskedOnACard;
 }
 
-export async function confirmedApproval(
+export async function openedApproval(
   { approval, question }: AskedApproval,
   mac: SealedMac,
-  vault: VaultBehindACard,
+  { person, keyOfTheAccount }: AccountOfADevice,
 ) {
-  const name = await nameUnderASeal(
-    vault.keyOfTheAccount,
-    mac,
-    sealsOfAskingDevices,
-  );
+  const name = await nameUnderASeal(keyOfTheAccount, mac, sealsOfAskingDevices);
   if (name === null) return null;
-  const keyOfTheQuestions = await keyOfTheQuestionsOf(vault.keyOfTheAccount, {
+  const keyOfTheQuestions = await keyOfTheQuestionsOf(keyOfTheAccount, {
     encryption: mac.encryptionPublicKey,
     signature: mac.signaturePublicKey,
   });
-  const opened = await openedQuestion(
+  const asked = await openedQuestion(
     keyOfTheQuestions,
-    { person: vault.person, device: mac.id },
+    { person, device: mac.id },
     question,
   );
-  if (opened === null) return null;
+  if (asked === null) return null;
   return {
-    asked: opened,
+    approval,
+    question,
+    mac,
+    name,
+    asked,
     keyOfTheQuestions,
-    card: {
-      kind: "confirmed",
-      approval,
-      question: base64UrlOf(question),
-      mac: macOfACard(mac),
-      name,
-      askedAt: opened.askedAt,
-      asked: askedOnACard(opened, vault),
-    },
-  } satisfies ConfirmedApproval;
+  } satisfies OpenedApproval;
 }
+
+export const cardOfAnOpenedApproval = (
+  { approval, question, mac, name, asked }: OpenedApproval,
+  vault: VaultBehindACard,
+) =>
+  ({
+    kind: "confirmed",
+    approval,
+    question: base64UrlOf(question),
+    mac: macOfACard(mac),
+    name,
+    askedAt: asked.askedAt,
+    asked: askedOnACard(asked, vault),
+  }) satisfies ConfirmedCard;
 
 export const unconfirmedCard = (approval: string) =>
   ({ kind: "unconfirmed", approval }) satisfies ContentsOfACard;

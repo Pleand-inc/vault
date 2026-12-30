@@ -1,32 +1,21 @@
+use crate::connection;
 use crate::enclave;
-use crate::keys::{keys_of, label_of, Key, Level};
+use crate::keys::{label_of, Key};
+use crate::open::{EndOfAnApproval, Open, Way};
 use crate::parts::Parts;
 use crate::places;
 use crate::presence;
-use crate::protocol::{AskedKeys, Names, Why};
-use crate::record::By;
+use crate::protocol::{Names, Why};
 use crate::sealed;
+use crate::times::{settings_for, times_of_the_settings_file, Times};
 use crate::vault_file::{self, Entry};
 use ::vault_file::sealed::Failure::NotOpened;
-use std::collections::BTreeSet;
+use ::vault_file::settings_of_the_keys::{SettingsOfTheOwners, TimeOfAnImportantKey};
 use std::fs;
-use std::time::{Duration, SystemTime, SystemTimeError, UNIX_EPOCH};
 
-pub struct Approval {
-    name: String,
-    environment: Option<String>,
-    until: SystemTime,
-}
-
-pub enum Approvals {
-    OfACode { until: SystemTime },
-    OfPresences(Vec<Approval>),
-}
-
-pub struct Open {
-    pub keys: Vec<Key>,
-    pub until: SystemTime,
-    pub approvals: Approvals,
+struct OpenedVault {
+    entries: Vec<Entry>,
+    owners: Option<SettingsOfTheOwners>,
 }
 
 fn why_of_a_presence(failure: &presence::Failure) -> Why {
@@ -105,12 +94,7 @@ pub fn why_of_the_minutes(failure: &places::Failure) -> Why {
     }
 }
 
-fn time_of_an_approval(parts: &Parts) -> Result<Duration, Why> {
-    places::time_of_an_approval(&parts.places.settings_file)
-        .map_err(|failure| why_of_the_minutes(&failure))
-}
-
-fn entries_by_a_presence(reason: &str, parts: &Parts) -> Result<Vec<Entry>, Why> {
+fn vault_by_a_presence(reason: &str, parts: &Parts) -> Result<OpenedVault, Why> {
     let text = fs::read_to_string(&parts.places.vault_file).map_err(|cause| Why::Trouble {
         message: format!("금고 파일을 읽지 못했습니다: {cause}"),
     })?;
@@ -121,178 +105,61 @@ fn entries_by_a_presence(reason: &str, parts: &Parts) -> Result<Vec<Entry>, Why>
         .ok_or(Why::NotEnrolled)?;
     let key = presence::unwrap(&enrolled, parts.enclave.as_ref(), reason)
         .map_err(|failure| why_of_a_presence(&failure))?;
-    vault
-        .entries(&key)
-        .map_err(|failure| why_of_a_vault(&failure))
+    Ok(OpenedVault {
+        entries: vault
+            .entries(&key)
+            .map_err(|failure| why_of_a_vault(&failure))?,
+        owners: connection::settings_that_count(&parts.places, (vault.id(), &key)).map_err(
+            |failure| Why::Trouble {
+                message: failure.to_string(),
+            },
+        )?,
+    })
 }
 
-fn approval_of(key: &Key, until: SystemTime) -> Approval {
-    Approval {
-        name: key.name.clone(),
-        environment: key.environment.clone(),
-        until,
-    }
-}
-
-pub fn opened_by_a_presence(names: &Names, parts: &Parts) -> Result<(Open, Option<Approval>), Why> {
-    let window = places::window(&parts.places.settings_file)
+pub fn opened_by_a_presence(names: &Names, parts: &Parts) -> Result<Open, Why> {
+    let of_the_settings_file = times_of_the_settings_file(&parts.places)
         .map_err(|failure| why_of_the_minutes(&failure))?;
-    let time_of_an_approval = time_of_an_approval(parts)?;
     let reason = format!(
         "{} 키를 쓰려고 금고의 키를 엽니다",
         names.label_of_the_first()
     );
-    let entries = entries_by_a_presence(&reason, parts)?;
+    let vault = vault_by_a_presence(&reason, parts)?;
+    let times = Times::of(of_the_settings_file, vault.owners);
     let given_at = (parts.clock)();
-    let open = Open {
-        keys: keys_of(entries),
-        until: given_at + window,
-        approvals: Approvals::OfPresences(Vec::new()),
+    let mut open = Open::new(vault.entries, &times, (given_at, Way::ByAPresence));
+    open.note_the_approval_of_the_opening(names, (&times, given_at));
+    Ok(open)
+}
+
+pub fn approval_by_a_person(
+    open: &mut Open,
+    key: &Key,
+    parts: &Parts,
+) -> Result<EndOfAnApproval, Why> {
+    if let Some(until) = open.end_of(key, (parts.clock)()) {
+        return Ok(EndOfAnApproval::At(until));
+    }
+    let time_of_the_settings_file = places::time_of_an_approval(&parts.places.settings_file)
+        .map_err(|failure| why_of_the_minutes(&failure))?;
+    let label = label_of(&key.name, key.environment.as_deref());
+    if open.needs_a_new_code() {
+        return Err(Why::NewCodeNeeded { name: label });
+    }
+    let vault = vault_by_a_presence(&format!("{label} 키를 쓰는 것을 승인합니다"), parts)?;
+    let time = match &vault.owners {
+        Some(owners) => {
+            let as_it_was_read = open.as_it_was_read(key).ok_or(Why::KeysNotOpen)?;
+            let time = settings_for(as_it_was_read, owners).important;
+            open.give_each_key_its_own_end();
+            time
+        }
+        None => TimeOfAnImportantKey::For(time_of_the_settings_file),
     };
-    let approval = open
-        .the_one_key(&names.name, names.environment.as_deref())
-        .ok()
-        .filter(|key| key.level == Level::Asked)
-        .map(|key| approval_of(&key, given_at + time_of_an_approval));
-    Ok((open, approval))
+    Ok(open.approve(key, (time, (parts.clock)())))
 }
 
 #[must_use]
 pub fn is_of_the_address_and_the_scheme_of(key: &Key, first: &Key) -> bool {
     key.host == first.host && key.path == first.path && key.scheme == first.scheme
-}
-
-impl Approvals {
-    fn until_when_the_key_is_approved(&self, key: &Key, now: SystemTime) -> Option<SystemTime> {
-        let until = match self {
-            Self::OfACode { until } => Some(*until),
-            Self::OfPresences(approvals) => approvals
-                .iter()
-                .filter(|approval| {
-                    approval.name == key.name && approval.environment == key.environment
-                })
-                .map(|approval| approval.until)
-                .max(),
-        };
-        until.filter(|until| now < *until)
-    }
-
-    pub fn add(&mut self, approval: Approval) {
-        match self {
-            Self::OfACode { .. } => {}
-            Self::OfPresences(approvals) => {
-                approvals.retain(|before| {
-                    before.name != approval.name || before.environment != approval.environment
-                });
-                approvals.push(approval);
-            }
-        }
-    }
-}
-
-fn environments_of(keys: &[&Key]) -> Vec<String> {
-    keys.iter()
-        .filter_map(|key| key.environment.clone())
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect()
-}
-
-pub fn unix_time_of(moment: SystemTime) -> Result<u64, SystemTimeError> {
-    moment
-        .duration_since(UNIX_EPOCH)
-        .map(|since| since.as_secs())
-}
-
-impl Open {
-    pub fn the_one_key(&self, name: &str, environment: Option<&str>) -> Result<Key, Why> {
-        let of_the_name: Vec<&Key> = self.keys.iter().filter(|key| key.name == name).collect();
-        let named: Vec<&Key> = of_the_name
-            .iter()
-            .copied()
-            .filter(|key| key.environment.as_deref() == environment)
-            .collect();
-        match named.as_slice() {
-            [] if of_the_name.is_empty() => Err(Why::NoKey {
-                name: name.to_owned(),
-            }),
-            [] => Err(Why::NoKeyForTheEnvironment {
-                name: name.to_owned(),
-                environment: environment.map(str::to_owned),
-                environments: environments_of(&of_the_name),
-                has_one_without: of_the_name.iter().any(|key| key.environment.is_none()),
-            }),
-            [key] => Ok((*key).clone()),
-            [_, _, ..] => Err(Why::TwoKeys {
-                name: name.to_owned(),
-            }),
-        }
-    }
-
-    #[must_use]
-    pub fn end_of_the_approval_of(&self, key: &Key, now: SystemTime) -> Option<SystemTime> {
-        self.approvals.until_when_the_key_is_approved(key, now)
-    }
-
-    #[must_use]
-    pub fn gives_without_a_person(&self, key: &Key, now: SystemTime) -> bool {
-        match key.level {
-            Level::Open => true,
-            Level::Asked => self.end_of_the_approval_of(key, now).is_some(),
-        }
-    }
-
-    #[must_use]
-    pub fn way_of(&self, level: Level) -> By {
-        match (&self.approvals, level) {
-            (Approvals::OfACode { .. }, _) => By::Code,
-            (Approvals::OfPresences(_), Level::Asked) => By::Presence,
-            (Approvals::OfPresences(_), Level::Open) => By::Window,
-        }
-    }
-
-    pub fn until_when_the_key_is_approved(
-        &mut self,
-        key: &Key,
-        parts: &Parts,
-    ) -> Result<SystemTime, Why> {
-        let approved = self
-            .approvals
-            .until_when_the_key_is_approved(key, (parts.clock)());
-        if let Some(until) = approved {
-            return Ok(until);
-        }
-        let time_of_an_approval = time_of_an_approval(parts)?;
-        let label = label_of(&key.name, key.environment.as_deref());
-        match self.approvals {
-            Approvals::OfACode { .. } => Err(Why::NewCodeNeeded { name: label }),
-            Approvals::OfPresences(_) => {
-                entries_by_a_presence(&format!("{label} 키를 쓰는 것을 승인합니다"), parts)?;
-                let until = (parts.clock)() + time_of_an_approval;
-                self.approvals.add(approval_of(key, until));
-                Ok(until)
-            }
-        }
-    }
-
-    pub fn unix_time_of_its_end(&self) -> Result<u64, SystemTimeError> {
-        unix_time_of(self.until)
-    }
-
-    pub fn asked_keys_of_a_code(
-        &self,
-        now: SystemTime,
-    ) -> Result<Option<AskedKeys>, SystemTimeError> {
-        let Approvals::OfACode { until } = self.approvals else {
-            return Ok(None);
-        };
-        if self.keys.iter().all(|key| key.level == Level::Open) {
-            return Ok(None);
-        }
-        if now >= until {
-            return Ok(Some(AskedKeys::Closed));
-        }
-        let unix_time = unix_time_of(until.min(self.until))?;
-        Ok(Some(AskedKeys::OpenUntil { unix_time }))
-    }
 }

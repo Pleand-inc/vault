@@ -12,7 +12,7 @@ import type { Entry } from "chrome-vault/src/vault";
 import { CredentialOfTheTests } from "chrome-vault/test/authenticators";
 import { DeviceWithPasskeys } from "chrome-vault/test/passkey-pages";
 
-const keyWithNeither = {
+const keyWithNone = {
   id: "k2",
   title: "records",
   url: "https://staging.example.com/",
@@ -21,14 +21,26 @@ const keyWithNeither = {
   scheme: "bearer",
 } satisfies Entry;
 
-const askedKey = {
-  ...keyWithNeither,
+const keyWithAllFour = {
+  ...keyWithNone,
   id: "k1",
   url: "https://example.com/",
   password: "value of production",
   environment: "production",
   level: "asked",
+  type: "service-management",
+  confirmation: "usual",
 } satisfies Entry;
+
+const keyOfAnotherForm = {
+  ...keyWithNone,
+  id: "k3",
+  url: "https://other.example.com/",
+  type: "other",
+  confirmation: "high",
+} satisfies Entry;
+
+const keys = [keyWithAllFour, keyWithNone, keyOfAnotherForm];
 
 const changesOfNoEntry = {
   "another master password": async (device) =>
@@ -55,19 +67,14 @@ const changesOfNoEntry = {
 } satisfies Record<string, (device: DeviceWithPasskeys) => Promise<unknown>>;
 
 for (const [change, make] of Object.entries(changesOfNoEntry))
-  test(`${change} leaves the environment and the level of a key, and gives none to a key with neither`, async () => {
+  test(`${change} leaves the environment, the level, the type and the choice of a key, also in a form of their own, and gives none to a key with none`, async () => {
     const device = new DeviceWithPasskeys();
-    device.put(
-      await writeEntries(device.file, device.dek, [askedKey, keyWithNeither]),
-    );
+    device.put(await writeEntries(device.file, device.dek, keys));
     await device.open();
     const before = device.revision;
 
     await make(device);
 
     assert.ok(device.revision > before);
-    assert.deepEqual(await readEntries(device.file, device.dek), [
-      askedKey,
-      keyWithNeither,
-    ]);
+    assert.deepEqual(await readEntries(device.file, device.dek), keys);
   });

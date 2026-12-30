@@ -14,13 +14,21 @@ const areTheSame = <Row extends object>(
 ) =>
   ones.length === others.length &&
   ones.every((row, place) =>
-    fields.every((field) => row[field] === others[place]?.[field]),
+    fields.every(
+      (field) =>
+        JSON.stringify(row[field]) === JSON.stringify(others[place]?.[field]),
+    ),
   );
 
 export const areTheSameLogins = (
   ones: LoginOnACard[],
   others: LoginOnACard[],
 ) => areTheSame(ones, others, fieldsOfALoginOnACard);
+
+export const canBeGiven = (asked: AskedOnACard) =>
+  asked.kind === "keys"
+    ? asked.keys.every(({ held }) => held === "once")
+    : asked.logins.length > 0;
 
 export function showsTheSame(one: AskedOnACard, other: AskedOnACard) {
   if (one.kind === "keys" && other.kind === "keys")

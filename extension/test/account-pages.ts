@@ -95,6 +95,10 @@ export class DeviceOfTheTests {
   matchesStarted = 0;
   textOfTheLink = "";
   mac: MacOfTheTests | null = null;
+  readonly commands = commandsReachedBy(async (message) => {
+    if (this.mac === null) throw new HostUnavailableError();
+    return this.mac.call(message);
+  });
   holder: Holder;
   disk: FileOfADevice = {
     file: async () => {
@@ -160,10 +164,7 @@ export class DeviceOfTheTests {
         },
         file: () => this.disk.file(),
         write: (...written) => this.disk.write(...written),
-        commands: commandsReachedBy(async (message) => {
-          if (this.mac === null) throw new HostUnavailableError();
-          return this.mac.call(message);
-        }),
+        commands: this.commands,
       },
       settings,
     );

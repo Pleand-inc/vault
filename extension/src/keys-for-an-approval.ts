@@ -1,6 +1,22 @@
+import { isAskedKey } from "chrome-vault/src/asked-keys";
+import { changeOfTheKeyIn } from "chrome-vault/src/fields-of-a-key-change";
+import { countOfAPeriod } from "chrome-vault/src/kinds-of-numbers";
 import { entriesInUse } from "chrome-vault/src/moves";
-import type { KeyAsked } from "chrome-vault/src/question-of-an-approval";
+import type {
+  KeyAsked,
+  QuestionOfARun,
+} from "chrome-vault/src/question-of-an-approval";
 import { z } from "chrome-vault/src/schemas";
+import {
+  importanceBy,
+  minutesOf,
+  theOtherUnlessLonger,
+} from "chrome-vault/src/settings-of-the-keys";
+import type {
+  Period,
+  SettingsForAKey,
+  TimeOfAKey,
+} from "chrome-vault/src/settings-of-the-keys";
 import { KEY_SCHEMES } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
 
@@ -23,45 +39,86 @@ const keyOfAVault = z.object({
 interface NamedKey extends KeyAsked {
   entry: Entry;
   key: z.infer<typeof keyOfAVault>;
+  isAskedEachTime: boolean;
+  timeByTheSettings: TimeOfAKey;
 }
 
-function namedKeysOf(entry: Entry) {
+const longestOfAKeyThatTheVaultChanges = {
+  count: countOfAPeriod.of(7),
+  unit: "day",
+} satisfies Period;
+
+const shortenedForAChange = (key: Entry, time: TimeOfAKey) =>
+  changeOfTheKeyIn(key) === null
+    ? time
+    : theOtherUnlessLonger(longestOfAKeyThatTheVaultChanges, time);
+
+function namedKeysOf(entry: Entry, settingsFor: SettingsForAKey) {
   const { data: key } = keyOfAVault.safeParse(entry);
   if (key === undefined) return [];
+  const isAskedEachTime = isAskedKey(entry, importanceBy(settingsFor));
+  const { important, usual } = settingsFor(entry);
   return [
     {
       name: key.title,
       environment: key.environment ?? null,
       entry,
       key,
+      isAskedEachTime,
+      timeByTheSettings: shortenedForAChange(
+        entry,
+        isAskedEachTime ? important : usual,
+      ),
     } satisfies NamedKey,
   ];
 }
 
-export function keysNamedIn(entries: Entry[]) {
-  const keys = entriesInUse(entries).flatMap(namedKeysOf);
+export function keysNamedIn(entries: Entry[], settingsFor: SettingsForAKey) {
+  const keys = entriesInUse(entries).flatMap((entry) =>
+    namedKeysOf(entry, settingsFor),
+  );
   return ({ name, environment }: KeyAsked) =>
     keys.filter((key) => key.name === name && key.environment === environment);
 }
 
 export type KeysNamed = ReturnType<typeof keysNamedIn>;
 
-export const isAskedEachTime = ({ key }: Pick<NamedKey, "key">) =>
-  key.level === "asked";
+type KeysAndTimesOfAQuestion = Pick<
+  QuestionOfARun,
+  "keys" | "takesOpensFor" | "keyMinutes" | "askedMinutes"
+>;
 
-const givenKeyOf = (named: NamedKey) => ({
+type TimesOfAQuestion = Omit<KeysAndTimesOfAQuestion, "keys">;
+
+export function timeOfTheKey(
+  { isAskedEachTime, timeByTheSettings }: NamedKey,
+  { takesOpensFor, keyMinutes, askedMinutes }: TimesOfAQuestion,
+) {
+  if (takesOpensFor) return timeByTheSettings;
+  return { minutes: isAskedEachTime ? askedMinutes : keyMinutes };
+}
+
+function opensForOf(time: ReturnType<typeof timeOfTheKey>) {
+  return "count" in time ? { minutes: minutesOf(time) } : time;
+}
+
+const givenKeyOf = (named: NamedKey, times: TimesOfAQuestion) => ({
   name: named.name,
   environment: named.environment,
-  level: isAskedEachTime(named) ? "asked" : "open",
+  level: named.isAskedEachTime ? "asked" : "open",
   kind: named.key.kind,
   url: named.key.url,
   scheme: named.key.scheme,
   username: named.key.username === "" ? null : named.key.username,
   password: named.key.password,
+  opensFor: opensForOf(timeOfTheKey(named, times)),
 });
 
-export function answerAboutKeys(asked: KeyAsked[], keysNamed: KeysNamed) {
-  const found = asked.map((key) => ({ ...key, held: keysNamed(key) }));
+export function answerAboutKeys(
+  { keys, ...times }: KeysAndTimesOfAQuestion,
+  keysNamed: KeysNamed,
+) {
+  const found = keys.map((key) => ({ ...key, held: keysNamed(key) }));
   const notGiven = found
     .filter(({ held }) => held.length !== 1)
     .map(({ name, environment, held }) => ({
@@ -71,7 +128,11 @@ export function answerAboutKeys(asked: KeyAsked[], keysNamed: KeysNamed) {
     }));
   return notGiven.length > 0
     ? { notGiven }
-    : { keys: found.flatMap(({ held }) => held.map(givenKeyOf)) };
+    : {
+        keys: found.flatMap(({ held }) =>
+          held.map((named) => givenKeyOf(named, times)),
+        ),
+      };
 }
 
 export type AnswerAboutKeys = ReturnType<typeof answerAboutKeys>;

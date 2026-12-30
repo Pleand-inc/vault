@@ -393,6 +393,7 @@ impl Runner {
             then: each.collect(),
             until: opened.iter().filter_map(OpenedAddedKey::end).min(),
             approved_until: None,
+            holds_a_key_for_itself: false,
         };
         let granted = Granted::of(keys_of_the_run, standing)?;
         let line = FirstLine {

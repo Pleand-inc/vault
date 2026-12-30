@@ -2,169 +2,169 @@
   "app" : {
     "answers" : {
       "keys" : {
-        "answer" : "AQQJcSrnT1jzr_dB0ypNbvC9AJgQZuJuTdJEvhG-_aj7Sx5kzZ2ljrJ4cvLdEa9UtR0MwX6VaplKhDHyJ4q491o9S9DvUSTtsBQrK9ktTbRAT-B3UxYVGv0-aa2MolXlg2sLikLYs02xhamfHdh7AnUWKOUbi8qPfN2ogR7AyiuSpTliR6c6e2tUa8GEEuiqhGooRW_RhoO6GcUCQb0nadpw4a2k3reyscxEGFhG0PA7GDdnFAOWw4lTflczAgKpEwV2SBHfD7LlIkfRsArn_-UX5z44GTw-qmDv63SbfiUKgZW_KU42leE1MWkEqlHKy1za6LYjJeEg7-WAEOqEFdyPRSNn-4GM2fnHQVzdYzaMm_-OvkW7QnJU2wed1Snlb1chq5CKceXYxSFaUkWeSEK_YjlX4OvOrqAfynVS_CdaLWEU0KtyHnyecSNPiKSXfbyfJ1c9tZpMLnpYxiHxH-AAoooXw0bsU6QdKWBVNUSQyHCbpQcThkBKjdYmESYKIiyQMKLRj0XXe3q5rou4b925kgtnMN-c5asEeV-uHSRwjyysNho-9PKgg_Q6ptp409_dFGccvRXzqXpj3qLTLoHfaj3tWmVeVBA",
-        "approval" : "850df138-5ac6-486a-bf16-6bf989847955",
-        "gives" : "{\"keys\":[{\"name\":\"records\",\"password\":\"example value of records\",\"url\":\"https://api.example/v1\",\"kind\":\"key\",\"environment\":\"production\",\"scheme\":\"x-api-key\",\"level\":\"asked\",\"username\":null},{\"name\":\"store\",\"password\":\"example value of store\",\"url\":\"https://store.example\",\"kind\":\"key\",\"environment\":null,\"scheme\":\"sigv4\",\"level\":\"open\",\"username\":\"example-user\"}]}"
+        "answer" : "AQQI5NcIz6W0q9jWAs9yC6jHZQsJVD8W7vdDDPdpxgSJqv8oq0-SETxQU7frgqxIlqaqkgZFSeJuQUhIHp95XS1KHHRg1HLxvF92a7XKg8oVpzw-hzVBqFj_5HYHxi02Bb2l1Z2wY8nf50_zMPFeHw3I9KT4iw-7KJCDHlaWeUJlhuIpi8BCSShFsxLuqdN1kRW7hgakXR5gINE-rqW_0uBLmRNDQcsVjQ0sh7xXbF9Ua_Rtk-ORn1LS-rF-XGNH_DF_dY0JJ3qmGQieQJwHxvljuryUdxwBcKYSI_jFcW4z71TPPtVWLTNIO71y_Yu1XOwZ86bvOwtfzeyQpR9B_Ceop-dq_B2nKgLw9J_DO2RDXktRYZZydI8D37TUxGjyvTZAmwtAF7MB6i_YZ0o6nBn4x9p3QbNNHHlkM4TJ1or4NH350wHxywX-6a5qfMgePsI0ys8hauViXzje0k_B1TPS4Wgk2zfbepbLrZBq-brt9sUKjJ3s64KfFv6MTolpB2MsOOZS4KvChUUtRlYoVI0k3d_08-dX1Vrt9kTuE06c2zg2GDspLEA6lWdyWxve5TcnHn3Vy6fJO9JmtCmJqk4PgEghHvDxJPQ",
+        "approval" : "70e0386c-3511-4af0-8be9-a9c33e8dc8cf",
+        "gives" : "{\"keys\":[{\"environment\":\"production\",\"level\":\"asked\",\"name\":\"records\",\"kind\":\"key\",\"scheme\":\"x-api-key\",\"url\":\"https://api.example/v1\",\"username\":null,\"password\":\"example value of records\"},{\"environment\":null,\"level\":\"open\",\"name\":\"store\",\"kind\":\"key\",\"scheme\":\"sigv4\",\"url\":\"https://store.example\",\"username\":\"example-user\",\"password\":\"example value of store\"}]}"
       },
       "keysNotGiven" : {
-        "answer" : "AQRdRIz54o-imEKUSbuN21m0qYRIjMcyo53hbMeYHsaw8GJqMbHElOC_ZiW_GCbEn890Bosgy_4nJ_DMssM3CL1wNTrjGVQOEEPhleoK204LFzpCFka9xuMmrhC1f-ekItVSGrgabzTfUnoT8wP4BW6WewHuA40cm_BN46iCUf-PAQ6RlhWniT77dT-KyHZEAbaS3XTanwaUWXY2dUWFtZQwmUg",
-        "approval" : "1646cb88-9586-4c16-9350-3210cc5ec671",
-        "gives" : "{\"notGiven\":[{\"name\":\"missing\",\"reason\":\"no-key\",\"environment\":null}]}"
+        "answer" : "AQSUfcEanT4UmykjBcz7rOVjd-Y0UMOxJbwXqsUi2rvboRTcZpGFf3UynOZ48C94LyVMNsVWK-tf3f3QWelNIG2usJoJdlbVgSzJ6UrO1q7bIT01iBJitMbAzmk1S74KTLpad9kMP9Z3r_9lat1jrhZutXB16XREU8F9HpmN4MQ8sNAFBj6oHvPKcrwjkvM9cozCKWBHAaYti5ia-4tlOoDQkks",
+        "approval" : "d191a16f-b8ac-4290-a7b3-d8137a110b2d",
+        "gives" : "{\"notGiven\":[{\"reason\":\"no-key\",\"name\":\"missing\",\"environment\":null}]}"
       },
       "login" : {
-        "answer" : "AQQfQrIRh3hMmqahlwNOUdxC_e0GXYRlsKhgubQlvnJYyUsBOoK1hS_ePsrHWC4JgcxlzkhYyFhu8rkoP6mGVSfmA41CXCPTCjqaZIsNC4Z30KKCKGlAGN4rih4xTLyu_a0CNkmxtl20g3XufiNteoJJhIgAdhS7q86pgoIkQF-mfWgPtav-RHypwOIPCx5Dl9y1l1DCqH4JYWFxCtLlAma3jMnoVx9wZ08lkUtol24hmAgmjFr_0Nui9ObFctW8WuVs_GSQs_SALQsohl8",
-        "approval" : "205d4385-be30-46da-8e4a-8ce8a057ab12",
-        "gives" : "{\"login\":{\"username\":\"admin@shop.example\",\"url\":\"https://shop.example\",\"password\":\"example password of 본점\"}}"
+        "answer" : "AQSGMzTW-nUmx8ZxMJF-ZS9vzg9z-pFIzlky8o_-P17nDMApPOwN6OV6YHvA5zAG6YV_mn-DtqYp5K7Q7a1mrdc9aJDpTIe6F-r7v8Lk1oLpQgfdbDnItNVG9y5IDsdRMoWL9JDS5zmFvJu-v6oF5Q-RUAtI0CQMsfMw2SW3GMkZca8Xs5dhyVUAmodAH3K7ZlQgOS2vG9lALJJaay3KaK4WrnLEbeHmMOqfG6KunMa-t1VeVsV95V4EoaAHMMXwdrSkAcC1PptuVVmM-r8",
+        "approval" : "f99e3127-0992-43c7-a265-d3fba9d46692",
+        "gives" : "{\"login\":{\"username\":\"admin@shop.example\",\"password\":\"example password of 본점\",\"url\":\"https://shop.example\"}}"
       },
       "noLogin" : {
-        "answer" : "AQTe8EJzNG6Nlxq9RziJx9tKvxet05WBa7pd1YlUYGffxrc2XO0zeNUdxpZhTKIQAkJGufOGQH0T43oMMwWFVQ8hXt66fdjP0y7mpDeoKOf5oaJCn2h47CNYKt2vcV6mNg7GOux5Tbl_Lw0aX0z2mYojzHJQ",
-        "approval" : "829b7337-5f21-4d4f-8e02-93f8ec354b4f",
+        "answer" : "AQT0Sr3dfglMn10zpfuyRHTpc6Gnigw5D97o8Zd_ceiop3XhlORf7XcrisIbhx_-fXQZKpPLMeyLCYnjDgG2ho71ivQRK9XyOxoze3AhTjJCmVXwRs8Z4aVlcBh0dZR25_0LgM54etv5DMlYPEKzCtXg_uVt",
+        "approval" : "444e22e6-e5c3-4780-981d-ba2e10ff6265",
         "gives" : "{\"notGiven\":\"no-login\"}"
       }
     },
     "device" : {
-      "description" : "AY9BSAJApGLHdJ4Ak6O-l4R_rk76jqUGiIzoSTxbhTwEEjt5hudWLuk9cJ7wZIfoOf0",
-      "encryptionPublicKey" : "BAg39zEL22Lm3qfSHlXrSk8wex-MVcD0cqx4lSOog4uDIXgv-zaLXCycpQexo9qsjsSpJ4bF6Ai9FoRosSoSSt0",
+      "description" : "ARGJmTRsyrRWMglSkQcecLfq2XroRsQuh7Jstj27X5n3brixxYr9iGCz1e70uqRgi4A",
+      "encryptionPublicKey" : "BGwo-9Mc4QSJV8H2Jz5UAYL_QjkxA4f3IT99CKjtcpRh3ZNFeWQVHTNYKlamt-eB89sdlqc0mGpznMPAFqu1eRU",
       "name" : "내 iPhone",
-      "seal" : "OrjR9arZUMWRNtt4D6JRj_NewHIBX6w709IP37O7Kek",
-      "signaturePublicKey" : "BJ46g8aCBGZWA04z6RD5thaFySZQUwRiT5E6R2NGgyg5aB-HbIyc46W0Ob3SzM-gMLVgl39-kIn-oaSr_SBYLLI"
+      "seal" : "eFSCXt9i-nlC_FPubGfygiyUtz-Le-QgblmwvAj4iIQ",
+      "signaturePublicKey" : "BHWcl_MS9ud4kHOqpQYhDAmn0kQnDAfw0ZdI_PnyR5aVIJku6HOR_wthqZ8SFj0y0RA0HL1A7Kvv3jRi74ZsM0k"
     },
     "requests" : [
       {
         "address" : "https://vault.company.example",
         "body" : null,
         "method" : "GET",
-        "path" : "/api/entries?id=2fa5f8eb-64c6-4835-bc33-942a6a5303f1",
-        "signature" : "GhhoVkjnJLviW-xr1vpXdJ8tBg3xxwl4j4vIthWp63dXBitLYY4cIEX5Gkn7bet9TlQrdZmBTvBXAdiw43LXFg",
-        "time" : "1798242620"
+        "path" : "/api/entries?id=cf801541-0dd4-495a-aaff-c506367e5f4f",
+        "signature" : "wNlLzv7AmhI-XrYkjzbRO3Ir3ZHqgyKHcSXEXpNWrxJvUwkZe-m4-_Xg2Uaq9Q-jy8uu5hCkj8svHAbUX42Y3Q",
+        "time" : "1798600622"
       },
       {
         "address" : "https://vault.company.example",
         "body" : "{\"answer\":null}",
         "method" : "PUT",
-        "path" : "/api/approvals/2fa5f8eb-64c6-4835-bc33-942a6a5303f1",
-        "signature" : "unH2Fy9BSOfwu7HxzatwacbaLSZgJs189E-9kZuUPudAM0voMoAYdZ316J6MEq4VUfyTu7XqM10isY_wDeXRVQ",
-        "time" : "1798242620"
+        "path" : "/api/approvals/cf801541-0dd4-495a-aaff-c506367e5f4f",
+        "signature" : "OTXkSAW9usAYdSiCohlIrdeY7yyvjpGXCuqBo973s-NIUhz4hafThC5MhognhTmqGD9H4V9jmp8sw_nRRCxWJQ",
+        "time" : "1798600622"
       }
     ]
   },
   "extension" : {
     "approvals" : {
       "keys" : {
-        "answer" : "AQTrBAvb-nk2MZMVtU-Q_yB1vcukdOCQpo-z5MvrT-KWQKpblBxSGGy688NICAEVif0DNNOvSGMTl-0TUhmrhPYEfl_cbPHftD4YBMDHCBH63ByIZNL2U5jO_NHaYewECXr03H0QLAiC03-4Vj9-G9PrVgWrdojGzEd85e_QCCcje82GzCHBlA8p1k1XZC7IpbCj82gyaEMvslRN4hBBLfyaxsMGulkjeR2JSLh6KHU6YfztjF0VYg-NXe68XKW7D5UcHwqVH7kQVyBlccJB8NqRsFs44vo7ObjVWxueBZzjfX5li1Vw05R4CcbbeMgJfrOZAq3kspbIkSzT65QWCY8wVPD7Q_yBCTVD_aJw2bdXJjsItQy0GnuiVEUexcuHJwDy1i9taQV_UwKIgED48BDAbFhLGtOwr_k7BkojERY58RnmIZr_DfGnm5dzuUYRX2PDMoNBGDaF7kOapt6P1YOPiat9qb7YV5ydGve5HkjNyOstn1mJJ8uBatlyb9XqeMNEWxiYHWFU-OnnPqTNb1ckxTu3njD-cm_8etzmOV00CcxUhCwQiybtbNvtRFsH9Q4P2bM4OO-96L3BVUiKflnJZqzyGKEZ5aI",
-        "approval" : "850df138-5ac6-486a-bf16-6bf989847955",
-        "asks" : "{\"nonce\":\"fekRlzZbC6soDRfDf7_szQ\",\"askedAt\":\"2026-12-25T23:49:44.353Z\",\"program\":\"claude\",\"keyMinutes\":480,\"askedMinutes\":15,\"keys\":[{\"name\":\"records\",\"environment\":\"production\"},{\"name\":\"store\",\"environment\":null}]}",
-        "gives" : "{\"keys\":[{\"name\":\"records\",\"environment\":\"production\",\"level\":\"asked\",\"kind\":\"key\",\"url\":\"https://api.example/v1\",\"scheme\":\"x-api-key\",\"username\":null,\"password\":\"example value of records\"},{\"name\":\"store\",\"environment\":null,\"level\":\"open\",\"kind\":\"key\",\"url\":\"https://store.example\",\"scheme\":\"sigv4\",\"username\":\"example-user\",\"password\":\"example value of store\"}]}",
-        "question" : "Ad30rd2qDqyvHp5POahg-8plp4vDULvUpTMLYL-oHQjmkC_g7g7pb1ce_CjjJF6zWRIBPsgwn49cHqVhBK7i-BJ8h0RgiE_As7vUL7xn-hoyUT3HmF3SuEU0BKJvxSoVzkqEAj0YgjQS2nikCAOGi49CbSQ4C9KWpoMqyXj_jUHCbT_MBhsli_XHhIcd6fxR5RPlXPJ1lhE5RRoA9enI7dDribp8VUV6ddp2MLBNiJ0FnMXZphytyYjXsT12IPcfmWzG45J5wkFaT9GCiXYyTh9Kzq2tv8xk-CCSbiNMyeAUl7949GCaPn1NAs-rET1_KEq2ShU"
+        "answer" : "AQSBO5CeGDrBdSW1VWvIX6ftRRTu1VJikWB3ocoZCh8d_QeC9OdFGnABSjso1wvFWTPeALw7neAe41yolnWnadGa4WsZ7YIblnzkujPgazo2YceB2ePypHNX1OQDE4c-uz78OBemAquJf2U09y1Yd1LcIIHhJxqFlQ_6Od4bOtPVVao0dA4gsXyhSOQOQAMcodvrTbgiR0QB-yxw4jd5XKll3c4dSPz3PvmRQlGxuyxV5eQqrmxgJc2NG0_PrfUdu2xFRAcBBxttqFJU70bQtF6YnrRwMPQfsk52AORkwcZOpSXNbhgcxOpbCHcHxRDrbmh50AeNBke4NXAeoi0w9IJ0uXVuJvaNF4_r_HdwBUXTSEsw1CDa235KxH5-6uRxij0V-bXHgrARwccN52tfJilbXIq_tWxr9LxPtNJZf02r43-kIAMt-hSTuDca2u-kUja_J6_df2wOzSse_Ej1tBs6dAkifwLm0Kh5_Mizm59U1WkkogqEyAmWn3zvm68p5WOUcWZanAovhpJJHlrOxBKRDf1pr_6uc4QM2QWZG_Nnqr--2vSeLJRbLkdBC93etZhdikgrNedFFe_Z5c8z2Siv21zfEwLeiuNp7dmegokOL7dtlPWqo_pdjQzxvi46IMUoA4Z1NDMtady9lzD6BjLiK4I_8c4ntfo28tf5hg",
+        "approval" : "70e0386c-3511-4af0-8be9-a9c33e8dc8cf",
+        "asks" : "{\"nonce\":\"ooZZSqMcaiELRtmAfJxTGw\",\"askedAt\":\"2026-12-30T03:16:47.598Z\",\"program\":\"claude\",\"takesOpensFor\":true,\"keyMinutes\":480,\"askedMinutes\":15,\"keys\":[{\"name\":\"records\",\"environment\":\"production\"},{\"name\":\"store\",\"environment\":null}]}",
+        "gives" : "{\"keys\":[{\"name\":\"records\",\"environment\":\"production\",\"level\":\"asked\",\"kind\":\"key\",\"url\":\"https://api.example/v1\",\"scheme\":\"x-api-key\",\"username\":null,\"password\":\"example value of records\",\"opensFor\":{\"minutes\":15}},{\"name\":\"store\",\"environment\":null,\"level\":\"open\",\"kind\":\"key\",\"url\":\"https://store.example\",\"scheme\":\"sigv4\",\"username\":\"example-user\",\"password\":\"example value of store\",\"opensFor\":{\"minutes\":480}}]}",
+        "question" : "AQ-UTapO7pLfI85ojpmwjMu__cB5ZzxBQF8T0lUlYqErdQBxys7dp12HW-XGc2T_J-V_n8NjWLstv1d3PozSw5Dx-R_iYsO7VSVD6PAS4NEktDxg3A4DcmEsCnW3TXFQMqTuReBcNra1iBByIJNiyrLPrJ6YT2vAq8H8OXsgWV9JxsjQT7aUuO-EU2ZctLFjbIcwwNkR9ZZte1NPhmhmIkrLsZ_TVNtRgGXVrwnAfaVybWG8au3B1Okywq_KNdd-AnSMREV7UyqEM4jbqztj6lUtzVaDU7fjxt-H_8Wh8uEdQNfMijIg4uA4xXJHa0dt9TshXkXaQOd59--LIFY5V82WtpIUQfDM2po"
       },
       "keysNotGiven" : {
-        "answer" : "AQSDg_nOe8DJAomtncMCzNDAnWDxl_fu68celxg15nqwq-ZHQy6AaB5FS_AL7OcA9CE_o3MZTqjF1jIk6ZaB9l1huynKYmce-Us6EsV1WBxDrJzJ19eMKsOI-SjcBuR7XT8c8z1iiujK3GIefMXnKq3y5Gnu6dQZlG8zTV2qhFLv_52zSGzCoEI7nOMKS0o7mqiNEHxIem-iv1jpXP1glLXqPro",
-        "approval" : "1646cb88-9586-4c16-9350-3210cc5ec671",
-        "asks" : "{\"nonce\":\"sxgpwvErEBSWsSAu5Pl53w\",\"askedAt\":\"2026-12-25T23:49:44.355Z\",\"program\":\"claude\",\"keyMinutes\":480,\"askedMinutes\":15,\"keys\":[{\"name\":\"missing\",\"environment\":null},{\"name\":\"store\",\"environment\":null}]}",
+        "answer" : "AQQgyOY8-JmGHx_p-dgOpBoqDn6Wk6zxOHZJ0XykGro8Zmp7x6y_SHbtmvszNX-4ZPpujkBnMXs0WixmwmBapT-oDxUEJkFSK6QuBFqoOXzvODjMJbIuWKCoMqXOqVXnCfAayTWPUgZR0svvsFhCguKWDfkVaqVvIsoKWKC4t3rK6PNfsBg2_xRfmAg_PijcGeS3MAJF-aIdXnKap4IiR0LSRQo",
+        "approval" : "d191a16f-b8ac-4290-a7b3-d8137a110b2d",
+        "asks" : "{\"nonce\":\"oQ1iKI_kI7ON3P-_1q897w\",\"askedAt\":\"2026-12-30T03:16:47.600Z\",\"program\":\"claude\",\"takesOpensFor\":true,\"keyMinutes\":480,\"askedMinutes\":15,\"keys\":[{\"name\":\"missing\",\"environment\":null},{\"name\":\"store\",\"environment\":null}]}",
         "gives" : "{\"notGiven\":[{\"name\":\"missing\",\"environment\":null,\"reason\":\"no-key\"}]}",
-        "question" : "AZr5c6sRFi4OuGQfXpVTPbFkyhvm3Wi6O7cv8f0_LARcjQIcCuTO_GKI2HCglwA2AxFOnFPyFgxxhuIhCH8iUWikyKlKh8iy06cGFfebMVLTdJkZFEeCbtyKYs0cXUv1wC1sQ-QAGet6dBiSevonZoM_FJuZ0Q-UHCnUR6yN6lvVkmv6aSMC7MAamN0Uy36LNNUqkSi9zHZLDLmy712BKirLkwbG-UGdbSBBQds80NV3YU6eJdq4v1xZbXIsSOJN2Tp2pPeLDegDUdMbozDgl981XqPTH5lHA-hqYuk_0Tgsgb1UK-kdY4bINbT3"
+        "question" : "AbYfloZbhZtONTTgXUXsvSoe8QBgyV0Mx0RZ0eZbgHEzku4HFlBWBMJRTTlWOGgKJfHAJs5YaX3zo5KrCoxc7es-BB_86fNzuMM3k2TDdHXz-0Upn0hDJeJTu459tSN0O0a8PvXFh_7KBHix5qCaISJsgATl0D9K03q-LtwxoEtx7MD8gByJSLZpSExPDTrx28IvB3SzW65IAPAbLJKLM_lF8NXbevyxNj8ZMhgDl6LTxpjXwZW-2JOdAgY3hltTYeqF8tVe4QPkCkBhZD69RemPMydE8_VfVCihzCGQWEdS9OmFnI6wxQWRspq2PGDLX4zPSreajvE-F1Re648zugfw"
       },
       "login" : {
-        "answer" : "AQTZoyI6p_VMGfYPZhYiWCYqTuxk2bZ4izi0slT4shPbT3uCY4W7U-HqjOKsT_7AT9IZhTL48TrVsoPMRu_xY7ZI7PFFRW4su3pH1MzkTj7tlka1Nhr2K10aXnwJykgO-e7BUn_JtcmwKcAczqLkrbAEwwW5-T52-w1hjcFCXdWu6f97y694uPVDatTTmkcTWe-0s6s6FJNCKr7GgsZgBZYH97nYrtdvGPDLNaRme5fIEpwfJhYzzRsAPoSvcC-ctAXYeNgPa2iw1EgNUQA",
-        "approval" : "205d4385-be30-46da-8e4a-8ce8a057ab12",
-        "asks" : "{\"nonce\":\"Kp39iDRr9zzf11ET_D--FA\",\"askedAt\":\"2026-12-25T23:49:44.355Z\",\"kind\":\"login\",\"page\":\"https://shop.example\",\"minutes\":15}",
+        "answer" : "AQRnEeMRJVje99EU7jQONDhpPMnvBTqSyj9nwfVpv_FCAkElwTbvV9i9uF7XxHBwheyhLo2FaKGRwNtMUJy6X9UW-fhA0v5TlO3AjUwo7wFxcJ-0s6i5gZRPibZ3rIXpLN3edhCYkzCqkSoqAA-6eziMnOasdbUhonb_5JhemlMLcd91TlgE43TpEON7zPrnrtOWyRlAB0vxbDDiUsLKj-Sboi7y4B8hlxyijEr4vaHWDv5mpbPXBZAaT1Ncz31g9r6LDZUCrJwZGMdvKno",
+        "approval" : "f99e3127-0992-43c7-a265-d3fba9d46692",
+        "asks" : "{\"nonce\":\"Nbi_lPTzmd7iE0KLO5KMvg\",\"askedAt\":\"2026-12-30T03:16:47.600Z\",\"kind\":\"login\",\"page\":\"https://shop.example\",\"minutes\":15}",
         "gives" : "{\"login\":{\"url\":\"https://shop.example\",\"username\":\"admin@shop.example\",\"password\":\"example password of 본점\"}}",
-        "question" : "AZofN3Iz0-Y00swWJWbEBuwv547o9d3t9QafIuMyvQfHco2vYhVu6CCsrT_XtADeGUeDefjaALVFy8bAuZYFJjt-MjBXK5jCeoHyXKxIvOlyh2qA2cQ6TEm58CXEHb_a-sCycLzyP8vhBG7yJo-6wZVNrkiPbHezYNv_dwQGBO4cZaJg6VDe8_bt5gUByu8Rxo0eLHOsCsLhsbQgeRY"
+        "question" : "AdWzr-PJfJkU1wLyKk38g2g0QfXzKRLcxb1KU7l9J1TUrf1LKenCDrFy9-EtEsdjKyekBKpMInuVnt2YhV0yMFxC2xy6Scp5JpqQDXQdR1uI9iCai7nf_MEtpCpyl4ERuBed6yJrdodQsJgJ6yyb8Ug1Ex7KZM2yvbtPG1RpHfocNJ1WP-63uJP7EB2EMDjeVGPQtnzRJG9u7Luik7k"
       },
       "noLogin" : {
-        "answer" : "AQQ_FiUrMTYp1Zn2wmQ7CIBt77hfspe6By9xFnoeaW9sXLA1M39HG4eO_l7jm4P0U4szWIKYurxTZC_XQyPt2pqA7WlPCdw_1GYcjnVvCemVTYrDgIbDXbtXuXyYxpNDNAw4EWv3OdChdYn-p0GGi5K5cX46",
-        "approval" : "829b7337-5f21-4d4f-8e02-93f8ec354b4f",
-        "asks" : "{\"nonce\":\"83OCHBIHhqCfnn6gNNoTaA\",\"askedAt\":\"2026-12-25T23:49:44.356Z\",\"kind\":\"login\",\"page\":\"https://other.example\",\"minutes\":15}",
+        "answer" : "AQQu5zcuInoZ7U__GnWTqhYVYHyeXfY0mhemIiv_6Od9xqUo_dHQuBcSB60lKbNllQ9N3X5HmU1KT1XQdZdoOucJrjxyLl9aWQf4XY_pRc0VIlwhTdcMRmZg74FjzuxnStEdAyKJAinuUstC7BhPayDGI5vB",
+        "approval" : "444e22e6-e5c3-4780-981d-ba2e10ff6265",
+        "asks" : "{\"nonce\":\"Og1O_kgxoDfQgiZ_1RwKCg\",\"askedAt\":\"2026-12-30T03:16:47.602Z\",\"kind\":\"login\",\"page\":\"https://other.example\",\"minutes\":15}",
         "gives" : "{\"notGiven\":\"no-login\"}",
-        "question" : "AcwdXpEKpaRUFzYCa6W3dWB5TFX6U2Xj6BG7_8RRTvYvGW1SmKq1fOiOoVqBvJAVs3dMjj9L81slaJ_G3HG-84I9aZ4q81XE1TkDap2ddaeKqbbY_1KwtIEVGsdJcYGUKwljiG5jVivQDX4hW9yjWEo5qw6ib_TQT5PqlWzgtEvQOgEACUdtIJMxejhuFgFQ7SS633bRqlB6NUYrIZVo"
+        "question" : "AYSMQGgaPAJ1vmndDa_V4DPEZu2xLEZLrq4q3bDGLp_KbeHDGw8Z1yO46BxpqfJL2TZHvpS_5IrB5HeksNVSiAM8b01Oum44Af3ZTxXXrPxHIyAhhEA8ypbUuD823Q39qbmaId3XS1jrcUpdVtHd7vC5Jia77TgIrYu5QNn8OH6X6-sDr74lgxfDl2Kis1WDW7QeZUZiNILDApOnoYt-"
       }
     },
     "askingDevice" : {
-      "description" : "AYHOQGgj7Nq6LXUCJMCQL7sKcW1rTeJqyMN_Y7m2mIPbX3380YDVgW4aLOwf_9e3iBzYSpQ",
-      "encryptionPrivateKey" : "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg0meDsxjEUstnVbVkPehUm3JRNrC69lqxj8JAEdfvmdGhRANCAASpeeI1SdeLhKfliu1kdoMSBX8WCNr2nbe8INsKFiMb-MPf--1d3ScbncG0i1rjFhl079tmy3Nw6edhRDwSLFAj",
-      "encryptionPublicKey" : "BKl54jVJ14uEp-WK7WR2gxIFfxYI2vadt7wg2woWIxv4w9_77V3dJxudwbSLWuMWGXTv22bLc3Dp52FEPBIsUCM",
-      "id" : "b3d58ad0-df2d-41df-a43a-066b3e3eaf2d",
+      "description" : "AejozRpLgzE0aOlQjXsTPCtwTnZkAokTKmjnPTvx5T54KkynWcABnMcu9QSBhMYUlxsdUI0",
+      "encryptionPrivateKey" : "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgPaBUJiP0h3Hlm_CsG8qOtq5opJOAHjtY8f61F0jyoBOhRANCAARnPF2n7UM_014g26WSu2oINZVsztA_k2z90lbRK2zHPY2eCLJpT6W26LGqelNXUo_lMSUFZ13XGXihyMnH8Zn2",
+      "encryptionPublicKey" : "BGc8XaftQz_TXiDbpZK7agg1lWzO0D-TbP3SVtErbMc9jZ4IsmlPpbbosap6U1dSj-UxJQVnXdcZeKHIycfxmfY",
+      "id" : "233b193f-f6a5-40df-b977-43ff7b3be6cf",
       "name" : "작업실 맥",
-      "person" : "22f319d8-3280-4f17-b595-5886d9a5b6a7",
-      "questionKey" : "DsfAL4f_5QP0Ty0KQUjbbVreKjGPEBRwThSdeyFAYbU",
-      "seal" : "aWbbpSzeRVEhkRFpayzN5HrlWayuA7FWLMFmQg5-_0A",
-      "signaturePublicKey" : "BPPzeEZRdnmjwis4SEGDUZ2FyYgwxgzgSbfzjxVPDgp3ZAD4mkzvizIIbTcUeFPvl8bY84IK0QyGpRv6qqpNejE"
+      "person" : "af372d08-a7df-4b9a-bb58-919e8dee736f",
+      "questionKey" : "k6q62r737i-IfNHoZ_wmLOTk0BV-BN7MJYwkuT3c58o",
+      "seal" : "cPtDr9Nm1KXLXcX_Jk0rKsniGxNnOXQSk6Vpq9ZSN8Q",
+      "signaturePublicKey" : "BHDoFGYE-gnv7CXzf-fUKPJYPxERAXquZNKiXcFyVYkUU5Ul1sNQN40Fh8cQFGL3zl69pWApW79J3v2SkZWv1og"
     },
     "derivedKeys" : {
-      "askingSeal" : "5A3Q-OlSzw_WBz_z0K6H4vB-2xw2DKwZx_fuDyePjJM",
-      "description" : "0MzO3a9NgKr0-w0aO4SH_3A4D-nCXlBNhDK1BVaqZmw",
-      "entries" : "nosAokUN5_1hw6Whj-rabAqeOeZARlEULKTBxuXKf_g",
-      "proof" : "jcRSm-p7tVeY878-R_vfPveiIERlGO2Y2rKS8AzVa_s",
-      "seal" : "W5PaK1Dtt2UMldDpnoTh1cXFaOM5aVK_KWYwblK_hDw"
+      "askingSeal" : "E4nz3J4ZRJNnwe8QThtd_bA6tmJl6R40lSM9E4RMTsk",
+      "description" : "UQI801zN8f_pe9ABTubA4EZQCUOsSVf_HrauLNnCJ0U",
+      "entries" : "BDNTpLuYOzOhh2gC57M20u-ve72Z5hS7FtRlMPa00Dg",
+      "proof" : "U0ohSemWNjfqYk4NDAeCNOX0ZGYFstfcx_vnsna5iPI",
+      "seal" : "W2F0xgkf1n6VKGC-JxHqhBGKPMhMUcBwwZkSq97rEwk"
     },
     "device" : {
-      "description" : "Ab30zFot8WUI9D1AMxHhZnZl0HH0jQ3uUzJ33ATklelP6raUQeEytO90Ydt0Ap0DIoqam9bg4vE",
-      "encryptionPublicKey" : "BHTzpsPdNgr0ANOeRpSnrYKTrDNiKhXFdqkeN7lQYun54E71LCc7LFiadl6J305x9wwNR85K7G0RBlOMti128E8",
+      "description" : "Af8GAY6QbKyBpBGb2NR7FMByNamwcLBcwFim7aIVF8nC4y9eCIBvrHWoNLrTzHuTU_y1Le99zA8",
+      "encryptionPublicKey" : "BFIofAybZn4FDksn89RZIBNNgwNmI_8pT0UFMXKz5Fp6ZDbKv9ImHYl2OHXW9OSCl1u4FXhT7vYCoOe0Rv31Iz8",
       "name" : "거실 노트북",
-      "seal" : "G_RHJXwLcLONirx43E57ouBVqkTxNBmf0tjMaScP_-A",
-      "signaturePublicKey" : "BAHRRUdYWNgOU9FmhxIMIbNSxKQmICRbgLj3jJihmQu-7scKjVkxdeeEK6XRGY8v4uSDO5W6ST-OBzfWUH3dmK0"
+      "seal" : "GBzAQEaThmhaeLtP3dP8na2kEdbdMBY5NKb8xjwkviU",
+      "signaturePublicKey" : "BAjnG9Jr4c0Cq0jT1VBDpGZ-pSSHrucL8-OtBaXSF79QQv0sWEHONf2cEDnRW4WheDsj1NoWE3Zh4sc6GsEcQB0"
     },
     "entries" : [
       {
-        "ciphertext" : "AfnQzBTfMdt0zPq2s0Jt5-O96BgNEK82VmLo9K1wiKgJUErrnLh8EawXjmyt56NVqKk5pvsXqlYppSxRhEhxE3bu7i23uNj9ZmUyPVPDk8-IgIMnpaFhWZEvWAytG4IHkGzikyPdMbdHkN-5nH-FLN8S1vxaidZfDKMbNQRfSNMhesYw82Xf4SxXPcyrO8DEPnOBQgVGLE_O-k-lTtqc-PvZMYh2ACUO5XGiSFvPFO0n2iFK2qAFm9p5QJ1KpQePhp4",
+        "ciphertext" : "AT3LHHXTtTcIBY3IE8QKz6uWPBuvLxP84rehhpi5phjjJ0xl9jAw4hieIXbF73y9_EKKV7VSOEDvVSzMsn05UdTjwgAhQR6ihfkodDdMYlqUMuy6uF3VKJR_mqbayIhGTfUozou7_R2u2fPjObTIBwPJ5nXsUIruYzdZksmnUUGyyrsA41Tj_jIyQ5j3qur1hnT4euE4j6AFupCCXSISPapVratJachCnUPj3gHai00FnWU7nwBnrp6izNzmumzKfYA",
         "deleted" : false,
         "holds" : "{\"title\":\"records\",\"url\":\"https://api.example/v1\",\"password\":\"example value of records\",\"kind\":\"key\",\"scheme\":\"x-api-key\",\"environment\":\"production\",\"level\":\"asked\"}",
-        "id" : "48857a9b-0d5c-49f2-9d68-a10fe549120c",
+        "id" : "7fce8fba-809d-4b1f-9f5c-a374ef867216",
         "version" : 1
       },
       {
-        "ciphertext" : "AcG-d8Y_HEwGyUPxTKCzoJu_DHWvPATjGZTvpKNh7f7Du8Zv8AKwFM30XNlv9URGYVwDxAGnsIW_TX9CBTVCX-FzOOGExBja_VCZlZL4jC_oRog-Wy_X1nrZTaZ1Ht9bAqSeNhQZLQpwwTzHPTmx0E_bnWh7rH08_aGuvmBZ_Qdp-DLCOh-gKEHVmMlubQ3q9xcLYnZPwn7Howf1YmEgKNyFr7ttT9ut",
+        "ciphertext" : "ASkvheLZBY2rT4DTQ_pp3rNOGHkahsx_ycnCiblzx_zzipEqZi8EcGl2VQ9mcQOMn10B5KCJtFd1QYbajQQgGrWNnv8uevrQvGRNtozu9KKQo23s3So-plvOYWqNmusBIrnTAFVjS0sfIqQ8g-wxVHqlqjb-70Re4rwLD0xE2IcSybjJ9BR7gvkpJQ9vjfm2iG5Om_cXIaxP-gXtAk9Dzv5vnOwe9ohq",
         "deleted" : false,
         "holds" : "{\"title\":\"store\",\"url\":\"https://store.example\",\"username\":\"example-user\",\"password\":\"example value of store\",\"kind\":\"key\",\"scheme\":\"sigv4\"}",
-        "id" : "77b6d658-a1f5-4955-bf18-565a0abb680a",
+        "id" : "9e10df88-4b89-4193-ad66-e3074c943a37",
         "version" : 1
       },
       {
-        "ciphertext" : "AawDTtJpfhj3UVk3mB_vMySb1rR_0J5WDTA1lYQRt7inmOyypRg5YkfJesjy_tDYy2NVZd7ymXQpR_9_vbdE8O9XzY_Eqazr017wSPN6GLxleKQ_iCq04mtoFAc6lcIsWwupAzRnC3yxwfTGB97zbqnfHeD4tBzNQcPET72ndrIxIsd1y51lPg0tCrPw61QjL-01ZA",
+        "ciphertext" : "AfWZo9HXjZiNWwADw8MsSdQwEilttoHgN1ooSFl1cHnmXA5HkNgdq-J7tn5Yt5U7ew7fU_ioVdyWpNwVXiVR8hfDbITf5ea61qV75nr3_IKOpTAff--LZhcwdghG6TbUyiffUmOMiWMCDpesVF0IgpAjdWqZWOeLUQ9yKQOPHh5lwM2A6HZLxkluBpTZv46BhmdPXQ",
         "deleted" : false,
         "holds" : "{\"title\":\"본점\",\"url\":\"https://shop.example\",\"username\":\"admin@shop.example\",\"password\":\"example password of 본점\"}",
-        "id" : "87625e93-c24d-4098-a4b2-7e710d61cfc8",
+        "id" : "3ff07623-4374-4a89-ad49-e1adacc40aac",
         "version" : 1
       },
       {
-        "ciphertext" : "AURNMkQhqsBnQ-9Xn0mNjZSzBDDNQQQoL_SEIlT16g",
+        "ciphertext" : "AURSBxSH-12mwm4tAclIdLHxp8W0HbweWbxOUYdJ5g",
         "deleted" : true,
         "holds" : "{}",
-        "id" : "1f1809e0-af5a-4b2c-92c9-5bb9f4b24a14",
+        "id" : "533c796c-b7cd-439b-8dd3-16831d11f838",
         "version" : 2
       }
     ],
-    "key" : "XOY8o1s9teDVvHN8P9XDX2pljCZ4zglVwjJB7dZ3H2M",
+    "key" : "VAsAXqHb9efIWKjhdKqFHTfxqQn_aRaUg3xBNwKh8lY",
     "requests" : [
       {
         "address" : "https://vault.company.example",
         "body" : null,
         "method" : "GET",
-        "path" : "/api/entries?id=c3f0485c-1929-4f83-8b41-c553da3deafa",
-        "signature" : "aP2esoVNnjgNmqTziK5dkw6uXkC_f0SX9vhFRtQNf81MuLlx_GT3rSnAfie2uoyyBp5ZlDiam4LSFOLTNSTGWA",
-        "time" : "1798242584"
+        "path" : "/api/entries?id=5a9b1b33-1ed1-42e6-838f-09e8f17fc072",
+        "signature" : "5LXfNwniDLfaR84CcrfalwNmQxupYoHHX-_CF6zws-8eO2_Ne669GgKcJcxvlk3QyWn_TJkIIZMR5Gcye-aysw",
+        "time" : "1798600607"
       },
       {
         "address" : "https://vault.company.example",
         "body" : "{\"answer\":null}",
         "method" : "PUT",
-        "path" : "/api/approvals/7f040913-386d-4d79-b287-6ae382c7376e",
-        "signature" : "lbXMUuREeAS2G__x8yndGX8TIp5yzBFFKes7xL3CRDmEpSGgkwPbGPNAjo_I_F5e8TdaQFg4z6b78Xu_p53qBA",
-        "time" : "1798242584"
+        "path" : "/api/approvals/d2b8702e-2f51-4c93-b2c5-adc7d5e9f139",
+        "signature" : "JKiN98TmLddo_UHbKokp4--xzcLRB5KJdi2EGHvgdIuNJ2y7rWA3fxRZyn5nxwEf-OSpfH49ylVyZWbtnzX0YQ",
+        "time" : "1798600607"
       }
     ],
     "wrappings" : [
       {
         "kind" : "recovery",
-        "salt" : "--HhvnVSUqoW2LFzoKgEjQ",
-        "typed" : "423R-23KJ-AVN2-7GEX-PCVA-3PA0-B4WS-1FHZ",
-        "wrappedKey" : "AX4fJx3iTVT8bGA1bF-SHesF4olBqjvlx0A7UWftw2f3d0oH4eGMq_BvYFAlbM_kUh02UPcuVclZ6ZW44w"
+        "salt" : "zmVHACtfdlW3PAJ7YJQ5DQ",
+        "typed" : "BGBV-XGBG-S3AV-D8JR-2VYC-Y0AC-54T1-W0PE",
+        "wrappedKey" : "AVqRhCALqnvsGpxxUjEhedYh9fjP7TOeSoJaLsTpcOjurg5wnIgVYevrpZzcOFZ3tsGDDWPRb08FksGD9Q"
       },
       {
         "kind" : "admission",
-        "salt" : "dOh4DhJ_6QlwXAvFGck7ow",
-        "typed" : "6NYP-SS41-5P97-YHNF",
-        "wrappedKey" : "AYM-sep73EQR4Jlr4CFMl1KfMWqXB634jC0Y0dkIE_ZpczDC9R9aZs5S_aQqBL_kutU6FWqB6d0ZxjWT4Q"
+        "salt" : "GnqlDxcHViZbDZurvc9ifA",
+        "typed" : "4YRY-YC8V-FVW9-9XCH",
+        "wrappedKey" : "AfqzStM5BIgPfiuH1e1qEqNaMa3XJdcpvwo5VpnEEnkH7ycyjbLS220YlzurTR9-3NG0YH6pOtVxSPSQag"
       }
     ]
   }

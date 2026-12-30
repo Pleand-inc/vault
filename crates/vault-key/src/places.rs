@@ -14,6 +14,7 @@ const FEWEST_MINUTES: i64 = 1;
 const MOST_MINUTES: i64 = 1440;
 const MINUTES_OF_AN_APPROVAL: i64 = 15;
 const MOST_MINUTES_OF_AN_APPROVAL: i64 = 480;
+const MOST_MINUTES_OF_A_KEY_OF_A_DEVICE: i64 = 5_256_000;
 const MINUTES_OF_A_LOGIN: i64 = 15;
 const MOST_MINUTES_OF_A_LOGIN: i64 = 480;
 const SECONDS_OF_A_MINUTE: u64 = 60;
@@ -81,6 +82,7 @@ pub struct Places {
     pub record_file: PathBuf,
     pub connection_file: PathBuf,
     pub waiting_keys_file: PathBuf,
+    pub settings_of_the_owners_file: PathBuf,
     pub turn_file: PathBuf,
     pub added_keys_file: PathBuf,
     pub socket: PathBuf,
@@ -146,6 +148,7 @@ pub fn places_with(vault_file: PathBuf, home: &Path) -> Places {
         record_file: folder.join("vault-key-record.jsonl"),
         connection_file: folder.join("vault-key-connection.json"),
         waiting_keys_file: folder.join("vault-key-waiting-keys.json"),
+        settings_of_the_owners_file: folder.join("vault-key-settings-of-the-owners.json"),
         turn_file: folder.join("vault-key-turn-to-ask.lock"),
         added_keys_file: folder.join(NAME_OF_THE_FILE),
         socket: folder.join("key").join("agent.sock"),
@@ -167,14 +170,17 @@ fn time_of(minutes: i64, most: i64) -> Option<Duration> {
         .map(|minutes| Duration::from_secs(minutes * SECONDS_OF_A_MINUTE))
 }
 
-#[must_use]
-pub fn time_of_a_window(minutes: i64) -> Option<Duration> {
+fn time_of_a_window(minutes: i64) -> Option<Duration> {
     time_of(minutes, MOST_MINUTES)
 }
 
-#[must_use]
-pub fn time_of_an_approval_of(minutes: i64) -> Option<Duration> {
+fn time_of_an_approval_of(minutes: i64) -> Option<Duration> {
     time_of(minutes, MOST_MINUTES_OF_AN_APPROVAL)
+}
+
+#[must_use]
+pub fn time_of_a_key_of_a_device(minutes: i64) -> Option<Duration> {
+    time_of(minutes, MOST_MINUTES_OF_A_KEY_OF_A_DEVICE)
 }
 
 #[must_use]

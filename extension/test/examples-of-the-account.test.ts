@@ -47,6 +47,10 @@ const publicKeysIn = (device: SealedDeviceOfTheFile) => ({
 const read = (text: string) =>
   z.record(z.string(), z.unknown()).parse(JSON.parse(text));
 
+const keysWithATime = z.object({
+  keys: z.array(z.looseObject({ opensFor: z.unknown() })).min(1),
+});
+
 test("the keys that come from the key of the account are those of the examples", async () => {
   const names = [
     "proof",
@@ -189,9 +193,15 @@ for (const { of, answers } of [
     }
   });
 
-test("the app gives in each kind of an answer what the extension gives", () => {
+test("the app gives in each kind of an answer what the extension gives, but for the time that each key opens for", () => {
   const { keys, keysNotGiven, login, noLogin } = extension.approvals;
-  assert.deepEqual(read(app.answers.keys.gives), read(keys.gives));
+  const eachWithoutItsTime = keysWithATime
+    .parse(read(keys.gives))
+    .keys.map(({ opensFor, ...withoutItsTime }) => {
+      assert.notEqual(opensFor, undefined);
+      return withoutItsTime;
+    });
+  assert.deepEqual(read(app.answers.keys.gives), { keys: eachWithoutItsTime });
   assert.deepEqual(
     read(app.answers.keysNotGiven.gives),
     read(keysNotGiven.gives),

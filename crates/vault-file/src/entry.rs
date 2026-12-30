@@ -1,3 +1,4 @@
+use crate::asked_keys::{Confirmation, KeyType, LevelInTheFile, UseOfAKey};
 use crate::keys::KIND_OF_A_KEY;
 use crate::moves::{Moves, Step};
 use crate::sealed::{self, random_bytes};
@@ -6,6 +7,7 @@ use serde_json::value::RawValue;
 use std::collections::BTreeMap;
 use zeroize::Zeroizing;
 
+const COMPANY: &str = "company";
 const MOVED_TO: &str = "movedTo";
 const PASSKEY: &str = "passkey";
 const PASSWORD_TO_CHANGE_SINCE: &str = "passwordToChangeSince";
@@ -39,6 +41,8 @@ pub enum Field {
     Scheme,
     Environment,
     Level,
+    Type,
+    Confirmation,
 }
 
 impl Field {
@@ -56,12 +60,19 @@ impl Field {
             Self::Scheme => "scheme",
             Self::Environment => "environment",
             Self::Level => "level",
+            Self::Type => "type",
+            Self::Confirmation => "confirmation",
         }
     }
 
     fn is_of_a_key_alone(self) -> bool {
         match self {
-            Self::Kind | Self::Scheme | Self::Environment | Self::Level => true,
+            Self::Kind
+            | Self::Scheme
+            | Self::Environment
+            | Self::Level
+            | Self::Type
+            | Self::Confirmation => true,
             Self::Id
             | Self::Title
             | Self::Url
@@ -150,11 +161,33 @@ impl Entry {
             return;
         }
         if text.is_empty() && field.is_of_a_key_alone() {
-            self.0.remove(field.name());
+            self.take_out(field);
             return;
         }
         self.0
             .insert(field.name().to_owned(), Held::of_the_text(text));
+    }
+
+    pub fn take_out(&mut self, field: Field) {
+        self.0.remove(field.name());
+    }
+
+    #[must_use]
+    pub fn use_of_the_key(&self) -> UseOfAKey {
+        UseOfAKey {
+            environment: self
+                .text_if_any(Field::Environment.name())
+                .filter(|environment| !environment.is_empty())
+                .map(ToOwned::to_owned),
+            level: LevelInTheFile::of_the_word(self.text(Field::Level)),
+            key_type: KeyType::of_the_word(self.text(Field::Type)),
+            confirmation: Confirmation::of_the_word(self.text(Field::Confirmation)),
+        }
+    }
+
+    #[must_use]
+    pub fn company(&self) -> Option<&str> {
+        self.text_if_any(COMPANY)
     }
 
     #[must_use]
@@ -219,7 +252,10 @@ pub fn without_the_entry(entries: Vec<Entry>, id: Option<&str>) -> Vec<Entry> {
 
 #[cfg(test)]
 mod tests {
-    use super::{entries_in_use, new_id, without_the_entry, Entry, Field};
+    use super::{
+        entries_in_use, new_id, without_the_entry, Confirmation, Entry, Field, KeyType,
+        LevelInTheFile, UseOfAKey,
+    };
     use std::collections::HashSet;
 
     const FIELDS_AROUND_A_CHANGE: &str = r#"{"change":"c","changeFailure":"f","id":"1","password":"old","passwordBeingSet":"s","passwordChangedAt":"a","passwordKept":"k","passwordToChangeSince":"t"}"#;
@@ -280,7 +316,9 @@ mod tests {
             r#"{"folder":{"tags":["x", "y"]},"id":"1"}"#,
             r#"{"id":"1","order":12345678901234567890}"#,
             r#"{"id":"1","notes":["a","list"],"title":42}"#,
-            r#"{"environment":"production","id":"1","kind":"key","level":"asked","scheme":"sigv4"}"#,
+            r#"{"confirmation":"important","environment":"production","id":"1","kind":"key","level":"asked","scheme":"sigv4","type":"usage-fees"}"#,
+            r#"{"confirmation":"high","id":"1","kind":"key","type":"other"}"#,
+            r#"{"confirmation":7,"id":"1","kind":"key","type":7}"#,
         ] {
             assert_eq!(text_of(&entry_of(text)), text);
         }
@@ -309,6 +347,8 @@ mod tests {
             (Field::Scheme, "scheme"),
             (Field::Environment, "environment"),
             (Field::Level, "level"),
+            (Field::Type, "type"),
+            (Field::Confirmation, "confirmation"),
         ] {
             let mut entry = entry_of("{}");
 
@@ -322,7 +362,7 @@ mod tests {
     #[test]
     fn an_empty_text_takes_away_a_field_of_a_key_and_empties_another_one() {
         let mut entry = entry_of(
-            r#"{"environment":"e","kind":"key","level":"asked","notes":"n","scheme":"s"}"#,
+            r#"{"confirmation":"usual","environment":"e","kind":"key","level":"asked","notes":"n","scheme":"s","type":"usage-fees"}"#,
         );
 
         for field in [
@@ -330,6 +370,8 @@ mod tests {
             Field::Scheme,
             Field::Environment,
             Field::Level,
+            Field::Type,
+            Field::Confirmation,
             Field::Notes,
         ] {
             entry.set(field, "");
@@ -348,6 +390,49 @@ mod tests {
 
         entry.set(Field::Notes, "b");
         assert_eq!(text_of(&entry), r#"{"kind":7,"notes":"b"}"#);
+    }
+
+    #[test]
+    fn a_field_that_is_taken_out_is_gone_also_when_it_holds_no_text() {
+        let mut entry = entry_of(r#"{"confirmation":7,"id":"1","type":"usage-fees"}"#);
+
+        entry.take_out(Field::Confirmation);
+        entry.take_out(Field::Type);
+
+        assert_eq!(text_of(&entry), r#"{"id":"1"}"#);
+    }
+
+    #[test]
+    fn the_use_of_a_key_holds_the_words_that_it_knows_alone() {
+        let known = entry_of(
+            r#"{"confirmation":"usual","environment":"staging","level":"asked","type":"usage-fees"}"#,
+        );
+        assert_eq!(
+            known.use_of_the_key(),
+            UseOfAKey {
+                environment: Some(String::from("staging")),
+                level: Some(LevelInTheFile::Asked),
+                key_type: Some(KeyType::UsageFees),
+                confirmation: Some(Confirmation::Usual),
+            }
+        );
+
+        for text in [
+            "{}",
+            r#"{"confirmation":"high","environment":"","level":"high","type":"other"}"#,
+            r#"{"confirmation":7,"environment":7,"level":7,"type":7}"#,
+        ] {
+            assert_eq!(
+                entry_of(text).use_of_the_key(),
+                UseOfAKey {
+                    environment: None,
+                    level: None,
+                    key_type: None,
+                    confirmation: None,
+                },
+                "{text}"
+            );
+        }
     }
 
     #[test]

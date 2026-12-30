@@ -184,6 +184,7 @@ fn a_login_beside_open_keys_and_a_run_leaves_both_as_they_are() {
         State::Open { window, .. } => window.unwrap().unix_time,
         State::Closed
         | State::HeldForALoginAlone
+        | State::HeldForARunAlone
         | State::HeldByAnOlderProcess
         | State::HeldByAProcessThatTakesNoKeys(_) => panic!("the keys are not open"),
     };

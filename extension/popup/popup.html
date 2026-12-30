@@ -117,6 +117,7 @@
           <button class="btn btn-primary" id="btn-add">+ 추가</button>
         </div>
         <div id="approvals"></div>
+        <div class="changed-settings" id="changed-settings" hidden></div>
         <div id="list"></div>
         <!-- 여러 항목 보내기: 항목을 고른 뒤 연결된 기기를 누르면 서비스 워커가 끝까지 보낸다 (src/share-agent.ts). -->
         <div class="send-bar" id="send-bar" hidden>
@@ -174,6 +175,14 @@
             <span>아이디</span>
             <input type="text" id="edit-username" autocomplete="off" />
           </label>
+          <div class="field" id="edit-type-field" hidden>
+            <label for="edit-type">종류</label>
+            <select id="edit-type"></select>
+          </div>
+          <div class="field" id="edit-confirmation-field" hidden>
+            <label for="edit-confirmation">쓸 때 확인</label>
+            <select id="edit-confirmation"></select>
+          </div>
           <!-- 저장된 비밀번호는 보기를 누르면 아래 칸에 들어가고, 숨기기를 누르거나 화면을 떠나면 빠진다. 입력란에는 넣지 않고, 복사 버튼은 없다. -->
           <div class="field" id="edit-saved" hidden>
             <span>저장된 비밀번호</span>

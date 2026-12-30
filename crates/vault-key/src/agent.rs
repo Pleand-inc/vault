@@ -1,6 +1,6 @@
-use crate::desk::{answer_to, Desk, Way};
+use crate::desk::{answer_to, Desk};
+use crate::open::Open;
 use crate::open_files::{self, Spare};
-use crate::opening::Open;
 use crate::parts::Parts;
 use crate::protocol::{Answer, Ask, STARTS_OF_THE_REQUESTS_TO_TAKE};
 use crate::serving::{
@@ -146,7 +146,6 @@ fn serve_a_program(connection: UnixStream, agent: &mut Agent, parts: &Parts) -> 
     connection.set_nonblocking(false)?;
     let mut lines = BufReader::new(connection);
     let mut until = Instant::now() + TIME_TO_ASK;
-    agent.desk.forget_the_approval_of_the_opening();
     loop {
         let line = line_of_an_ask(&mut lines, until)?;
         if line.is_empty() {
@@ -184,10 +183,10 @@ fn serve_a_program(connection: UnixStream, agent: &mut Agent, parts: &Parts) -> 
 }
 
 fn write_the_troubles_of(
-    runs: Vec<ScopedJoinHandle<'_, Vec<String>>>,
+    runs: Vec<(ScopedJoinHandle<'_, Vec<String>>, bool)>,
     log: &mut dyn Write,
 ) -> Result<(), Failure> {
-    for run in runs {
+    for (run, _) in runs {
         let troubles = run
             .join()
             .unwrap_or_else(|_panic| vec![String::from(TROUBLE_OF_A_THREAD_THAT_STOPPED)]);
@@ -216,29 +215,39 @@ fn agent_at(
 }
 
 pub fn serve(listener: &UnixListener, parts: &Parts, log: &mut dyn Write) -> Result<(), Failure> {
-    let desk = Desk::new(None, Way::ByAPresence);
+    let desk = Desk::new(None);
     serve_at(agent_at(listener, desk, true)?, parts, log)
 }
 
 pub fn hold(listener: &UnixListener, open: Open, parts: &Parts) -> Result<(), Failure> {
-    let desk = Desk::new(Some(open), Way::ByACode);
+    let desk = Desk::new(Some(open));
     serve_at(agent_at(listener, desk, false)?, parts, &mut io::sink())
 }
 
 fn serve_at(mut agent: Agent, parts: &Parts, log: &mut dyn Write) -> Result<(), Failure> {
     let mut spare = Spare::new().map_err(Failure::SocketNotSet)?;
     thread::scope(|scope| {
-        let mut runs = Vec::new();
+        let mut runs: Vec<(ScopedJoinHandle<_>, bool)> = Vec::new();
         loop {
             let no_program_waits = match agent.listener.accept() {
                 Ok((connection, _)) => {
-                    match serve_a_program(connection, &mut agent, parts) {
+                    agent
+                        .desk
+                        .note_that_it_serves_a_run_with_its_own_keys(runs.iter().any(
+                            |(serving, holds_a_key_for_itself)| {
+                                *holds_a_key_for_itself && !serving.is_finished()
+                            },
+                        ));
+                    let served = serve_a_program(connection, &mut agent, parts);
+                    agent.desk.forget_the_approval_of_the_opening();
+                    match served {
                         Ok(Next::GoOn) => {}
                         Ok(Next::Start(run)) => {
+                            let holds_a_key_for_itself = run.granted.holds_a_key_for_itself;
                             match thread::Builder::new()
                                 .spawn_scoped(scope, move || serve_a_run(*run, parts))
                             {
-                                Ok(serving) => runs.push(serving),
+                                Ok(serving) => runs.push((serving, holds_a_key_for_itself)),
                                 Err(cause) => {
                                     writeln!(log, "{cause}").map_err(Failure::LogNotWritten)?;
                                 }
@@ -264,8 +273,9 @@ fn serve_at(mut agent: Agent, parts: &Parts, log: &mut dyn Write) -> Result<(), 
                 }
                 Err(cause) => return Err(Failure::NotAccepted(cause)),
             };
-            let (ended, still): (Vec<_>, Vec<_>) =
-                runs.into_iter().partition(ScopedJoinHandle::is_finished);
+            let (ended, still): (Vec<_>, Vec<_>) = runs
+                .into_iter()
+                .partition(|(serving, _)| serving.is_finished());
             runs = still;
             write_the_troubles_of(ended, log)?;
             agent.desk.close_those_that_ended((parts.clock)());

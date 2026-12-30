@@ -180,6 +180,41 @@ fn a_run_takes_only_the_keys_of_its_question_or_reasons_for_them() {
 }
 
 #[test]
+fn a_run_takes_no_key_with_a_time_that_no_answer_gives() {
+    let mac = ConnectedMac::new();
+    for opens_for in [
+        r#"{"minutes":0}"#,
+        r#"{"minutes":5256001}"#,
+        r#"{"minutes":1.5}"#,
+        r#"{"minutes":"480"}"#,
+        r#"{"each":"day"}"#,
+        "{}",
+        "null",
+        "480",
+    ] {
+        let run = mac.starts(&["first"]);
+        mac.press_yes_that_opens_for(&[("first", opens_for)]);
+
+        run.ended()
+            .failed_with(MESSAGE_OF_AN_ANSWER_THAT_DOES_NOT_OPEN);
+    }
+    mac.ask_and_withdraw(names_of(&["first"]));
+}
+
+#[test]
+fn a_run_passes_over_a_field_of_a_key_that_it_does_not_know() {
+    let mac = ConnectedMac::new();
+    let answer = text_of_the(&[&key_from_a_device("first", &mac.address_of_the_keys)]);
+    let with_a_note = answer.replace(r#"{"name""#, r#"{"note":"of a later version","name""#);
+    assert_ne!(with_a_note, answer);
+    let run = mac.starts(&["first"]);
+
+    mac.answer_at(&["first"], &with_a_note);
+
+    run.ended().succeeded();
+}
+
+#[test]
 fn a_run_names_the_keys_that_the_device_could_not_give_and_the_next_run_may_ask_at_once() {
     let mac = ConnectedMac::new();
     let run = mac.starts(&["first", "absent"]);

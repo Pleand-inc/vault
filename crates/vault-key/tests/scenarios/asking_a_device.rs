@@ -370,6 +370,7 @@ fn a_question_holds_the_time_the_program_the_minutes_and_the_keys() {
         assert!(question.asked_at.ends_with('Z'));
         assert_eq!(question.program, "curl");
         assert_eq!((question.key_minutes, question.asked_minutes), minutes);
+        assert!(question.takes_opens_for);
         assert_eq!(question.keys, [named("records", Some("production"))]);
         assert_eq!(question.nonce.len(), 22);
     }

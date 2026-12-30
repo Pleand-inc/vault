@@ -55,6 +55,10 @@ fn a_login_is_added_with_the_email_shown_and_the_password_not() {
     assert_eq!(bank.text(Field::Username), EMAIL);
     assert_eq!(bank.text(Field::Password), SECRET);
     assert_eq!(bank.text(Field::Url), "");
+    let fields = fields_of(&bank);
+    for of_a_key in ["environment", "level", "type", "confirmation"] {
+        assert!(!fields.contains_key(of_a_key), "{of_a_key}");
+    }
     assert_eq!(world.titles(&made.key), ["Mail", "Bank"]);
 }
 
@@ -308,6 +312,7 @@ fn an_option_of_a_key_is_refused_before_the_password() {
             " --environment staging",
         ),
         (&["--environment="], "환경은", " --environment ''"),
+        (&["--type", "usage-fees"], "종류는", ""),
         (&["--asked"], "단계는", ""),
         (&["--open"], "단계는", ""),
         (&["--maker"], "단계는", ""),

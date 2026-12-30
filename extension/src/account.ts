@@ -131,6 +131,7 @@ import {
 } from "chrome-vault/src/server-of-companies";
 import { serverOfAConnection } from "chrome-vault/src/server-settings";
 import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
+import { handTheSettingsOver } from "chrome-vault/src/settings-for-the-mac";
 import { withTheRoot } from "chrome-vault/src/standing-of-a-company";
 import type { FoundRoot } from "chrome-vault/src/standing-of-a-company";
 import { isToldToBeInNoCompany } from "chrome-vault/src/state-of-the-companies";
@@ -1323,8 +1324,10 @@ export class Account {
       await this.atItsMac(),
       await this.world.nameOfTheDevice(),
     );
-    if (connected.kind === "connected")
+    if (connected.kind === "connected") {
+      handTheSettingsOver(await this.open(), this.world.commands);
       return this.list({ sentence: theCommandsAreConnected, message: null });
+    }
     const said = {
       sentence: null,
       message: atTheStep(connected.sentence),

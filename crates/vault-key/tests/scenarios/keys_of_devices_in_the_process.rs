@@ -25,12 +25,14 @@ use time::OffsetDateTime;
 use vault_key::client::{self, State};
 use vault_key::keys::Level;
 use vault_key::keys_of_a_device::{HandedKey, KeyOfADevice};
-use vault_key::protocol::{Act, Answer, Ask, Names, OpenKeyOfADevice, Why};
+use vault_key::protocol::{Act, Answer, Ask, Names, OpenKey, Why};
 use vault_key::record::{By, KeyOfALine};
 use vault_key::state::words_of_each_open_key;
 
 const AN_ADDRESS: &str = "https://localhost:1/";
 const TIME_IN_WHICH_NOTHING_HAPPENS: Duration = Duration::from_millis(300);
+const MOST_MINUTES: u32 = 5_256_000;
+const SECONDS_OF_3650_DAYS: u64 = 3650 * 24 * 60 * 60;
 
 fn first() -> HandedKey {
     handed(key_from_a_device("first", AN_ADDRESS))
@@ -94,12 +96,14 @@ fn a_process_without_an_open_key_takes_one_of_a_device_serves_it_and_tells_its_e
         answers[1],
         Answer::StateOfEachKey {
             window: None,
-            keys_of_devices: vec![OpenKeyOfADevice {
+            keys_with_their_own_ends: None,
+            keys_of_devices: vec![OpenKey {
                 name: String::from("first"),
                 environment: None,
                 unix_time: SECONDS_AT_THE_START + u64::from(MINUTES_OF_A_KEY) * 60,
             }],
             holds_a_login: false,
+            serves_a_run_with_its_own_keys: false,
         }
     );
     assert!(matches!(answers[2], Answer::Run { .. }), "{:?}", answers[2]);
@@ -132,11 +136,8 @@ fn keys_of_which_one_is_no_key_or_has_minutes_out_of_range_are_not_taken() {
             environment: Some(String::from("Production")),
             ..a_key()
         }),
-        vec![handed_for(100_000, a_key())],
-        vec![handed_for(
-            481,
-            asked_key_from_a_device("production", "records", AN_ADDRESS),
-        )],
+        vec![handed_for(MOST_MINUTES + 1, a_key())],
+        vec![handed_for(MOST_MINUTES + 1, records().key)],
         vec![
             handed(key_from_a_device("second", AN_ADDRESS)),
             handed_for(0, a_key()),
@@ -167,10 +168,30 @@ fn assert_no_key_is_open(connection: &mut BufReader<UnixStream>) {
         ask_on(connection, &Ask::StateOfEachKey),
         Answer::StateOfEachKey {
             window: None,
+            keys_with_their_own_ends: None,
             keys_of_devices: Vec::new(),
             holds_a_login: false,
+            serves_a_run_with_its_own_keys: false,
         }
     );
+}
+
+#[test]
+fn a_key_and_an_asked_one_are_open_for_as_long_as_3650_days() {
+    let world = World::new();
+    world.start_agent(no_service());
+    let keys = [first(), records()].map(|handed| handed_for(MOST_MINUTES, handed.key));
+
+    world.take(keys.into());
+
+    let Answer::StateOfEachKey {
+        keys_of_devices, ..
+    } = world.ask(&Ask::StateOfEachKey)
+    else {
+        panic!("the process told no state");
+    };
+    let ends: Vec<_> = keys_of_devices.iter().map(|key| key.unix_time).collect();
+    assert_eq!(ends, [SECONDS_AT_THE_START + SECONDS_OF_3650_DAYS; 2]);
 }
 
 #[test]
@@ -509,6 +530,7 @@ fn a_key_that_a_code_opened_stays_what_it_was_and_no_new_one_is_open() {
 pub fn words_of_the_state(world: &World) -> Vec<String> {
     let State::Open {
         window,
+        keys_with_their_own_ends,
         keys_of_devices,
     } = client::state(&world.places().socket).unwrap()
     else {
@@ -518,7 +540,11 @@ pub fn words_of_the_state(world: &World) -> Vec<String> {
         Ok(OffsetDateTime::from_unix_timestamp(i64::try_from(unix_time).unwrap()).unwrap())
     };
     words_of_each_open_key(
-        (window.as_ref(), &keys_of_devices),
+        (
+            window.as_ref(),
+            keys_with_their_own_ends.as_deref(),
+            &keys_of_devices,
+        ),
         OffsetDateTime::from(world.now()),
         &in_utc,
     )
@@ -568,7 +594,7 @@ fn the_state_tells_a_key_of_a_device_beside_the_window_and_the_asked_keys_of_a_c
         let words = words_of_the_state(&world);
 
         let of_the_window = "키가 17:00 까지 열려 있습니다.";
-        let of_the_asked_keys = "쓸 때마다 묻는 키는 09:15 까지 열려 있습니다.";
+        let of_the_asked_keys = "중요한 키는 09:15 까지 열려 있습니다.";
         let of_third = "third 키가 17:05 까지 열려 있습니다.";
         if opened_by_a_code {
             assert_eq!(words, [of_the_window, of_the_asked_keys, of_third]);

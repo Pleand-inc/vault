@@ -1,3 +1,4 @@
+import type { Box } from "chrome-vault/src/crypto";
 import { port, requestToTheHost } from "chrome-vault/src/kinds-of-numbers";
 import type { Port, RequestToTheHost } from "chrome-vault/src/kinds-of-numbers";
 import type { Vault } from "chrome-vault/src/vault";
@@ -19,6 +20,7 @@ export type HostRequest =
       device: string;
       questionKey: string;
     }
+  | { type: "asking-device-settings"; device: string; settings: Box }
   | { type: "asking-device-forget"; device: string }
   | { type: "login-ask"; page: string };
 

@@ -8,6 +8,7 @@ mod locking;
 mod opening;
 mod other_program;
 mod reading_the_form;
+mod reading_the_settings_of_the_keys;
 mod saving_recovery_keys;
 mod software_passkey;
 mod support;

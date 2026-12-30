@@ -6,6 +6,7 @@ import { saveEntry } from "chrome-vault/src/entry-screens";
 import type { FormWithAPlace } from "chrome-vault/src/entry-screens";
 import { entriesInUse } from "chrome-vault/src/moves";
 import { z } from "chrome-vault/src/schemas";
+import { bothAsTheyStood } from "chrome-vault/src/type-and-confirmation";
 import {
   InvalidVaultError,
   KEY_SCHEMES,
@@ -122,6 +123,7 @@ async function saveInThePopup(
     password: "",
     company: entry.company ?? null,
     change: { chosen: "as-it-stood", recipes: null, issuers: null },
+    typeAndConfirmation: bothAsTheyStood,
     ...changesInTheForm.parse(JSON.parse(changed)),
   } satisfies FormWithAPlace;
   writeTo(file, await writeEntries(vault, dek, saveEntry(entries, id, form)));

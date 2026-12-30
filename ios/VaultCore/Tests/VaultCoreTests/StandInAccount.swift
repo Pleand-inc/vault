@@ -25,11 +25,42 @@ struct EntryOfTheTests: Encodable {
   var scheme: String?
   var environment: String?
   var level: String?
+  var type: String?
+  var confirmation: Confirmation?
+
+  enum Confirmation: Encodable {
+    case word(String)
+    case number(Int)
+
+    func encode(to encoder: any Encoder) throws {
+      var container = encoder.singleValueContainer()
+      switch self {
+      case .word(let word): try container.encode(word)
+      case .number(let number): try container.encode(number)
+      }
+    }
+  }
 
   static func key(_ name: String, holding value: String) -> EntryOfTheTests {
     .init(
       title: name, url: "https://api.example/v1", password: value, kind: "key",
       scheme: "x-api-key")
+  }
+
+  func with(
+    type: String? = nil, confirmation: Confirmation? = nil, level: String? = nil
+  ) -> EntryOfTheTests {
+    var entry = self
+    entry.type = type
+    entry.confirmation = confirmation
+    entry.level = level
+    return entry
+  }
+
+  func inProduction() -> EntryOfTheTests {
+    var entry = self
+    entry.environment = "production"
+    return entry
   }
 
   static func login(_ title: String, at url: String, as username: String) -> EntryOfTheTests {
@@ -109,8 +140,17 @@ struct MacOfTheTests {
   func opened(
     _ answer: Data, to question: Data, of approval: Identifier
   ) throws -> OpenedAnswer {
-    try ReaderOfTheTests(encryption: encryption, saltOfTheKey: questionKey.bytes)
-      .opened(answer, to: question, of: approval.text)
+    try reader.opened(answer, to: question, of: approval.text)
+  }
+
+  func plaintext(
+    of answer: Data, to question: Data, of approval: Identifier
+  ) throws -> Data {
+    try reader.plaintext(of: answer, to: question, of: approval.text)
+  }
+
+  private var reader: ReaderOfTheTests {
+    ReaderOfTheTests(encryption: encryption, saltOfTheKey: questionKey.bytes)
   }
 }
 
@@ -121,6 +161,13 @@ struct ReaderOfTheTests {
   func opened(
     _ answer: Data, to question: Data, of approval: String
   ) throws -> OpenedAnswer {
+    try JSONDecoder().decode(
+      OpenedAnswer.self, from: plaintext(of: answer, to: question, of: approval))
+  }
+
+  func plaintext(
+    of answer: Data, to question: Data, of approval: String
+  ) throws -> Data {
     let point = answer.dropFirst().prefix(PublicKeys.bytesOfAKey)
     let sender = try P256.KeyAgreement.PublicKey(x963Representation: point)
     let digest = Base64Url(question.digest).text
@@ -129,8 +176,7 @@ struct ReaderOfTheTests {
       sharedInfo: Data(ofLines: ["pleand-vault/approval/answer/v1", approval, digest]),
       outputByteCount: 32)
     let layout = answer.prefix(1) + answer.dropFirst(1 + PublicKeys.bytesOfAKey)
-    return try JSONDecoder().decode(
-      OpenedAnswer.self, from: Layout(key: key, bound: Data()).opening(layout))
+    return try Layout(key: key, bound: Data()).opening(layout)
   }
 }
 
@@ -156,6 +202,7 @@ struct RunOfTheTests: Encodable {
   var program = "deploy"
   var keyMinutes = 480
   var askedMinutes = 15
+  var takesOpensFor: Bool? = true
   var keys: [Key]
 
   init(for names: String..., inProduction others: [String] = []) {

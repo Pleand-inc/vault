@@ -27,6 +27,41 @@ struct CardOfARunTests {
     #expect(try world.card(approval).presses == [.approve, .refuse])
   }
 
+  @Test func keysWithATypeOrAChoiceOnTheCardAreShownByTheirLevelAlone() async throws {
+    var world = try World()
+    let approval = try world.asksForKeysWithATypeOrAChoice()
+
+    try await world.look()
+
+    #expect(
+      try world.textsOfTheKeys(on: approval) == [
+        ["panel", "8시간 동안 열려요"], ["pages", "8시간 동안 열려요"],
+        ["letters", "15분 동안 열려요", "쓸 때마다 묻는 키"], ["old", "8시간 동안 열려요"],
+        ["signing (production)", "8시간 동안 열려요"],
+      ])
+  }
+
+  @Test(arguments: [true, nil])
+  func theMinutesOfAQuestionAreToldWhetherOrNotItsMacTakesATimeInTheAnswer(
+    takesOpensFor: Bool?
+  ) async throws {
+    var world = try World()
+    var question = RunOfTheTests(for: "first", inProduction: ["records"])
+    question.keyMinutes = 90
+    question.askedMinutes = 5
+    question.takesOpensFor = takesOpensFor
+    let approval = try world.asks(question)
+
+    try await world.look()
+
+    #expect(
+      try world.textsOfTheKeys(on: approval) == [
+        ["first", "1시간 30분 동안 열려요"],
+        ["records (production)", "5분 동안 열려요", "쓸 때마다 묻는 키"],
+      ])
+    #expect(!world.server.asked.contains { $0.contains("key-confirmation") })
+  }
+
   @Test func theCardsOfTwoMacsStandInTheOrderInWhichTheyCame() async throws {
     var world = try World()
     let other = try MacOfTheTests(named: "집 맥", in: world.account)

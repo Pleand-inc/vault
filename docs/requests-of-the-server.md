@@ -1,6 +1,6 @@
 # 금고 서버의 요청
 
-금고 서버는 한 사람의 기기들과 데이터베이스 사이에 선다. 암호문, 감싼 키, 기기의 공개 키를 옮기기만 하고 아무것도 풀지 않는다. 스스로 정해 알려 주는 것은 서버의 설정과, 비밀번호를 바꾸면 안 되는 쇼핑몰의 단어다. 서버는 이 저장소에 없다.
+금고 서버는 한 사람의 기기들과 데이터베이스 사이에 선다. 암호문, 감싼 키, 기기의 공개 키를 옮기기만 하고 아무것도 풀지 않는다. 스스로 알려 주는 것은 서버의 설정, 비밀번호를 바꾸면 안 되는 쇼핑몰의 단어, 사람이 금고의 웹에서 정한 키 확인 설정이다. 서버는 이 저장소에 없다.
 
 이 문서는 기기가 서버에 보내는 요청과, 서버가 그 요청에 하는 답을 적는다. 금고 서버를 직접 운영하는 사람은 이 요청들에 답하는 서버를 둔다.
 
@@ -29,6 +29,7 @@
 | `GET /api/approvals` | 기기 | 그 사람의 기다리는 승인. `{ approvals: [{ id, askingDevice, question, askedAt, endsAt }] }` |
 | `PUT /api/approvals/<id>` `{ answer }` | 기기 | 승인에 답한다. `answer` 가 `null` 이면 거절이다. 기다리지 않는 승인이면 409 `another-state`, 그 사람에게 그런 것이 없으면 404 |
 | `GET /api/words-of-the-shops` | 기기 | `{ words }`. 비밀번호를 스스로 바꾸면 안 되는 쇼핑몰의 단어. 1000개까지이고, 비어 있을 수 있다. 단어는 1~200자이고 앞뒤 빈칸이 없다. 단어를 주지 않는 서버는 404 로 답하고, 그 서버의 기기는 비밀번호를 스스로 바꾸지 않는다 |
+| `GET /api/key-confirmation` | 기기 | 그 사람과 그 사람의 회사마다의 [키 확인 설정](#키-확인-설정). `{ person: { usual, important, importantTypes }, companies: [{ company, usual, important, importantTypes }] }`. 이 요청을 모르는 서버는 404 로 답하고, 그 서버의 기기는 처음 값을 따른다 |
 | `POST /api/approvals` `{ question }` | 묻는 기기 | 승인을 청한다. 201 `{ id, endsAt }`. `endsAt` 은 10분 뒤다. `question` 은 1~4096바이트다 |
 | `GET /api/approvals/<id>` | 그 승인을 청한 묻는 기기 | `{ state, answer }`. `state` 는 `waits`, `given`, `refused`, `ended` 가운데 하나이고, `answer` 는 `given` 일 때만 있고 나머지는 `null` 이다. `endsAt` 이 지나면 답을 받은 승인도 `ended` 이고 답이 없다 |
 | `DELETE /api/approvals/<id>` | 그 승인을 청한 묻는 기기 | 기다리는 승인을 끝내고, 답을 받은 승인이면 질문과 답을 지운다. 끝내거나 지울 것이 없어도 200 |
@@ -47,6 +48,23 @@
 `/api/keys/admission` 의 두 요청은 서명한 시각의 차례로 듣는다. 서명한 시각이 그 기기가 보낸 둘 중 마지막으로 들은 것보다 늦지 않으면, 서버는 200 으로 답하고 아무것도 바꾸지 않는다.
 
 `credential` 은 패스키의 id 로 1~1023바이트이고, `rpId` 는 그 패스키를 만든 도메인이다. `salt` 와 `wrappedKey` 는 각각 1~1024바이트다.
+
+## 키 확인 설정
+
+키를 쓰기 전에 금고가 얼마나 자주 묻는지다. 사람마다, 회사마다 하나이고, 금고의 웹에서만 바뀐다. `company` 는 회사의 id 이고, `companies` 에는
+아무것도 정하지 않은 회사도 그 회사에 맞는 값과 함께 들어 있다.
+
+| 이름 | 한 줄 | 정하지 않았을 때 |
+| --- | --- | --- |
+| `usual` | 보통 키를 여는 기간 | `{ "count": 8, "unit": "hour" }` |
+| `important` | 중요한 키를 여는 기간. 쓸 때마다 묻는 것은 `{ "each": "use" }` | `{ "count": 15, "unit": "minute" }` |
+| `importantTypes` | 중요한 키가 되는 [종류](../README.md#키의-종류)의 목록 | `service-management`, `sending-and-malls`, `customer-data`, `server-secrets` |
+
+기간의 `count` 는 1 이상의 정수이고, `unit` 은 `hour`, `day`, `month`, `year` 가운데 하나다. `important` 에는 `minute` 도 쓴다. 한 달은 30일, 한 해는
+365일로 세고, 기간은 길어야 3650일이다.
+
+기기는 모르는 필드와 모르는 종류를 지나친다. 그 밖에 하나라도 이 모양이 아니면 답 전체를 받지 않고 따르던 설정을 그대로 따른다. 전보다 덜 자주
+묻는 값은 사람이 그 기기에서 확인한 뒤부터 따른다.
 
 ## 묻는 기기
 

@@ -351,7 +351,7 @@ fn tell_the_state(places: &Places) -> Result<u8, Failure> {
     let state = client::state(&places.socket).map_err(Failure::Client)?;
     let now = local_time_now().map_err(Failure::State)?;
     let words = match state {
-        State::Closed | State::HeldForALoginAlone => {
+        State::Closed | State::HeldForALoginAlone | State::HeldForARunAlone => {
             println!("{WORDS_OF_CLOSED_KEYS}");
             return Ok(STATUS_OF_CLOSED_KEYS);
         }
@@ -360,7 +360,7 @@ fn tell_the_state(places: &Places) -> Result<u8, Failure> {
                 .map_err(Failure::Connection)?
                 .is_none() =>
         {
-            words_of_each_open_key((Some(&window), &[]), now, &local_time_of)
+            words_of_each_open_key((Some(&window), None, &[]), now, &local_time_of)
         }
         State::HeldByAnOlderProcess | State::HeldByAProcessThatTakesNoKeys(_) => {
             println!("{WORDS_OF_KEYS_OF_AN_OLDER_PROCESS}");
@@ -368,8 +368,17 @@ fn tell_the_state(places: &Places) -> Result<u8, Failure> {
         }
         State::Open {
             window,
+            keys_with_their_own_ends,
             keys_of_devices,
-        } => words_of_each_open_key((window.as_ref(), &keys_of_devices), now, &local_time_of),
+        } => words_of_each_open_key(
+            (
+                window.as_ref(),
+                keys_with_their_own_ends.as_deref(),
+                &keys_of_devices,
+            ),
+            now,
+            &local_time_of,
+        ),
     };
     for line in words.map_err(Failure::State)? {
         println!("{line}");
@@ -417,6 +426,13 @@ fn make_the_keys_of_a_connection(program: &Program) -> Result<u8, Failure> {
 fn connect_this_mac(program: &Program) -> Result<u8, Failure> {
     let places = places_of_this_user()?;
     connection::connect(&places, &program.helper, &request_on_the_input()?)
+        .map(|()| 0)
+        .map_err(Failure::Connection)
+}
+
+fn keep_the_settings_of_the_owners() -> Result<u8, Failure> {
+    let places = places_of_this_user()?;
+    connection::keep_the_settings(&places, &request_on_the_input()?)
         .map(|()| 0)
         .map_err(Failure::Connection)
 }
@@ -643,6 +659,7 @@ pub fn status_when_a_needed_program_is_found<NotFound>(
         Act::State => places_of_this_user().and_then(|places| tell_the_state(&places)),
         Act::AskingDevice(ActOnTheConnection::Status) => tell_the_connection(),
         Act::AskingDevice(ActOnTheConnection::Forget) => forget_the_connection(),
+        Act::AskingDevice(ActOnTheConnection::Settings) => keep_the_settings_of_the_owners(),
         Act::AskingDevice(ActOnTheConnection::Keys) => make_the_keys_of_a_connection(&find()?),
         Act::AskingDevice(ActOnTheConnection::Connect) => connect_this_mac(&find()?),
         Act::AskForALogin => ask_for_a_login(&find()?),

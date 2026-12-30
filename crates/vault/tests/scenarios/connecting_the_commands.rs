@@ -18,7 +18,7 @@ use vault_file::hexadecimal::hexadecimal_of;
 
 const ANOTHER_SERVER: &str = "https://vault.another.example:8443";
 const ANOTHER_PERSON: &str = "aaaaaaaa-0000-4000-8000-000000000002";
-const ANOTHER_DEVICE: &str = "bbbbbbbb-0000-4000-8000-000000000002";
+pub const ANOTHER_DEVICE: &str = "bbbbbbbb-0000-4000-8000-000000000002";
 const BYTES_OF_A_PUBLIC_KEY: usize = 65;
 const START_OF_AN_UNCOMPRESSED_POINT: u8 = 4;
 
@@ -38,14 +38,14 @@ fn connection_of_the_tests() -> Answered {
     status_with([Some(SERVER), Some(PERSON), Some(DEVICE)])
 }
 
-fn bad_request() -> Answered {
+pub fn bad_request() -> Answered {
     Answered {
         error: Some(String::from("bad-request")),
         ..Answered::default()
     }
 }
 
-fn success() -> Answered {
+pub fn success() -> Answered {
     Answered {
         ok: true,
         ..Answered::default()

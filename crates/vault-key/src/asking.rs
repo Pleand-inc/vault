@@ -5,7 +5,7 @@ use crate::asking_a_device::{self, Asker, Fault, Progress, Reply};
 use crate::client::{self, GrantedRun, Look, Order, Surroundings};
 use crate::connection::Connection;
 use crate::keys::Level;
-use crate::keys_of_a_device::{HandedKey, KeyOfADevice};
+use crate::keys_of_a_device::{Each, GivenKey, HandedKey, KeyOfADevice, OpensFor};
 use crate::news::News;
 use crate::opening::why_of_the_minutes;
 use crate::places::{self, minutes_in};
@@ -140,7 +140,7 @@ struct Needed {
 }
 
 enum Outcome {
-    KeysHandedOver,
+    KeysOfTheAnswerHeld,
     AtTheMac(News),
 }
 
@@ -148,6 +148,7 @@ enum Outcome {
 struct ProgressOfARun {
     asking: Progress,
     ended_an_older_process: bool,
+    keys_of_the_run: Vec<KeyOfADevice>,
 }
 
 impl ProgressOfARun {
@@ -178,15 +179,30 @@ fn name_given_twice(names: &Names) -> Option<String> {
         .map(|(_, name)| name.clone())
 }
 
-fn handed_for(asked: &KeysThatAreAsked, key: KeyOfADevice) -> HandedKey {
-    let minutes = match key.level {
+const fn minutes_of_the_question(asked: &KeysThatAreAsked, level: Level) -> u64 {
+    match level {
         Level::Open => asked.key_minutes,
         Level::Asked => asked.asked_minutes,
-    };
-    HandedKey {
-        key,
-        minutes: minutes.into(),
     }
+}
+
+fn handed_and_kept_for_the_run(
+    given: Vec<GivenKey>,
+    asked: &KeysThatAreAsked,
+) -> (Vec<HandedKey>, Vec<KeyOfADevice>) {
+    let mut handed = Vec::new();
+    let mut kept_for_the_run = Vec::new();
+    for GivenKey { key, opens_for } in given {
+        match opens_for {
+            OpensFor::Each(Each::Use) => kept_for_the_run.push(key),
+            OpensFor::Minutes(minutes) => handed.push(HandedKey { key, minutes }),
+            OpensFor::TheMinutesOfTheQuestion => handed.push(HandedKey {
+                minutes: minutes_of_the_question(asked, key.level).into(),
+                key,
+            }),
+        }
+    }
+    (handed, kept_for_the_run)
 }
 
 fn program_of(order: &Order) -> String {
@@ -277,7 +293,7 @@ impl AskerOfARun {
             };
             drop(turn);
             match outcome {
-                Some(Outcome::KeysHandedOver) => {}
+                Some(Outcome::KeysOfTheAnswerHeld) => {}
                 Some(Outcome::AtTheMac(news)) => {
                     surroundings.tell(&news);
                     return self.at_the_mac((order, surroundings), progress);
@@ -298,7 +314,7 @@ impl AskerOfARun {
         loop {
             let look = client::run_without_a_person(
                 &self.asker.places.socket,
-                order,
+                (order, &progress.keys_of_the_run),
                 (surroundings, &|| progress.asking.goes_on()),
             );
             match look.map_err(|failure| progress.failure_of(failure))? {
@@ -322,7 +338,8 @@ impl AskerOfARun {
         progress.asking.check_that_it_goes_on()?;
         progress.asking.signals = None;
         let socket = &self.asker.places.socket;
-        client::run_at_the_mac(socket, order, surroundings).map_err(|failure| {
+        let asked = (order, progress.keys_of_the_run.as_slice());
+        client::run_at_the_mac(socket, asked, surroundings).map_err(|failure| {
             let asks_for_a_code = progress.ended_an_older_process
                 && matches!(failure, client::Failure::Refused(Why::NotEnrolled));
             Failure::Client(if asks_for_a_code {
@@ -360,6 +377,7 @@ impl AskerOfARun {
             program: program_of(order),
             key_minutes,
             asked_minutes,
+            takes_opens_for: true,
             keys: names
                 .into_iter()
                 .map(|name| NamedKey {
@@ -407,14 +425,16 @@ impl AskerOfARun {
                 )))
             }
         };
-        client::hand_over(
-            &self.asker.places.socket,
-            keys.into_iter()
-                .map(|key| handed_for(&asked, key))
-                .collect(),
-            (surroundings, &|| progress.asking.goes_on()),
-        )
-        .map(|()| Outcome::KeysHandedOver)
-        .map_err(|failure| progress.failure_of(failure))
+        let (handed, kept_for_the_run) = handed_and_kept_for_the_run(keys, &asked);
+        progress.keys_of_the_run.extend(kept_for_the_run);
+        if !handed.is_empty() {
+            client::hand_over(
+                &self.asker.places.socket,
+                (handed, !progress.keys_of_the_run.is_empty()),
+                (surroundings, &|| progress.asking.goes_on()),
+            )
+            .map_err(|failure| progress.failure_of(failure))?;
+        }
+        Ok(Outcome::KeysOfTheAnswerHeld)
     }
 }

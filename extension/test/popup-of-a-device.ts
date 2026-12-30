@@ -5,6 +5,8 @@ import { mock } from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { CardsOfTheApprovals } from "chrome-vault/popup/approvals";
+import type { PopupAroundTheCards } from "chrome-vault/popup/approvals";
+import { drawTheChangedSettings } from "chrome-vault/popup/changed-settings";
 import { ApprovalsOfADevice } from "chrome-vault/src/approvals";
 import type { DeviceOfTheApprovals } from "chrome-vault/src/approvals";
 import { bytesToB64 } from "chrome-vault/src/crypto";
@@ -48,8 +50,14 @@ export const nameOfTheMac = "작업실 맥";
 export const nameOfACompany = "보기 회사";
 export const lineOfTheApprovals = "GET /api/approvals";
 export const lineOfTheMacs = "GET /api/asking-devices";
+export const lineOfTheSettings = "GET /api/key-confirmation";
 export const answersOfACard = ["승인", "거절", "명령 연결 끊기"];
 export const reasonsOfACard = ["이유 보내기", "거절", "명령 연결 끊기"];
+export const lookOfTheBackground = {
+  readsTheMacs: false,
+  isAtAnOpening: false,
+  readsTheSettings: false,
+};
 
 const html = readFileSync(
   path.join(extensionFolder, "popup/popup.html"),
@@ -183,6 +191,11 @@ class ShownCard {
   }
 }
 
+type PlacesOfAPopup = Pick<
+  PopupAroundTheCards,
+  "place" | "placeOfTheChangedSettings"
+>;
+
 export class PopupOfADevice {
   readonly device: MatchingDevice;
   readonly worker: ApprovalsOfADevice;
@@ -190,15 +203,17 @@ export class PopupOfADevice {
   uses = 0;
   private onTheWay = straight;
   private readonly place: HTMLElement;
+  private readonly placeOfTheChangedSettings: HTMLElement;
   private readonly cards: CardsOfTheApprovals;
 
   constructor(
     device: MatchingDevice,
-    place: HTMLElement,
+    { place, placeOfTheChangedSettings }: PlacesOfAPopup,
     showHowManyWait: DeviceOfTheApprovals["showHowManyWait"],
   ) {
     this.device = device;
     this.place = place;
+    this.placeOfTheChangedSettings = placeOfTheChangedSettings;
     this.worker = new ApprovalsOfADevice({
       way: this.way(),
       local: device.pages.storage,
@@ -209,10 +224,13 @@ export class PopupOfADevice {
         this.sentToTheHost.push(written);
         return device.pages.disk.write(...written);
       },
+      commands: device.pages.commands,
       showHowManyWait,
     });
+    drawTheChangedSettings(placeOfTheChangedSettings, () => undefined);
     this.cards = new CardsOfTheApprovals({
       place,
+      placeOfTheChangedSettings,
       background: approvalsReachedBy((message) => this.told(message)),
       question: questionOfThePage(),
       use: () => {
@@ -305,6 +323,14 @@ export class PopupOfADevice {
     );
   }
 
+  asksForTheSettings() {
+    return this.device.fake.askedOf(lineOfTheSettings).length;
+  }
+
+  saysThatASettingWaits() {
+    return !this.placeOfTheChangedSettings.hidden;
+  }
+
   asksForTheApprovals() {
     return this.lines().filter((line) => line === lineOfTheApprovals).length;
   }
@@ -382,8 +408,13 @@ class IconOfTheTests {
 
 export function popupBeside(device: MatchingDevice) {
   const place = document.createElement("div");
-  $("#screen-list").append(place);
-  return new PopupOfADevice(device, place, async () => undefined);
+  const placeOfTheChangedSettings = document.createElement("div");
+  $("#screen-list").append(place, placeOfTheChangedSettings);
+  return new PopupOfADevice(
+    device,
+    { place, placeOfTheChangedSettings },
+    async () => undefined,
+  );
 }
 
 function $(selector: string) {
@@ -414,7 +445,10 @@ export function popupOn(device: MatchingDevice) {
     icon,
     popup: new PopupOfADevice(
       device,
-      $("#approvals"),
+      {
+        place: $("#approvals"),
+        placeOfTheChangedSettings: $("#changed-settings"),
+      },
       showHowManyApprovalsWait,
     ),
   };

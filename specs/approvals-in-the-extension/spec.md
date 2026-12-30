@@ -192,17 +192,37 @@ For each approval of a run that waits, the popup SHALL show a card above the lis
 
 ### Requirement: The card takes the level of a key from the vault of its device
 
-The card SHALL show `쓸 때마다 묻는 키` at a key of the question that is an asked key in the vault of the device, and at no other.
+The card SHALL show `중요한 키` at a key of the question that is an asked key in the vault of the device, and at no other. Whether the key is one SHALL be read from the `confirmation`, the `level`, the `type` and the `environment` of its entry there, as the spec `keys-for-commands` says, and from nothing of the question.
 
 #### Scenario: An asked key and another one
 
 - **WHEN** A asks for `first`, and for `records` of `production`
-- **THEN** the popup of D2 shows `쓸 때마다 묻는 키` at `records` alone
+- **THEN** the popup of D2 shows `중요한 키` at `records` alone
 
 #### Scenario: A level that differs between two devices
 
 - **WHEN** `first` is an asked key in the vault of D1 and none in that of D2, no match took the change to D2, A asks for `first`, and the popup of each is opened
-- **THEN** the popup of D1 shows `쓸 때마다 묻는 키` at `first`, and that of D2 does not
+- **THEN** the popup of D1 shows `중요한 키` at `first`, and that of D2 does not
+
+#### Scenario: A key that its type makes an asked key
+
+- **WHEN** the vault of D2 holds the key `panel` with `type: service-management` and without an environment, a `level` and a `confirmation`, and A asks for `first` and for `panel`
+- **THEN** the popup of D2 shows `중요한 키` at `panel` alone, `15분 동안 열려요` at `panel` and `8시간 동안 열려요` at `first`
+
+#### Scenario: A key whose own choice is `usual`
+
+- **WHEN** the vault of D2 holds the key `panel` with `type: service-management`, `level: asked` and `confirmation: usual`, and A asks for `panel`
+- **THEN** the popup of D2 shows `8시간 동안 열려요` at `panel`, and no `중요한 키`
+
+#### Scenario: A key whose own choice is `important`
+
+- **WHEN** the vault of D2 holds the key `panel` with `confirmation: important` and without a `type` and a `level`, and A asks for `panel`
+- **THEN** the popup of D2 shows `중요한 키` and `15분 동안 열려요` at `panel`
+
+#### Scenario: An important type of another environment
+
+- **WHEN** the vault of D2 holds the key `panel` of `staging` with `type: service-management` and neither a `level` nor a `confirmation`, and A asks for `panel` of `staging`
+- **THEN** the popup of D2 shows `8시간 동안 열려요` at `panel`, and no `중요한 키`
 
 ### Requirement: The card marks a key of a company
 
@@ -336,7 +356,7 @@ On a press of `승인` and of `이유 보내기` the device SHALL read its vault
 #### Scenario: What the card shows at a key changed
 
 - **WHEN** the card on D2 shows `승인` for `first`, a match then makes `first` an asked key in the vault of D2, and in another run, in which `first` is an entry of a company that D2 knows no name of, brings the name `보기 회사` of that company, and the person presses `승인` before the card was drawn again
-- **THEN** each time no `PUT /api/approvals/<id>` was sent, and the card shows the sentence and `승인`, with `쓸 때마다 묻는 키` and `15분 동안 열려요` at `first` in the first run, and `보기 회사` in the other
+- **THEN** each time no `PUT /api/approvals/<id>` was sent, and the card shows the sentence and `승인`, with `중요한 키` and `15분 동안 열려요` at `first` in the first run, and `보기 회사` in the other
 
 #### Scenario: Logins that changed under the card
 
@@ -374,7 +394,7 @@ On a press of `승인` and of `이유 보내기` the device SHALL read its vault
 
 ### Requirement: An answer with keys holds what a run needs of each
 
-The plaintext of the answer of `승인` at an approval of a run SHALL be the JSON object `{"keys": [ … ]}` with an object for each key of the question: `name`, which is the title of its entry in the vault, `environment`, `level`, which is `asked` for an asked key and `open` for another, and `kind`, `url`, `scheme`, `username` and `password` as the entry holds them. `environment` and `username` SHALL be null for a key without one.
+The plaintext of the answer of `승인` at an approval of a run SHALL be the JSON object `{"keys": [ … ]}` with an object for each key of the question: `name`, which is the title of its entry in the vault, `environment`, `level`, which is `asked` for an asked key and `open` for another, and `kind`, `url`, `scheme`, `username` and `password` as the entry holds them. `environment` and `username` SHALL be null for a key without one. The answer SHALL hold neither the `type` nor the `confirmation` of a key.
 
 #### Scenario: The fields of two keys
 
@@ -385,6 +405,11 @@ The plaintext of the answer of `승인` at an approval of a run SHALL be the JSO
 
 - **WHEN** the vault of D2 holds a key `store` with the address `https://store.example/v1`, the scheme `sigv4`, a user name and a password, and the person presses `승인` at an approval for `store`
 - **THEN** the object `store` of the answer holds `key` as `kind`, `https://store.example/v1` as `url`, `sigv4` as `scheme`, and the password of the entry as `password`
+
+#### Scenario: A key with a type and a choice
+
+- **WHEN** the vault of D2 holds, without an environment, the key `panel` with `type: service-management` and neither a `level` nor a `confirmation`, and the key `pages` with `type: service-management`, `level: asked` and `confirmation: usual`, and the person presses `승인` at an approval for both
+- **THEN** the object `panel` of the answer holds `asked` as `level` and the object `pages` holds `open`, and each has the eight fields and no other
 
 ### Requirement: The card says which key the vault of its device cannot give, and why
 

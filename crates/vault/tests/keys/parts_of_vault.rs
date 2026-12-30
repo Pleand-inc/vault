@@ -187,6 +187,7 @@ fn the_host_starts_the_file_that_took_the_place_of_its_own_for_each_act_in_its_o
     for request in [
         r#"{"type":"asking-device-keys"}"#,
         r#"{"type":"asking-device-connect"}"#,
+        r#"{"type":"asking-device-settings"}"#,
         r#"{"type":"asking-device-forget"}"#,
         r#"{"type":"login-ask","page":"https://shop.example.com"}"#,
     ] {
@@ -199,6 +200,7 @@ fn the_host_starts_the_file_that_took_the_place_of_its_own_for_each_act_in_its_o
         "asking-device status",
         "asking-device keys",
         "asking-device connect",
+        "asking-device settings",
         "asking-device forget",
         "login ask",
     ]

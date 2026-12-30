@@ -9,8 +9,13 @@ import {
 } from "chrome-vault/src/app-update";
 import type { AppUpdateStatus } from "chrome-vault/src/app-update";
 import { authenticatorOfTheBrowser } from "chrome-vault/src/authenticator";
+import { commandsReachedBy } from "chrome-vault/src/commands-of-the-mac";
 import type { Bytes } from "chrome-vault/src/crypto";
-import { ConflictError, HostUnavailableError } from "chrome-vault/src/host";
+import {
+  ConflictError,
+  HostUnavailableError,
+  callHost,
+} from "chrome-vault/src/host";
 import {
   minutesUntilTheLock,
   partOfADate,
@@ -560,6 +565,7 @@ const changedSettings = new CardOfTheChangedSettings({
   card: $("#card-key-settings"),
   authenticator: authenticatorOfTheBrowser,
   vault: requireVault,
+  commands: commandsReachedBy(callHost),
   holder: openVaultOfThisDevice,
   openingOfTheVault,
   whileAsking,

@@ -10,7 +10,7 @@ import {
 
 import { agreementsOf } from "chrome-vault/src/agreements";
 import { base64UrlOf } from "chrome-vault/src/base64url";
-import type { Bytes } from "chrome-vault/src/crypto";
+import type { Box, Bytes } from "chrome-vault/src/crypto";
 import { ConflictError, HostUnavailableError } from "chrome-vault/src/host";
 import type { Version } from "chrome-vault/src/kinds-of-numbers";
 import { match } from "chrome-vault/src/match";
@@ -377,16 +377,22 @@ const sealedUnderTheKeyOfTheFile = z.object({
   box: z.object({ iv: z.string(), ct: z.string() }),
 });
 
-export function openedByNodeUnderTheKeyOfTheFile(
+export const openedByNodeUnderTheKeyOfTheFile = (
   device: MatchingDevice,
   stored: unknown,
   boundTo: string = `chrome-vault/account-agreements/v1/${device.file().id}`,
-) {
-  const { box } = sealedUnderTheKeyOfTheFile.parse(stored);
+) =>
+  boxOpenedByNode(
+    device.dek,
+    sealedUnderTheKeyOfTheFile.parse(stored).box,
+    boundTo,
+  );
+
+export function boxOpenedByNode(key: Bytes, box: Box, boundTo: string) {
   const sealed = Buffer.from(box.ct, "base64");
   const decipher = createDecipheriv(
     "aes-256-gcm",
-    device.dek,
+    key,
     Buffer.from(box.iv, "base64"),
   );
   decipher.setAAD(Buffer.from(boundTo));

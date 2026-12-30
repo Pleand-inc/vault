@@ -41,6 +41,8 @@ mod hosts_as_in_go;
 mod installation;
 #[cfg(target_os = "macos")]
 mod installing_updates;
+#[cfg(target_os = "macos")]
+mod keeping_the_settings_of_the_owners;
 #[cfg(windows)]
 mod key_commands_on_windows;
 #[cfg(target_os = "macos")]
@@ -57,6 +59,8 @@ mod mac_with_codes;
 mod mac_with_commands;
 #[cfg(target_os = "macos")]
 mod making_a_vault;
+#[cfg(target_os = "macos")]
+mod marks_by_the_settings_of_the_owners;
 #[cfg(target_os = "macos")]
 mod meanwhile;
 #[cfg(target_os = "macos")]

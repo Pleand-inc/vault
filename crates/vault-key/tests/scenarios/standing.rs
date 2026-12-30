@@ -353,13 +353,13 @@ fn status_and_retry_after(got: &Got) -> (u16, String) {
     (got.status, got.header("retry-after"))
 }
 
-fn answer_and_time_while_closed(stood: &Stood) -> (Option<(u16, String)>, Duration) {
+pub fn answer_and_time_while_closed(stood: &Stood) -> (Option<(u16, String)>, Duration) {
     let sent_at = Instant::now();
     let got = stood.send_with_the_token(TARGET_WHILE_CLOSED);
     (got.as_ref().map(status_and_retry_after), sent_at.elapsed())
 }
 
-fn answer_to_wait_for_the_keys() -> (u16, String) {
+pub fn answer_to_wait_for_the_keys() -> (u16, String) {
     (503, String::from("1"))
 }
 

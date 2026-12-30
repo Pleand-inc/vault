@@ -53,6 +53,11 @@ export const lineOfTheMacs = "GET /api/asking-devices";
 export const lineOfTheSettings = "GET /api/key-confirmation";
 export const answersOfACard = ["승인", "거절", "명령 연결 끊기"];
 export const reasonsOfACard = ["이유 보내기", "거절", "명령 연결 끊기"];
+export const lookOfTheBackground = {
+  readsTheMacs: false,
+  isAtAnOpening: false,
+  readsTheSettings: false,
+};
 
 const html = readFileSync(
   path.join(extensionFolder, "popup/popup.html"),
@@ -219,6 +224,7 @@ export class PopupOfADevice {
         this.sentToTheHost.push(written);
         return device.pages.disk.write(...written);
       },
+      commands: device.pages.commands,
       showHowManyWait,
     });
     drawTheChangedSettings(placeOfTheChangedSettings, () => undefined);

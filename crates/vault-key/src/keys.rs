@@ -25,6 +25,12 @@ pub struct Key {
     pub value: Zeroizing<String>,
 }
 
+pub struct KeyOfTheVault {
+    pub key: Key,
+    pub company: Option<String>,
+    pub changes_by_itself: bool,
+}
+
 #[must_use]
 pub fn label_of(name: &str, environment: Option<&str>) -> String {
     match environment {
@@ -62,18 +68,23 @@ fn use_of(entry: &Entry) -> UseOfAKey {
     }
 }
 
-fn key_of(entry: Entry, importance: &Importance) -> Option<Key> {
+fn key_of(
+    entry: Entry,
+    importance_for: &impl Fn(Option<&str>) -> Importance,
+) -> Option<KeyOfTheVault> {
     let has_words_of_a_key = is_missing_or(is_an_environment, entry.environment.as_ref())
         && is_missing_or(is_the_level_of_an_asked_key, entry.level.as_ref());
     if !has_words_of_a_key {
         return None;
     }
-    let level = if use_of(&entry).is_asked_for(importance) {
+    let company = text_of(entry.company.as_ref());
+    let level = if use_of(&entry).is_asked_for(&importance_for(company.as_deref())) {
         Level::Asked
     } else {
         Level::Open
     };
-    key_of_its_fields(FieldsOfAKey {
+    let changes_by_itself = entry.change.is_some();
+    let key = key_of_its_fields(FieldsOfAKey {
         kind: entry.kind?,
         name: entry.title,
         environment: text_of(entry.environment.as_ref()),
@@ -82,6 +93,11 @@ fn key_of(entry: Entry, importance: &Importance) -> Option<Key> {
         scheme: entry.scheme?,
         access_key_id: entry.username,
         value: entry.password,
+    })?;
+    Some(KeyOfTheVault {
+        key,
+        company,
+        changes_by_itself,
     })
 }
 
@@ -125,11 +141,14 @@ fn step_of(entry: &Entry) -> Step {
 }
 
 #[must_use]
-pub fn keys_of(entries: Vec<Entry>, importance: &Importance) -> Vec<Key> {
+pub fn keys_of(
+    entries: Vec<Entry>,
+    importance_for: &impl Fn(Option<&str>) -> Importance,
+) -> Vec<KeyOfTheVault> {
     let moves = Moves::of(entries.iter().map(step_of).collect());
     entries
         .into_iter()
         .filter(|entry| !moves.is_an_old_entry(&step_of(entry)))
-        .filter_map(|entry| key_of(entry, importance))
+        .filter_map(|entry| key_of(entry, importance_for))
         .collect()
 }

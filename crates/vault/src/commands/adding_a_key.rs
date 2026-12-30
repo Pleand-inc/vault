@@ -1,5 +1,6 @@
 use super::adding::{confirm_the_change_of, refusal_of_one_that_went};
 use super::failure::Failure;
+use super::importance::ImportanceHere;
 use super::naming::{
     environment_of, has_the_name, identifier_of, keys_named, label_of, the_entry_now,
     the_key_of_an_environment, with_its_environment, KindOfAKey,
@@ -7,7 +8,7 @@ use super::naming::{
 use super::refusal::{Refusal, WORD_OF_NO_TYPE};
 use super::session::Session;
 use crate::command_line::{KeyToAdd, LevelToGive};
-use vault_file::asked_keys::{Confirmation, Importance, KeyType, LevelInTheFile, PRODUCTION};
+use vault_file::asked_keys::{Confirmation, KeyType, LevelInTheFile, PRODUCTION};
 use vault_file::entry::{Entry, Field};
 use vault_file::keys::{is_an_address_for_a_new_key, Scheme, KIND_OF_A_KEY};
 use vault_file::moment;
@@ -199,14 +200,16 @@ impl Key {
         entry.set(Field::UpdatedAt, &value.moment);
     }
 
-    fn change(&self, entry: &mut Entry, (value, importance): (&Value, &Importance)) -> String {
-        let before = entry.is_a_key().then(|| KindOfAKey::of(entry, importance));
+    fn change(&self, entry: &mut Entry, (value, here): (&Value, &ImportanceHere)) -> String {
+        let importance = here.for_the(entry);
+        let before = entry.is_a_key().then(|| KindOfAKey::of(entry, &importance));
         self.put_into(entry, value);
-        words_of_the_kind(before, KindOfAKey::of(entry, importance))
+        words_of_the_kind(before, KindOfAKey::of(entry, &importance))
     }
 
     fn add(&self, session: &mut Session) -> Result<(), Failure> {
         let unlocked = session.unlock()?;
+        let importance = ImportanceHere::read(session, &unlocked)?;
         let existing = self
             .entry_that_it_replaces(&unlocked.entries)
             .map_err(Failure::Refused)?;
@@ -223,12 +226,12 @@ impl Key {
                 refuse_an_entry_with_a_passkey(entry).map_err(Failure::Refused)?;
                 self.refuse_a_type_for_a_maker(entry)
                     .map_err(Failure::Refused)?;
-                of_the_kind = self.change(entry, (&value, &unlocked.importance));
+                of_the_kind = self.change(entry, (&value, &importance));
                 return Ok(entries);
             }
             let mut entry = Entry::new_at(&value.moment).map_err(Failure::NoIdentifier)?;
             entry.set(Field::Title, &self.name);
-            of_the_kind = self.change(&mut entry, (&value, &unlocked.importance));
+            of_the_kind = self.change(&mut entry, (&value, &importance));
             entries.push(entry);
             Ok(entries)
         })?;

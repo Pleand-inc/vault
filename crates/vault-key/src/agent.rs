@@ -1,6 +1,6 @@
-use crate::desk::{answer_to, Desk, Way};
+use crate::desk::{answer_to, Desk};
+use crate::open::Open;
 use crate::open_files::{self, Spare};
-use crate::opening::Open;
 use crate::parts::Parts;
 use crate::protocol::{Answer, Ask, STARTS_OF_THE_REQUESTS_TO_TAKE};
 use crate::serving::{
@@ -146,7 +146,6 @@ fn serve_a_program(connection: UnixStream, agent: &mut Agent, parts: &Parts) -> 
     connection.set_nonblocking(false)?;
     let mut lines = BufReader::new(connection);
     let mut until = Instant::now() + TIME_TO_ASK;
-    agent.desk.forget_the_approval_of_the_opening();
     loop {
         let line = line_of_an_ask(&mut lines, until)?;
         if line.is_empty() {
@@ -216,12 +215,12 @@ fn agent_at(
 }
 
 pub fn serve(listener: &UnixListener, parts: &Parts, log: &mut dyn Write) -> Result<(), Failure> {
-    let desk = Desk::new(None, Way::ByAPresence);
+    let desk = Desk::new(None);
     serve_at(agent_at(listener, desk, true)?, parts, log)
 }
 
 pub fn hold(listener: &UnixListener, open: Open, parts: &Parts) -> Result<(), Failure> {
-    let desk = Desk::new(Some(open), Way::ByACode);
+    let desk = Desk::new(Some(open));
     serve_at(agent_at(listener, desk, false)?, parts, &mut io::sink())
 }
 
@@ -239,7 +238,9 @@ fn serve_at(mut agent: Agent, parts: &Parts, log: &mut dyn Write) -> Result<(), 
                                 *holds_a_key_for_itself && !serving.is_finished()
                             },
                         ));
-                    match serve_a_program(connection, &mut agent, parts) {
+                    let served = serve_a_program(connection, &mut agent, parts);
+                    agent.desk.forget_the_approval_of_the_opening();
+                    match served {
                         Ok(Next::GoOn) => {}
                         Ok(Next::Start(run)) => {
                             let holds_a_key_for_itself = run.granted.holds_a_key_for_itself;

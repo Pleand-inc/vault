@@ -24,6 +24,8 @@ pub enum Failure {
     NoFolderForARecoveryKey(settings::Failure, PathBuf),
     NoLocalTime(IndeterminateOffset),
     NoIdentifier(sealed::Failure),
+    #[cfg(unix)]
+    ConnectionNotRead(String),
     NoVault(PathBuf),
     VaultIsThere(PathBuf),
     VaultCameMeanwhile,
@@ -71,6 +73,8 @@ impl fmt::Display for Failure {
             Self::NoIdentifier(cause) => {
                 unexpected(formatter, &sentences::of_the_encryption(cause))
             }
+            #[cfg(unix)]
+            Self::ConnectionNotRead(cause) => unexpected(formatter, cause),
             Self::NoVault(file) => write!(
                 formatter,
                 "금고가 없습니다: {}\n먼저 vault file init 을 실행하세요.",

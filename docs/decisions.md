@@ -1,6 +1,6 @@
 # Decisions
 
-The entries below are about the code of the Chrome extension in `extension/`, in the section [Types of keys](#types-of-keys) also about the crates that decide and show whether a key is asked for, in the section [Changes of keys](#changes-of-keys) also about the command that adds a key, in the section [Programs of the keys](#programs-of-the-keys) about the programs that do the work of `vault key` and of `vault otp`, in the section [Commands of a Mac](#commands-of-a-mac) also about the code that keeps the connection of the commands and the keys that a program adds, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
+The entries below are about the code of the Chrome extension in `extension/`, in the section [Types of keys](#types-of-keys) also about the crates that decide and show whether a key is asked for, in the section [Changes of keys](#changes-of-keys) also about the command that adds a key, in the section [Programs of the keys](#programs-of-the-keys) about the programs that do the work of `vault key` and of `vault otp`, in the section [Commands of a Mac](#commands-of-a-mac) also about the code that keeps the connection of the commands, the ends of the open keys and the keys that a program adds, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
 
 Code of the extension, of the app and of the releases that has no entry here has no recorded reason beyond what its names, its tests and the specs in `specs/` say.
 
@@ -340,7 +340,7 @@ With the feature, `vault` on macOS asks the file `vault-key-presence` beside it,
 
 ### `../crates/vault/src/own_file.rs` `PART` The words by which `vault` starts itself begin with `part`
 
-`part agent` is the process that holds the keys, `part asking-device` and `part login ask` do what the host asks, and `part presence` is the helper of macOS. `part lock` and `part hold` close and open the keys after a code of an authenticator app. `part code` does the acts of `vault otp` and `part install` the last step of an install, and macOS alone has these two. No help names them.
+`part agent` is the process that holds the keys, `part asking-device` with `status`, `keys`, `connect`, `settings` or `forget` and `part login ask` do what the host asks, and `part presence` is the helper of macOS. `part lock` and `part hold` close and open the keys after a code of an authenticator app. `part code` does the acts of `vault otp` and `part install` the last step of an install, and macOS alone has these two. No help names them.
 
 - Reason: `login` is a group of commands that a person types. One word is taken from the names that a command can have, and not one for each part.
 - Rejected: a variable of the environment in the place of the word. The command of a run would inherit it.
@@ -509,6 +509,54 @@ The Secure Enclave uses no key while the screen is locked, as [platform-facts.md
 The file stands beside `vault-key.json`. The handles of the keys that wait for a connection stand in a further file, and the connection in use stays until the new one was opened once.
 
 - Reason: a program that rewrote `vault-key.json` could lose what a person wrote there. A press that fails halfway leaves a Mac that worked as it was.
+
+### `src/settings-for-the-mac.ts` `handTheSettingsOver` The extension hands its Mac the settings that it follows, and the commands read none from the server
+
+- Reason: a looser setting has to be confirmed by a person on the device, and the extension asks for that already. Its confirmation counts for its Mac too.
+- Rejected: commands that read `GET /api/key-confirmation` themselves and ask with a window of their own. One Mac would ask twice for one change, and a code cannot confirm, because it says nothing of what it is given for.
+- No screen waits for the host or tells of its answer. The host of an earlier version refuses the request, and the person can do nothing about it there.
+- Cost: a change on the web counts at a touch and at a code after the popup of that Mac was opened once.
+- Cost: of two extensions on one Mac, the one that handed its settings over last counts.
+
+### `src/settings-for-the-mac.ts` `whatACopyIsBoundTo` The copy of the settings is sealed with the key of the vault, and bound to the vault and the asking device
+
+- Reason: a program of the user can write each file in the folder of the copy, and without the key of the vault it writes none that opens. The asking device keeps a copy of an earlier connection, perhaps of another person, from counting after a new one.
+- Rejected: the settings in clear in `vault-key.json`. A program could write 10 years there.
+- Cost: an earlier copy of the same connection that a program puts back counts. It holds only what the person confirmed there or what was the rule.
+
+### `../crates/vault-key/src/opening.rs`, `../crates/vault-key/src/hold.rs` A connected Mac without a copy that opens follows the starting settings, and not `vault-key.json`
+
+- Reason: a program that takes the copy away must not bring back a number that it can write itself.
+- The commands say nothing of a copy that does not open. The line would come at each run, and the person could do nothing about it at the Mac.
+- Cost: `keyMinutes` and `askedMinutes` change nothing at a touch and at a code on a connected Mac. An owner who has each use gets 15 minutes until the popup is opened once.
+- Cost: a program that takes `vault-key-connection.json` away makes a Mac without a connection of it. There `vault-key.json` counts, with 24 hours for a usual key and 8 hours for a `중요한 키` at the most.
+
+### `../crates/vault-key/src/opening.rs`, `../crates/vault-key/src/desk.rs` On a connected Mac each key has an end of its own
+
+- Reason: the person and a company can have two periods, and a key with an automatic change has at most 7 days.
+- Rejected: one end for all, the shortest of the owners. A company with one hour would close the keys of the person after an hour.
+- The approval of a `중요한 키` ends at its own time and not with the usual keys, because its period can be the longer one on the web.
+- A touch for a usual key that ended opens all usual keys anew. To open the one key alone would ask once for each owner.
+- Cost: an open key keeps its end when a setting becomes stricter, until `vault key lock`.
+
+### `../crates/vault-key/src/desk.rs`, `../crates/vault-key/src/hold.rs` Each use holds a key for the run that asked after a touch, and for 15 minutes after a code
+
+- Reason: a code is typed before the run, and no run can ask for one. With no time at all a person who is away from the Mac could use no such key.
+- Rejected: to refuse such keys to a code.
+
+### `../crates/vault-key/src/connection.rs` The end of the connection takes the copy of the settings away and closes no open key
+
+- Reason: an open key keeps its end at every other change of the settings too. A Mac that is out of the hands of its person learns of the end only when it reaches the server, so that closing the keys would guard little, and it would stop the commands of a person who connects the Mac anew.
+- Cost: the keys stay open until their end, which can be years ahead, or `vault key lock`.
+
+### `../crates/vault-key/src/state.rs` `vault key state` groups the keys by their ends
+
+- Reason: a vault may hold many keys, and most people have one period, for which one line is enough.
+- Rejected: a line for each key, as for the keys of a device.
+
+### `../test-vectors/settings-on-a-mac.json` The extension and the commands open one copy of the settings
+
+- Reason: the seal, the form and the length of a month and of a year stand in TypeScript and in Rust, and a test in one language does not see a change in the other.
 
 ### `../crates/vault-key/src/asking.rs` `AskerOfARun` A run asks the devices in the place of a presence, and asks at the Mac only when no approval of it is known
 
@@ -803,13 +851,15 @@ A login or a recipe that holds one of the words is left out on the device. The d
 
 ### `src/asked-keys.ts` `ImportanceOfTheTypes`, `../crates/vault-file/src/asked_keys.rs` `Importance` The importance of the types is made where the entries are read, and handed to the rule
 
-- Reason: a setting of a person or of a company takes the place of the table without a change of the rule or of its callers. The extension asks for it with the entry, because the company of a key stands there. The crates still take the table.
+- Reason: a setting of a person or of a company takes the place of the table without a change of the rule or of its callers. It is asked for with the entry, because the company of a key stands there. The commands of a computer that is not connected take the table.
 - Rejected: a constant that the rule reads by itself.
 
-### `src/request-for-the-settings-of-the-keys.ts` The settings are read for a card with keys and at `승인`, for 3 seconds at the most
+### `src/request-for-the-settings-of-the-keys.ts` The settings are read for a card with keys, at `승인` and at an opening of the popup on a connected Mac, for 3 seconds at the most
 
-- Reason: the card has to say what the press gives, and the settings change rarely, so that a reading at an alarm would mostly bring nothing. The kept settings stand in for a server that does not answer, so that a card and a press need not wait the 10 seconds of the other requests.
-- Cost: while a card with keys stands in an open popup, one more request goes to the server every 5 seconds.
+- Reason: the card has to say what the press gives, and the settings change rarely, so that a reading at an alarm would mostly bring nothing. A person who uses touches and codes alone sees no card, and gets a change at the opening of the popup. The kept settings stand in for a server that does not answer, so that a card and a press need not wait the 10 seconds of the other requests.
+- At an opening the settings are read before the approvals, so that the Mac gets its copy also when the approvals wait for a server that does not answer, and so that a clock that is off is corrected once for both. The list of the vault stands in the popup already.
+- Rejected: an alarm in the background script. The vault is locked most of the time, and without its key nothing can be compared or sealed.
+- Cost: while a card with keys stands in an open popup, one more request goes to the server every 5 seconds. A card can appear up to 3 seconds later at an opening on a connected Mac, also one for a login.
 
 ### `src/settings-of-the-keys.ts` `afterAReading`, `afterTheConfirmationOf` A stricter setting counts at once, and a looser one after the person confirmed it on the device
 

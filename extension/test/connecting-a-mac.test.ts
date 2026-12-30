@@ -11,6 +11,7 @@ import { base64UrlOf } from "chrome-vault/src/base64url";
 import { publicKeysOf } from "chrome-vault/src/device-keys";
 import { nameOfTheDeviceFrom } from "chrome-vault/src/name-of-a-device";
 import { z } from "chrome-vault/src/schemas";
+import { answerWithTheSettings } from "chrome-vault/src/settings-of-the-keys";
 import {
   DeviceOfTheTests,
   addressOfTheTests,
@@ -36,8 +37,14 @@ import {
   pressToConnect,
   rowOfAMacOn,
 } from "chrome-vault/test/connected-macs";
+import {
+  copyOpened,
+  hostsThatTakeNoCopy,
+} from "chrome-vault/test/copies-for-a-mac";
 import { bytesAskedAs, serverOfTheTests } from "chrome-vault/test/fake-server";
 import type { ServerOfTheTests } from "chrome-vault/test/fake-server";
+import { settingsWith } from "chrome-vault/test/fake-settings-of-the-keys";
+import { readOn } from "chrome-vault/test/followed-settings";
 import {
   MacOfTheTests,
   failureOfTheHost,
@@ -174,6 +181,44 @@ test("a press sends one signed addition with the keys of the Mac, which keeps a 
     held.keyPairs.signature.publicKey,
   );
 });
+
+test("a Mac that was connected gets the settings that the device follows, for its new asking device", async () => {
+  const { fake, device, mac } = await deviceOnAMac();
+  const { holder } = device;
+  assert.ok(holder.kind === "open");
+  const anHour = settingsWith({ usual: [1, "hour"] });
+  await readOn(
+    holder,
+    answerWithTheSettings.parse({ person: anHour, companies: [] }),
+  );
+
+  await pressToConnect(device);
+
+  const [copy] = await mac.copiesOnceThereAre(1);
+  assert.equal(copy?.device, onlyOneOf(askingDevicesOn(fake)).id);
+  assert.deepEqual(copyOpened(holder, copy), { person: anHour, companies: [] });
+  assert.deepEqual(
+    mac.asked
+      .map(({ type }) => type)
+      .filter((type) =>
+        ["asking-device-connect", "asking-device-settings"].includes(type),
+      ),
+    ["asking-device-connect", "asking-device-settings"],
+  );
+});
+
+for (const [name, answer] of hostsThatTakeNoCopy)
+  test(`a Mac whose host ${name} at the copy is shown as connected, and the page tells nothing of it`, async () => {
+    const { device, mac } = await deviceOnAMac();
+    mac.answersEach("asking-device-settings", answer);
+
+    const list = await pressToConnect(device);
+
+    await mac.copiesOnceThereAre(1);
+    assert.equal(list.sentence, "이 Mac의 명령을 연결했어요");
+    assert.equal(list.message, null);
+    assert.equal(onlyOneOf(macsIn(list).rows).isThisMac, true);
+  });
 
 test("the description of the Mac opens to the name of the device under the key of the Mac for signatures, and not under that of the device", async () => {
   const { device, askingDevice } = await connectedMac();

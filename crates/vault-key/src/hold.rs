@@ -1,10 +1,10 @@
-use crate::keys::keys_of;
-use crate::opening::{Approvals, Open};
+use crate::connection;
+use crate::open::{Open, Way};
 use crate::parts::Parts;
 use crate::places;
 use crate::sealed;
+use crate::times::{times_of_the_settings_file, Times};
 use crate::vault_file::{self, VaultKey};
-use ::vault_file::asked_keys::Importance;
 use ::vault_file::sealed::Failure::NotOpened;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -29,6 +29,7 @@ pub enum Failure {
     VaultNotRead(io::Error),
     Vault(vault_file::Failure),
     KeyOfAnotherVault(vault_file::Failure),
+    Connection(connection::Failure),
     LineNotWritten(io::Error),
     OutputNotClosed(io::Error),
 }
@@ -55,6 +56,7 @@ impl fmt::Display for Failure {
             Self::KeyOfAnotherVault(_) => formatter.write_str(
                 "이 키로는 금고가 열리지 않습니다. 지금 쓰는 금고의 키를 넘기세요",
             ),
+            Self::Connection(cause) => write!(formatter, "{cause}"),
             Self::LineNotWritten(cause) => {
                 write!(formatter, "표준 출력에 쓰지 못했습니다: {cause}")
             }
@@ -112,21 +114,15 @@ fn failure_of_the_entries(failure: vault_file::Failure) -> Failure {
 }
 
 pub fn opened_by(key: &VaultKey, parts: &Parts) -> Result<Open, Failure> {
-    let window = places::window(&parts.places.settings_file).map_err(Failure::Window)?;
-    let time_of_the_asked_keys =
-        places::time_of_an_approval(&parts.places.settings_file).map_err(Failure::Window)?;
+    let of_the_settings_file =
+        times_of_the_settings_file(&parts.places).map_err(Failure::Window)?;
     let text = fs::read_to_string(&parts.places.vault_file).map_err(Failure::VaultNotRead)?;
     let vault = vault_file::read(&text).map_err(Failure::Vault)?;
     let entries = vault.entries(key).map_err(failure_of_the_entries)?;
-    let importance = Importance::of_the_six_types();
-    let opened_at = (parts.clock)();
-    Ok(Open {
-        keys: keys_of(entries, &importance),
-        until: opened_at + window,
-        approvals: Approvals::OfACode {
-            until: opened_at + time_of_the_asked_keys,
-        },
-    })
+    let owners = connection::settings_that_count(&parts.places, (vault.id(), key))
+        .map_err(Failure::Connection)?;
+    let times = Times::of(of_the_settings_file, owners);
+    Ok(Open::new(entries, &times, ((parts.clock)(), Way::ByACode)))
 }
 
 pub fn say_that_the_keys_are_open_and_close_the_output() -> Result<(), Failure> {

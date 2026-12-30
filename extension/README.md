@@ -160,8 +160,17 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 
 - 승인을 청한 Mac 의 `vault` 가 이전 버전이면 웹에서 정한 시간 대신 그 Mac 의 `keyMinutes` 와 `askedMinutes` 가 카드에 나옵니다. 설정을 믿기 전에
   키를 쓰는 Mac 을 업데이트합니다.
-- 터미널의 `vault key list --vault` 와 Mac 에서 하는 인증은 웹에서 정한 종류를 아직 따르지 않고 처음의 네 종류를 중요하게 봅니다.
 - 회사에서 빠졌거나 서버가 그 회사를 알려 주지 않으면, 따르던 설정과 처음 값 가운데 더 자주 묻는 쪽을 따릅니다.
+
+명령을 연결한 Mac 에서는 그 Mac 에서 하는 인증과 인증 앱의 코드로 여는 키, 터미널의 `vault key list --vault` 도 그 Mac 의 확장이 따르는
+설정을 따릅니다. 확장은 따르는 설정을 금고의 키로 봉인해 그 Mac 의 `vault` 에 넘깁니다.
+
+- 웹에서 바꾼 설정은 금고가 열린 팝업이 그 Mac 에서 한 번 나온 뒤부터 따릅니다. 승인을 기다리는 카드가 없어도 됩니다. 넘겨받은 설정이
+  없는 Mac 은 보통 키를 8시간, 중요한 키를 15분 동안 엽니다.
+- 확장에서 확인한 설정은 그 Mac 의 명령에서 다시 확인하지 않습니다. 확인을 기다리는 설정은 넘기지 않습니다.
+- 그 Mac 의 `vault` 가 이전 버전이면 넘긴 설정을 받지 않습니다. 확장은 그대로 쓸 수 있고, 그 Mac 에서 하는 인증과 코드는 업데이트할 때까지
+  `keyMinutes` 와 `askedMinutes`, 처음의 네 종류를 따릅니다. 업데이트한 뒤 팝업을 한 번 엽니다.
+- 명령을 연결하지 않은 컴퓨터의 `vault` 는 웹에서 정한 시간과 종류를 따르지 않습니다.
 
 #### 잠긴 금고에서 다른 기기의 로그인으로 채우기
 
@@ -194,7 +203,7 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 | 설정 페이지 | **패스키로 금고 만들기** 의 **서버 찾기** 를 누를 때 | `/api/settings` |
 | 설정 페이지 | 연결된 기기에서 패스키를 계정에 놓고 지울 때 | `/api/keys` 와 그 아래 경로 |
 | 백그라운드 | 연결된 기기가 맞출 때 | `/api/entries`, `/api/companies`, 그 아래 경로, `/api/devices`, 끝까지 맞춘 뒤 `/api/words-of-the-shops` |
-| 백그라운드 | 연결된 기기의 금고를 열 때와 열려 있는 동안 30초마다, 팝업이 열려 있으면 5초마다, 카드의 버튼을 누를 때 | `/api/approvals` 와 그 아래 경로, 기다리는 승인이 있거나 Mac 의 연결을 끊을 때 `/api/asking-devices` 와 그 아래 경로, 팝업에 키를 묻는 카드가 있을 때와 그 카드의 **승인** 을 누를 때 `/api/key-confirmation` |
+| 백그라운드 | 연결된 기기의 금고를 열 때와 열려 있는 동안 30초마다, 팝업이 열려 있으면 5초마다, 카드의 버튼을 누를 때 | `/api/approvals` 와 그 아래 경로, 기다리는 승인이 있거나 Mac 의 연결을 끊을 때 `/api/asking-devices` 와 그 아래 경로, 팝업에 키를 묻는 카드가 있을 때와 그 카드의 **승인** 을 누를 때, 명령을 연결한 Mac 에서는 열린 금고의 팝업이 나올 때도 한 번 `/api/key-confirmation` |
 | 백그라운드 | [`VAULT_SERVER_ADDRESS` 를 준 빌드](../README.md#빌드가-받는-값)에서 예전 버전의 연결에 서버의 주소가 없을 때 | `/api/settings` |
 
 #### 회사의 기기와 항목
@@ -261,7 +270,7 @@ vault key add db-maker --vault --scheme bearer --url https://localhost:47319/ --
 
 금고가 열려 있으면 백그라운드가 10분마다 계정과 맞춘 뒤 바꿀 때가 된 키를 차례로 바꿉니다. 브라우저의 창은 없어도 됩니다. 새 키를 전의 키
 옆에 만들고, 서비스가 새 키를 받는 것을 본 뒤 항목의 값을 바꿉니다. 전의 키는 이레 뒤에 서비스에서 끝냅니다. 그동안 돌고 있던 명령과 아직 맞추지
-않은 기기는 전의 키로 일합니다. 그래서 자동으로 바꾸는 키는 [정한 시간](#키를-여는-시간)이 더 길어도 한 번 승인에 이레까지만 열립니다.
+않은 기기는 전의 키로 일합니다. 그래서 자동으로 바꾸는 키는 [정한 시간](#키를-여는-시간)이 더 길어도 한 번에 이레까지만 열립니다.
 
 | 어떻게 끝났나 | 남는 것 |
 |---|---|
@@ -598,7 +607,7 @@ src/kept-companies.ts 이 기기가 회사마다 간직하는 것 (승인하는 
 src/server-of-companies.ts /api/companies 와 그 아래 요청
 src/parts-of-the-companies.ts 회사 계정 페이지가 회사마다 보이는 것
 src/connected-macs.ts 명령을 연결한 Mac 의 목록, 연결하기, 끊기, 남은 것 끝내기
-src/commands-of-the-mac.ts 이 Mac 의 vault 가 간직하는 연결을 호스트로 묻고 맡기기
+src/commands-of-the-mac.ts 이 Mac 의 vault 가 간직하는 연결을 호스트로 묻고 맡기기, 봉인한 설정을 호스트로 보내기
 src/asking-device-keys.ts 묻는 기기의 질문의 키를 끌어내고 그 Mac 에게 감싸기
 src/wrapping-for-a-public-key.ts 공개 키 하나에게 키를 감싸고 여는 연산 (회사의 키와 질문의 키가 함께 쓴다)
 src/server-of-asking-devices.ts /api/asking-devices 와 그 아래 요청
@@ -610,6 +619,7 @@ src/asked-keys.ts     키의 종류 여섯, 쓸 때마다 묻는 중요한 키�
 src/settings-of-the-keys.ts 키 확인 설정의 모양, 따르는 값과 확인을 기다리는 값 가르기
 src/request-for-the-settings-of-the-keys.ts /api/key-confirmation 을 3초까지 기다려 읽기
 src/kept-settings-of-the-keys.ts 이 기기가 따르는 키 확인 설정을 봉인해 간직하기
+src/settings-for-the-mac.ts 이 기기가 따르는 키 확인 설정을 봉인해 이 Mac 의 vault 에 넘기기
 src/words-of-the-settings-of-the-keys.ts 키 확인 설정이 화면에 내는 문장 (popup/changed-settings.ts 는 팝업의 문장과 버튼, options/card-of-the-changed-settings.ts 는 설정 페이지에서 확인하는 카드)
 src/type-and-confirmation.ts 편집 화면에서 고른 종류와 쓸 때 확인을 키에 적기 (고르는 목록은 popup/type-of-a-key.ts)
 src/words-of-the-types.ts 종류와 중요한 키가 화면에 내는 말

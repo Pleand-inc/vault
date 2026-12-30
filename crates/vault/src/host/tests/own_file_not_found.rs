@@ -23,6 +23,7 @@ fn the_host_serves_the_vault_file_and_refuses_what_needs_a_part() {
     let of_the_parts = [
         r#"{"type":"asking-device-keys"}"#,
         r#"{"type":"asking-device-connect"}"#,
+        r#"{"type":"asking-device-settings"}"#,
         r#"{"type":"asking-device-forget"}"#,
     ]
     .map(|request| host.ask(request));

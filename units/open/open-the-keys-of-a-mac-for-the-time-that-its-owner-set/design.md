@@ -164,6 +164,7 @@ No screen changes. The popup shows its list without waiting for the reading, and
 - **A change on the web counts at a touch and at a code after the popup of that Mac was opened once.** `README.md` says so.
 - **Two extensions on one Mac**, such as those of two browsers, each hand over what they follow. The one that was opened last counts. Both belong to one person, and each has confirmed what it follows.
 - **An earlier copy of the same connection** that a program puts back opens and counts, as in the extension. It can hold only what the person confirmed there or what was the rule. A program that takes the copy away brings back the starting settings, which are looser than each use.
+- **A program that takes `vault-key-connection.json` away** makes a Mac whose commands are not connected. There `vault-key.json` counts, with 24 hours for a usual key and 8 hours for an asked one at the most.
 - **An open key keeps its end** when a setting becomes stricter. `vault key lock` closes it.
 - **A changed key** goes on with its earlier value until its end, which can now be years ahead, or `vault key lock`.
 - **A restart of the Mac** closes all keys.

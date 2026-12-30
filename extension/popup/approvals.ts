@@ -3,6 +3,7 @@ import type { WorldOfACard } from "chrome-vault/popup/card-of-an-approval";
 import { theConnectionEnded } from "chrome-vault/src/account-words";
 import type {
   ContentsOfACard,
+  LookOfThePopup,
   ReplyToAList,
 } from "chrome-vault/src/messages-of-the-approvals";
 import { h } from "chrome-vault/src/ui";
@@ -44,7 +45,7 @@ export class CardsOfTheApprovals {
     this.placeOfTheChangedSettings = placeOfTheChangedSettings;
     this.world = {
       ...popup,
-      lookAgain: () => this.look({ readsTheMacs: true }),
+      lookAgain: () => this.look({ readsTheMacs: true, isAtAnOpening: false }),
       macWasEnded: (mac) => this.takeTheEndOf(mac),
       connectionWasEnded: () => this.showTheEndOfTheConnection(),
       countOfLoginsChanged: () => this.takeNoPressForAMoment(),
@@ -53,9 +54,11 @@ export class CardsOfTheApprovals {
 
   open() {
     this.close();
-    const look = () => void this.look({ readsTheMacs: false });
-    this.timer = setInterval(look, plain(timeBetweenTwoLooks));
-    look();
+    this.timer = setInterval(
+      () => void this.look({ readsTheMacs: false, isAtAnOpening: false }),
+      plain(timeBetweenTwoLooks),
+    );
+    void this.look({ readsTheMacs: false, isAtAnOpening: true });
   }
 
   close() {
@@ -88,7 +91,7 @@ export class CardsOfTheApprovals {
     );
   }
 
-  private async look(reading: { readsTheMacs: boolean }) {
+  private async look(reading: LookOfThePopup) {
     const opened = this.timesOpened;
     this.looksBegun += 1;
     const look = this.looksBegun;

@@ -22,6 +22,7 @@ import {
   keysOfTheVault,
   lineOfTheApprovals,
   lineOfTheMacs,
+  lookOfTheBackground,
   macBeside,
   nameOfTheMac,
   pass,
@@ -36,7 +37,7 @@ import { seconds } from "code-checks/values/time";
 type Opened = Awaited<ReturnType<typeof deviceWithAPopup>>;
 
 const lookAt = async ({ popup }: Pick<Opened, "popup">) => {
-  await popup.worker.list({ readsTheMacs: false, readsTheSettings: false });
+  await popup.worker.list(lookOfTheBackground);
 };
 
 const threeEntriesReceived = () =>

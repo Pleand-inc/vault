@@ -14,6 +14,7 @@ import {
   keyOfTheQuestionsOf,
   questionKeyWrappedFor,
 } from "chrome-vault/src/asking-device-keys";
+import { isOfTheAccount } from "chrome-vault/src/commands-of-the-mac";
 import type {
   CommandsOfTheMac,
   ConnectionOfTheMac,
@@ -152,9 +153,10 @@ export async function macsWhenThePageIsOpened(at: DeviceAtItsMac) {
 export async function macHoldsAnotherAccount(at: DeviceAtItsMac) {
   const held = await at.commands.held();
   if (held === null || held.device === null) return false;
-  return (
-    held.server !== at.server.settings.address || held.person !== at.person
-  );
+  return !isOfTheAccount(held, {
+    server: at.server.settings.address,
+    person: at.person,
+  });
 }
 
 const nothingAdded = (sentence: string) =>

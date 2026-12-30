@@ -120,6 +120,24 @@ export const settingsFollowedFor = (
 ) =>
   owners.find((each) => each.company === company)?.follows ?? startingSettings;
 
+export const settingsFollowedIn = (owners: SettingsOfTheOwners) =>
+  ({
+    person: settingsFollowedFor(owners, null),
+    companies: owners.flatMap(({ company, follows }) =>
+      company === null ? [] : [{ company, ...follows }],
+    ),
+  }) satisfies AnswerWithTheSettings;
+
+export const followTheSame = (
+  owners: SettingsOfTheOwners,
+  others: SettingsOfTheOwners,
+) =>
+  [null, ...[...owners, ...others].map(({ company }) => company)].every(
+    (company) =>
+      JSON.stringify(settingsFollowedFor(owners, company)) ===
+      JSON.stringify(settingsFollowedFor(others, company)),
+  );
+
 export type SettingsForAKey = (key: Entry) => SettingsOfTheKeys;
 
 export const settingsForAKeyBy =

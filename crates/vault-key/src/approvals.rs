@@ -1,6 +1,6 @@
 use crate::connection::Connection;
 use crate::enclave::{self, HelperProgram};
-use crate::opening::unix_time_of;
+use crate::open::unix_time_of;
 use crate::policy::Outgoing;
 use crate::sender::{addresses_of, send_in_the_clear, Sender, PORT_OF_HTTPS};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;

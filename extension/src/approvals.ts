@@ -2,6 +2,7 @@ import { sealedAnswer } from "chrome-vault/src/answer-to-an-approval";
 import { AsksOfAMatch } from "chrome-vault/src/asks-of-a-match";
 import type { AsksOfADevice } from "chrome-vault/src/asks-of-a-match";
 import { base64UrlOf } from "chrome-vault/src/base64url";
+import type { CommandsOfTheMac } from "chrome-vault/src/commands-of-the-mac";
 import { connectedDeviceOf, markAsEnded } from "chrome-vault/src/connection";
 import type {
   OpenVault,
@@ -38,6 +39,7 @@ import {
   loginsFittingIn,
 } from "chrome-vault/src/logins-for-an-approval";
 import type {
+  LookOfThePopup,
   MessageOfTheApprovals,
   ReplyToAList,
   ReplyToAPreparation,
@@ -61,7 +63,12 @@ import {
 } from "chrome-vault/src/server-of-asking-devices";
 import type { AskingDeviceOfTheServer } from "chrome-vault/src/server-of-asking-devices";
 import {
+  askingDeviceBeside,
+  handTheSettingsOver,
+} from "chrome-vault/src/settings-for-the-mac";
+import {
   afterAReading,
+  followTheSame,
   settingsForAKeyBy,
   waitingIn,
 } from "chrome-vault/src/settings-of-the-keys";
@@ -72,11 +79,11 @@ import { milliseconds } from "code-checks/values/time";
 
 export interface DeviceOfTheApprovals extends AsksOfADevice, DeviceWithAFile {
   local: StorageOfAConnection;
+  commands: CommandsOfTheMac;
   showHowManyWait: (count: CountOfApprovals) => Promise<void>;
 }
 
-interface WhatIsRead {
-  readsTheMacs: boolean;
+interface WhatIsRead extends LookOfThePopup {
   readsTheSettings: boolean;
 }
 
@@ -231,6 +238,7 @@ export class ApprovalsOfADevice {
     if (message.type === "approvals-list")
       return this.list({
         readsTheMacs: message.readsTheMacs,
+        isAtAnOpening: message.isAtAnOpening,
         readsTheSettings: true,
       });
     if (message.type === "approvals-prepare") return this.prepare(message);
@@ -258,6 +266,8 @@ export class ApprovalsOfADevice {
       } satisfies ReplyToAList;
     if (vault.kind !== "open") return this.closed(vault);
     return this.asking(vault, async (asks) => {
+      const wereReadAtTheOpening =
+        reading.isAtAnOpening && (await this.readAtAnOpening(asks, vault));
       const { approvals, macs } = await listsReadBy(asks, reading);
       const connectedMacs =
         reading.readsTheMacs && macs !== null ? connectedMacsIn(macs) : null;
@@ -271,8 +281,12 @@ export class ApprovalsOfADevice {
       const waiting = await Promise.all(
         approvals.map((approval) => waitingApproval(approval, macs, vault)),
       );
-      if (reading.readsTheSettings && waiting.some(isOfARun))
-        await this.readTheSettings(asks, vault);
+      if (
+        reading.readsTheSettings &&
+        !wereReadAtTheOpening &&
+        waiting.some(isOfARun)
+      )
+        await this.readForACard(asks, vault);
       const behind = await vaultBehindTheCards(vault);
       return {
         kind: "listed",
@@ -299,7 +313,7 @@ export class ApprovalsOfADevice {
     const mac = sealedMacOf(shown.mac);
     return this.asking(vault, async (asks) => {
       if (shown.asked.kind === "keys" && canBeGiven(shown.asked))
-        await this.readTheSettings(asks, vault);
+        await this.readForACard(asks, vault);
       const behind = await vaultBehindTheCards(vault);
       const opened = await openedApproval(answered, mac, accountOf(vault));
       if (opened === null)
@@ -354,10 +368,26 @@ export class ApprovalsOfADevice {
     );
   }
 
+  private async readAtAnOpening(asks: AsksOfAMatch, vault: ConnectedVault) {
+    const { commands } = this.device;
+    if ((await askingDeviceBeside(vault.connected, commands)) === null)
+      return false;
+    await this.readTheSettings(asks, vault);
+    handTheSettingsOver(vault.holder, commands);
+    return true;
+  }
+
+  private async readForACard(asks: AsksOfAMatch, vault: ConnectedVault) {
+    const followsOtherSettings = await this.readTheSettings(asks, vault);
+    if (followsOtherSettings)
+      handTheSettingsOver(vault.holder, this.device.commands);
+  }
+
   private async readTheSettings(
     asks: AsksOfAMatch,
     { holder, connected }: ConnectedVault,
   ) {
+    let followsOtherSettings = false;
     const way = new WayWithALimit(
       this.device.way,
       longestWaitForTheSettingsOfTheKeys,
@@ -369,10 +399,17 @@ export class ApprovalsOfADevice {
           device,
         ),
       );
-      if (answer.kind !== "taken") return;
-      await changeTheSettingsKeptBy(holder, connected.signing.device, (kept) =>
-        afterAReading(kept, answer.body),
+      if (answer.kind !== "taken") return false;
+      await changeTheSettingsKeptBy(
+        holder,
+        connected.signing.device,
+        (kept) => {
+          const read = afterAReading(kept, answer.body);
+          followsOtherSettings = !followTheSame(kept, read);
+          return read;
+        },
       );
+      return followsOtherSettings;
     } finally {
       way.close();
     }

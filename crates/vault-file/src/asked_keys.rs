@@ -104,21 +104,25 @@ pub struct UseOfAKey {
     pub confirmation: Option<Confirmation>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Importance {
     important: Vec<KeyType>,
 }
 
 impl Importance {
     #[must_use]
+    pub fn of(important: Vec<KeyType>) -> Self {
+        Self { important }
+    }
+
+    #[must_use]
     pub fn of_the_six_types() -> Self {
-        Self {
-            important: vec![
-                KeyType::ServiceManagement,
-                KeyType::SendingAndMalls,
-                KeyType::CustomerData,
-                KeyType::ServerSecrets,
-            ],
-        }
+        Self::of(vec![
+            KeyType::ServiceManagement,
+            KeyType::SendingAndMalls,
+            KeyType::CustomerData,
+            KeyType::ServerSecrets,
+        ])
     }
 
     fn is_given_to(&self, key: &UseOfAKey) -> bool {

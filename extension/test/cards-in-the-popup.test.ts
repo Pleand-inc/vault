@@ -10,6 +10,7 @@ import {
   keyOf,
   keysOfTheVault,
   lineOfTheApprovals,
+  lookOfTheBackground,
   macBeside,
   pass,
   popupInACompany,
@@ -25,7 +26,7 @@ const records = keyAsked("records", "production");
 
 test("an approval that waited before the popup was opened is shown within 2 seconds of the opening", async () => {
   const { mac, popup } = await deviceWithAPopup();
-  await popup.worker.list({ readsTheMacs: false, readsTheSettings: false });
+  await popup.worker.list(lookOfTheBackground);
   mac.asksFor("first");
 
   await popup.open();

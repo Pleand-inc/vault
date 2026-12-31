@@ -212,6 +212,23 @@ fn the_host_starts_the_file_that_took_the_place_of_its_own_for_each_act_in_its_o
 }
 
 #[test]
+fn the_host_takes_the_answer_of_a_started_file_that_ends_before_it_read_what_the_host_writes() {
+    let longer_than_a_pipe_holds = "a".repeat(200_000);
+    let computer = ComputerWithKeys::new();
+    let mut host = host_at(&computer, &computer.vault());
+    put_a_script_in_the_place_of(
+        &computer.vault(),
+        &notes_its_words_and_is_connected_to("the new file"),
+    );
+
+    let answered = host.ask_for_the_text(&format!(
+        r#"{{"type":"asking-device-status","furtherVault":"{longer_than_a_pipe_holds}"}}"#
+    ));
+
+    assert_eq!(answered, connected_to("the new file"));
+}
+
+#[test]
 fn the_host_starts_the_file_that_its_link_leads_to_now() {
     let computer = ComputerWithKeys::new();
     let another = ComputerWithKeys::new();

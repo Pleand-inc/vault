@@ -107,6 +107,8 @@ fn the_options_of_vault_are_the_last_words_of_the_command_of_an_added_key() {
         (&["--help"][..], "first\n--help\n"),
         (&["--vault"], "first\n--vault\n"),
         (&["--key", "x"], "first\n--key\nx\n"),
+        (&["--version"], "first\n--version\n"),
+        (&["-V"], "first\n-V\n"),
     ] {
         assert_eq!(
             computer.said(&[&run_that_prints_its_words, last_words].concat()),
@@ -117,6 +119,33 @@ fn the_options_of_vault_are_the_last_words_of_the_command_of_an_added_key() {
             }
         );
     }
+}
+
+#[test]
+fn an_added_key_that_is_named_help_is_run_and_removed() {
+    let computer = ComputerWithKeys::new();
+    computer.add_a_value("help");
+
+    assert_eq!(
+        computer.said(&[
+            "run",
+            "help",
+            "VALUE",
+            "--",
+            "sh",
+            "-c",
+            r#"printf %s "$VALUE""#
+        ]),
+        Said {
+            status: 0,
+            output: "the value".to_owned(),
+            error: String::new(),
+        }
+    );
+    let removed = computer.said(&["remove", "help"]);
+    assert_eq!(removed.status, 0, "{}", removed.error);
+    assert!(!removed.output.contains("vault key "), "{}", removed.output);
+    assert!(!computer.said(&["list"]).output.contains("help"));
 }
 
 #[test]

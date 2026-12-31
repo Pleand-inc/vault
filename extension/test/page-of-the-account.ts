@@ -18,6 +18,7 @@ const html = readFileSync(
   path.join(extensionFolder, "account/account.html"),
   "utf8",
 );
+export const addressOfThePage = "chrome-extension://vault/account/account.html";
 const listenersOfThePage = new Array<Listener>();
 const momentsWithoutAWait = 3;
 
@@ -39,18 +40,30 @@ export async function settled() {
   }
 }
 
-export async function openThePage(link = "") {
+const goTo = (address: string) =>
+  Object.assign(globalThis, {
+    location: Object.assign(new URL(address), { assign: goTo }),
+  });
+
+Object.assign(globalThis, {
+  history: {
+    replaceState: (_: null, __: "", address: string) => goTo(address),
+  },
+});
+
+export async function openThePageAt(address: string) {
   openAPage(html);
   listenersOfThePage.length = 0;
   pagesOpened += 1;
-  Object.assign(globalThis, {
-    location: { hash: link && (`#${link}` as const) },
-  });
+  goTo(address);
   await import(
     `${import.meta.resolve("chrome-vault/account/account")}?page=${pagesOpened}` as const
   );
   await settled();
 }
+
+export const openThePage = (link = "") =>
+  openThePageAt(`${addressOfThePage}${link && (`#${link}` as const)}` as const);
 
 export async function press(text: string) {
   buttonOf(text).click();

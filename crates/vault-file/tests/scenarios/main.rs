@@ -1,8 +1,10 @@
 mod both_languages;
 mod both_languages_with_moves;
 mod both_languages_with_passkeys;
+mod changed_fields;
 mod changing;
 mod finding_places;
+mod further_files;
 mod known_files;
 mod locking;
 mod opening;

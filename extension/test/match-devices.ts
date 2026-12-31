@@ -19,7 +19,12 @@ import {
   STATE_OF_THE_MATCH,
   namesOfEachAgreementOf,
 } from "chrome-vault/src/store";
-import { createVault, readEntries, writeEntries } from "chrome-vault/src/vault";
+import {
+  createVault,
+  readEntries,
+  validateVault,
+  writeEntries,
+} from "chrome-vault/src/vault";
 import type { Entry, Vault } from "chrome-vault/src/vault";
 import {
   DeviceOfTheTests,
@@ -97,7 +102,7 @@ export class MatchingDevice {
       write: async (vault, revision) => {
         if (this.refusesWrites) throw new HostRefusedTheWrite();
         if (revision !== this.revision) throw new ConflictError();
-        this.vault = vault;
+        this.vault = validateVault(vault);
         this.revision = randomUUID();
         this.writes += 1;
         this.afterAWrite();

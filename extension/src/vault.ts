@@ -111,7 +111,12 @@ export class InvalidVaultError extends Error {
 
 type Base = Omit<Vault, "password" | "recovery" | "data">;
 
-const aad = (vault: Pick<Vault, "id">, purpose: string) =>
+export type VaultWithEntries = Omit<
+  Vault,
+  "password" | "recovery" | "passkeys"
+>;
+
+export const aad = (vault: Pick<Vault, "id">, purpose: string) =>
   `${VAULT_FORMAT}/v${VAULT_VERSION}/${vault.id}/${purpose}` as const;
 
 const now = () => new Date().toISOString();
@@ -235,7 +240,7 @@ export const hasToKeep = (vault: Vault, credential: string) =>
   !hasMasterPassword(vault) &&
   (vault.passkeys ?? []).every((slot) => slot.credential === credential);
 
-async function unwrapDek(kek: CryptoKey, wrapped: Box, boundTo: string) {
+export async function unwrapDek(kek: CryptoKey, wrapped: Box, boundTo: string) {
   let dek: Bytes;
   try {
     dek = await c.open(kek, wrapped, boundTo);
@@ -247,11 +252,14 @@ async function unwrapDek(kek: CryptoKey, wrapped: Box, boundTo: string) {
   return dek;
 }
 
-const newBase = () =>
+export const newIdentifier = () =>
+  c.bytesToB64(c.randomBytes(bytesOfAnIdentifier));
+
+export const newBase = (id = newIdentifier()) =>
   ({
     format: VAULT_FORMAT,
     version: VAULT_VERSION,
-    id: c.bytesToB64(c.randomBytes(bytesOfAnIdentifier)),
+    id,
     createdAt: now(),
     updatedAt: now(),
   }) satisfies Base;
@@ -361,7 +369,7 @@ function entriesFrom(parsed: unknown) {
   return parsed;
 }
 
-export async function readEntries(vault: Vault, dek: Bytes) {
+export async function readEntries(vault: VaultWithEntries, dek: Bytes) {
   if (!vault.data) return [];
   const key = await c.importDek(dek);
   let plaintext: Bytes;

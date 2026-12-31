@@ -1,3 +1,8 @@
+import {
+  FirstAccount,
+  accountOfThePage,
+  accountsBeside,
+} from "chrome-vault/account/account-of-the-page";
 import { partOfACompany } from "chrome-vault/account/companies";
 import { partOfTheMacs } from "chrome-vault/account/macs";
 import { rowThatEnds } from "chrome-vault/account/row-that-ends";
@@ -8,7 +13,6 @@ import type {
   ConnectionKeyScreen,
   DevicesScreen,
   FoundServerScreen,
-  Holder,
   KeyToKeepScreen,
   Message,
   OneTimeKeyScreen,
@@ -20,9 +24,7 @@ import type {
 } from "chrome-vault/src/account";
 import * as words from "chrome-vault/src/account-words";
 import { authenticatorOfTheBrowser } from "chrome-vault/src/authenticator";
-import { commandsReachedBy } from "chrome-vault/src/commands-of-the-mac";
 import { nameOfTheConnectionOf } from "chrome-vault/src/connection";
-import { HostUnavailableError, callHost } from "chrome-vault/src/host";
 import { takeTheCompaniesLeft } from "chrome-vault/src/left-companies";
 import { nameOfThisDevice } from "chrome-vault/src/name-of-a-device";
 import {
@@ -43,18 +45,16 @@ import {
 import {
   STATE_OF_THE_COMPANIES,
   STATE_OF_THE_MATCH,
-  getSessionDek,
   nameOfTheLeftCompaniesOf,
   onLockStateChange,
-  readVaultFile,
 } from "chrome-vault/src/store";
-import {
-  fileOfThisDevice,
-  storageOf,
-  wayToAServer,
-} from "chrome-vault/src/this-device";
+import { wayToAServer } from "chrome-vault/src/this-device";
 import { typedField } from "chrome-vault/src/typed-field";
 import { $, download, h, toast } from "chrome-vault/src/ui";
+import {
+  accountAskedIn,
+  pageOfAnAccount,
+} from "chrome-vault/src/way-to-the-account";
 import { plain } from "code-checks/values/kind";
 import { placed } from "code-checks/values/places";
 import type { Place } from "code-checks/values/places";
@@ -71,31 +71,9 @@ const step = $("#step");
 const lineOfWaiting = $("#waiting");
 const question = questionOfThePage();
 
-const storage = storageOf(chrome.storage.local);
-
-let vaultOfThisPage: string | undefined;
-
-async function vaultOfTheFile() {
-  try {
-    return (await readVaultFile()).vault?.id;
-  } catch (error) {
-    if (error instanceof HostUnavailableError) return undefined;
-    throw error;
-  }
-}
-
-async function holder() {
-  vaultOfThisPage ??= await vaultOfTheFile();
-  if (vaultOfThisPage === undefined) return { kind: "none" } satisfies Holder;
-  const keyOfTheFile = await getSessionDek();
-  if (keyOfTheFile === null) return { kind: "locked" } satisfies Holder;
-  return {
-    kind: "open",
-    keyOfTheFile,
-    vault: vaultOfThisPage,
-    storage,
-  } satisfies Holder;
-}
+const first = new FirstAccount();
+const own = accountOfThePage(first, accountAskedIn(location.search));
+const { session, holder, file, write, commands, accounts } = own;
 
 async function startAMatch() {
   await chrome.runtime.sendMessage(messageThatStartsAMatch);
@@ -105,13 +83,14 @@ const account = new Account({
   way: wayToAServer,
   textOfTheLink: location.hash.slice(1),
   authenticator: authenticatorOfTheBrowser,
-  session: storageOf(chrome.storage.session),
+  session,
   holder,
   nameOfTheDevice: nameOfThisDevice,
   startAMatch,
-  file: fileOfThisDevice.file,
-  write: fileOfThisDevice.write,
-  commands: commandsReachedBy(callHost),
+  file,
+  write,
+  commands,
+  accounts,
 });
 
 const textAt = (message: Message | null, at: Message["at"]) =>
@@ -155,8 +134,49 @@ async function whileWaiting<Got>(run: () => Promise<Got>) {
   }
 }
 
+const nameOfTheAccount = $("#name-of-the-account");
+const otherAccounts = $("#other-accounts");
+
+let drawsOfTheAccounts = 0;
+
+async function drawTheAccounts() {
+  drawsOfTheAccounts += 1;
+  const draw = drawsOfTheAccounts;
+  const { name, others, isAnotherOffered } = await accountsBeside(
+    first,
+    own.vault(),
+  );
+  if (draw !== drawsOfTheAccounts) return;
+  nameOfTheAccount.textContent = name;
+  otherAccounts.replaceChildren(
+    ...(others.length === 0
+      ? []
+      : [
+          h("h2", {}, words.headingOfTheOtherAccounts),
+          h(
+            "ul",
+            { class: "rows" },
+            others.map((other) =>
+              h("li", {}, h("a", { href: other.address }, other.name)),
+            ),
+          ),
+        ]),
+  );
+  document
+    .querySelector("#another-account")
+    ?.replaceChildren(
+      ...(isAnotherOffered ? [buttonThatConnectsAnotherAccount()] : []),
+    );
+}
+
 const follow = (act: Act, after: Cause) =>
-  whileWaiting(async () => show(await act(), after));
+  whileWaiting(async () => {
+    try {
+      show(await act(), after);
+    } finally {
+      await drawTheAccounts();
+    }
+  });
 
 const press = (act: Act) => follow(act, "press");
 
@@ -175,6 +195,18 @@ const buttonOf = (text: string, act: Act) =>
     "button",
     { class: "btn", type: "button", onclick: () => void press(act) },
     text,
+  );
+
+const buttonThatConnectsAnotherAccount = () =>
+  h(
+    "button",
+    {
+      class: "btn",
+      type: "button",
+      onclick: () =>
+        location.assign(pageOfAnAccount({ kind: "new" }, location.href)),
+    },
+    words.connectAFurtherAccount,
   );
 
 interface AskedAct extends Asked {
@@ -534,7 +566,7 @@ async function drawTheEntries() {
   const device = section?.dataset.device;
   if (!section || device === undefined) return;
   const { [STATE_OF_THE_MATCH]: stored } =
-    await chrome.storage.session.get(STATE_OF_THE_MATCH);
+    await session.get(STATE_OF_THE_MATCH);
   if (!section.isConnected) return;
   section.replaceChildren(
     h("h2", {}, words.headingOfTheEntries),
@@ -547,7 +579,7 @@ let drawsOfTheCompanies = 0;
 let isToldThatThisDeviceApproves = false;
 
 async function stateOfTheCompanies() {
-  const { [STATE_OF_THE_COMPANIES]: stored } = await chrome.storage.session.get(
+  const { [STATE_OF_THE_COMPANIES]: stored } = await session.get(
     STATE_OF_THE_COMPANIES,
   );
   return stored;
@@ -635,6 +667,7 @@ function listOfTheDevices(screen: DevicesScreen) {
         buttonOf(words.connectAFurtherDevice, () =>
           account.makeAOneTimeKey(screen),
         ),
+        h("span", { class: "another-account", id: "another-account" }),
         buttonThatAsks(words.drawANewKey, {
           text: words.questionOfANewKey,
           confirm: words.drawANewKey,
@@ -758,23 +791,26 @@ function show(screen: Screen | null, after: Cause) {
 }
 
 async function loaded() {
-  vaultOfThisPage = undefined;
+  first.forget();
+  own.forget();
   return account.load();
 }
 
 onLockStateChange(() => void follow(loaded, "event"));
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && vaultOfThisPage !== undefined) {
-    if (nameOfTheConnectionOf(vaultOfThisPage) in changes)
+  const vault = own.vault();
+  if (area === "local" && vault !== null) {
+    if (nameOfTheConnectionOf(vault) in changes)
       void follow(() => account.storageChanged(), "event");
-    if (changes[nameOfTheLeftCompaniesOf(vaultOfThisPage)]?.newValue)
+    if (changes[nameOfTheLeftCompaniesOf(vault)]?.newValue)
       tellOfTheCompaniesLeft().catch(sayAFault);
   }
   if (area !== "session") return;
-  if (STATE_OF_THE_MATCH in changes) drawTheEntries().catch(sayAFault);
-  if (STATE_OF_THE_COMPANIES in changes)
-    followTheCompanies(changes[STATE_OF_THE_COMPANIES]?.newValue);
+  if (own.nameInTheSession(STATE_OF_THE_MATCH) in changes)
+    drawTheEntries().catch(sayAFault);
+  const companies = own.nameInTheSession(STATE_OF_THE_COMPANIES);
+  if (companies in changes) followTheCompanies(changes[companies]?.newValue);
 });
 
 heading.textContent = words.titleOfThePage;

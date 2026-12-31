@@ -26,6 +26,7 @@ mod downloading_updates;
 #[cfg(target_os = "macos")]
 mod entries_of_other_programs;
 mod folders_of_updates;
+mod further_files_of_the_host;
 #[cfg(target_os = "macos")]
 mod groups_of_commands;
 #[cfg(unix)]

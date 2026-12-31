@@ -22,6 +22,25 @@
   margin: 0;
 }
 
+.account h1:has(+ .name-of-the-account:not(:empty)) {
+  margin-bottom: 0.25rem;
+}
+
+.account .name-of-the-account:not(:empty) {
+  margin-bottom: 1.5rem;
+  color: var(--muted);
+}
+
+.account .another-account {
+  display: contents;
+}
+
+.account .other-accounts:not(:empty) {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
 .account .said {
   display: grid;
   align-content: end;
@@ -286,7 +305,8 @@
 
 .account .macs h2,
 .account .company h2,
-.account .entries h2 {
+.account .entries h2,
+.account .other-accounts h2 {
   margin: 0;
   font-size: 1.125rem;
 }

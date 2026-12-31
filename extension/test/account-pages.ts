@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { Account } from "chrome-vault/src/account";
 import type {
+  AccountsOfThePage,
   CodeScreen,
   Holder,
   Screen,
@@ -57,6 +58,13 @@ const fileWithoutAnEntry = (id: string) =>
     updatedAt: "2026-12-01T00:00:00.000Z",
     recovery: { kdf: "HKDF-SHA256", salt: "", wrapped: { iv: "", ct: "" } },
   }) satisfies Vault;
+
+const noOtherAccount = {
+  addressOfTheFile: async () => null,
+  serverToStartWith: async () => null,
+  isAtAnother: async () => false,
+  keepAFileFor: async () => undefined,
+} satisfies AccountsOfThePage;
 
 export interface ServerOfAPage extends WayToAServer {
   settings: SettingsOfTheServer;
@@ -165,6 +173,7 @@ export class DeviceOfTheTests {
         file: () => this.disk.file(),
         write: (...written) => this.disk.write(...written),
         commands: this.commands,
+        accounts: noOtherAccount,
       },
       settings,
     );

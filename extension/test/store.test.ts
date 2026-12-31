@@ -15,6 +15,7 @@ import {
   forgetTheAgreementsOf,
   loadSettings,
   lock,
+  nameInTheSessionOf,
   onLockStateChange,
   readVaultFile,
   touch,
@@ -28,6 +29,7 @@ import {
   validateVault,
 } from "chrome-vault/src/vault";
 import type { Vault } from "chrome-vault/src/vault";
+import { storageArea } from "chrome-vault/test/fakes";
 
 const vaultNamed = (id: string) =>
   validateVault({
@@ -161,17 +163,19 @@ test("updateVault: 읽은 금고를 그대로 돌려주면 파일을 쓰지 않�
   assert.deepEqual(host.marked, []);
 });
 
-test("lock 은 세션의 금고 키와 맞추기 상태를 지우고 자동 잠금 타이머를 지운다", async () => {
-  const removed = new Array<string>();
+test("lock 은 세션의 금고 키와 계정마다의 맞추기 상태를 지우고 자동 잠금 타이머를 지운다", async () => {
+  const session = storageArea();
+  const states = [STATE_OF_THE_MATCH, STATE_OF_THE_COMPANIES];
+  for (const name of [
+    "dek",
+    ...states,
+    ...states.map((state) => nameInTheSessionOf("further", state)),
+    MARK_OF_A_WRITE,
+  ])
+    session.data.set(name, name);
   const cleared = new Array<string>();
   useFakeChrome({
-    storage: {
-      session: {
-        async remove(name: string) {
-          removed.push(name);
-        },
-      },
-    },
+    storage: { session },
     alarms: {
       async clear(name: string) {
         cleared.push(name);
@@ -182,11 +186,7 @@ test("lock 은 세션의 금고 키와 맞추기 상태를 지우고 자동 잠�
 
   await lock();
 
-  assert.deepEqual(removed, [
-    "dek",
-    STATE_OF_THE_MATCH,
-    STATE_OF_THE_COMPANIES,
-  ]);
+  assert.deepEqual([...session.data.keys()], [MARK_OF_A_WRITE]);
   assert.deepEqual(cleared, [LOCK_ALARM]);
 });
 

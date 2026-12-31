@@ -1,12 +1,21 @@
 import { CardsOfTheApprovals } from "chrome-vault/popup/approvals";
 import { drawTheChangedSettings } from "chrome-vault/popup/changed-settings";
+import { filesOfThePopup } from "chrome-vault/popup/files-in-the-popup";
+import type {
+  EntryInAFile,
+  FileInThePopup,
+} from "chrome-vault/popup/files-in-the-popup";
 import {
   concealTheShownPassword,
   rowOfAPassword,
   showAtAPress,
 } from "chrome-vault/popup/password-rows";
+import { PlacesOnTheEditScreen } from "chrome-vault/popup/places-on-the-edit-screen";
 import { TypeOnTheEditScreen } from "chrome-vault/popup/type-of-a-key";
-import { UsesInThePopup } from "chrome-vault/popup/uses";
+import {
+  anAccountDoesNotOpen,
+  theMovedEntryIsLeft,
+} from "chrome-vault/src/account-words";
 import {
   bannerText,
   lastApply,
@@ -15,17 +24,15 @@ import {
 } from "chrome-vault/src/app-update";
 import { fillCredentials } from "chrome-vault/src/autofill";
 import type { FillReason } from "chrome-vault/src/autofill";
+import type { ChangeOfEntries } from "chrome-vault/src/changed-entries";
 import { periodOfTheKeyChange } from "chrome-vault/src/choice-of-a-key-change";
-import {
-  connectedDeviceOf,
-  nameOfTheConnectionOf,
-} from "chrome-vault/src/connection";
-import type { OpenVault } from "chrome-vault/src/connection";
+import { nameOfTheConnectionOf } from "chrome-vault/src/connection";
 import type { Bytes } from "chrome-vault/src/crypto";
 import {
   addressOfTheForm,
   editControls,
   entryAddress,
+  entryForAnotherAccount,
   entrySubtitle,
   forTheEntryInUse,
   inTheOrderOfTheList,
@@ -46,29 +53,17 @@ import {
   standOfThePassword,
 } from "chrome-vault/src/fields-of-a-change";
 import { HostUnavailableError } from "chrome-vault/src/host";
-import { settingsOfTheKeysOn } from "chrome-vault/src/kept-settings-of-the-keys";
-import { issuersOfADevice } from "chrome-vault/src/keys-to-change";
-import type { IssuersOfADevice } from "chrome-vault/src/keys-to-change";
 import { messageThatTheMarksWereSeen } from "chrome-vault/src/marks-seen";
 import { approvalsReachedBy } from "chrome-vault/src/messages-of-the-approvals";
-import { entriesInUse, withoutTheEntry } from "chrome-vault/src/moves";
+import { withoutTheEntry } from "chrome-vault/src/moves";
 import { passkeyIn } from "chrome-vault/src/passkey-of-a-service";
 import {
   linkToAForgottenPassword,
   makeAMasterPassword,
   sentenceOfTheAddition,
 } from "chrome-vault/src/passkey-words";
-import {
-  companiesOnThisDevice,
-  descriptionOfThePlace,
-  labelOfThePlace,
-  marksOfTheRow,
-  placesFor,
-} from "chrome-vault/src/places-of-an-entry";
-import type { CompanyOnThisDevice } from "chrome-vault/src/places-of-an-entry";
+import { marksOfTheRow } from "chrome-vault/src/places-of-an-entry";
 import { questionOfThePage } from "chrome-vault/src/question";
-import { recipesOfADevice, recipesOfTheBuild } from "chrome-vault/src/recipes";
-import type { RecipesOfADevice } from "chrome-vault/src/recipes";
 import type { DeviceSummary } from "chrome-vault/src/share-agent";
 import {
   shareCall,
@@ -89,9 +84,8 @@ import {
   onLockStateChange,
   touch,
   unlockSession,
-  updateVault,
 } from "chrome-vault/src/store";
-import { issuersOfThisDevice, storageOf } from "chrome-vault/src/this-device";
+import { storageOf } from "chrome-vault/src/this-device";
 import {
   $,
   h,
@@ -110,7 +104,6 @@ import {
   readEntries,
   unlockWithPassword,
   usablePasskeysOf,
-  writeEntries,
 } from "chrome-vault/src/vault";
 import type { Entry, Vault } from "chrome-vault/src/vault";
 import {
@@ -139,7 +132,6 @@ import {
   labelOfThePasskey,
   thePasskeyGoesWithTheEntry,
 } from "chrome-vault/src/words-of-a-passkey";
-import { wordsOfTheShopsOn } from "chrome-vault/src/words-of-the-shops";
 import {
   backFromTheRecord,
   theRecordOfUses,
@@ -148,19 +140,17 @@ import { plain } from "code-checks/values/kind";
 
 class PopupState {
   dek: Bytes | null = null;
-  holder: OpenVault | null = null;
-  entries: Entry[] = [];
-  companies: CompanyOnThisDevice[] = [];
+  files: FileInThePopup[] = [];
   activeTabAtOpening: chrome.tabs.Tab | undefined;
-  editingId: string | null = null;
-  idOfTheRecord: string | null = null;
+  edited: EntryInAFile | null = null;
+  shownInTheRecord: EntryInAFile | null = null;
   connectedDevices: DeviceSummary[] = [];
   idsPickedToSend: Set<string> | null = null;
-  recipes: RecipesOfADevice | null = null;
-  issuers: IssuersOfADevice | null = null;
-  isConnected = false;
+  hasAPeriod = false;
   periodAtOpening = "off";
 }
+
+type OutcomeOfASave = "saved" | "changed-meanwhile" | "left-where-it-was";
 
 const theVaultChangedBeforeTheSave =
   "그 사이 금고가 바뀌어서 저장하지 못했어요. 목록에서 다시 확인해 주세요";
@@ -182,12 +172,17 @@ const approvals = new CardsOfTheApprovals({
   use: () => void touch(),
 });
 
-const uses = new UsesInThePopup({
-  held: () => state.issuers,
-  now: () => new Date(),
+const places = new PlacesOnTheEditScreen(showTheFieldOfTheChange);
+
+const typeOfTheKey = new TypeOnTheEditScreen(() => {
+  const { file, company } = places.chosen();
+  return { company, settings: file.settings };
 });
 
-const typeOfTheKey = new TypeOnTheEditScreen();
+function usesOfEveryFile() {
+  const [first, ...further] = state.files.map(({ uses }) => uses);
+  return first?.with(further) ?? null;
+}
 
 const SCREENS = [
   "connect",
@@ -211,7 +206,8 @@ function show(name: Screen) {
   for (const s of SCREENS) $(`#screen-${s}`).hidden = s !== name;
   $("#btn-lock").hidden =
     name !== "list" && name !== "edit" && name !== "record";
-  $("#btn-record").hidden = name !== "list" || !uses.holdsAKey();
+  $("#btn-record").hidden =
+    name !== "list" || usesOfEveryFile()?.holdsAKey() !== true;
   $("#edit-unsure").replaceChildren();
   $("#edit-kept").replaceChildren();
   concealTheShownPassword();
@@ -279,9 +275,9 @@ async function init() {
 
 function showLocked(message = "") {
   state.dek = null;
-  state.holder = null;
-  state.entries = [];
+  state.files = [];
   state.idsPickedToSend = null;
+  tellOfTheMovedEntry(null);
   question.close();
   approvals.close();
   show("locked");
@@ -291,25 +287,24 @@ function showLocked(message = "") {
 
 async function enter(dek: Bytes) {
   state.dek = dek;
-  const built = await recipesOfTheBuild();
   try {
     const vault = await vaultOfTheFile();
     if (!vault) throw new Error("금고 파일이 없어요");
-    state.entries = entriesInUse(await readEntries(vault, dek));
-    await uses.take(state.entries);
-    const holder = {
-      kind: "open",
-      keyOfTheFile: dek,
-      vault: vault.id,
-      storage: storageOf(chrome.storage.local),
-    } satisfies OpenVault;
-    state.companies = await companiesOnThisDevice(holder);
-    const words = await wordsOfTheShopsOn(holder);
-    state.recipes = recipesOfADevice(words, built);
-    state.issuers = issuersOfADevice(words, issuersOfThisDevice);
-    state.isConnected = (await connectedDeviceOf(holder)) !== null;
-    state.holder = holder;
-    typeOfTheKey.follow(await settingsOfTheKeysOn(holder));
+    const { files, isOneMissing } = await filesOfThePopup(
+      {
+        kind: "open",
+        keyOfTheFile: dek,
+        vault: vault.id,
+        storage: storageOf(chrome.storage.local),
+      },
+      await readEntries(vault, dek),
+    );
+    state.files = files;
+    showMessage(
+      $("#account-that-does-not-open"),
+      isOneMissing ? anAccountDoesNotOpen : null,
+      "warn",
+    );
   } catch {
     await lock();
     showLocked("금고가 바뀌었어요. 잠금을 다시 해제해 주세요");
@@ -327,24 +322,16 @@ async function enter(dek: Bytes) {
   approvals.open();
 }
 
-async function mutate(change: (entries: Entry[]) => Entry[]) {
-  const dek = state.dek;
-  if (!dek) {
+function tellOfTheMovedEntry(message: typeof theMovedEntryIsLeft | null) {
+  showMessage($("#moved-entry-that-is-left"), message, "warn");
+}
+
+async function mutate(file: FileInThePopup, change: ChangeOfEntries) {
+  if (!state.dek) {
     showLocked();
     return false;
   }
-  let next = new Array<Entry>();
-  let isChanged = false;
-  await updateVault(async (vault) => {
-    if (!vault)
-      throw new Error("금고 파일이 사라졌어요. 팝업을 다시 열어 주세요");
-    const entries = await readEntries(vault, dek);
-    next = change(entries);
-    isChanged = next !== entries;
-    return isChanged ? writeEntries(vault, dek, next) : vault;
-  });
-  state.entries = entriesInUse(next);
-  await uses.take(state.entries);
+  const isChanged = await file.change(change);
   await touch();
   return isChanged;
 }
@@ -391,12 +378,19 @@ function renderSiteBar() {
   );
 }
 
-interface Row {
-  e: Entry;
+interface Row extends EntryInAFile {
   fit: Fillability;
 }
 
-const byTitle = (a: Row, b: Row) => inTheOrderOfTheList(a.e, b.e);
+const byTitle = (a: Row, b: Row) => inTheOrderOfTheList(a.entry, b.entry);
+
+const entriesOfEveryFile = () =>
+  state.files.flatMap((file) =>
+    file.entries.map((entry) => ({ file, entry }) satisfies EntryInAFile),
+  );
+
+const canBeSent = ({ file, entry }: EntryInAFile) =>
+  file.isTheFirst && !isMaker(entry);
 
 function renderList() {
   renderSiteBar();
@@ -408,19 +402,27 @@ function renderList() {
       v?.toLowerCase().includes(query),
     );
 
-  const canBeShown = (e: Entry) => !state.idsPickedToSend || !isMaker(e);
-
-  const rows = state.entries
-    .filter((e) => canBeShown(e) && matchesQuery(e))
-    .map((e) => ({ e, fit: entryFillability(e, pageUrl()) }) satisfies Row);
+  const held = entriesOfEveryFile();
+  const rows = held
+    .filter(
+      (each) =>
+        (!state.idsPickedToSend || canBeSent(each)) && matchesQuery(each.entry),
+    )
+    .map(
+      (each) =>
+        ({
+          ...each,
+          fit: entryFillability(each.entry, pageUrl()),
+        }) satisfies Row,
+    );
   const here = rows.filter((r) => r.fit === "ok").toSorted(byTitle);
   const rest = rows.filter((r) => r.fit !== "ok").toSorted(byTitle);
 
   $("#btn-select").hidden =
-    !state.entries.length || Boolean(state.idsPickedToSend);
+    !held.some(({ file }) => file.isTheFirst) || Boolean(state.idsPickedToSend);
   renderSendBar();
   list.replaceChildren();
-  if (!state.entries.length) {
+  if (!held.length) {
     list.append(
       h(
         "p",
@@ -452,14 +454,15 @@ function isCheckedBox(target: EventTarget | null) {
   return target instanceof HTMLInputElement && target.checked;
 }
 
-function entryRow({ e, fit }: Row) {
+function entryRow({ file, entry: e, fit }: Row) {
   const sub = entrySubtitle(e);
   const controls = listControls(e, fit);
   const from =
     typeof e.receivedFrom === "string" && e.receivedFrom ? e.receivedFrom : "";
   const picked = state.idsPickedToSend;
-  const marks = marksOfTheRow(e, state.companies, new Date());
-  const marksToChange = uses.marksToChangeOnTheRowOf(e, [
+  const marks = marksOfTheRow(e, file.companies, new Date());
+  const place = marks.company ?? (file.isTheFirst ? null : file.account);
+  const marksToChange = file.uses.marksToChangeOnTheRowOf(e, [
     marks.password,
     marks.keyToEnd,
     marks.passkeyToChange,
@@ -487,7 +490,7 @@ function entryRow({ e, fit }: Row) {
         title: picked ? "선택" : "편집",
         onclick: () => {
           if (!picked) {
-            openEdit(e);
+            openEdit({ file, entry: e });
             return;
           }
           if (picked.has(e.id)) picked.delete(e.id);
@@ -507,13 +510,11 @@ function entryRow({ e, fit }: Row) {
             `← ${from}`,
           ),
       ),
-      (marks.company !== null ||
-        marks.passkey !== null ||
-        marksToChange.length > 0) &&
+      (place !== null || marks.passkey !== null || marksToChange.length > 0) &&
         h(
           "div",
           { class: "entry-marks" },
-          [marks.company, marks.passkey].map(
+          [place, marks.passkey].map(
             (mark) => mark !== null && h("span", {}, mark),
           ),
           marksToChange.map((mark) =>
@@ -696,20 +697,11 @@ function nameForTheForm(entry: Entry | null, onSupportedPage: boolean) {
   return "";
 }
 
-function renderThePlaces(entry: Entry | null) {
-  const places = placesFor(entry, state.companies);
-  $("#edit-place-field").hidden = places.length === 0;
-  choice("#edit-place").replaceChildren(
-    ...places.map(({ company, name }) =>
-      h("option", { value: company ?? "" }, name),
-    ),
-  );
-  choice("#edit-place").value = entry?.company ?? "";
-}
-
 async function settle(answer: AnswerOfAPerson, pressed: HTMLButtonElement) {
+  const { edited } = state;
+  if (edited === null) return;
   const isSettled = await busy(pressed, "저장 중…", () =>
-    mutate((entries) =>
+    mutate(edited.file, (entries) =>
       withTheUnsurePasswordSettled(entries, answer, new Date()),
     ),
   );
@@ -775,30 +767,38 @@ const renderTheKeptPasswords = (entry: Entry | null, now: Date) =>
       ),
   );
 
-const changeOfALogin = (login: Entry, now: Date) => ({
-  period: periodOfTheChange(login, state.recipes),
+const changeOfALogin = ({ file, entry }: EntryInAFile, now: Date) => ({
+  period: periodOfTheChange(entry, file.recipes),
   label: labelOfThePasswordChange,
   description: descriptionOfThePasswordChange,
-  stand: howTheChangeStands(login, state, now),
+  stand: howTheChangeStands(entry, file, now),
   left: null,
 });
 
-const changeOfAKey = (key: Entry, now: Date) => ({
-  period: periodOfTheKeyChange(key, state),
+const changeOfAKey = ({ file, entry }: EntryInAFile, now: Date) => ({
+  period: periodOfTheKeyChange(entry, file),
   label: labelOfTheKeyChange,
   description: descriptionOfTheKeyChange,
-  stand: howTheChangeOfAKeyStands(key, state, now),
-  left: whatIsLeftOfAKey(key),
+  stand: howTheChangeOfAKeyStands(entry, file, now),
+  left: whatIsLeftOfAKey(entry),
 });
 
-function changeOf(entry: Entry, now: Date) {
-  return isKey(entry) ? changeOfAKey(entry, now) : changeOfALogin(entry, now);
+function changeOf(edited: EntryInAFile, now: Date) {
+  return isKey(edited.entry)
+    ? changeOfAKey(edited, now)
+    : changeOfALogin(edited, now);
 }
 
-function renderTheChange(entry: Entry | null, now: Date) {
-  const change = entry && changeOf(entry, now);
+function showTheFieldOfTheChange() {
+  $("#edit-change-field").hidden =
+    !state.hasAPeriod || !places.chosen().file.isTheFirst;
+}
+
+function renderTheChange(edited: EntryInAFile | null, now: Date) {
+  const change = edited && changeOf(edited, now);
   const period = change?.period ?? null;
-  $("#edit-change-field").hidden = period === null;
+  state.hasAPeriod = period !== null;
+  showTheFieldOfTheChange();
   $("#edit-change-label").textContent = change?.label ?? "";
   $("#edit-change-hint").textContent = change?.description ?? "";
   state.periodAtOpening = String(period ?? "off");
@@ -813,7 +813,7 @@ function renderTheChange(entry: Entry | null, now: Date) {
 
 function periodChosen() {
   const { value } = choice("#edit-change");
-  if (value === state.periodAtOpening)
+  if ($("#edit-change-field").hidden || value === state.periodAtOpening)
     return "as-it-stood" satisfies ChosenPeriod;
   if (value === "30") return 30 satisfies ChosenPeriod;
   if (value === "90") return 90 satisfies ChosenPeriod;
@@ -847,23 +847,26 @@ function focusTheEditScreen(entry: Entry | null) {
   });
 }
 
-function renderTheUsesOf(entry: Entry | null) {
+function renderTheUsesOf(edited: EntryInAFile | null) {
   $("#edit-uses").replaceChildren(
-    ...(entry === null ? [] : uses.onTheEditScreenOf(entry)),
+    ...(edited === null
+      ? []
+      : edited.file.uses.onTheEditScreenOf(edited.entry)),
   );
   $("#btn-record-of-the-key").hidden =
-    entry === null || !uses.hasALineOf(entry);
+    edited === null || !edited.file.uses.hasALineOf(edited.entry);
 }
 
-function openEdit(entry: Entry | null) {
+function openEdit(edited: EntryInAFile | null) {
   show("edit");
   const now = new Date();
-  state.editingId = entry?.id ?? null;
+  const entry = edited?.entry ?? null;
+  state.edited = edited;
   const onSupportedPage = pageSupport(pageUrl()) !== "unsupported";
   const pageOrigin = onSupportedPage ? new URL(pageUrl()).origin : "";
 
   $("#edit-title").textContent = entry ? "항목 편집" : "새 항목";
-  renderThePlaces(entry);
+  places.show(state.files, edited);
   input("#edit-name").value = nameForTheForm(entry, onSupportedPage);
   input("#edit-url").value = entry
     ? entryAddress(entry)
@@ -877,9 +880,9 @@ function openEdit(entry: Entry | null) {
     : false;
   typeOfTheKey.show(entry);
   renderTheUnsurePassword(entry, now);
-  renderTheUsesOf(entry);
+  renderTheUsesOf(edited);
   renderTheKeptPasswords(entry, now);
-  renderTheChange(entry, now);
+  renderTheChange(edited, now);
   $("#edit-saved").hidden =
     entry === null ||
     !editControls(entry).includes("reveal-password") ||
@@ -890,7 +893,7 @@ function openEdit(entry: Entry | null) {
   }
   textArea("#edit-notes").value = entry?.notes ?? "";
   renderThePasskey(entry, now);
-  $("#btn-share").hidden = !entry || isMaker(entry);
+  $("#btn-share").hidden = !edited || !canBeSent(edited);
   $("#share-panel").hidden = true;
   showMessage($("#edit-msg"), "");
   focusTheEditScreen(entry);
@@ -900,7 +903,7 @@ showAtAPress({
   place: $("#edit-saved-password"),
   button: button("#btn-reveal"),
   password: () => {
-    const entry = state.entries.find((x) => x.id === state.editingId);
+    const entry = state.edited?.entry;
     return entry && editControls(entry).includes("reveal-password")
       ? entry.password
       : null;
@@ -908,16 +911,13 @@ showAtAPress({
   whenShown: touch,
 });
 
-$("#edit-place-label").textContent = labelOfThePlace;
-$("#edit-place-hint").textContent = descriptionOfThePlace;
-
-const entryWith = (identifier: string | null) =>
-  state.entries.find(({ id }) => id === identifier) ?? null;
-
-function openTheRecordOf(entry: Entry | null) {
-  state.idOfTheRecord = entry?.id ?? null;
+function openTheRecordOf(shown: EntryInAFile | null) {
+  state.shownInTheRecord = shown;
   show("record");
-  $("#record").replaceChildren(...uses.onTheRecordOf(entry));
+  const uses = shown?.file.uses ?? usesOfEveryFile();
+  $("#record").replaceChildren(
+    ...(uses?.onTheRecordOf(shown?.entry ?? null) ?? []),
+  );
   window.scrollTo(0, 0);
 }
 
@@ -927,12 +927,11 @@ $("#record-title").textContent = theRecordOfUses;
 $("#btn-record-back").textContent = backFromTheRecord;
 $("#btn-record").addEventListener("click", () => openTheRecordOf(null));
 $("#btn-record-of-the-key").addEventListener("click", () =>
-  openTheRecordOf(entryWith(state.editingId)),
+  openTheRecordOf(state.edited),
 );
 $("#btn-record-back").addEventListener("click", () => {
-  const entry = entryWith(state.idOfTheRecord);
-  if (entry !== null) {
-    openEdit(entry);
+  if (state.shownInTheRecord !== null) {
+    openEdit(state.shownInTheRecord);
     return;
   }
   show("list");
@@ -945,11 +944,46 @@ $("#btn-cancel").addEventListener("click", () => {
   renderList();
 });
 
+async function moveToAnotherAccount(
+  { file, entry: { id } }: EntryInAFile,
+  target: FileInThePopup,
+  form: FormWithAPlace,
+) {
+  const entry = await file.entryAsItStands(id);
+  if (entry === null) return "changed-meanwhile" satisfies OutcomeOfASave;
+  const moved = entryForAnotherAccount(entry, form);
+  await mutate(target, (entries) => [...entries, moved]);
+  try {
+    await mutate(file, (entries) => withoutTheEntry(entries, id));
+    return "saved" satisfies OutcomeOfASave;
+  } catch (error) {
+    console.error(error);
+    return "left-where-it-was" satisfies OutcomeOfASave;
+  }
+}
+
+async function saveIn(
+  target: FileInThePopup,
+  edited: EntryInAFile | null,
+  form: FormWithAPlace,
+) {
+  if (edited !== null && edited.file !== target)
+    return moveToAnotherAccount(edited, target, form);
+  const id = edited?.entry.id ?? null;
+  const saved = (entries: Entry[]) => saveEntry(entries, id, form);
+  return (await mutate(
+    target,
+    id === null ? saved : forTheEntryInUse(id, saved),
+  ))
+    ? ("saved" satisfies OutcomeOfASave)
+    : ("changed-meanwhile" satisfies OutcomeOfASave);
+}
+
 $("#form-edit").addEventListener("submit", async (event) => {
   event.preventDefault();
   const msg = $("#edit-msg");
-  const editing = state.entries.find((x) => x.id === state.editingId);
-  const url = addressOfTheForm(editing, input("#edit-url").value.trim());
+  const { edited } = state;
+  const url = addressOfTheForm(edited?.entry, input("#edit-url").value.trim());
   if (url === null) {
     showMessage(
       msg,
@@ -957,9 +991,8 @@ $("#form-edit").addEventListener("submit", async (event) => {
     );
     return;
   }
-  const id = state.editingId;
   const password = input("#edit-password").value;
-  if (!password && !id) {
+  if (!password && !edited) {
     showMessage(msg, "비밀번호를 입력해 주세요");
     return;
   }
@@ -971,45 +1004,51 @@ $("#form-edit").addEventListener("submit", async (event) => {
     return;
   }
 
+  const { file, company } = places.chosen();
+  const { recipes, issuers } = edited?.file ?? file;
   const form = {
     title: input("#edit-name").value.trim(),
     url,
     username: input("#edit-username").value.trim(),
     notes: textArea("#edit-notes").value,
     password,
-    company: choice("#edit-place").value || null,
-    change: {
-      chosen: periodChosen(),
-      recipes: state.recipes,
-      issuers: state.issuers,
-    },
+    company,
+    change: { chosen: periodChosen(), recipes, issuers },
     typeAndConfirmation: typeOfTheKey.chosen(),
   } satisfies FormWithAPlace;
-  const saved = (entries: Entry[]) => saveEntry(entries, id, form);
-  const isSaved = await busy(button("#btn-save"), "저장 중…", () =>
-    mutate(id === null ? saved : forTheEntryInUse(id, saved)),
-  );
+  let outcome: OutcomeOfASave;
+  try {
+    outcome = await busy(button("#btn-save"), "저장 중…", () =>
+      saveIn(file, edited, form),
+    );
+  } catch (error) {
+    showMessage(msg, errorMessage(error));
+    return;
+  }
   if (state.dek === null) return;
-  if (!isSaved) {
+  if (outcome === "changed-meanwhile") {
     showMessage(msg, theVaultChangedBeforeTheSave);
     return;
   }
+  tellOfTheMovedEntry(outcome === "saved" ? null : theMovedEntryIsLeft);
   show("list");
   renderList();
-  toast("저장했어요");
+  if (outcome === "saved") toast("저장했어요");
 });
 
 async function deleteTheEditedEntry() {
-  const id = state.editingId;
-  if (id === null) return;
+  if (state.edited === null) return;
+  const { file, entry } = state.edited;
   const isDeleted = await mutate(
-    forTheEntryInUse(id, (entries) => withoutTheEntry(entries, id)),
+    file,
+    forTheEntryInUse(entry.id, (entries) => withoutTheEntry(entries, entry.id)),
   );
   if (state.dek === null) return;
   if (!isDeleted) {
     showMessage($("#edit-msg"), theVaultChangedBeforeTheDeletion);
     return;
   }
+  tellOfTheMovedEntry(null);
   show("list");
   renderList();
   toast("삭제했어요");
@@ -1031,7 +1070,7 @@ $("#btn-share").addEventListener("click", () => {
   if (panel.hidden) return;
   $("#share-panel-devices").replaceChildren(
     ...deviceButtons(async (d) => {
-      const id = state.editingId;
+      const id = state.edited?.entry.id;
       const btn = $("#share-panel-devices").querySelector<HTMLElement>(
         `[data-device="${d.id}"]`,
       );
@@ -1093,14 +1132,14 @@ onLockStateChange((unlocked) => {
 });
 
 chrome.storage.onChanged.addListener(async (changes, area) => {
-  const { holder } = state;
-  if (area !== "local" || holder === null) return;
-  const names = [
-    nameOfTheSettingsOfTheKeysOf(holder.vault),
-    nameOfTheConnectionOf(holder.vault),
-  ];
-  if (names.some((name) => name in changes))
-    typeOfTheKey.follow(await settingsOfTheKeysOn(holder));
+  if (area !== "local") return;
+  const changed = state.files.filter(({ vault }) =>
+    [nameOfTheSettingsOfTheKeysOf(vault), nameOfTheConnectionOf(vault)].some(
+      (name) => name in changes,
+    ),
+  );
+  await Promise.all(changed.map((file) => file.readTheSettings()));
+  if (changed.length > 0) typeOfTheKey.sayWhatTheTypeGives();
 });
 
 void init();

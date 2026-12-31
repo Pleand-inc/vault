@@ -1,4 +1,5 @@
 import type { Box } from "chrome-vault/src/crypto";
+import type { FurtherVault } from "chrome-vault/src/further-vault";
 import { port, requestToTheHost } from "chrome-vault/src/kinds-of-numbers";
 import type { Port, RequestToTheHost } from "chrome-vault/src/kinds-of-numbers";
 import type { Vault } from "chrome-vault/src/vault";
@@ -9,6 +10,9 @@ export type HostRequest =
   | { type: "ping" }
   | { type: "read" }
   | { type: "write"; vault: Vault; baseRevision: string | null }
+  | { type: "further-list" }
+  | { type: "further-read"; furtherVault: string }
+  | { type: "further-write"; vault: FurtherVault; baseRevision: string | null }
   | { type: "update-status"; refresh?: boolean }
   | { type: "update-apply" }
   | { type: "asking-device-status" }
@@ -40,9 +44,11 @@ export interface HostResponse {
   ok: boolean;
   error?: string;
   message?: string;
-  vault?: Vault | null;
+  vault?: Vault | FurtherVault | null;
   revision?: string | null;
   location?: string;
+  furtherVaults?: string[];
+  unread?: string[];
   version?: string;
   build?: string;
   update?: AppUpdateStatus;
@@ -120,6 +126,8 @@ const HOST_RESPONSE_CHECKS = {
   vault: optional(nullable(isObject)),
   revision: optional(nullable(isText)),
   location: optional(isText),
+  furtherVaults: optional(listOf(isText)),
+  unread: optional(listOf(isText)),
   version: optional(isText),
   build: optional(isText),
   update: optional(isAppUpdateStatus),

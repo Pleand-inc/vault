@@ -10,6 +10,11 @@ import { LOCK_ALARM } from "chrome-vault/src/store";
 import { createVault } from "chrome-vault/src/vault";
 import type { Entry, Vault } from "chrome-vault/src/vault";
 import { storageArea } from "chrome-vault/test/fakes";
+import {
+  FurtherFilesOfTheHost,
+  isAFurtherRequest,
+} from "chrome-vault/test/further-files-of-the-host";
+import { furtherVaultWith } from "chrome-vault/test/further-vaults";
 import { plain } from "code-checks/values/kind";
 import { millisecondsOfMinutes, minutes } from "code-checks/values/time";
 import type { Minutes } from "code-checks/values/time";
@@ -50,6 +55,7 @@ const { vault: vaultOfTwo, dek } = await createVault("correct horse battery", [
 ]);
 
 class FakeHost {
+  readonly further = new FurtherFilesOfTheHost();
   vault: Vault | null = null;
   unavailable = false;
   reads = 0;
@@ -103,6 +109,7 @@ Object.assign(globalThis, {
       async sendNativeMessage(_: string, message: HostRequest) {
         if (host.unavailable)
           throw new Error("Specified native messaging host not found.");
+        if (isAFurtherRequest(message)) return host.further.answer(message);
         if (message.type === "read") host.reads++;
         return { ok: true, vault: host.vault, revision: "r1", location: "" };
       },
@@ -215,6 +222,40 @@ test("서로를 가리키는 두 로그인은 후보에 둘 다 있고 채워지
     filledBoth,
   ]);
   assert.deepEqual(filled, ["A!secret", "B!secret"]);
+});
+
+test("the entries of a further file are offered beside those of the first one, and each choice fills the password of its own file", async () => {
+  const { own, vault } = await furtherVaultWith(
+    [
+      {
+        id: "work",
+        title: "집 메일",
+        url: "https://mail.example.com",
+        username: "alice@home.example",
+        password: "H0me!secret",
+      },
+    ],
+    { vault: vaultOfTwo.id, keyOfTheFile: dek },
+  );
+  useVault(vaultOfTwo, dek);
+  host.further.put(vault);
+  filled.length = 0;
+  const atHome = `${own.vault}/work`;
+
+  const reply = await ask({ type: "inline-status" }, fromTab(PAGE, aTab));
+  for (const entryId of ["work", atHome])
+    await ask({ type: "inline-fill", entryId }, fromTab(PAGE, aTab));
+  host.further.takeAway(own.vault);
+
+  assert.deepEqual(reply, {
+    ok: true,
+    state: "ready",
+    candidates: [
+      { id: atHome, title: "집 메일", username: "alice@home.example" },
+      { id: "work", title: "회사 메일", username: "alice@example.com" },
+    ],
+  });
+  assert.deepEqual(filled, ["W0rk!secret", "H0me!secret"]);
 });
 
 const loginSettingAPassword = (ago: Minutes) =>

@@ -6,14 +6,14 @@ import type { Tab } from "chrome-vault/src/kinds-of-numbers";
 import { MARK_OF_A_WRITE } from "chrome-vault/src/store";
 import { linesOf } from "chrome-vault/test/account-pages";
 import { nameOfTheConnectionByNode } from "chrome-vault/test/connections-of-an-earlier-version";
-import {
-  millisecondsMoved,
-  serverOfTheTests,
-} from "chrome-vault/test/fake-server";
+import { serverAtThisTime } from "chrome-vault/test/fake-server";
 import { NativePort } from "chrome-vault/test/fakes";
+import {
+  FurtherFilesOfTheHost,
+  isAFurtherRequest,
+} from "chrome-vault/test/further-files-of-the-host";
 import type { MacOfTheTests } from "chrome-vault/test/mac-of-the-tests";
 import { twoDevices } from "chrome-vault/test/match-devices";
-import { plain } from "code-checks/values/kind";
 
 type Changes = Record<string, { newValue?: unknown }>;
 
@@ -26,13 +26,7 @@ const idOfTheExtension = "vault-extension";
 export const addressOfTheExtension =
   `chrome-extension://${idOfTheExtension}/` as const;
 
-export function serverAtThisTime(
-  ...given: Parameters<typeof serverOfTheTests>
-) {
-  const server = serverOfTheTests(...given);
-  server.advance(millisecondsMoved.of(Date.now() - plain(server.now())));
-  return server;
-}
+export { serverAtThisTime };
 
 export const fake = serverAtThisTime();
 export const {
@@ -45,6 +39,8 @@ export const network = {
   servers: [fake],
   asked: new Array<string>(),
 };
+
+export const further = new FurtherFilesOfTheHost();
 
 class BuildOfTheExtension {
   address: string | null = null;
@@ -143,6 +139,7 @@ Object.assign(globalThis, {
           return computer.mac === null
             ? { ok: false, error: "unknown-type" }
             : computer.mac.send(message);
+        if (isAFurtherRequest(message)) return further.answer(message);
         if (message.type === "write") {
           device.vault = message.vault;
           device.writes += 1;

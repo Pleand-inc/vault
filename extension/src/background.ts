@@ -23,6 +23,7 @@ import {
   passwordBeingSetIn,
   standOfThePassword,
 } from "chrome-vault/src/fields-of-a-change";
+import { furtherFilesOfThisDevice } from "chrome-vault/src/further-files";
 import { HostUnavailableError, callHost } from "chrome-vault/src/host";
 import {
   KEY_CHANGE_ALARM,
@@ -215,6 +216,21 @@ type EntriesFor =
   | { state: "ready"; entries: Entry[] }
   | { state: Exclude<VaultInlineState, "ready">; entries?: undefined };
 
+const fillableIn = (entries: Entry[], pageUrl: string) =>
+  entriesInUse(entries).filter((e) => entryFillability(e, pageUrl) === "ok");
+
+const namedWithItsFile = (entry: Entry, vault: string) =>
+  ({ ...entry, id: `${vault}/${entry.id}` as const }) satisfies Entry;
+
+async function fillableInTheFurtherFiles(pageUrl: string) {
+  const { files } = await furtherFilesOfThisDevice();
+  return files.flatMap(({ holder, entries }) =>
+    fillableIn(entries, pageUrl).map((entry) =>
+      namedWithItsFile(entry, holder.vault),
+    ),
+  );
+}
+
 async function entriesFor(pageUrl: string) {
   const dek = await getSessionDek();
   if (!dek) return { state: "locked" } satisfies EntriesFor;
@@ -237,9 +253,10 @@ async function entriesFor(pageUrl: string) {
   }
   return {
     state: "ready",
-    entries: entriesInUse(entries).filter(
-      (e) => entryFillability(e, pageUrl) === "ok",
-    ),
+    entries: [
+      ...fillableIn(entries, pageUrl),
+      ...(await fillableInTheFurtherFiles(pageUrl)),
+    ],
   } satisfies EntriesFor;
 }
 

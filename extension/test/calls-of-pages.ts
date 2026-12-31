@@ -5,6 +5,7 @@ import path from "node:path";
 import { setImmediate } from "node:timers/promises";
 
 import { bytesToB64 } from "chrome-vault/src/crypto";
+import type { KeyOfAVault } from "chrome-vault/src/further-vault";
 import type { HostRequest } from "chrome-vault/src/host";
 import {
   companyNotKeptYet,
@@ -28,6 +29,11 @@ import type { KindOfAView, ViewOfACall } from "chrome-vault/src/view-of-a-call";
 import { alice, handleOfAlice } from "chrome-vault/test/asks-of-a-service";
 import { extensionFolder } from "chrome-vault/test/copied-extension";
 import { storageArea } from "chrome-vault/test/fakes";
+import {
+  FurtherFilesOfTheHost,
+  isAFurtherRequest,
+} from "chrome-vault/test/further-files-of-the-host";
+import { furtherVaultWith } from "chrome-vault/test/further-vaults";
 import {
   acceptedAssertion,
   acceptedRegistration,
@@ -109,6 +115,7 @@ class ExtensionOfTheTests {
   readonly alarms = new Array<{ name: string; minutes: MinutesUntilTheLock }>();
   readonly windowsOfThePopup = new Array<WindowOfTheBrowser>();
   readonly filesFetched = new Array<string>();
+  readonly further = new FurtherFilesOfTheHost();
   list = listOfTheRepository;
   vault: Vault | null = emptyVault;
   isAway = false;
@@ -120,6 +127,7 @@ class ExtensionOfTheTests {
   async answer(message: HostRequest) {
     if (this.isAway)
       throw new Error("Specified native messaging host not found.");
+    if (isAFurtherRequest(message)) return this.further.answer(message);
     if (message.type !== "write")
       return {
         ok: true,
@@ -142,6 +150,15 @@ class ExtensionOfTheTests {
     this.revision = randomUUID();
   }
 
+  async holdInAFurtherFile(entries: Entry[]) {
+    const { own, vault } = await furtherVaultWith(entries, {
+      vault: emptyVault.id,
+      keyOfTheFile: dek,
+    });
+    this.further.put(vault);
+    return own;
+  }
+
   async entries() {
     assert.ok(this.vault);
     return readEntries(this.vault, dek);
@@ -161,14 +178,11 @@ class ExtensionOfTheTests {
     );
   }
 
-  async knowTheCompany() {
+  async knowTheCompany(
+    of: KeyOfAVault = { vault: emptyVault.id, keyOfTheFile: dek },
+  ) {
     await keepTheCompanies(
-      {
-        kind: "open",
-        keyOfTheFile: dek,
-        vault: emptyVault.id,
-        storage: this.local,
-      },
+      { kind: "open", ...of, storage: this.local },
       { [company]: companyNotKeptYet(nameOfTheCompany) },
     );
   }
@@ -185,6 +199,7 @@ class ExtensionOfTheTests {
 
   async beginAnew() {
     for (const end of connectedEnds.splice(0)) end.disconnect();
+    for (const { id } of this.further.vaults()) this.further.takeAway(id);
     this.vault = emptyVault;
     this.isAway = false;
     this.refusesWrites = false;

@@ -216,6 +216,12 @@ export class UsesInThePopup {
     );
   }
 
+  with(others: UsesInThePopup[]) {
+    const all = new UsesInThePopup(this.device);
+    all.keys = [this, ...others].flatMap(({ keys }) => keys);
+    return all;
+  }
+
   holdsAKey() {
     return this.keys.length > 0;
   }

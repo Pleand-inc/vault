@@ -57,7 +57,7 @@ impl Vault {
     }
 }
 
-fn check_the_format(fields: &Fields) -> Result<(), Failure> {
+pub(crate) fn check_the_format(fields: &Fields) -> Result<(), Failure> {
     let format = fields.text("format").map_err(Failure::NoFormat)?;
     if format != FORMAT {
         return Err(Failure::AnotherFormat(format));

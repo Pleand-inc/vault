@@ -8,6 +8,7 @@ pub struct Request {
     pub kind: String,
     pub vault: Option<Box<RawValue>>,
     pub base_revision: Option<String>,
+    pub further_vault: String,
     pub address: String,
     pub port: i64,
     pub data: String,
@@ -50,6 +51,7 @@ impl Request {
             kind: value_or_default(fields, "type")?,
             vault: raw_or_none(fields, "vault"),
             base_revision: value_or_none(fields, "baseRevision")?,
+            further_vault: value_or_default(fields, "furtherVault")?,
             address: value_or_default(fields, "addr")?,
             port: value_or_default(fields, "port")?,
             data: value_or_default(fields, "data")?,
@@ -79,7 +81,7 @@ mod tests {
     #[test]
     fn a_field_that_is_null_counts_as_one_that_is_not_there() {
         let request = read(
-            r#"{"type":null,"vault":null,"baseRevision":null,"addr":null,"port":null,"data":null,"waitMs":null,"name":null,"deviceId":null,"refresh":null,"server":null,"person":null,"device":null,"questionKey":null,"settings":null,"page":null}"#,
+            r#"{"type":null,"vault":null,"baseRevision":null,"furtherVault":null,"addr":null,"port":null,"data":null,"waitMs":null,"name":null,"deviceId":null,"refresh":null,"server":null,"person":null,"device":null,"questionKey":null,"settings":null,"page":null}"#,
         )
         .unwrap();
 
@@ -91,6 +93,7 @@ mod tests {
         assert_eq!(
             [
                 request.kind,
+                request.further_vault,
                 request.address,
                 request.data,
                 request.name,
@@ -100,7 +103,7 @@ mod tests {
                 request.asking_device,
                 request.question_key
             ],
-            [const { String::new() }; 9]
+            [const { String::new() }; 10]
         );
     }
 
@@ -109,6 +112,7 @@ mod tests {
         for (name, value) in [
             ("type", "5"),
             ("baseRevision", "true"),
+            ("furtherVault", "[]"),
             ("addr", "[]"),
             ("port", "1.5"),
             ("data", "{}"),

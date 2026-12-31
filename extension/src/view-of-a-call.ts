@@ -58,7 +58,8 @@ export interface VaultOfACall {
   companies: CompanyOnThisDevice[];
 }
 
-interface VaultAtAMoment extends VaultOfACall {
+interface VaultsAtAMoment {
+  vaults: VaultOfACall[];
   now: Date;
 }
 
@@ -72,19 +73,24 @@ interface Held {
   passkey: PasskeyOfAService;
 }
 
+interface HeldAtItsPlace extends Held {
+  company: string | null;
+}
+
 const nameOf = ({ title, url }: Entry) =>
   title || siteLabel(url) || anEntryWithoutAName;
 
 const byTheNameOfTheEntry = (one: Entry, other: Entry) =>
   nameOf(one).localeCompare(nameOf(other), "ko");
 
+const byTheNameOfItsEntry = ({ entry: one }: Held, { entry: other }: Held) =>
+  byTheNameOfTheEntry(one, other);
+
 const passkeysFor = (rpId: string, entries: Entry[]) =>
-  entriesInUse(entries)
-    .toSorted(byTheNameOfTheEntry)
-    .flatMap((entry) => {
-      const passkey = passkeyIn(entry);
-      return passkey?.rpId === rpId ? [{ entry, passkey } satisfies Held] : [];
-    });
+  entriesInUse(entries).flatMap((entry) => {
+    const passkey = passkeyIn(entry);
+    return passkey?.rpId === rpId ? [{ entry, passkey } satisfies Held] : [];
+  });
 
 const isNamedIn = (named: string[], { passkey }: Held) =>
   named.includes(base64UrlOf(b64ToBytes(passkey.credential)));
@@ -122,7 +128,7 @@ export function viewOfACreation(
   { rpId, origin }: PlaceOfACall,
   { entries, companies }: VaultOfACall,
 ) {
-  const held = passkeysFor(rpId, entries);
+  const held = passkeysFor(rpId, entries).toSorted(byTheNameOfItsEntry);
   const excluded = held.find((each) => isNamedIn(call.excluded, each));
   if (excluded)
     return {
@@ -189,19 +195,30 @@ function withItsDay(
 export function viewOfASignIn(
   { allowed }: SignInOfAPage,
   rpId: string,
-  { entries, companies, now }: VaultAtAMoment,
+  { vaults, now }: VaultsAtAMoment,
 ) {
-  const accounts = passkeysFor(rpId, entries)
+  const accounts = vaults
+    .flatMap(({ entries, companies }) =>
+      passkeysFor(rpId, entries).map(
+        ({ entry, passkey }) =>
+          ({
+            entry,
+            passkey,
+            company: companyIn(entry, companies),
+          }) satisfies HeldAtItsPlace,
+      ),
+    )
     .filter((each) => allowed === undefined || isNamedIn(allowed, each))
+    .toSorted(byTheNameOfItsEntry)
     .map(
-      ({ entry, passkey }) =>
+      ({ entry, passkey, company }) =>
         ({
           account: {
             entry: entry.id,
             credential: passkey.credential,
             userName: passkey.userName,
             name: nameOf(entry),
-            company: companyIn(entry, companies),
+            company,
             kept: null,
           },
           added: new Date(passkey.addedAt),

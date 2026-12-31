@@ -51,6 +51,13 @@ export const thisDevice = "이 기기";
 export const deviceThatIsNotSealed = "확인되지 않은 기기";
 export const end = "연결 끊기";
 export const cancel = "취소";
+export const connectAFurtherAccount = "다른 계정 연결하기";
+export const headingOfTheOtherAccounts = "이 금고의 다른 계정";
+export const accountWithoutAConnection = "연결하지 않은 계정";
+export const anAccountDoesNotOpen =
+  "열지 못한 계정이 있어서 그 계정의 항목은 보이지 않아요";
+export const theMovedEntryIsLeft =
+  "옮긴 항목이 전 계정에도 남아 있어요. 전 계정의 항목을 삭제해 주세요";
 export const connectAFurtherDevice = "다른 기기 연결하기";
 export const drawANewKey = "연결 키 새로 만들기";
 export const theKeyIsNotKept = "연결 키를 아직 보관하지 않았어요";
@@ -112,6 +119,7 @@ export const messages = {
     "패스키를 확인하지 못했어요. 다시 시도하거나 연결 키를 넣어 주세요",
   passkeyOfAnotherAccount:
     "이 패스키로는 이 계정에 연결할 수 없어요. 연결 키를 넣어 주세요",
+  accountThatIsThere: "이미 있는 계정이에요. 아래 목록에서 골라 주세요",
   keepTheKeyFirst: "연결 키를 보관한 뒤에 눌러 주세요",
   anotherDeviceDrewAKey:
     "다른 기기에서 연결 키를 먼저 바꿨어요. 다시 시도해 주세요",

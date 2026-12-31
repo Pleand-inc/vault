@@ -15,7 +15,18 @@ type VaultInlineState =
   | "reloading"
   | "error";
 
+interface VaultFormForANewPassword {
+  username: string;
+  length: import("chrome-vault/src/kinds-of-numbers").LengthOfAPassword;
+  isAChange: boolean;
+}
+
+interface VaultMessageToMake extends VaultFormForANewPassword {
+  type: "inline-make";
+}
+
 type VaultInlineMessage =
+  | VaultMessageToMake
   | { type: "inline-status" }
   | { type: "inline-fill"; entryId: string; withTheNewPassword?: true }
   | { type: "inline-unlock" }
@@ -37,6 +48,7 @@ interface VaultInlineStatus {
   ok: boolean;
   state: VaultInlineState;
   candidates?: VaultCandidate[];
+  makesAPassword?: true;
 }
 
 interface VaultInlineResult {
@@ -195,6 +207,10 @@ declare var vaultChooseCandidate: (
   candidates: VaultCandidate[],
   pageText: string,
 ) => VaultCandidate | null;
+
+declare var vaultFillTheNewPassword:
+  | ((password: string) => boolean)
+  | undefined;
 
 declare var vaultInlineStarted: boolean | undefined;
 

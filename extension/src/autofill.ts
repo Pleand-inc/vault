@@ -4,6 +4,10 @@ export type FillResult =
   | { ok: true; filledUsername: boolean; filledPassword: boolean }
   | { ok: false; reason: FillReason };
 
+export const fillTheNewPassword = (expectedOrigin: string, password: string) =>
+  location.origin === expectedOrigin &&
+  globalThis.vaultFillTheNewPassword?.(password) === true;
+
 export function fillCredentials(
   expectedOrigin: string,
   username: string,

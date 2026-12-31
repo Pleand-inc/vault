@@ -16,7 +16,7 @@ import {
   withdrawEachAsking,
   withdrawTheAskingOf,
 } from "chrome-vault/src/askings-of-the-tabs";
-import { fillCredentials } from "chrome-vault/src/autofill";
+import { fillCredentials, fillTheNewPassword } from "chrome-vault/src/autofill";
 import { isAnAccountConnected } from "chrome-vault/src/connected-accounts-of-the-mac";
 import { isTheNameOfAConnection } from "chrome-vault/src/connection";
 import {
@@ -32,6 +32,11 @@ import { tab as tabKind } from "chrome-vault/src/kinds-of-numbers";
 import type { Tab } from "chrome-vault/src/kinds-of-numbers";
 import { loginsOfAPage } from "chrome-vault/src/logins-of-a-page";
 import type { LoginOfAPage } from "chrome-vault/src/logins-of-a-page";
+import {
+  makeALogin,
+  offersToMakeAPassword,
+  readAsAMessageToMake,
+} from "chrome-vault/src/made-logins";
 import { tellsThatTheMarksWereSeen } from "chrome-vault/src/marks-seen";
 import {
   MATCH_ALARM,
@@ -235,9 +240,33 @@ const namedWithItsFile = ({ vault, entry }: LoginOfAPage) =>
 async function entriesFor(pageUrl: string) {
   const read = await loginsOfAPage(pageUrl);
   return {
+    read,
     state: read.state,
     entries: read.state === "ready" ? read.logins.map(namedWithItsFile) : [],
   };
+}
+
+const isInAPrivateWindow = ({ tab }: chrome.runtime.MessageSender) =>
+  tab?.incognito !== false;
+
+async function makeAndFill(
+  message: VaultMessageToMake,
+  sender: chrome.runtime.MessageSender,
+  origin: string,
+) {
+  const form = readAsAMessageToMake(message);
+  const tabId = sender.tab?.id;
+  if (form === null || tabId === undefined || isInAPrivateWindow(sender))
+    return { ok: false, reason: "no-form" } satisfies VaultInlineResult;
+  const password = await makeALogin(origin, form);
+  if (password === null)
+    return { ok: false, reason: "not-made" } satisfies VaultInlineResult;
+  const [injection] = await chrome.scripting.executeScript({
+    target: { tabId, frameIds: [sender.frameId ?? 0] },
+    func: fillTheNewPassword,
+    args: [origin, password],
+  });
+  return { ok: injection?.result === true } satisfies VaultInlineResult;
 }
 
 const candidatesFor = (entries: Entry[], now: Date) =>
@@ -302,15 +331,21 @@ async function handleInline(
       ) {
         return { ok: false, state: "reloading" } satisfies VaultInlineStatus;
       }
-      const { state, entries } = await entriesFor(pageUrl);
+      const { read, state, entries } = await entriesFor(pageUrl);
       const candidates = candidatesFor(entries, new Date());
+      const makesAPassword =
+        !isInAPrivateWindow(sender) &&
+        (await offersToMakeAPassword(pageUrl, read));
       return {
         ok: true,
         state:
           state === "locked" ? await whatAPressDoesOnALockedVault() : state,
         candidates,
+        ...(makesAPassword && { makesAPassword }),
       } satisfies VaultInlineStatus;
     }
+    case "inline-make":
+      return makeAndFill(message, sender, new URL(pageUrl).origin);
     case "inline-fill": {
       const { state, entries } = await entriesFor(pageUrl);
       if (state !== "ready")

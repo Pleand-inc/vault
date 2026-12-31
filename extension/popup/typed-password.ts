@@ -1,16 +1,9 @@
 import { hide, show } from "chrome-vault/popup/password-rows";
-import { lengthOfAPassword } from "chrome-vault/src/kinds-of-numbers";
 import { newPasswordFor } from "chrome-vault/src/new-password";
-import type { Recipe } from "chrome-vault/src/recipes";
+import { rulesOfAMadePassword } from "chrome-vault/src/rules-of-a-made-password";
 import { $, requiredElement, showMessage } from "chrome-vault/src/ui";
 import { isKey } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
-
-const rulesOfAMadePassword = {
-  length: lengthOfAPassword.of(15),
-  sets: ["lower", "upper", "digits"],
-  symbols: "!@#$",
-} satisfies Recipe["password"];
 
 const aPasswordIsNotCopied =
   "비밀번호는 복사할 수 없어요. 저장한 뒤 사이트에서 채우기를 눌러 주세요";

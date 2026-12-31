@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
+import { newPasswordFor } from "chrome-vault/src/new-password";
+import { rulesOfAMadePassword } from "chrome-vault/src/rules-of-a-made-password";
 import type { Entry } from "chrome-vault/src/vault";
 import { entryOf } from "chrome-vault/test/match-devices";
 import { keyOf } from "chrome-vault/test/popup-of-a-device";
@@ -231,6 +233,20 @@ for (const wayOut of ["copy", "cut", "dragstart"])
       "비밀번호는 복사할 수 없어요. 저장한 뒤 사이트에서 채우기를 눌러 주세요",
     );
   });
+
+test("a press on `만들기` gives the password of the rules that a site gets one by, for the same random bytes", async (t) => {
+  await openANewEntryAt();
+  t.mock.method(crypto, "getRandomValues", (bytes: Uint8Array) =>
+    bytes.fill(7),
+  );
+
+  press("만들기");
+
+  assert.equal(
+    standOf(ofANewEntry).value,
+    newPasswordFor(rulesOfAMadePassword),
+  );
+});
 
 const timesOf = (character: string, text: string) =>
   text.split(character).length - 1;

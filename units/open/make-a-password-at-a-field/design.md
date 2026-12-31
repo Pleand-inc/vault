@@ -29,9 +29,11 @@
 
 - Reason: the press writes into the vault. The row says so before it happens, and the icon does the same at each field: it shows what can be filled.
 
-### Only where the vault holds no login of the page
+### Only where the vault holds no login of the site
 
 - Reason: where it holds one, the form can be one that changes the password. The login would then have two passwords until the site took the new one, and a second login beside it would be wrong.
+- The whole site counts, and not only the logins that can be filled on the page. A site often changes a password on another host than the one of its sign-in, and a login that was made there would leave the old password with the login that the person uses.
+- Cost: two services on hosts of one site, such as two shops of one host of shops that the list of public suffixes does not name, count as one. The person writes the password there, and the page asks whether to keep the login.
 - A login that was made on a page since the browser was opened does not count, so that a person whom the site refused can make another password. It does count at a form that asks for the present password too, because that form changes the password of an account that exists.
 - The background script judges it again at the press, because another device can write a login while the list is open.
 
@@ -63,9 +65,16 @@ The script in the page leaves a function in its world, which the script that the
 - Reason: the person decided to keep the login at the press on the row. The password was made at random, so a login that holds it is that login.
 - A login that was not sent yet and has no user name takes the typed one also with another password, because the person then wrote a password in place of the made one. The question that comes next asks about the password.
 
-### A press at an empty form after a sign-up makes a login of its own, and the user name joins the two
+### A press writes into a login of the same user name alone, and the user name that is sent joins two
 
-- Reason: at the press the form can be the one that the site refused and emptied, or one for a second account. A press that took the first login would put a new password on an account that may exist. The user name that is sent tells which of the two it was, and the login of that name then takes the password and keeps the one before.
+- Reason: at the press the form can be the one that the site refused and emptied, or one for a second account. A press that took the first login would put a new password on an account that may exist. That a login was not sent does not tell that its account does not exist, because a page can take a sign-up in a way that the extension does not see. The user name that is sent tells which of the two it was, and the login of that name then takes the password.
+- Each password of a login that goes stays with the other login for 30 days, because any of them can be the one that the site took.
+- Cost: a person who writes a wrong user name, makes a password, corrects the name and makes another one has a login of the wrong name in the vault. It can be deleted in the popup.
+- Dropped: to take a login that was not sent whatever its user name. It would name the login of one account after another one.
+
+### The icon stays beside a box that says to press again
+
+- Reason: a press fails when the program that reads the vault does not answer, and the state of the page then holds no offer. Without the exception the icon that the sentence names is gone.
 
 ### Not in a private window
 
@@ -75,18 +84,24 @@ The script in the page leaves a function in its world, which the script that the
 
 - A page that marks a field of a sign-in as `new-password` shows an offer that nobody needs there.
 - A site that refuses the four signs `!@#$` refuses each made password. The person writes one in its place.
-- Two tabs in which the person signs up at one site at the same time have one made login between them, until the first is sent. The password before stays with the login for 30 days.
+- Two tabs in which the person signs up at one site at the same time have one made login between them where both forms hold the same user name or none. The password before stays with the login for 30 days.
+- A sign-in while the vault is locked gives a made login no user name, because a locked vault takes nothing from a page. The next sign-in with an open vault does.
 - A sign-up in a frame has no icon, as a sign-in in a frame has none today: the script does not run there.
 
 ## Scenario review
 
 9 requirements with 21 scenarios were searched. The run returned 39 clauses, 13 of them not shown or shown in part, and 5 behaviors.
 
+A second run searched the requirements "The offer stands where the vault holds no login", "A press that filled nothing can be made again", "A press after a refusal of the site takes the same login" and "The login takes the user name that is sent". It returned 24 clauses, 5 of them not shown or shown in part, and 5 behaviors.
+
 Ended: 2026-12-31T03:37:44Z
+
+Ended: 2026-12-31T04:04:47Z
 
 Cut:
 
 - The press keeps the password before it fills it: the sentence on the rules and the length of the password went out of it, with its scenario, into the requirement "The password has the rules of the popup and fits its fields", because it is another behavior.
+- After the first search, while the unit was built: what the page says after a press that filled nothing, and how long that and the icon stand, was written as the requirement "A press that filled nothing can be made again" with three scenarios, because the browser script found that the icon went away beside a box that asks for another press.
 - Nothing else was cut: each other requirement states one behavior, and each of its scenarios shows one alternative.
 
 Added:
@@ -103,12 +118,23 @@ Added:
 | Both fields of two after a press before | | "Values that were there" |
 | The sentence of the box and its place | | "The box" |
 | No message holds the password | | "The messages" names each answer |
-| 30 days, and the user name that stays | | "Two presses" and "A user name that is gone before it was sent" |
+| 30 days, and the user name that stays | | "Two presses" and "Two user names" |
 | An offer at a form that changes the password of a made login | The list does not hold the row where the page has a made login and the form asks for the present password too | "A made login and a form without the offer" |
 | A login that came between the list and the press | Where the page has by then a login that keeps the row away, the press writes and fills nothing | "A login that came meanwhile" |
 | A password in the second of two fields alone, with another one in the first | The exception for such a first field was taken out | "Values that were there" |
 | A second login after a refusal that emptied the form | Another made login of the page with the user name that is sent takes the password, and the first goes | "A refusal that empties the form" |
 | A made login in a private window that gets no user name | The list does not hold the row in a private window | "Pages and the offer" |
+| The icon beside a box that asks for another press | | "A host that runs again" and "A box that is closed" |
+| The sentence of that box, its place and a press on the icon that shows nothing | | "A box that is closed" |
+| A press on the icon of another field | | "A login to fill" |
+| The user name that a press gives a login without one | | "Two presses" says what holds after the second press |
+| 30 days for the password of a login that another one takes in | Its password stays with the other login for 30 days | "A refusal that empties the form", and "Two presses after a refusal that empties the form" |
+| An offer at one host of a site while the vault holds a login of another host | A page shows the icon where no file holds a login of its site other than the made ones of the page | "Pages and the offer" has a row for each |
+| A press that names a login of one account after another one, where nothing of it was seen as sent | The press leaves each made login with another user name as it is | "Two user names" |
+| A second login at a press for a user name in other letters | The login with the user name counts whatever the case of its letters | "Two presses" |
+| A second login that stays after the first one was filled and sent | Each made login that has no user name and is not sent goes where another one has the user name | "The first password after a second one was made" |
+| A sign-in at a locked vault | The login takes the user name with an open vault | "A vault that was locked meanwhile" |
+| A sign-in as one made login with the password of another one that deletes a login, found by a reading of the code | Every other made login with a user name stays as it is | "Two made logins" |
 
 Asked:
 

@@ -7,7 +7,7 @@ Where the extension offers to make a password in a page, what a press on that do
 In this spec:
 
 - A password field, the fields of a press, the logins of a page and the user name beside a password are what `logins-typed-at-a-site` says.
-- A made login is a login that a press on `새 비밀번호 만들기` wrote since the browser was opened. It is sent when a press that signs in handed its password over.
+- A made login is a login that a press on `새 비밀번호 만들기` wrote since the browser was opened. It is sent once a press that signs in handed over its password or its user name, and stays so when a later press gives it another password.
 
 ## ADDED Requirements
 
@@ -55,7 +55,7 @@ In every other case there SHALL be none.
 
 ### Requirement: The offer stands where the vault holds no login
 
-With an open vault, a page that has no login, or made ones alone, SHALL show the icon in each field for a new password. A press on it SHALL show a list with the logins of the page and, after them, `새 비밀번호 만들기`. The list SHALL not hold that row where the page has another login, where a file of the vault cannot be read, where a field for a new password of the form takes fewer than 12 characters, in a private window, and where the page has a made login and the form asks for the present password too. It asks for that where it has a password field before the ones for a new password, or one that is marked `current-password`. Where the list would be empty the icon SHALL not stand there.
+With an open vault, a page SHALL show the icon in each field for a new password where no file of the vault holds a login of its site other than the made ones of the page. A press on it SHALL show a list with the logins of the page and, after them, `새 비밀번호 만들기`. The list SHALL not hold that row where the site has another login, where a file of the vault cannot be read, where a field for a new password of the form takes fewer than 12 characters, in a private window, and where the page has a made login and the form asks for the present password too. It asks for that where it has a password field before the ones for a new password, or one that is marked `current-password`. Where the list would be empty the icon SHALL not stand there, other than beside a box that asks for another press, and where it would hold that row alone the icon SHALL be named `vault: 눌러서 새 비밀번호 만들기`.
 
 #### Scenario: Pages and the offer
 
@@ -64,9 +64,12 @@ With an open vault, a page that has no login, or made ones alone, SHALL show the
 
 | Page | Offer |
 | --- | --- |
-| A sign-up with two password fields, and no login | The icon in both fields, and `새 비밀번호 만들기` after a press |
+| A sign-up with two password fields, and no login | The icon in both fields under the name `vault: 눌러서 새 비밀번호 만들기`, and `새 비밀번호 만들기` after a press |
 | A sign-in with one unmarked password field, and no login | No icon |
-| The sign-up, and a login of the site from before | The icon as before, and no `새 비밀번호 만들기` |
+| The sign-up, and a login of the page from before | The icon as before, and no `새 비밀번호 만들기` |
+| The sign-up at `https://join.example.co.kr`, and a login for `https://login.example.co.kr`, in the first file and in another run in that of a further account | No icon |
+| The sign-up at `https://join.example.co.kr`, and a login that was made at `https://www.example.co.kr` | No icon |
+| The sign-up, and a key of the site | The icon in both fields, and `새 비밀번호 만들기` |
 | The sign-up, and a login of another site | The icon in both fields, and `새 비밀번호 만들기` |
 | The sign-up with `maxlength="11"` at the second field, and no login | No icon |
 | The sign-up, no login, and a file of a further account that cannot be read | No icon |
@@ -104,7 +107,7 @@ A press on `새 비밀번호 만들기` SHALL make a password as `만들기` in 
 
 ### Requirement: The press keeps the password before it fills it
 
-The press SHALL write a login into the first file of the device, at the place of the person alone, with the host of the page as its name, the origin of the page as its address, the user name beside the password and that password. Only then SHALL it fill the page. Where the page has by then a login that keeps the row away, the press SHALL write and fill nothing. The press SHALL put the lock off as a fill does.
+The press SHALL write a login into the first file of the device, at the place of the person alone, with the host of the page as its name, the origin of the page as its address, the user name beside the password and that password. Only then SHALL it fill the page. Where the vault has by then a login that keeps the row away, the press SHALL write and fill nothing. The press SHALL put the lock off as a fill does.
 
 #### Scenario: A made login
 
@@ -124,7 +127,26 @@ The press SHALL write a login into the first file of the device, at the place of
 #### Scenario: A login that came meanwhile
 
 - **WHEN** the list is open, another device writes a login of the site into the file, and the person presses `새 비밀번호 만들기`
-- **THEN** the file holds the login of the other device alone, the fields are as they were, the page says `비밀번호를 만들지 못했어요. 다시 눌러 주세요`, and the next press on the icon offers that login
+- **THEN** the file holds the login of the other device alone, the fields are as they were, and the page says `비밀번호를 만들지 못했어요. 다시 눌러 주세요`
+
+### Requirement: A press that filled nothing can be made again
+
+Where a press on `새 비밀번호 만들기` did not fill the page, a box under the pressed field SHALL say `비밀번호를 만들지 못했어요. 다시 눌러 주세요`, with `닫기`. It SHALL stand until a press on `닫기`, or until a press on an icon shows a list or fills a login, and the icon SHALL stay in the pressed field as long as the box stands.
+
+#### Scenario: A host that runs again
+
+- **WHEN** the host ends before the press on `새 비밀번호 만들기`, and runs again before the person presses the icon of that field again
+- **THEN** the box and the icon stand until then, and the press shows the list with `새 비밀번호 만들기` and takes the box away
+
+#### Scenario: A box that is closed
+
+- **WHEN** the host ends before the press on `새 비밀번호 만들기` and stays away, and the person presses the icon of that field, and then `닫기`
+- **THEN** after the press on the icon the box stands under the field with `비밀번호를 만들지 못했어요. 다시 눌러 주세요`, and after the one on `닫기` the box and the icon are gone
+
+#### Scenario: A login to fill
+
+- **WHEN** another device writes a login of the site while the list is open, and the person presses `새 비밀번호 만들기` and then the icon of the other field
+- **THEN** the login of the other device is filled, and the box is gone
 
 ### Requirement: Each field for the new password gets the made one
 
@@ -165,17 +187,22 @@ A press on `새 비밀번호 만들기` SHALL count only as a press on a login o
 
 ### Requirement: A press after a refusal of the site takes the same login
 
-Where the page has a made login that is not sent, or one that is sent and has the user name beside the password, the press SHALL write the new password into that login, keep the one before with the login for 30 days, and give it the user name beside the password where there is one. In every other case the press SHALL write a login of its own.
+Where the page has a made login with the user name beside the password, whatever the case of its letters, or else one that is not sent and has no user name, the press SHALL write the new password into that login, keep the one before with the login for 30 days, and give it the user name beside the password where it has none. In every other case the press SHALL write a login of its own, and leave each made login with another user name as it is. Where the press took the login with the user name, a made login of the page that is not sent and has no user name SHALL go, and its password SHALL stay with the other login for 30 days.
 
 #### Scenario: Two presses
 
-- **WHEN** the person presses `새 비밀번호 만들기` without a user name, types `kim`, and presses it again; signs up, is refused, and presses it a third time; and then types `lee` in place of `kim` and presses it
-- **THEN** after the third press the site has one login, of `kim`, with the third password and the two before it kept until 30 days after their press, and after the last one a second login of `lee`
+- **WHEN** the person presses `새 비밀번호 만들기` without a user name, types `kim`, and presses it again; and then signs up, is refused, writes `KIM` and presses it a third time
+- **THEN** after the second press the site has one login, of `kim`, with the second password and the first one kept, and after the third one the same login, of `kim`, with the third password and the two before it kept until 30 days after their press
 
-#### Scenario: A user name that is gone before it was sent
+#### Scenario: Two user names
 
-- **WHEN** the person makes a password with `kim`, empties the field for the user name and makes another one
-- **THEN** the site has one login, of `kim`, with the second password
+- **WHEN** the person makes a password with `kim`, nothing of it is sent, and the person writes `lee` in place of `kim` and makes another one; and in another run empties the field in place of writing `lee`
+- **THEN** the login of `kim` is as before, and the second password stands in a login of its own, of `lee`, and in the other run without a user name
+
+#### Scenario: Two presses after a refusal that empties the form
+
+- **WHEN** the person makes a password with `kim` and signs up, the site shows the form again without a value, and the person makes another password, types `kim` and makes a third one
+- **THEN** the site has one login, of `kim`, with the third password and the two before it kept until 30 days after the third press
 
 #### Scenario: A browser that was closed
 
@@ -184,7 +211,7 @@ Where the page has a made login that is not sent, or one that is sent and has th
 
 ### Requirement: The login takes the user name that is sent
 
-When a press that signs in hands a login over and the page has a made login that holds the password, or one that is not sent and has no user name, that login SHALL take the typed user name where there is one, without a question. Where another made login of the page has that user name, that other one SHALL take the password instead, as at a press after a refusal, and the first SHALL go. What is then asked SHALL be what `logins-typed-at-a-site` says for the logins as they stand after that.
+When, with an open vault, a press that signs in hands over a login with a user name, the first of these that the page has SHALL have that user name after it, without a question: the made login that has it already, whatever the case of its letters; the one that holds the password; one that is not sent and has no user name. A login that is handed over without a user name SHALL change no made login. Where a made login had the user name already, each made login that has none and that holds the password or is not sent SHALL go. The login with the user name SHALL then take the password of the gone one where that is the one that was sent, and SHALL keep for 30 days each other password that it had or that a gone one held. Every other made login with a user name SHALL stay as it is. What is then asked SHALL be what `logins-typed-at-a-site` says for the logins as they stand after that.
 
 #### Scenario: A user name that was typed later
 
@@ -194,7 +221,27 @@ When a press that signs in hands a login over and the page has a made login that
 #### Scenario: A refusal that empties the form
 
 - **WHEN** the person makes a password with `kim` and signs up, the site shows the form again without a value, and the person makes another password, types `kim` and signs up
-- **THEN** the vault holds one login of the site, of `kim`, with the second password and the first one kept, and no question is shown
+- **THEN** the vault holds one login of the site, of `kim`, with the second password and the first one kept until 30 days after the second sign-up, and no question is shown
+
+#### Scenario: Another password after a refusal that empties the form
+
+- **WHEN** the person makes a password with `kim` and signs up, the site shows the form again without a value, and the person makes another password, writes one of their own into both fields, types `kim` and signs up
+- **THEN** the vault holds one login of the site, of `kim`, with the first made password and the second one kept, and the page that follows asks whether to change it
+
+#### Scenario: The first password after a second one was made
+
+- **WHEN** the person makes a password with `kim` and signs up, the site shows the form again without a value, and the person makes another password, fills the login of `kim` from the list and signs up
+- **THEN** the vault holds one login of the site, of `kim`, with the first password and the second one kept, and no question is shown
+
+#### Scenario: Two made logins
+
+- **WHEN** the person made a login of `kim` and one of `lee` on the page, and signs in as `lee` with the password of `kim`
+- **THEN** both logins are as before, and the page that follows asks whether to change the password of `lee`
+
+#### Scenario: A vault that was locked meanwhile
+
+- **WHEN** the person makes a password with an empty field for the user name, the vault locks, and the person types `kim` and signs up; and later signs in as `kim` with that password with an open vault
+- **THEN** after the first the login is without a user name and no question is shown, and after the second it has `kim` and no question is shown
 
 #### Scenario: A sign-up without a user name
 

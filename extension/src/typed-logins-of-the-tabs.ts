@@ -7,9 +7,10 @@ import { moment, tab as numberOfATab } from "chrome-vault/src/kinds-of-numbers";
 import type { Tab } from "chrome-vault/src/kinds-of-numbers";
 import { loginsAmong, loginsOfAPage } from "chrome-vault/src/logins-of-a-page";
 import type { LoginOfAPage } from "chrome-vault/src/logins-of-a-page";
+import { takeTheUserNameOf } from "chrome-vault/src/made-logins";
 import {
   publicSuffixesOfTheBuild,
-  siteOfAHost,
+  siteOfAnAddress,
 } from "chrome-vault/src/public-suffixes";
 import { z } from "chrome-vault/src/schemas";
 import { pageSupport } from "chrome-vault/src/site";
@@ -114,11 +115,8 @@ async function heldLogins() {
   });
 }
 
-async function siteOf(address: string | undefined) {
-  return address !== undefined && URL.canParse(address)
-    ? siteOfAHost(new URL(address).hostname, await publicSuffixesOfTheBuild())
-    : null;
-}
+const siteOf = async (address: string | undefined) =>
+  siteOfAnAddress(address, await publicSuffixesOfTheBuild());
 
 const tell = (tab: Tab, type: VaultMessageOnATypedLogin["type"]) =>
   chrome.tabs
@@ -233,6 +231,7 @@ async function take(
     page: origin,
     username: username.trim(),
   } satisfies TypedLogin;
+  await takeTheUserNameOf(typed);
   if (await isLeft(site, typed.username)) return;
   if (!(await comparedWithTheVault(typed))?.asks) return;
   const since = moment.of(Date.now());

@@ -272,6 +272,9 @@ jobs:
       - name: Fail when the built extension does not ask about a login that was typed at a site
         run: npm run test:typed-login
         working-directory: extension
+      - name: Fail when the built extension does not make a password at a field for a new one
+        run: npm run test:made-password
+        working-directory: extension
 
   installer:
     runs-on: windows-latest

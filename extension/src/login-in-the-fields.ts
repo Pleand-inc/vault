@@ -1,3 +1,5 @@
+import { fieldsForTheNewAmong } from "chrome-vault/src/fields-for-a-new-password";
+import type { MarkOfAPassword } from "chrome-vault/src/fields-for-a-new-password";
 import { isInSight } from "chrome-vault/src/presses-in-a-page";
 
 const mostCharactersOfACode = 7;
@@ -23,6 +25,18 @@ const marksOf = (field: HTMLInputElement) =>
 
 const isMarkedAs = (field: HTMLInputElement, mark: string) =>
   marksOf(field).includes(mark);
+
+function markOfThePassword(field: HTMLInputElement) {
+  if (isMarkedAs(field, "current-password"))
+    return "present" satisfies MarkOfAPassword;
+  return isMarkedAs(field, "new-password")
+    ? ("new" satisfies MarkOfAPassword)
+    : ("none" satisfies MarkOfAPassword);
+}
+
+const markedUserName = (fields: HTMLInputElement[]) =>
+  fields.find((field) => isMarkedAs(field, "username") && field.value !== "")
+    ?.value;
 
 const isATextField = (field: HTMLInputElement) => typesOfAText.has(field.type);
 
@@ -108,10 +122,32 @@ export class FieldsOfThePage {
     );
   }
 
-  askForAPassword() {
-    return [...document.querySelectorAll("input")].some(
+  private passwordsInSightAmong(fields: HTMLInputElement[]) {
+    return fields.filter(
       (field) => this.takesAPassword(field) && isInSight(field),
     );
+  }
+
+  askForAPassword() {
+    return (
+      this.passwordsInSightAmong([...document.querySelectorAll("input")])
+        .length > 0
+    );
+  }
+
+  forANewPassword({ form }: HTMLInputElement) {
+    const passwords = this.passwordsInSightAmong(
+      [...document.querySelectorAll("input")].filter(
+        (field) => field.form === form,
+      ),
+    );
+    const fields = fieldsForTheNewAmong(passwords, markOfThePassword);
+    return { fields, isAChange: passwords.length > fields.length };
+  }
+
+  userNameBeside(password: HTMLInputElement) {
+    const fields = fieldsBeside(password);
+    return markedUserName(fields) ?? this.nameBefore(password, fields) ?? "";
   }
 
   private nameBefore(password: HTMLInputElement, fields: HTMLInputElement[]) {
@@ -127,19 +163,16 @@ export class FieldsOfThePage {
 
   loginBeside(pressed: Element) {
     const fields = fieldsBeside(pressed);
-    const marked = fields.find(
-      (field) => isMarkedAs(field, "username") && field.value !== "",
-    );
-    const passwords = fields.filter(
-      (field) =>
-        this.takesAPassword(field) && field.value !== "" && isInSight(field),
+    const marked = markedUserName(fields);
+    const passwords = this.passwordsInSightAmong(fields).filter(
+      (field) => field.value !== "",
     );
     const [first] = passwords;
     const username =
-      marked?.value ??
+      marked ??
       (first && this.nameBefore(first, fields)) ??
       this.nameOfTheStepBefore;
-    this.nameOfTheStepBefore = marked?.value ?? this.nameOfTheStepBefore;
+    this.nameOfTheStepBefore = marked ?? this.nameOfTheStepBefore;
     if (first === undefined) return null;
     return {
       passwords: passwords.map((field) => ({

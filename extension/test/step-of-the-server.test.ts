@@ -70,7 +70,7 @@ test("the step holds one labelled field with its description and its hints, empt
   assert.equal(document.querySelector("label")?.textContent, "회사 서버 주소");
   assert.equal(
     document.getElementById("field-server-description")?.textContent,
-    "회사에서 받은 주소를 넣어 주세요",
+    "회사 금고 사이트의 주소를 넣어 주세요",
   );
   for (const [name, value] of Object.entries({
     type: "url",

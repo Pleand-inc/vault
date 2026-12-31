@@ -1471,7 +1471,10 @@ try {
   assert.equal(server.autocapitalize, "off");
   assert.ok(server.pixelsOfTheText >= server.pixelsOfARem);
   assert.equal(server.invalid, null);
-  assert.deepEqual(server.described, ["회사에서 받은 주소를 넣어 주세요", ""]);
+  assert.deepEqual(server.described, [
+    "회사 금고 사이트의 주소를 넣어 주세요",
+    "",
+  ]);
   assert.deepEqual(linesAsked(), []);
   await fitsANarrowWindow(page, "server");
   const topOfFinding = await topOf(page, "서버 찾기");
@@ -1479,7 +1482,7 @@ try {
     "서버 걸음: 제목, 레이블, 설명, 버튼, 칸의 힌트. 누르기 전에는 요청 없음",
   );
 
-  await typeInto(page, "#field-server", `${ADDRESS_OF_THE_SERVER}/api`);
+  await typeInto(page, "#field-server", "name@company.example");
   await pressAndSettle(page, "서버 찾기");
   const noAddress = await fieldOf(page, "#field-server");
   assert.equal(noAddress.invalid, "true");
@@ -1492,7 +1495,7 @@ try {
   assert.deepEqual(linesAsked(), []);
   await fitsANarrowWindow(page, "server-no-address");
   fake.next("GET /api/settings", away);
-  await typeInto(page, "#field-server", ADDRESS_OF_THE_SERVER);
+  await typeInto(page, "#field-server", `${ADDRESS_OF_THE_SERVER}/install`);
   await pressAndSettle(page, "서버 찾기");
   assert.equal(
     (await fieldOf(page, "#field-server")).described[1],
@@ -1501,7 +1504,7 @@ try {
   assert.equal(await topOf(page, "서버 찾기"), topOfFinding);
   await fitsANarrowWindow(page, "server-not-found");
   log(
-    "주소가 아닌 글은 요청 없이, 서버가 없는 주소는 요청 하나 뒤에 칸에 메시지와 포커스, 메시지가 버튼을 밀지 않음",
+    "주소가 아닌 글은 요청 없이, 서버의 한 페이지의 주소는 그 서버에 요청 하나 뒤에 칸에 메시지와 포커스, 메시지가 버튼을 밀지 않음",
   );
 
   const releaseTheSettings = holdAt("GET /api/settings");

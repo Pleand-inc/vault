@@ -60,6 +60,7 @@ export function addressIn(typed: string) {
     ? text
     : (`https://${text}` as const);
   if (!URL.canParse(address)) return null;
-  const { href, origin } = new URL(address);
-  return href === `${origin}/` && isAnAddressOfAServer(origin) ? origin : null;
+  const { username, password, origin } = new URL(address);
+  const namesAUser = username !== "" || password !== "";
+  return !namesAUser && isAnAddressOfAServer(origin) ? origin : null;
 }

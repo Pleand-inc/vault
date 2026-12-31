@@ -113,9 +113,9 @@ struct StepsOfAConnectionTests {
   }
 
   @Test(arguments: [
-    "http://vault.company.example", "", " ", "https://", "https://a:b@vault.example",
-    "vault.example/path", "vault.example?x", "vault.example#x", "ftp://vault.example", "a b",
-    "http://localhost:4010",
+    "http://vault.company.example", "http://vault.company.example/install", "", " ", "https://",
+    "https://a:b@vault.example", "https://name@vault.example/install", "name@company.example",
+    "ftp://vault.example", "a b", "http://localhost:4010",
   ])
   func aTextThatIsNoAddressSendsNoRequest(typed: String) async throws {
     var visit = try Visit()
@@ -132,6 +132,11 @@ struct StepsOfAConnectionTests {
     ("localhost:4010", "https://localhost:4010"),
     ("http://127.0.0.1:4010", "http://127.0.0.1:4010"),
     ("금고.example", "https://xn--299ayv.example"),
+    ("https://vault.company.example/install", "https://vault.company.example"),
+    ("vault.company.example/devices?settings=account", "https://vault.company.example"),
+    ("vault.company.example/sign-in?next=https://other.example/", "https://vault.company.example"),
+    ("https://vault.company.example/#how-to-begin", "https://vault.company.example"),
+    ("http://127.0.0.1:4010/install", "http://127.0.0.1:4010"),
   ])
   func theFormsOfAnAddressAreReadAsItsOrigin(typed: String, origin: String) {
     #expect(ServerAddress(typed: typed)?.text == origin)

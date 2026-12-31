@@ -986,12 +986,17 @@ On `패스키로 금고 만들기` the options page SHALL show, in the place of 
 #### Scenario: The press
 
 - **WHEN** the person presses `패스키로 금고 만들기` while there is no file
-- **THEN** the page shows below the form of `새 금고 만들기` the sentence, the field `회사 서버 주소` with the description `회사에서 받은 주소를 넣어 주세요`, the type `url` and no autocomplete, and `서버 찾기`, and no `패스키로 금고 만들기`, no request is sent, and no passkey is asked
+- **THEN** the page shows below the form of `새 금고 만들기` the sentence, the field `회사 서버 주소` with the description `회사 금고 사이트의 주소를 넣어 주세요`, the type `url` and no autocomplete, no correction and no capitalization, and `서버 찾기`, and no `패스키로 금고 만들기`, no request is sent, and no passkey is asked
 
 #### Scenario: A server that was found
 
 - **WHEN** the person then sends `vault.company.example`
 - **THEN** one `GET /api/settings` went to `https://vault.company.example`, the page shows `보기 회사`, below it `https://vault.company.example`, `패스키 만들기` and `서버 주소 바꾸기`, and no passkey is asked
+
+#### Scenario: The address of a page of the server
+
+- **WHEN** the person sends `https://vault.company.example/install?settings=account` and presses `패스키 만들기`
+- **THEN** one `GET /api/settings` went to `https://vault.company.example`, the page showed `https://vault.company.example`, and the vault is made for the server at `https://vault.company.example`, which is what the link `회사 계정` then holds
 
 #### Scenario: No server at the address
 
@@ -1006,7 +1011,7 @@ On `패스키로 금고 만들기` the options page SHALL show, in the place of 
 #### Scenario: `서버 주소 바꾸기`
 
 - **WHEN** the person presses `서버 주소 바꾸기`, sends the address of a second server whose domain of the passkeys is `passkeys.other.example`, and presses `패스키 만들기`
-- **THEN** the page showed an empty field after the first press, and the creation has the RP ID `passkeys.other.example`
+- **THEN** the page showed an empty field after the first press and sent nothing at it, and the creation has the RP ID `passkeys.other.example`
 
 ### Requirement: The passkey that opens a vault is asked for with the RP ID of its slot
 

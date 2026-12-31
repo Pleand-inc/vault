@@ -5,7 +5,7 @@ export const titleOfThePage = "회사 계정";
 
 export const headingOfTheConnection = "회사 계정에 연결";
 export const labelOfTheServer = "회사 서버 주소";
-export const descriptionOfTheServer = "회사에서 받은 주소를 넣어 주세요";
+export const descriptionOfTheServer = "회사 금고 사이트의 주소를 넣어 주세요";
 export const findTheServer = "서버 찾기";
 export const noAddressOfAServer = "주소를 확인해 주세요. 예: vault.example.com";
 export const noServerAtTheAddress =

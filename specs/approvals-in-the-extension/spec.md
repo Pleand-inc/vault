@@ -86,7 +86,7 @@ When the server answers a request of this spec as it answers a match whose conne
 
 #### Scenario: Each other request of a device that was ended
 
-- **WHEN** the server recognizes D2 no longer from its `GET /api/asking-devices` on, in another run from a `PUT /api/approvals/<id>` on, and in a third from a `POST /api/asking-devices/<id>/end` on
+- **WHEN** the server recognizes D2 no longer from its `GET /api/asking-devices` on, in another run from a `PUT /api/approvals/<id>` on, and in a third from a `POST /api/asking-devices/<id>:end` on
 - **THEN** each time the connection of D2 is marked as ended after the answer 401 to that request, and D2 sends no further request of this spec
 
 #### Scenario: A second refusal
@@ -524,7 +524,7 @@ On a press of `거절` the device SHALL send one `PUT /api/approvals/<id>` with 
 
 ### Requirement: The card offers to end the connection of the Mac that asks
 
-Each card SHALL have the button `명령 연결 끊기`. On a press the card SHALL ask what the page of the account asks before the end of the connection of that Mac, with its two buttons, and its `연결 끊기` SHALL send `POST /api/asking-devices/<id>/end`. After the answer 200 the card SHALL show the sentence of the page for that end, and each card of that Mac SHALL be without a button to answer it.
+Each card SHALL have the button `명령 연결 끊기`. On a press the card SHALL ask what the page of the account asks before the end of the connection of that Mac, with its two buttons, and its `연결 끊기` SHALL send `POST /api/asking-devices/<id>:end`. After the answer 200 the card SHALL show the sentence of the page for that end, and each card of that Mac SHALL be without a button to answer it.
 
 #### Scenario: An end from a card
 
@@ -543,7 +543,7 @@ Each card SHALL have the button `명령 연결 끊기`. On a press the card SHAL
 
 ### Requirement: The popup shows what the server says after an end from a card
 
-After each answer to `POST /api/asking-devices/<id>/end` the popup SHALL have the background script send `GET /api/approvals` and `GET /api/asking-devices` at once, and show the cards as their answers have them. The card SHALL show the sentence of a request that failed when the end got no answer or the answer 503, and when it got another answer than 200, 401 and 404 and the list of the asking devices that is read after it holds the Mac as one that has not ended, or could not be read. After 404 it SHALL not show it.
+After each answer to `POST /api/asking-devices/<id>:end` the popup SHALL have the background script send `GET /api/approvals` and `GET /api/asking-devices` at once, and show the cards as their answers have them. The card SHALL show the sentence of a request that failed when the end got no answer or the answer 503, and when it got another answer than 200, 401 and 404 and the list of the asking devices that is read after it holds the Mac as one that has not ended, or could not be read. After 404 it SHALL not show it.
 
 #### Scenario: A Mac that is disconnected already
 

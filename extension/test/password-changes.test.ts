@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { beforeEach, test } from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
 
 import type { ActInAPage } from "chrome-vault/src/act-in-a-page";
 import { bytesToB64 } from "chrome-vault/src/crypto";
@@ -71,13 +72,19 @@ class FakeBrowser {
   readonly givenToThePages = new Array<InjectedAct["args"]>();
   reloads = 0;
   installed = "1.1.0";
-  untilAPageAnswers: Promise<unknown> = Promise.resolve();
+  untilAPageAnswers: Promise<unknown> | undefined;
+  isAPageHeld = false;
   letThePagesAnswer = () => {};
 
   holdThePages() {
     this.untilAPageAnswers = new Promise<void>((resolve) => {
       this.letThePagesAnswer = resolve;
     });
+  }
+
+  async answerOfAPage() {
+    this.isAPageHeld = this.untilAPageAnswers !== undefined;
+    await this.untilAPageAnswers;
   }
 
   show(id: Tab, url: string) {
@@ -139,7 +146,7 @@ Object.assign(globalThis, {
       async executeScript({ args }: InjectedAct) {
         const [, act] = args;
         browser.givenToThePages.push(args);
-        await browser.untilAPageAnswers;
+        await browser.answerOfAPage();
         if (act.kind === "press" && act.isToClick) browser.atAPress();
         return [{ result: "done" }];
       },
@@ -166,10 +173,15 @@ Object.assign(globalThis, {
 const { changeAPassword } = await import("chrome-vault/src/password-changes");
 const { matchOnThisDevice } = await import("chrome-vault/src/matches");
 
-const settled = () =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 100);
-  });
+async function until(holds: () => boolean) {
+  const last = Date.now() + 20_000;
+  while (!holds()) {
+    assert.ok(Date.now() < last, "what the test waits for did not come");
+    await nextTurn();
+  }
+}
+
+const untilAPageIsHeld = () => until(() => browser.isAPageHeld);
 
 beforeEach(async () => {
   await device.hold([
@@ -179,7 +191,8 @@ beforeEach(async () => {
   browser.session.data.set("dek", bytesToB64(device.dek));
   browser.opened.length = 0;
   browser.windows.splice(0, Infinity, { id: 1 });
-  browser.untilAPageAnswers = Promise.resolve();
+  browser.untilAPageAnswers = undefined;
+  browser.isAPageHeld = false;
   browser.tabs.clear();
   browser.activeTabs.length = 0;
   browser.atAPress = () => {};
@@ -201,9 +214,9 @@ function showAtTheFirstPress(url: string) {
   };
 }
 
-async function endTheChange() {
+async function endTheChange(change: Promise<void>) {
   browser.letThePagesAnswer();
-  await settled();
+  await change;
   assert.notEqual((await device.entryOf(idOfX)).password, "old-secret-1");
 }
 
@@ -211,8 +224,7 @@ test("an alarm of a browser without a window opens no tab and leaves the file", 
   browser.windows.length = 0;
   const before = JSON.stringify(device.file());
 
-  changeAPassword();
-  await settled();
+  await changeAPassword();
 
   assert.deepEqual(browser.opened, []);
   assert.equal(JSON.stringify(device.file()), before);
@@ -225,8 +237,7 @@ test("storages that hold another list of words in clear begin no change of the l
   await browser.local.set(inClear);
   await browser.session.set(inClear);
 
-  changeAPassword();
-  await settled();
+  await changeAPassword();
 
   assert.deepEqual(browser.opened, []);
   assert.equal((await device.entryOf(idOfX)).password, "old-secret-1");
@@ -241,8 +252,7 @@ test("no storage but the list itself, no line of the console, no message to the 
   await device.hold([x, loginThatIsDue({ id: idOfBob, username: "smplst" })]);
   browser.sentToTheHost.length = 0;
 
-  changeAPassword();
-  await settled();
+  await changeAPassword();
 
   const changed = await device.entryOf(idOfX);
   assert.notEqual(changed.password, "old-secret-1");
@@ -285,8 +295,7 @@ test("an alarm takes a kept password whose time passed out of the file, also of 
     },
   ]);
 
-  changeAPassword();
-  await settled();
+  await changeAPassword();
 
   assert.equal((await device.entryOf(idOfX)).passwordKept, undefined);
 });
@@ -294,21 +303,17 @@ test("an alarm takes a kept password whose time passed out of the file, also of 
 test("an alarm that comes while a change runs begins none, and the one after it changes the other login", async () => {
   browser.holdThePages();
 
-  changeAPassword();
-  await settled();
-  changeAPassword();
-  await settled();
+  const change = changeAPassword();
+  await untilAPageIsHeld();
+  await changeAPassword();
   assert.deepEqual(browser.opened, [1]);
   assert.deepEqual([...browser.tabs], [[1, `${addressOfTheTestSite}/sign-in`]]);
 
-  browser.letThePagesAnswer();
-  await settled();
+  await endTheChange(change);
   assert.equal((await device.entryOf(idOfX)).passwordToChangeSince, undefined);
-  assert.notEqual((await device.entryOf(idOfX)).password, "old-secret-1");
   assert.equal((await device.entryOf(idOfBob)).password, "old-secret-1");
 
-  changeAPassword();
-  await settled();
+  await changeAPassword();
   assert.deepEqual(browser.opened, [1, 2]);
   assert.notEqual((await device.entryOf(idOfBob)).password, "old-secret-1");
   assert.equal(browser.tabs.size, 0);
@@ -318,21 +323,22 @@ test("a tab with a page of the site that appears at a press is closed, and the t
   browser.show(tabOfThePerson, anotherSite);
   showAtTheFirstPress(pageOfTheSite);
 
-  changeAPassword();
-  await settled();
+  const change = changeAPassword();
+  await untilAPageIsHeld();
+  await until(() => browser.activeTabs[0] === tabOfThePerson);
 
   assert.deepEqual([...browser.tabs.keys()], [tabOfThePerson, 1]);
   assert.deepEqual(browser.activeTabs, [tabOfThePerson]);
-  await endTheChange();
+  await endTheChange(change);
 });
 
 test("a tab that appears at a press while the person is at the site stays, and the change goes on", async () => {
   browser.show(tabOfThePerson, `${addressOfTheTestSite}/elsewhere`);
   showAtTheFirstPress(pageOfTheSite);
 
-  changeAPassword();
-  await settled();
-  await endTheChange();
+  const change = changeAPassword();
+  await untilAPageIsHeld();
+  await endTheChange(change);
 
   assert.deepEqual([...browser.tabs.keys()], [tabOfThePerson, tabThatAppears]);
 });
@@ -341,12 +347,11 @@ test("a tab of another site at a press and one of the site two seconds after a p
   browser.show(tabOfThePerson, anotherSite);
   showAtTheFirstPress(anotherSite);
 
-  changeAPassword();
-  await settled();
+  const change = changeAPassword();
+  await untilAPageIsHeld();
   t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 2_000 });
   browser.show(tabThatAppearsLater, pageOfTheSite);
-  await settled();
-  await endTheChange();
+  await endTheChange(change);
 
   assert.deepEqual(
     [...browser.tabs.keys()],
@@ -359,8 +364,8 @@ test("the session holds the number of the tab of a change and nothing else of it
   browser.holdThePages();
   const names = new Set([...browser.session.data.keys(), MARK_OF_A_WRITE]);
 
-  changeAPassword();
-  await settled();
+  const change = changeAPassword();
+  await untilAPageIsHeld();
 
   assert.deepEqual(
     [...browser.session.data].filter(
@@ -368,8 +373,7 @@ test("the session holds the number of the tab of a change and nothing else of it
     ),
     [["tabs-of-the-changes", [1]]],
   );
-  browser.letThePagesAnswer();
-  await settled();
+  await endTheChange(change);
   assert.deepEqual(browser.session.data.get("tabs-of-the-changes"), []);
 });
 
@@ -378,14 +382,13 @@ test("an installed version waits for the end of a change and is loaded at the fi
   assert.equal(await checkForUpdate({ throttleMs: tenSeconds }), "none");
   browser.installed = "1.1.1";
 
-  changeAPassword();
-  await settled();
+  const change = changeAPassword();
+  await untilAPageIsHeld();
 
   assert.equal(await checkForUpdate({ throttleMs: tenSeconds }), "none");
   assert.equal(browser.reloads, 0);
 
-  browser.letThePagesAnswer();
-  await settled();
+  await endTheChange(change);
   assert.equal(await checkForUpdate({ throttleMs: tenSeconds }), "reload");
   assert.equal(browser.reloads, 1);
 });

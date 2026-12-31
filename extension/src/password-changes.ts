@@ -57,9 +57,8 @@ const tellUnlessItStopped = (error: unknown) => {
   if (!(error instanceof Stopped)) console.error(error);
 };
 
-export function changeAPassword() {
+export const changeAPassword = () =>
   changeAtAnAlarm().catch(tellUnlessItStopped);
-}
 
 export function closeTheTabsOfTheChanges() {
   tabs.closeEach().catch(tellUnlessItStopped);

@@ -92,7 +92,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === LOCK_ALARM) void lock();
   if (alarm.name === SHARE_ALARM) void ensureListening();
   if (alarm.name === MATCH_ALARM) giveAServerAndStartAMatch();
-  if (alarm.name === CHANGE_ALARM) changeAPassword();
+  if (alarm.name === CHANGE_ALARM) void changeAPassword();
   if (alarm.name === KEY_CHANGE_ALARM) changeTheKeys();
   if (alarm.name === APPROVALS_ALARM) askForTheApprovals();
   if (alarm.name === USES_ALARM) readTheUsesWhenAnHourPassed();

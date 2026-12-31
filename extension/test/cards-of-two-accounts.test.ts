@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
+import { beforeEach, mock, test } from "node:test";
 
 import { answerWithTheSettings } from "chrome-vault/src/settings-of-the-keys";
 import {
@@ -8,6 +8,7 @@ import {
   fake,
   further,
   icon,
+  network,
 } from "chrome-vault/test/background-of-a-device";
 import { settingsWith } from "chrome-vault/test/fake-settings-of-the-keys";
 import {
@@ -203,6 +204,20 @@ for (const { silent, mac, name } of [
 
     assert.equal(popup.cardOf(name).sentence(), approved);
   });
+
+test("a card from before a lock is not shown after an unlock while its server is away", async () => {
+  one.asksFor("first");
+  other.asksFor("first");
+  const popup = await openThePopup();
+  assert.deepEqual(popup.macs(), [nameOfOne, nameOfOther]);
+  mock.timers.reset();
+  await linesAfterALock();
+  network.servers.length = 0;
+
+  await linesAfterAnUnlock();
+
+  assert.deepEqual((await openThePopup()).macs(), []);
+});
 
 test("a card of the first account whose server answers late stands below the one that is shown", async () => {
   const release = holdTheAnswersOf(fake);

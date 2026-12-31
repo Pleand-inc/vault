@@ -8,7 +8,6 @@ use std::fs::{self, Permissions};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::fs::PermissionsExt;
-use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::process::Stdio;
 use std::thread;
@@ -76,7 +75,7 @@ pub fn holding_the_keys_after(home: &Home, words_of_the_shell: &str) -> Started 
         .unwrap();
     let holding = Started { child };
     when(|| home.has_a_process_that_holds_the_keys());
-    let mut connection = BufReader::new(UnixStream::connect(home.socket()).unwrap());
+    let mut connection = home.connect();
     let answer = answer_to_a_line(&mut connection, r#"{"ask":"open","name":"measuring-1"}"#);
     assert_eq!(answer, Answer::Opened);
     holding

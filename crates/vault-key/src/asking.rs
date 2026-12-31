@@ -17,6 +17,7 @@ use crate::serving::new_id;
 use crate::signals::Heard;
 use std::collections::HashMap;
 use std::fmt;
+use std::fs::File;
 use std::io;
 use std::iter;
 use std::mem;
@@ -221,6 +222,7 @@ enum Outcome {
 #[derive(Default)]
 struct ProgressOfARun {
     asking: Progress,
+    turn_until_it_asks_at_the_mac: Option<File>,
     ended_an_older_process: bool,
     keys_of_the_run: Vec<KeyForTheRun>,
     in_vain: AskedInVain,
@@ -409,7 +411,10 @@ impl AskerOfARun {
                 Outcome::LooksAgain
             }
         };
-        drop(turn);
+        match outcome {
+            Outcome::AsksAtTheMac => progress.turn_until_it_asks_at_the_mac = Some(turn),
+            Outcome::Granted(_) | Outcome::LooksAgain => drop(turn),
+        }
         Ok(outcome)
     }
 
@@ -516,11 +521,12 @@ impl AskerOfARun {
     fn opened_at_the_mac(
         &self,
         (order, surroundings): (&Order, &dyn Surroundings),
-        progress: &ProgressOfARun,
+        progress: &mut ProgressOfARun,
     ) -> Result<GrantedRun, Failure> {
+        let turn = progress.turn_until_it_asks_at_the_mac.take();
         client::run_at_the_mac(
             &self.asker.places.socket,
-            (order, &progress.keys_of_the_run),
+            (order, &progress.keys_of_the_run, turn),
             (surroundings, &|| progress.asking.goes_on()),
         )
         .map_err(|failure| {

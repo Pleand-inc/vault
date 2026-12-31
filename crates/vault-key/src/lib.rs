@@ -31,6 +31,7 @@ pub mod open;
 pub mod open_files;
 pub mod opening;
 pub mod parts;
+mod place_in_the_line;
 pub mod places;
 pub mod policy;
 pub mod presence;

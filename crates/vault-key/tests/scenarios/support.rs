@@ -9,6 +9,7 @@ pub use crate::world::{
 };
 
 use crate::asking_device::presence_of_the_tests;
+use crate::process_of_the_keys::connection_to_the_process_at;
 use crate::world::{places_in, SoftwareEnclave};
 use rustls::pki_types::{CertificateDer, PrivatePkcs8KeyDer};
 use rustls::{ServerConfig, ServerConnection, StreamOwned};
@@ -40,6 +41,7 @@ use vault_key::vault_file::VaultKey;
 pub const RECOVERY_KEY_OF_THE_VAULT_THAT_GO_WROTE: &str = "QD50-5XKP-EEWD-RV2C-QJHE-M8HJ-9N7N-98E2";
 pub const SECONDS_AT_THE_START: u64 = 1_800_000_000;
 const MOST_TIME_OF_A_PAUSE: Duration = Duration::from_millis(50);
+const MOST_TIME_WITHOUT_A_PART_OF_AN_ANSWER: Duration = Duration::from_secs(60);
 
 pub fn maker(entry: &str) -> String {
     with_fields(entry, r#""level":"maker""#)
@@ -257,7 +259,7 @@ impl World {
     }
 
     pub fn connect(&self) -> BufReader<UnixStream> {
-        BufReader::new(UnixStream::connect(self.places().socket).unwrap())
+        connection_to_the_process_at(&self.places().socket)
     }
 
     pub fn ask(&self, ask: &Ask) -> Answer {
@@ -480,8 +482,17 @@ pub fn request_with_a_body(
 
 pub fn send(address: &str, request: &[u8]) -> Option<Got> {
     let mut connection = TcpStream::connect(address).ok()?;
+    connection
+        .set_read_timeout(Some(MOST_TIME_WITHOUT_A_PART_OF_AN_ANSWER))
+        .unwrap();
     connection.write_all(request).ok()?;
-    answer_on(connection)
+    let sent_at = Instant::now();
+    let answer = answer_on(connection);
+    assert!(
+        answer.is_some() || sent_at.elapsed() < MOST_TIME_WITHOUT_A_PART_OF_AN_ANSWER,
+        "neither an answer nor an end came"
+    );
+    answer
 }
 
 pub fn answer_on(connection: TcpStream) -> Option<Got> {

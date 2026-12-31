@@ -10,6 +10,7 @@ use vault_key::protocol::Answer;
 
 const TIME_TO_SEE_IT: Duration = Duration::from_secs(10);
 const MOST_TIME_UNTIL_A_COPIED_PROGRAM_ACTS: Duration = Duration::from_secs(60);
+const MOST_TIME_WITHOUT_A_WORD_OF_THE_PROCESS: Duration = Duration::from_secs(60);
 
 pub fn until_no_process_holds_the_keys_at(socket: &Path) {
     let deadline = Instant::now() + TIME_TO_SEE_IT;
@@ -27,6 +28,14 @@ pub fn when(mut condition: impl FnMut() -> bool) {
         assert!(Instant::now() < deadline, "it did not come to be");
         thread::sleep(Duration::from_millis(10));
     }
+}
+
+pub fn connection_to_the_process_at(socket: &Path) -> BufReader<UnixStream> {
+    let connection = UnixStream::connect(socket).unwrap();
+    connection
+        .set_read_timeout(Some(MOST_TIME_WITHOUT_A_WORD_OF_THE_PROCESS))
+        .unwrap();
+    BufReader::new(connection)
 }
 
 pub fn text_of_the_answer_to(connection: &mut BufReader<UnixStream>, line: &str) -> String {

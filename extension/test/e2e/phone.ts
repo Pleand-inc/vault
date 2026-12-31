@@ -14,34 +14,71 @@ const faceIsKnown = "com.apple.BiometricKit.enrollmentChanged";
 const faceMatches = "com.apple.BiometricKit_Sim.pearl.match";
 const mostBytesOfAnOutput = 256 * 1024 * 1024;
 
+const second = 1_000;
+const longestAct = 170 * second;
+const longestRun = 24 * 60 * second;
+const longestRemoval = 2 * 60 * second;
+
 const run = promisify(execFile);
 
-async function simctl(...given: string[]) {
-  const { stdout } = await run("xcrun", ["simctl", ...given], {
-    maxBuffer: mostBytesOfAnOutput,
-  });
+async function named<Ended>(command: string, ended: Promise<Ended>) {
+  try {
+    return await ended;
+  } catch (cause) {
+    throw new Error(`failed or did not end in time: ${command}`, { cause });
+  }
+}
+
+async function simctl(limit: AbortSignal, ...given: string[]) {
+  const { stdout } = await named(
+    `simctl ${given.join(" ")}`,
+    run("xcrun", ["simctl", ...given], {
+      maxBuffer: mostBytesOfAnOutput,
+      signal: limit,
+      killSignal: "SIGKILL",
+    }),
+  );
   return stdout.trim();
 }
 
-const phone = await simctl("create", "phone-of-the-test", "iPhone 17");
+const endOfTheRun = AbortSignal.timeout(longestRun);
+const phone = await simctl(
+  endOfTheRun,
+  "create",
+  "phone-of-the-test",
+  "iPhone 17",
+);
 
-const inThePhone = (...given: string[]) => simctl("spawn", phone, ...given);
+const inThePhone = (limit: AbortSignal, ...given: string[]) =>
+  simctl(limit, "spawn", phone, ...given);
 
 const server = new ServerOfAPhone({
   async showAFace() {
-    await inThePhone("notifyutil", "-p", faceMatches);
+    const endOfTheAct = AbortSignal.timeout(longestAct);
+    await inThePhone(endOfTheAct, "notifyutil", "-p", faceMatches);
   },
   keepsNone,
 });
 
 async function startThePhone() {
-  await simctl("bootstatus", phone, "-b");
-  await inThePhone("notifyutil", "-s", faceIsKnown, "1");
-  await inThePhone("notifyutil", "-p", faceIsKnown);
+  await simctl(endOfTheRun, "bootstatus", phone, "-b");
+  await inThePhone(endOfTheRun, "notifyutil", "-s", faceIsKnown, "1");
+  await inThePhone(endOfTheRun, "notifyutil", "-p", faceIsKnown);
 }
 
-async function statusOf(program: ChildProcess) {
-  await once(program, "exit");
+async function removeThePhone() {
+  const endOfTheRemoval = AbortSignal.timeout(longestRemoval);
+  try {
+    await simctl(endOfTheRemoval, "shutdown", phone);
+    await simctl(endOfTheRemoval, "delete", phone);
+  } catch (error) {
+    console.error(error);
+    process.exitCode = 1;
+  }
+}
+
+async function statusOf(command: string, program: ChildProcess) {
+  await named(command, once(program, "exit"));
   return program.exitCode;
 }
 
@@ -61,20 +98,33 @@ async function xcodebuild(action: string, ...given: string[]) {
     {
       stdio: "inherit",
       env: { ...process.env, TEST_RUNNER_SERVER_OF_THE_TEST: server.origin },
+      signal: endOfTheRun,
     },
   );
-  assert.equal(await statusOf(build), 0, `xcodebuild ${action} failed`);
+  const command = `xcodebuild ${action}` as const;
+  assert.equal(await statusOf(command, build), 0, `${command} failed`);
 }
 
-async function filesWith(text: string) {
-  const folder = await simctl("get_app_container", phone, nameOfTheApp, "data");
-  const status = await statusOf(spawn("grep", ["-rqF", "-e", text, folder]));
+async function filesWith(text: string, limit: AbortSignal) {
+  const folder = await simctl(
+    limit,
+    "get_app_container",
+    phone,
+    nameOfTheApp,
+    "data",
+  );
+  const status = await statusOf(
+    "grep in the folder of the app",
+    spawn("grep", ["-rqF", "-e", text, folder], { signal: limit }),
+  );
   assert.ok(status === 0 || status === 1, "the folder of the app was not read");
   return status === 0;
 }
 
 async function keepsNone(secrets: string[], person: string) {
+  const endOfTheAct = AbortSignal.timeout(longestAct);
   const log = await inThePhone(
+    endOfTheAct,
     "log",
     "show",
     "--last",
@@ -84,9 +134,12 @@ async function keepsNone(secrets: string[], person: string) {
     "--predicate",
     'process == "Vault" AND subsystem != "com.apple.dt.xctest"',
   );
-  assert.ok(await filesWith(person), "the app kept no connection");
+  assert.ok(await filesWith(person, endOfTheAct), "the app kept no connection");
   for (const secret of secrets) {
-    assert.ok(!(await filesWith(secret)), "a file of the app has a secret");
+    assert.ok(
+      !(await filesWith(secret, endOfTheAct)),
+      "a file of the app has a secret",
+    );
     assert.ok(!log.includes(secret), "the log of the app has a secret");
   }
 }
@@ -104,10 +157,14 @@ try {
     ),
   ]);
   await xcodebuild("test-without-building", "-destination", `id=${phone}`);
-  const version = await simctl("getenv", phone, "SIMULATOR_RUNTIME_VERSION");
+  const version = await simctl(
+    endOfTheRun,
+    "getenv",
+    phone,
+    "SIMULATOR_RUNTIME_VERSION",
+  );
   console.log(`아이폰 앱: iOS ${version}에서 통과` as const);
 } finally {
   server.close();
-  await simctl("shutdown", phone);
-  await simctl("delete", phone);
+  await removeThePhone();
 }

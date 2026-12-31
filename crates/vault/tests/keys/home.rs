@@ -1,13 +1,15 @@
 #![cfg(test)]
 
 use crate::folder_of_a_test;
-use crate::process_of_the_keys::until_no_process_holds_the_keys_at;
+use crate::process_of_the_keys::{
+    connection_to_the_process_at, until_no_process_holds_the_keys_at,
+};
 use crate::world::{entries_of, key_entry, SoftwareEnclave, World};
 use crate::written_program::write_a_program;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use std::fs;
-use std::io;
+use std::io::{self, BufReader};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -149,6 +151,10 @@ printf '{{"secret":"{secret}"}}'"#,
 
     pub fn socket(&self) -> PathBuf {
         self.places().socket
+    }
+
+    pub fn connect(&self) -> BufReader<UnixStream> {
+        connection_to_the_process_at(&self.socket())
     }
 
     pub fn has_a_process_that_holds_the_keys(&self) -> bool {

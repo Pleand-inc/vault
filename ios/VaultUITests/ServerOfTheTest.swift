@@ -62,6 +62,13 @@ struct ServerOfTheTest {
     return try XCTUnwrap(Int(count))
   }
 
+  func countOfRequests(_ request: String, signedAfter moment: Date) async throws -> Int {
+    let second = Int(moment.timeIntervalSince1970)
+    let count = try await told(
+      .countOfRequests, ["request": request, "signed-after": String(second)])
+    return try XCTUnwrap(Int(count))
+  }
+
   func answer<Given: Decodable>(to approval: String, as given: Given.Type) async throws -> Given {
     let answer = Data(try await told(.answer, ["approval": approval]).utf8)
     return try JSONDecoder().decode(given, from: answer)

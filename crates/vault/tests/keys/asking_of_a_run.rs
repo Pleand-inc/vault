@@ -16,7 +16,6 @@ use base64::Engine;
 use std::fs;
 use std::io::{BufRead, BufReader, Read};
 use std::net::TcpListener;
-use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 use std::thread;
@@ -295,7 +294,7 @@ fn answers_of_the_process(mac: &Mac) -> String {
     ];
     lines
         .map(|line| {
-            let mut connection = BufReader::new(UnixStream::connect(mac.home.socket()).unwrap());
+            let mut connection = mac.home.connect();
             format!("{:?}", answer_to_a_line(&mut connection, line))
         })
         .join("\n")

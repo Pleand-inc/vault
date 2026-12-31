@@ -15,9 +15,7 @@ use crate::standing::{
 };
 use crate::world::{entries_of, key_entry, key_entry_in};
 use std::fs;
-use std::io::BufReader;
 use std::net::{TcpListener, TcpStream};
-use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 use std::thread;
@@ -91,7 +89,7 @@ fn a_run_of_an_environment_ends_a_process_that_knows_more_names_and_the_run_that
     let updated = Updated::while_it_holds(OlderProcess::that_ends_at_once(
         REQUESTS_BEFORE_THE_ENVIRONMENTS,
     ));
-    let mut going = BufReader::new(UnixStream::connect(updated.home.socket()).unwrap());
+    let mut going = updated.home.connect();
     let Answer::Run { address, .. } =
         answer_to_a_line(&mut going, r#"{"ask":"run","name":"first"}"#)
     else {

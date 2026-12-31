@@ -10,6 +10,7 @@ use crate::support::{
     SurroundingsOfARun, ToldOfARun, World,
 };
 use rustls::pki_types::CertificateDer;
+use std::fs;
 use std::mem;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
@@ -29,6 +30,8 @@ pub const LINE_OF_AN_ENDED_CONNECTION: &str = "이 Mac의 명령 연결이 끊�
 pub const EACH_USE: &str = r#"{"each":"use"}"#;
 const TIME_IN_WHICH_A_RUN_ENDS: Duration = Duration::from_secs(40);
 const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(5);
+const FILE_OF_A_SLOW_START: &str = "slow-start";
+const TIME_OF_A_SLOW_START: Duration = Duration::from_millis(400);
 
 pub struct ConnectedMac {
     pub server: ServerOfTheTests,
@@ -136,6 +139,10 @@ impl ConnectedMac {
         self.world.connection_file().exists()
     }
 
+    pub fn let_the_process_of_the_keys_start_slowly(&self) {
+        fs::write(self.world.folder.join(FILE_OF_A_SLOW_START), "").unwrap();
+    }
+
     pub fn lock(&self) {
         client::lock(&self.world.places().socket).unwrap();
     }
@@ -161,6 +168,9 @@ impl ConnectedMac {
         let run = thread::spawn(move || {
             let hear = move || Ok(heard.try_recv().unwrap());
             let start = || {
+                if folder.join(FILE_OF_A_SLOW_START).exists() {
+                    thread::sleep(TIME_OF_A_SLOW_START);
+                }
                 start_agent_in(folder.clone(), Sender::with_roots(roots.clone()).unwrap());
                 Ok(())
             };

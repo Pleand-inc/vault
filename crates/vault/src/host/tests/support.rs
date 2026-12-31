@@ -193,22 +193,25 @@ impl HostHere {
     }
 }
 
-fn host_that_listens(request: &str) -> Option<ReceivingHost> {
+fn host_that_listens(request: &str) -> Option<(ReceivingHost, Fields)> {
     let mut host = HostHere::that_receives_at(free_port());
     let answer = host.ask(request);
     if answer["ok"] == "true" {
         let port = answer["port"].parse().unwrap();
-        return Some(ReceivingHost { host, port });
+        return Some((ReceivingHost { host, port }, answer));
     }
     assert_eq!(answer["error"], "\"listen\"", "{answer:?}");
     None
 }
 
-pub fn receiving(name: &str, id: &str) -> ReceivingHost {
-    let request = listen_as(name, id);
+pub fn receiving_for(request: &str) -> (ReceivingHost, Fields) {
     (0..PORTS_THAT_ANOTHER_MAY_TAKE)
-        .find_map(|_| host_that_listens(&request))
+        .find_map(|_| host_that_listens(request))
         .unwrap()
+}
+
+pub fn receiving(name: &str, id: &str) -> ReceivingHost {
+    receiving_for(&listen_as(name, id)).0
 }
 
 pub fn listen_as(name: &str, id: &str) -> String {

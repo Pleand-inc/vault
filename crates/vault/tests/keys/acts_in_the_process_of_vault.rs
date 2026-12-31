@@ -13,8 +13,10 @@ use std::os::unix::net::UnixStream;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
+use std::time::Duration;
 use vault_file::changing::{new_vault, with_entries};
 
+const MOST_TIME_WITHOUT_A_WORD_OF_THE_PROCESS: Duration = Duration::from_secs(60);
 const NO_TEXT: &[u8] = b"\xff";
 const NO_UTF8: &str = "UTF-8 이 아닌 단어는 받지 않습니다.\n";
 const NO_TERMINAL: &str = "터미널에서 직접 실행하세요";
@@ -204,6 +206,9 @@ fn write_a_vault_with(computer: &ComputerWithKeys, password: &str, value: &str) 
 
 fn answer_of_the_process_that_holds_the_keys_of(computer: &ComputerWithKeys) -> String {
     let mut connection = UnixStream::connect(computer.places().socket).unwrap();
+    connection
+        .set_read_timeout(Some(MOST_TIME_WITHOUT_A_WORD_OF_THE_PROCESS))
+        .unwrap();
     writeln!(connection, r#"{{"ask":"state-of-each-key"}}"#).unwrap();
     let mut answer = String::new();
     BufReader::new(connection).read_line(&mut answer).unwrap();

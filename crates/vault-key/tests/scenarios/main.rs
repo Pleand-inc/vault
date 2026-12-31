@@ -5,6 +5,7 @@ mod approval_by_the_extension;
 mod asked_keys_by_their_fields;
 mod asked_keys_of_the_owners;
 mod asking_a_device;
+mod asking_a_process_that_ends;
 mod asking_a_server_that_fails;
 mod asking_accounts_for_a_login;
 mod asking_at_the_mac_beside_a_further_account;

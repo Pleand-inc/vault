@@ -163,7 +163,9 @@ export class ServerOfAPhone {
     if (act === "login") return mac.asksForALogin(given.get("page") ?? "").id;
     if (act === "answer") return this.answerTo(given.get("approval"));
     if (act === "count-of-requests")
-      return String(this.countOf(given.get("request") ?? ""));
+      return String(
+        this.countOf(given.get("request") ?? "", given.get("signed-after")),
+      );
     if (act === "count-of-cookies")
       return String(
         this.fake.asked.filter(({ headers }) => headers.has("cookie")).length,
@@ -183,9 +185,11 @@ export class ServerOfAPhone {
     return "";
   }
 
-  private countOf(request: string) {
-    return this.fake.asked.filter(({ method, path }) =>
-      `${method} ${path}`.startsWith(request),
+  private countOf(request: string, second: string | null) {
+    return this.fake.asked.filter(
+      ({ method, path, headers }) =>
+        `${method} ${path}`.startsWith(request) &&
+        (second === null || Number(headers.get("vault-time")) > Number(second)),
     ).length;
   }
 

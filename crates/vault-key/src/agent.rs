@@ -108,6 +108,10 @@ fn most_bytes_of(line: &[u8]) -> usize {
     }
 }
 
+fn says_that_the_program_left(cause: &io::Error) -> bool {
+    cause.kind() == io::ErrorKind::InvalidInput
+}
+
 fn line_of_an_ask(
     lines: &mut BufReader<UnixStream>,
     until: Instant,
@@ -121,7 +125,13 @@ fn line_of_an_ask(
                 "프로그램의 요청이 제때 오지 않았습니다",
             ));
         }
-        lines.get_ref().set_read_timeout(Some(left))?;
+        match lines.get_ref().set_read_timeout(Some(left)) {
+            Ok(()) => {}
+            Err(cause) if says_that_the_program_left(&cause) => {
+                return Ok(Zeroizing::new(Vec::new()))
+            }
+            Err(cause) => return Err(cause),
+        }
         let first = lines
             .fill_buf()?
             .split_inclusive(|byte| *byte == b'\n')

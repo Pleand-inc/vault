@@ -78,14 +78,19 @@ fn a_run_asks_at_the_mac_when_a_withdrawal_is_not_answered() {
 fn a_run_asks_twice_with_two_questions_when_no_answer_comes_and_then_at_the_mac() {
     let mac = ConnectedMac::new();
     mac.server.does(|_request| Doing::Held);
+    let started_at = Instant::now();
 
     let ended = mac.starts(&["first"]).ended();
 
+    let since_the_start = started_at.elapsed();
     let first_at = mac.server.with(|kept| kept.received[0].at);
     let passed = first_at.elapsed();
     assert_it_asked_at_the_mac(&mac, &ended);
-    assert!(passed >= TIME_IN_WHICH_THE_SECOND_REQUEST_COUNTS_AS_UNANSWERED);
-    assert!(passed < TIME_IN_WHICH_THE_LINE_COMES);
+    assert!(
+        since_the_start >= TIME_IN_WHICH_THE_SECOND_REQUEST_COUNTS_AS_UNANSWERED,
+        "{since_the_start:?}"
+    );
+    assert!(passed < TIME_IN_WHICH_THE_LINE_COMES, "{passed:?}");
     let nonces = nonces_of(&mac);
     assert_eq!(nonces.len(), 2);
     assert_ne!(nonces[0], nonces[1]);

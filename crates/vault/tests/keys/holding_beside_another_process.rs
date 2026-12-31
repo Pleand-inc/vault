@@ -91,7 +91,7 @@ fn a_hold_beside_a_process_whose_window_ended_during_a_run_ends_with_1_and_names
         }),
         ..parts
     });
-    let mut going = BufReader::new(UnixStream::connect(home.socket()).unwrap());
+    let mut going = home.connect();
     let run = answer_to_a_line(&mut going, r#"{"ask":"run","name":"measuring-1"}"#);
     assert!(matches!(run, Answer::Run { .. }));
     fs::write(mark, "").unwrap();
@@ -175,7 +175,7 @@ fn run_with_a_key_for_itself(home: &Home) -> (BufReader<UnixStream>, String) {
             program: None,
         }),
     };
-    let mut going = BufReader::new(UnixStream::connect(home.socket()).unwrap());
+    let mut going = home.connect();
     let answer = answer_to_a_line(&mut going, &serde_json::to_string(&ask).unwrap());
     let Answer::Run { address, .. } = answer else {
         panic!("the process gave no address: {answer:?}");

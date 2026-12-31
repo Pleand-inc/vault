@@ -1,0 +1,39 @@
+# Proposal
+
+## Why
+
+A device can hold two accounts and approves for each of them. The commands of a Mac did not follow: they are connected to one account. The page of a further account offers no connection of the commands, and a run asks the devices of the first account alone. A key that stands in the further account can be used by no command of that Mac.
+
+After this unit the commands of a Mac are connected to each account by itself, and a run gets a key from the account that holds it.
+
+## What Changes
+
+- **The Mac keeps a connection of the commands for each account.** The page of each account connects, lists and ends its own, and the others stay as they are. The connection of the first account keeps the file that it has.
+- **A run asks one account after another.** It starts with the account that gave the key the last time, else with the first account, and goes on when a device answers that the key is not in its vault. A refusal ends the run as before.
+- **The asking of a login does the same**, and the icon of a locked vault offers it also when the commands are connected to a further account alone.
+- **A person can tell the accounts apart.** The lines that a run writes about a further account begin with its address, and the record of the runs names the further account that gave a key or a login.
+- **The extension hands the settings of each account to the connection of that account.**
+
+What this unit does not build:
+
+- The keys of a further file at the Mac itself. A presence and a code open the keys of the first file alone, so that nothing on the Mac reads the settings of a further account yet.
+- An option with which a run names the account.
+- `vault key stand`, which asks no device.
+
+## Capabilities
+
+### Modified Capabilities
+
+- `connection-of-the-commands`: a connection for each account.
+- `runs-that-ask-another-device`: which account a run asks, and when it goes on with the next one.
+- `logins-that-ask-another-device`: the same for a login, and when the icon offers it.
+- `accounts-of-a-vault`: the settings of a further account go to its connection.
+- `settings-on-a-mac`: the keys of the first file follow the first account alone.
+
+## Impact
+
+- `crates/vault-key/src`: `places.rs`, `connection.rs`, `asking.rs`, `asking_a_device.rs`, `asking_for_a_login.rs`, `keys.rs`, `keys_of_a_device.rs`, `login_of_a_device.rs`, `desk.rs`, `record.rs`, `news.rs` and `acts.rs`.
+- `crates/vault/src/host.rs`, `host/request.rs`, `host/commands_of_the_mac.rs` and `host/further_files.rs`.
+- `extension/src`: `host.ts`, `commands-of-the-mac.ts`, `approvals-of-this-device.ts` and `background.ts`; `extension/account/account-of-the-page.ts` and `extension/options`.
+- `docs/decisions.md`, `README.md` and `extension/README.md`.
+- No request of the server that is new, no permission of the extension and no dependency.

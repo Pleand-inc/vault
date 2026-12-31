@@ -59,6 +59,20 @@ fn each_way_to_the_help_of_a_group_prints_its_lines_and_does_nothing_else() {
         ("update", &["update", "--help"]),
         ("update", &["--help", "update"]),
         ("update", &["update", "install", "--yes", "--help"]),
+        ("file", &["help", "file"]),
+        ("file", &["file", "help"]),
+        ("login", &["help", "login"]),
+        ("login", &["login", "help", "add", "Bank"]),
+        ("master", &["help", "master"]),
+        ("master", &["master", "help"]),
+        ("chrome", &["help", "chrome"]),
+        ("chrome", &["chrome", "--dir", folder, "help"]),
+        ("otp", &["help", "otp"]),
+        ("otp", &["otp", "help", "enroll"]),
+        ("key", &["help", "key", "run"]),
+        ("key", &["key", "help", "run"]),
+        ("update", &["help", "update"]),
+        ("update", &["update", "help"]),
     ] {
         let said = vault.said(line);
 

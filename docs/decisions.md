@@ -16,6 +16,13 @@ The message types that the content scripts and `src/background.ts` both read are
 
 - Reason: a page script cannot read what is inside a closed Shadow DOM, such as the list of usernames. `test/e2e/run.ts` checks from the page that the `shadowRoot` of `vault-inline-icon` is `null`.
 
+### `src/place-in-a-field.ts` `placeOfTheIconIn` The browser is asked what a pointer reaches at the end of a field
+
+The icon stands at the right side of its field. Where `document.elementsFromPoint` names an element of the page there that does not hold the field and that begins right of its middle, the icon stands left of that element. `content/inline.ts` asks again at each look at the page and at the events of `eventsThatMoveAField`.
+
+- Reason: pages show a password by a button of their own at that place, which is built from a `button`, a `div` or a picture and named in the language of the page. What a pointer reaches in place of the field is what the icon would take from the person. A page can show such a button by its style alone, for a field with a text or with the focus, and then no element changes that the observer of the page would report.
+- Cost: a mark that lets the pointer through, a button that begins left of the middle, and a button that shows only under the pointer are covered as before.
+
 ### `src/background.ts` `handleInline` The site is judged by `sender.url` only, and the password never reaches the content script
 
 The service worker reads the address of the calling frame from `sender.url`, which Chrome sets, and not from the message. It handles only the entries that fit that address (`entriesFor`), and for `inline-fill` it fills the frame itself with `chrome.scripting.executeScript`. The shapes of the messages are in `content/protocol.d.ts`.

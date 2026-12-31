@@ -36,6 +36,7 @@
     "test:screens-in-sight": "node test/e2e/screens-in-sight.ts",
     "test:typed-login": "node test/e2e/typed-login.ts",
     "test:made-password": "node test/e2e/made-password.ts",
+    "test:icon-in-a-field": "node test/e2e/icon-in-a-field.ts",
     "test:service-passkeys": "node test/e2e/service-passkeys.ts",
     "test:without-a-server": "node test/e2e/without-a-server.ts",
     "icons": "node scripts/make-icons.ts",

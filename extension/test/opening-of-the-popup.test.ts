@@ -22,7 +22,12 @@ test("the popup tells the background script of its opening once the vault is ope
 
   assert.equal(document.querySelectorAll(".entry").length, 1);
   assert.deepEqual(popupOfTheTests.looks, [
-    { type: "approvals-list", readsTheMacs: false, isAtAnOpening: true },
+    {
+      type: "approvals-list",
+      furtherVault: null,
+      readsTheMacs: false,
+      isAtAnOpening: true,
+    },
   ]);
   await lockThePopup();
 });

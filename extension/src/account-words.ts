@@ -99,6 +99,8 @@ export const sentenceOfTheMacsThatMayBeOf = (name: string) =>
   `${name}에서 연결한 Mac이 있으면 그 명령도 함께 끊겨요` as const;
 
 export const theConnectionEnded = "이 기기의 연결이 끊겼어요";
+export const theConnectionOfAnAccountEnded = (name: string) =>
+  `${theConnectionEnded} (${name})` as const;
 export const connectAgain = "다시 연결";
 
 export const theVaultIsLocked =

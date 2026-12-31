@@ -36,6 +36,14 @@ export const keyOfTheFirstOn = (
     keyOfTheFile: device.dek,
   }) satisfies KeyOfAVault;
 
+export async function endThisDeviceOn(pages: DeviceOfTheTests) {
+  const page = pages.page();
+  const list = listOfDevices(await page.load());
+  const row = list.rows.find(({ isThisDevice }) => isThisDevice);
+  assert.ok(row);
+  await page.endADevice(list, row);
+}
+
 export class FurtherAccountOfADevice {
   readonly own = newKeyOfAVault();
   readonly pages: DeviceOfTheTests;
@@ -89,12 +97,8 @@ export class FurtherAccountOfADevice {
     return shown.key;
   }
 
-  async end() {
-    const page = this.pages.page();
-    const list = listOfDevices(await page.load());
-    const row = list.rows.find(({ isThisDevice }) => isThisDevice);
-    assert.ok(row);
-    await page.endADevice(list, row);
+  end() {
+    return endThisDeviceOn(this.pages);
   }
 
   fileOnTheHost() {

@@ -55,8 +55,14 @@ interface Said {
   kind: MessageKind;
 }
 
+interface FurtherAccountOfACard {
+  vault: string;
+  name: string;
+}
+
 export interface WorldOfACard {
   background: ApprovalsOfTheBackground;
+  further: FurtherAccountOfACard | null;
   question: Pick<ReturnType<typeof questionOfThePage>, "ask" | "close">;
   use: () => void;
   lookAgain: () => Promise<string[] | null>;
@@ -66,6 +72,14 @@ export interface WorldOfACard {
 }
 
 const failed = { text: messages.away, kind: "error" } satisfies Said;
+
+const nameOfTheCard = (
+  approval: string,
+  further: FurtherAccountOfACard | null,
+) =>
+  further === null
+    ? (`approval-${approval}` as const)
+    : (`approval-${further.vault}-${approval}` as const);
 
 const loginsIn = (contents: ContentsOfACard) =>
   contents.kind === "confirmed" && contents.asked.kind === "login"
@@ -126,7 +140,11 @@ export class CardOfAnApproval {
     this.loginsDrawn = loginsIn(contents);
     this.approval = contents.approval;
     this.world = world;
-    const name = `approval-${contents.approval}` as const;
+    const { further } = world;
+    const name = nameOfTheCard(contents.approval, further);
+    const nameOfTheAccount = `${name}-account` as const;
+    const names =
+      further === null ? name : (`${nameOfTheAccount} ${name}` as const);
     this.who = h("p", { class: "approval-who", id: name });
     this.logins = new LoginsOfACard(name, () => this.drawTheButtons());
     this.details = h(
@@ -144,7 +162,7 @@ export class CardOfAnApproval {
         {
           class: look,
           type: "button",
-          "aria-describedby": name,
+          "aria-describedby": names,
           onclick: () => void press(),
         },
         text,
@@ -172,7 +190,13 @@ export class CardOfAnApproval {
     );
     this.element = h(
       "div",
-      { class: "approval", role: "group", "aria-labelledby": name },
+      { class: "approval", role: "group", "aria-labelledby": names },
+      further !== null &&
+        h(
+          "p",
+          { class: "approval-account", id: nameOfTheAccount },
+          further.name,
+        ),
       this.details,
       this.warning,
       this.actions,

@@ -1,3 +1,4 @@
+import type { AccountWithSettings } from "chrome-vault/options/accounts-with-settings";
 import type { CommandsOfTheMac } from "chrome-vault/src/commands-of-the-mac";
 import { connectedDeviceOf } from "chrome-vault/src/connection";
 import type { OpenVault } from "chrome-vault/src/connection";
@@ -7,6 +8,7 @@ import {
   changeTheSettingsKeptBy,
   settingsOfTheKeysOn,
 } from "chrome-vault/src/kept-settings-of-the-keys";
+import { nameBesideOtherAccounts } from "chrome-vault/src/names-of-the-accounts";
 import { keyOfTheFileByAPasskey } from "chrome-vault/src/passkeys";
 import type { PageThatConfirms, Step } from "chrome-vault/src/passkeys";
 import {
@@ -48,7 +50,7 @@ export interface PageAroundTheChangedSettings extends Pick<
 > {
   card: HTMLElement;
   commands: CommandsOfTheMac;
-  holder: () => Promise<OpenVault | null>;
+  accounts: () => Promise<AccountWithSettings[]>;
   openingOfTheVault: () => PageThatConfirms["isStillOpen"];
   whileAsking: (
     asker: HTMLButtonElement,
@@ -70,6 +72,35 @@ const nameOfTheOwner = (
 const isTheKeyOf = ({ keyOfTheFile }: OpenVault, given: Bytes) =>
   bytesToB64(given) === bytesToB64(keyOfTheFile);
 
+interface WaitingOwner {
+  vault: string;
+  name: string;
+  waiting: PartsThatWait;
+}
+
+async function ownersWaitingIn(
+  account: AccountWithSettings,
+  { isAlone }: { isAlone: boolean },
+) {
+  const { holder } = account;
+  const waiting = waitingIn(await settingsOfTheKeysOn(holder));
+  const companies = await companiesOnThisDevice(holder);
+  return waiting.map((each) => {
+    const { company } = each;
+    const name = nameOfTheOwner(company, companies);
+    return {
+      vault: holder.vault,
+      name: isAlone
+        ? name
+        : nameBesideOtherAccounts({ company, name }, account),
+      waiting: each,
+    } satisfies WaitingOwner;
+  });
+}
+
+const placeOf = ({ vault, name, waiting }: WaitingOwner) =>
+  `${vault}/${waiting.company ?? ""}/${name}` as const;
+
 export class CardOfTheChangedSettings {
   private readonly page: PageAroundTheChangedSettings;
   private readonly password = h("input", {
@@ -85,7 +116,7 @@ export class CardOfTheChangedSettings {
   );
   private readonly message = h("div", { class: "msg", role: "status" });
   private readonly list = h("div", { class: "owners-of-the-settings" });
-  private readonly owners = new Map<string | null, HTMLElement>();
+  private readonly owners = new Map<string, HTMLElement>();
   private noPasskeyOpened = false;
   private timesTakenAway = 0;
   private lastDrawing = Promise.resolve();
@@ -109,20 +140,19 @@ export class CardOfTheChangedSettings {
 
   private async drawWhatWaits() {
     const timesTakenAway = this.timesTakenAway;
-    const holder = await this.page.holder();
-    if (holder === null) {
-      this.takeAway();
+    const accounts = await this.page.accounts();
+    const isAlone = accounts.length === 1;
+    const waiting = await Promise.all(
+      accounts.map((account) => ownersWaitingIn(account, { isAlone })),
+    );
+    const owners = waiting.flat();
+    if (owners.length === 0) {
+      if (timesTakenAway === this.timesTakenAway) this.takeAway();
       return;
     }
-    const waiting = waitingIn(await settingsOfTheKeysOn(holder));
-    const companies = await companiesOnThisDevice(holder);
     const vault = await this.page.vault();
     if (timesTakenAway !== this.timesTakenAway) return;
-    if (waiting.length === 0) {
-      this.takeAway();
-      return;
-    }
-    this.drawTheOwners(waiting, companies);
+    this.drawTheOwners(owners);
     this.fieldOfThePassword.hidden = !this.takesAPassword(vault);
     this.page.card.hidden = false;
   }
@@ -145,41 +175,36 @@ export class CardOfTheChangedSettings {
     );
   }
 
-  private drawTheOwners(
-    waiting: PartsThatWait[],
-    companies: CompanyOnThisDevice[],
-  ) {
-    const drawn = waiting.map((each) => ({
-      company: each.company,
-      part:
-        this.owners.get(each.company) ??
-        this.partOf(each, nameOfTheOwner(each.company, companies)),
+  private drawTheOwners(owners: WaitingOwner[]) {
+    const drawn = owners.map((owner) => ({
+      place: placeOf(owner),
+      part: this.owners.get(placeOf(owner)) ?? this.partOf(owner),
     }));
     this.owners.clear();
-    for (const { company, part } of drawn) this.owners.set(company, part);
+    for (const { place, part } of drawn) this.owners.set(place, part);
     this.list.replaceChildren(...this.owners.values());
   }
 
-  private partOf(waiting: PartsThatWait, name: string) {
+  private partOf(owner: WaitingOwner) {
     const button = h(
       "button",
       {
         class: "btn",
         type: "button",
-        onclick: () => void this.press(waiting, button),
+        onclick: () => void this.press(owner, button),
       },
       followTheChangedSettings,
     );
     return h(
       "section",
       { class: "owner-of-the-settings" },
-      h("h3", { class: "sub" }, name),
-      linesOfWhatWaits(waiting).map((line) => h("p", {}, line)),
+      h("h3", { class: "sub" }, owner.name),
+      linesOfWhatWaits(owner.waiting).map((line) => h("p", {}, line)),
       button,
     );
   }
 
-  private async press(shown: PartsThatWait, button: HTMLButtonElement) {
+  private async press(shown: WaitingOwner, button: HTMLButtonElement) {
     const isStillOpen = this.page.openingOfTheVault();
     showMessage(this.message, "");
     await this.page.whileAsking(button, () => this.confirm(shown, isStillOpen));
@@ -190,22 +215,27 @@ export class CardOfTheChangedSettings {
   }
 
   private async confirm(
-    shown: PartsThatWait,
+    shown: WaitingOwner,
     isStillOpen: PageThatConfirms["isStillOpen"],
   ) {
-    const holder = await this.page.holder();
-    if (holder === null) return;
-    const step = await this.keyThatIsGiven(holder, isStillOpen);
+    const accounts = await this.page.accounts();
+    const first = accounts.find(({ isTheFirst }) => isTheFirst);
+    if (first === undefined) return;
+    const step = await this.keyThatIsGiven(first.holder, isStillOpen);
     if (!step.isDone) {
       if (step.reason === null || !(await isStillOpen())) return;
       await this.draw();
       this.say(step.reason, "error");
       return;
     }
-    const isConfirmed = await this.follow(holder, shown, isStillOpen);
-    if (isConfirmed) handTheSettingsOver(holder, this.page.commands);
+    const owner = accounts.find(({ holder }) => holder.vault === shown.vault);
+    const isConfirmed =
+      owner !== undefined &&
+      (await this.follow(owner.holder, shown.waiting, isStillOpen));
+    if (isConfirmed && owner.isTheFirst)
+      handTheSettingsOver(owner.holder, this.page.commands);
     if (!(await isStillOpen())) return;
-    if (isConfirmed) this.owners.delete(shown.company);
+    if (isConfirmed) this.owners.delete(placeOf(shown));
     else this.owners.clear();
     this.password.value = "";
     await this.draw();

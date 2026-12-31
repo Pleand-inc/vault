@@ -42,6 +42,7 @@ import {
   openThePopupWith,
   openTheEditScreenOf,
   pick,
+  popupOfTheTests,
   press,
   save,
   standOf,
@@ -345,6 +346,28 @@ test("an entry that the first file does not let go stands in both, and the list 
   await deleteTheOpenEntry();
   assert.deepEqual(sentencesAboveTheList(), []);
   assert.equal(entriesNamed("Work", await account.entries()).length, 1);
+});
+
+test("the popup asks once for the approvals of each account, and a card of the further one carries its name", async () => {
+  const { id } = await furtherAccountOfThePopup([]);
+  popupOfTheTests.furtherVaultsWithACard.add(id);
+  popupOfTheTests.looks.length = 0;
+
+  await openThePopupWith([]);
+  await untilItHolds(
+    "the card",
+    () => document.querySelector(".approval") !== null,
+  );
+
+  assert.deepEqual(
+    popupOfTheTests.looks.map(({ furtherVault }) => furtherVault),
+    [null, id],
+  );
+  const cards = [...document.querySelectorAll(".approval")];
+  assert.deepEqual(
+    cards.map((card) => textsShownWithin(card)[0]),
+    [addressAtHome],
+  );
 });
 
 test("an entry that another program deleted before its move is added nowhere", async () => {

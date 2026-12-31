@@ -4,6 +4,7 @@ import { test } from "node:test";
 
 import type { Entry } from "chrome-vault/src/vault";
 import { keyAsked, questionOf } from "chrome-vault/test/asking-mac";
+import { settled } from "chrome-vault/test/messages-on-their-way";
 import {
   answersOfACard,
   deviceWithAPopup,
@@ -15,7 +16,6 @@ import {
   pass,
   popupInACompany,
   reasonsOfACard,
-  settled,
 } from "chrome-vault/test/popup-of-a-device";
 import { seconds } from "code-checks/values/time";
 

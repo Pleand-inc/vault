@@ -2,13 +2,13 @@ import type {
   EntryInAFile,
   FileInThePopup,
 } from "chrome-vault/popup/files-in-the-popup";
+import { nameBesideOtherAccounts } from "chrome-vault/src/names-of-the-accounts";
 import {
   descriptionOfThePlace,
   labelOfThePlace,
   placeOfThePersonAlone,
   placesFor,
 } from "chrome-vault/src/places-of-an-entry";
-import type { PlaceOfAnEntry } from "chrome-vault/src/places-of-an-entry";
 import { $, h, requiredElement } from "chrome-vault/src/ui";
 
 export interface PlaceInAFile {
@@ -24,12 +24,6 @@ const valueOf = ({ file, company }: PlaceInAFile) =>
   file.isTheFirst
     ? (company ?? "")
     : (`${file.vault}/${company ?? ""}` as const);
-
-const nameBesideOtherAccounts = (
-  { company, name }: PlaceOfAnEntry,
-  { account, isTheFirst }: FileInThePopup,
-) =>
-  company !== null && isTheFirst ? name : (`${name} (${account})` as const);
 
 function placesIn(file: FileInThePopup, edited: EntryInAFile | null) {
   const places = placesFor(

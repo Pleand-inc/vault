@@ -28,6 +28,7 @@ import type { ApprovalOfTheFake } from "chrome-vault/test/fake-approvals";
 import type { AskingDeviceOfTheFake } from "chrome-vault/test/fake-asking-devices";
 import { bytesAskedAs } from "chrome-vault/test/fake-server";
 import type { ServerOfTheTests } from "chrome-vault/test/fake-server";
+import type { SettingsToSet } from "chrome-vault/test/fake-settings-of-the-keys";
 import { openedByNode } from "chrome-vault/test/opened-by-node";
 import {
   bytesOfAPoint,
@@ -164,6 +165,10 @@ export class AskingMac {
 
   person() {
     return this.mac.fake.personOf(this.mac.address);
+  }
+
+  personSets(settings: SettingsToSet) {
+    this.mac.fake.settingsOfTheKeys.set(this.person().id, settings);
   }
 
   sealed(question: unknown) {

@@ -7,6 +7,7 @@ import { MARK_OF_A_WRITE } from "chrome-vault/src/store";
 import { linesOf } from "chrome-vault/test/account-pages";
 import { nameOfTheConnectionByNode } from "chrome-vault/test/connections-of-an-earlier-version";
 import { serverAtThisTime } from "chrome-vault/test/fake-server";
+import type { ServerOfTheTests } from "chrome-vault/test/fake-server";
 import { NativePort } from "chrome-vault/test/fakes";
 import {
   FurtherFilesOfTheHost,
@@ -14,6 +15,7 @@ import {
 } from "chrome-vault/test/further-files-of-the-host";
 import type { MacOfTheTests } from "chrome-vault/test/mac-of-the-tests";
 import { twoDevices } from "chrome-vault/test/match-devices";
+import { givenUp, whileHeld } from "chrome-vault/test/messages-on-their-way";
 
 type Changes = Record<string, { newValue?: unknown }>;
 
@@ -37,6 +39,7 @@ export const {
 
 export const network = {
   servers: [fake],
+  held: new Map<ServerOfTheTests, Promise<undefined>>(),
   asked: new Array<string>(),
 };
 
@@ -76,6 +79,9 @@ async function answerOfTheNetwork(request: Request) {
     each.addresses.includes(origin),
   );
   if (server === undefined) throw new TypeError("fetch failed");
+  const released = network.held.get(server);
+  if (released !== undefined)
+    await whileHeld(Promise.race([released, givenUp(request)]));
   return server.fetch(request);
 }
 
@@ -199,6 +205,9 @@ export const ring = (name: string) => () => {
   for (const listener of alarmListeners) listener({ name });
 };
 
+export const addressOfThePopup =
+  `${addressOfTheExtension}popup/popup.html` as const;
+
 export function send(message: unknown, url: string) {
   const replies = new Array<unknown>();
   const [listener] = messageListeners;
@@ -208,6 +217,16 @@ export function send(message: unknown, url: string) {
   );
   return { waits, replies };
 }
+
+export const answerToThePopup = (message: unknown) =>
+  new Promise<unknown>((resolve) => {
+    const [listener] = messageListeners;
+    listener?.(
+      message,
+      { id: idOfTheExtension, url: addressOfThePopup },
+      resolve,
+    );
+  });
 
 export const nameOfTheConnection = () =>
   nameOfTheConnectionByNode(device.holder());

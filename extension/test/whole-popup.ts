@@ -4,7 +4,10 @@ import path from "node:path";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { bytesToB64 } from "chrome-vault/src/crypto";
-import type { ReplyToAList } from "chrome-vault/src/messages-of-the-approvals";
+import type {
+  ContentsOfACard,
+  ReplyToAList,
+} from "chrome-vault/src/messages-of-the-approvals";
 import { readEntries, writeEntries } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
 import {
@@ -35,21 +38,31 @@ export const popupOfTheTests = {
   tabsOpened: new Array<string>(),
   looks: new Array<MessageOfThePopup>(),
   backgroundIsSilent: false,
+  furtherVaultsWithACard: new Set<string>(),
 };
 
 interface MessageOfThePopup {
   type: string;
+  furtherVault?: string | null;
   isAtAnOpening?: boolean;
 }
+
+const aCard = {
+  kind: "unconfirmed",
+  approval: "an approval",
+} satisfies ContentsOfACard;
 
 function answerOfTheBackground(message: MessageOfThePopup) {
   if (message.type !== "approvals-list") return undefined;
   popupOfTheTests.looks.push(message);
   if (popupOfTheTests.backgroundIsSilent)
     return new Promise<ReplyToAList>(() => undefined);
+  const { furtherVaultsWithACard } = popupOfTheTests;
   return {
     kind: "listed",
-    cards: [],
+    cards: furtherVaultsWithACard.has(message.furtherVault ?? "")
+      ? [aCard]
+      : [],
     connectedMacs: null,
     aSettingWaits: popupOfTheTests.aSettingWaits,
   } satisfies ReplyToAList;

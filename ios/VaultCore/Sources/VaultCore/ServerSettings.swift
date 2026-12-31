@@ -7,11 +7,10 @@ public struct ServerAddress: Codable, Equatable {
 
   public init?(typed: String) {
     let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-    let hasAScheme = trimmed.contains("://")
+    let hasAScheme = trimmed.prefixMatch(of: /[A-Za-z][A-Za-z0-9+.\-]*:\/\//) != nil
     guard
       let parts = URLComponents(string: hasAScheme ? trimmed : "https://\(trimmed)"),
-      parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
-      ["", "/"].contains(parts.path),
+      parts.user == nil, parts.password == nil,
       let site = Site(of: parts),
       site.scheme == .https || site.host == ServerAddress.hostWithoutEncryption
     else {

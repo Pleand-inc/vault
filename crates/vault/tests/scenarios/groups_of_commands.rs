@@ -141,6 +141,39 @@ fn an_option_that_a_command_does_not_know_ends_it_before_anything_is_opened() {
 }
 
 #[test]
+fn an_option_that_only_an_act_on_added_keys_takes_is_refused_beside_the_help_and_other_commands() {
+    let vault = UnreadVault::new();
+
+    for line in [
+        &["--until", "2099-06-30", "key"][..],
+        &["--until", "2099-06-30", "key", "help"],
+        &["--then", "drafts", "key", "run", "--help"],
+        &["--last", "1", "key", "show"],
+        &["--until", "2099-06-30", "login", "list"],
+        &["--then", "drafts", "otp", "enroll"],
+        &["--last", "1", "file", "where"],
+        &[
+            "--access-key-id",
+            "AKIDEXAMPLE",
+            "key",
+            "add",
+            "records",
+            "--vault",
+            "--scheme",
+            "sigv4",
+        ],
+        &["--until", "2099-06-30", "key", "list", "--vault"],
+        &["--then", "drafts", "key", "remove", "records", "--vault"],
+    ] {
+        assert_eq!(
+            vault.said(line),
+            refusal(64, &format!("알 수 없는 옵션: {}", line[0])),
+            "{line:?}"
+        );
+    }
+}
+
+#[test]
 fn a_new_key_of_the_vault_without_a_scheme_is_answered_with_its_form() {
     let vault = UnreadVault::new();
 

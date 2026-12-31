@@ -11,8 +11,18 @@ export interface LoginOfAPage {
   entry: Entry;
 }
 
+export interface EntriesOfAFile {
+  vault: string | null;
+  entries: Entry[];
+}
+
 export type LoginsOfAPage =
-  | { state: "ready"; logins: LoginOfAPage[]; isAFileMissing: boolean }
+  | {
+      state: "ready";
+      logins: LoginOfAPage[];
+      files: EntriesOfAFile[];
+      isAFileMissing: boolean;
+    }
   | { state: "locked" | "disconnected" | "none" };
 
 export const loginsAmong = (
@@ -22,16 +32,6 @@ export const loginsAmong = (
   entriesInUse(entries)
     .filter((entry) => entryFillability(entry, page) === "ok")
     .map((entry) => ({ vault, entry }) satisfies LoginOfAPage);
-
-async function loginsOfTheFurtherFiles(page: string) {
-  const { files, isOneMissing } = await furtherFilesOfThisDevice();
-  return {
-    logins: files.flatMap(({ holder: { vault }, entries }) =>
-      loginsAmong(entries, { vault, page }),
-    ),
-    isOneMissing,
-  };
-}
 
 export async function loginsOfAPage(page: string) {
   const dek = await getSessionDek();
@@ -53,10 +53,20 @@ export async function loginsOfAPage(page: string) {
     await lock();
     return { state: "locked" } satisfies LoginsOfAPage;
   }
-  const further = await loginsOfTheFurtherFiles(page);
+  const further = await furtherFilesOfThisDevice();
+  const files = [
+    { vault: null, entries },
+    ...further.files.map(({ holder, entries: held }) => ({
+      vault: holder.vault,
+      entries: held,
+    })),
+  ];
   return {
     state: "ready",
-    logins: [...loginsAmong(entries, { vault: null, page }), ...further.logins],
+    logins: files.flatMap((file) =>
+      loginsAmong(file.entries, { vault: file.vault, page }),
+    ),
+    files,
     isAFileMissing: further.isOneMissing,
   } satisfies LoginsOfAPage;
 }

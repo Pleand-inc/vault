@@ -94,6 +94,35 @@ The site and the user name of a login that the person left stand in `chrome.stor
 
 - Reason: the page decides when its form goes, and with it when the question comes. It could let the question come under a press that is on its way, or move and scale it under one, and a press on `바꾸기` takes the place of a password that the vault holds.
 
+### `src/made-logins.ts` `makeALogin` A made password is in the vault before it is in the page
+
+- Reason: nobody has seen it. A page can go on in a way that brings no question about the login, and the password would then stand at the site alone.
+- Cost: a person who leaves the sign-up has a login in the vault that no site knows.
+
+### `src/made-logins.ts` The logins that were made stand in the memory of the browser by their identifiers, until it is closed
+
+A site whose logins were all made since the browser was opened still gets the offer of a password, and a press or a sign-in finds by them which login it means.
+
+- Reason: a site often refuses the first sign-up, and the person makes another password for the same login. A mark in the vault would have to be taken away by each program that changes a password.
+
+### `src/made-logins-of-a-page.ts` `holdsMadeLoginsAlone` A login at another host of the site keeps the offer away
+
+- Reason: a site often changes a password on another host than the one of its sign-in. A login that was made there would leave the old password with the login that the person uses.
+- Cost: two services on hosts of one site count as one, and the person writes the password of the second there.
+
+### `src/made-logins-of-a-page.ts` `MadeLoginsOfAPage` A press writes into a made login of the same user name, or into one without a name that was not sent
+
+- Reason: a page can take a sign-up in a way that the extension does not see, so a login that was not sent can be one of an account that exists. The user name that is sent joins two logins, and the passwords of the one that goes stay for 30 days.
+- Cost: a password made beside a wrong user name leaves a login of that name in the vault.
+
+### `src/fields-for-a-new-password.ts` A lone password field without a mark gets no offer
+
+- Reason: a sign-in looks the same. Two fields ask for a password twice, and of three the first asks for the present one.
+
+### `content/inline.ts` `fillTheNewPassword`, `src/autofill.ts` `fillTheNewPassword` The service worker hands a made password to a function that the script of the icons left in its world
+
+- Reason: that script knows the fields of the pressed icon, and a script that `chrome.scripting.executeScript` starts holds no import, so the rule for the fields would stand there a second time. The answer to the message of the press holds no password, and the page does not reach that world.
+
 ### `src/autofill.ts` `fillCredentials` The injected code compares the whole origin before it reads the page
 
 - Reason: the tab may go to another page between the answer and the fill. With the name of the host alone, a page of another scheme or port would be filled.
@@ -122,7 +151,9 @@ The field refuses `copy`, `cut` and `dragstart`, and the form says that the pass
 
 - Reason: a press on the page closes the popup, and what was not saved is gone with it. A made password that was copied to a sign-up form first would then stand at the site and in the clipboard alone, and a saved password has no way to the clipboard.
 
-### `popup/typed-password.ts` `rulesOfAMadePassword` A made password has 15 characters with the symbols `!@#$`
+### `src/rules-of-a-made-password.ts` `rulesOfAMadePassword` A made password has 15 characters with the symbols `!@#$`
+
+The popup and the icon at a field of a site make it by the same rules.
 
 - Reason: sites cap the length and name the symbols that they take, and the popup does not know the rules of the site. Of the four Korean sites whose rules were looked up, the lowest cap is 15 characters, and each takes these four symbols or names none. 15 characters drawn from 66 are about 90 bits.
 

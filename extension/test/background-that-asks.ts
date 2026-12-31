@@ -83,7 +83,7 @@ export class TabOfTheTests {
   readonly filledWith = new Array<unknown[]>();
   readonly toldOfATypedLogin = new Array<VaultMessageOnATypedLogin["type"]>();
   readonly page: StateOfAPage;
-  resultOfTheFill: FillResult;
+  resultOfTheFill: FillResult | boolean;
   holdsAForm = true;
   incognito = false;
   private isClosed = false;

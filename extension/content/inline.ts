@@ -1,13 +1,16 @@
+import { FieldsOfThePage } from "chrome-vault/src/login-in-the-fields";
 import {
   isInSight,
   keepTheFocusInThePage,
   pressedByKeyboard,
   trustworthyClick,
 } from "chrome-vault/src/presses-in-a-page";
+import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
 
 (() => {
   if (globalThis.vaultInlineStarted) return;
   globalThis.vaultInlineStarted = true;
+  globalThis.vaultFillTheNewPassword = fillTheNewPassword;
 
   function removeLeftoversOfEarlierInstance() {
     for (const el of document.querySelectorAll(
@@ -65,7 +68,8 @@ import {
       isInlineState(answer.state) &&
       (answer.candidates === undefined ||
         (Array.isArray(answer.candidates) &&
-          answer.candidates.every(isCandidate)))
+          answer.candidates.every(isCandidate))) &&
+      (answer.makesAPassword === undefined || answer.makesAPassword === true)
     );
   }
 
@@ -113,12 +117,27 @@ import {
     kind: FieldKind;
     button: HTMLButtonElement;
   }
+  interface Offer {
+    fields: HTMLInputElement[];
+    form: VaultFormForANewPassword;
+  }
+  interface Choices {
+    candidates: VaultCandidate[];
+    current?: VaultCandidate;
+    offer?: Offer;
+  }
+
+  const timeOfTheBoxAfterAPassword = 4000;
+  const fieldsOfThePage = new FieldsOfThePage();
+  let fieldsToFill = new Array<HTMLInputElement>();
+  let endOfTheBox: ReturnType<typeof setTimeout> | undefined;
 
   const ICON = 20;
   const icons = new Map<HTMLInputElement, Icon>();
   let menu: { host: HTMLElement; input: HTMLInputElement } | undefined;
   let box: ReturnType<typeof makeBox> | undefined;
   let fieldOfTheBox: HTMLInputElement | undefined;
+  let fieldToPressAgain: HTMLInputElement | undefined;
   let nextBoxTakesTheFocus = false;
   let hasTakenTheAsking = false;
   let status: VaultInlineStatus | undefined;
@@ -176,6 +195,21 @@ import {
     return fields;
   }
 
+  function offerAt(
+    input: HTMLInputElement,
+    { candidates = [], makesAPassword }: VaultInlineStatus,
+  ) {
+    if (makesAPassword !== true) return undefined;
+    const { fields, isAChange } = fieldsOfThePage.forANewPassword(input);
+    const [first] = fields;
+    const length = lengthThatFits(fields);
+    if (first === undefined || length === null || !fields.includes(input))
+      return undefined;
+    if (isAChange && candidates.length > 0) return undefined;
+    const username = fieldsOfThePage.userNameBeside(first);
+    return { fields, form: { username, length, isAChange } } satisfies Offer;
+  }
+
   const LOCK_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor"
     d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 1 1 6 0v3H9Zm3 4a1.6 1.6 0 0 1 .8 3v1.5h-1.6V17a1.6 1.6 0 0 1 .8-3Z"/></svg>`;
 
@@ -205,16 +239,18 @@ import {
     return { host, kind, button } satisfies Icon;
   }
 
-  function whatAPressDoes(state: VaultInlineState) {
+  function whatAPressDoes({ state, candidates = [] }: VaultInlineStatus) {
     if (state === "locked") return "vault: 눌러서 잠금 해제";
     if (state === "asks-a-device")
       return "vault: 눌러서 다른 기기의 계정으로 채우기";
-    return "vault: 눌러서 채우기";
+    return candidates.length > 0
+      ? "vault: 눌러서 채우기"
+      : "vault: 눌러서 새 비밀번호 만들기";
   }
 
-  function setIconState(icon: Icon, state: VaultInlineState) {
-    icon.button.dataset.state = state;
-    icon.button.title = whatAPressDoes(state);
+  function setIconState(icon: Icon, s: VaultInlineStatus) {
+    icon.button.dataset.state = s.state;
+    icon.button.title = whatAPressDoes(s);
     icon.button.setAttribute("aria-label", icon.button.title);
   }
 
@@ -243,13 +279,17 @@ import {
     if (!fields.length) return;
 
     const s = await getStatus();
-    const show =
+    const standsInEachField =
       s.state === "locked" ||
       s.state === "asks-a-device" ||
       (s.state === "ready" && (s.candidates?.length ?? 0) > 0);
     for (const [input, kind] of fields) {
       let icon = icons.get(input);
-      if (!show) {
+      if (
+        !standsInEachField &&
+        offerAt(input, s) === undefined &&
+        input !== fieldToPressAgain
+      ) {
         icon?.host.remove();
         icons.delete(input);
         continue;
@@ -258,7 +298,7 @@ import {
         icon = makeIcon(input, kind);
         icons.set(input, icon);
       }
-      setIconState(icon, s.state);
+      setIconState(icon, s);
       place(input, icon.host);
     }
   }
@@ -299,13 +339,22 @@ import {
       return;
     }
     const candidates = s.candidates ?? [];
+    const offer = offerAt(input, s);
+    if (offer !== undefined) {
+      const current = candidateTypedInAField(candidates);
+      openMenu(input, { candidates, current, offer });
+      return;
+    }
     if (s.state !== "ready" || !candidates.length) {
       await scan();
       return;
     }
     const switchingAccount = candidates.length > 1 && anyFieldFilled();
     if (switchingAccount) {
-      openMenu(input, candidates, candidateTypedInAField(candidates)?.id);
+      openMenu(input, {
+        candidates,
+        current: candidateTypedInAField(candidates),
+      });
       return;
     }
     const chosen = vaultChooseCandidate(candidates, pageText());
@@ -313,11 +362,53 @@ import {
       await fill(chosen);
       return;
     }
-    openMenu(input, candidates);
+    openMenu(input, { candidates });
+  }
+
+  function writeAsTyped(field: HTMLInputElement, value: string) {
+    field.focus();
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function fillTheNewPassword(password: string) {
+    const fields = fieldsToFill;
+    fieldsToFill = [];
+    if (fields.length === 0 || !fields.every((field) => field.isConnected))
+      return false;
+    for (const field of fields) writeAsTyped(field, password);
+    return true;
+  }
+
+  async function makeAPassword(
+    input: HTMLInputElement,
+    { fields, form }: Offer,
+  ) {
+    closeMenu();
+    fieldOfTheBox = input;
+    fieldsToFill = fields;
+    const { ok } = await send({ type: "inline-make", ...form }, isInlineResult);
+    fieldsToFill = [];
+    forgetStatus();
+    showBox({
+      text: ok
+        ? "새 비밀번호를 만들어 금고에 저장했어요"
+        : "비밀번호를 만들지 못했어요. 다시 눌러 주세요",
+      isWaiting: false,
+    });
+    if (ok) endOfTheBox = setTimeout(closeBox, timeOfTheBoxAfterAPassword);
+    else fieldToPressAgain = input;
+    await scan();
+  }
+
+  function closeTheBoxThatWaitsForNothing() {
+    if (box?.isWaiting === false) closeBox();
   }
 
   async function fill({ id, fillsTheNewPassword }: VaultCandidate) {
     closeMenu();
+    closeTheBoxThatWaitsForNothing();
     const result = await send(
       {
         type: "inline-fill",
@@ -331,9 +422,9 @@ import {
 
   function openMenu(
     input: HTMLInputElement,
-    candidates: VaultCandidate[],
-    currentId?: string,
+    { candidates, current, offer }: Choices,
   ) {
+    closeTheBoxThatWaitsForNothing();
     const host = document.createElement("vault-inline-menu");
     host.style.cssText = "all:initial;position:absolute;z-index:2147483647;";
     const root = host.attachShadow({ mode: "closed" });
@@ -346,6 +437,7 @@ import {
       button[aria-checked=true]{background:#f4f4f8}
       button[aria-checked=true] .title::after{content:" ✓ 현재";color:#4f46e5;font-weight:500;font-size:11px}
       .title{font-weight:600}.user{color:#676779;font-size:12px}
+      .make{color:#4f46e5;font-weight:500}
     </style>`;
     const list = document.createElement("div");
     list.className = "menu";
@@ -359,7 +451,7 @@ import {
       const item = document.createElement("button");
       item.type = "button";
       item.setAttribute("role", "menuitemradio");
-      item.setAttribute("aria-checked", String(c.id === currentId));
+      item.setAttribute("aria-checked", String(c.id === current?.id));
       const title = document.createElement("div");
       title.className = "title";
       title.textContent = c.title || c.username || "(이름 없음)";
@@ -370,6 +462,20 @@ import {
       item.addEventListener("mousedown", keepTheFocusInThePage);
       item.addEventListener("click", (event) => {
         if (trustworthyClick(host, event)) void fill(c);
+      });
+      list.append(item);
+    }
+    if (offer !== undefined) {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "make";
+      item.setAttribute("role", "menuitem");
+      item.textContent = "새 비밀번호 만들기";
+      item.addEventListener("mousedown", keepTheFocusInThePage);
+      item.addEventListener("click", (event) => {
+        if (!trustworthyClick(host, event)) return;
+        nextBoxTakesTheFocus = pressedByKeyboard(event);
+        void makeAPassword(input, offer);
       });
       list.append(item);
     }
@@ -453,6 +559,7 @@ import {
   }
 
   function showBox({ text, isWaiting }: VaultBox) {
+    clearTimeout(endOfTheBox);
     box ??= makeBox();
     box.isWaiting = isWaiting;
     if (box.text.textContent !== text) box.text.textContent = text;
@@ -482,6 +589,8 @@ import {
   }
 
   function closeBox() {
+    clearTimeout(endOfTheBox);
+    fieldToPressAgain = undefined;
     if (!box) return;
     const givesTheFocusBack = box.hasTheFocus();
     box.host.remove();

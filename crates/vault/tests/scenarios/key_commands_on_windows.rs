@@ -115,6 +115,22 @@ fn a_word_that_is_no_act_comes_before_the_system() {
 }
 
 #[test]
+fn an_option_before_the_group_that_the_act_does_not_take_comes_before_the_system() {
+    let world = world_with_programs(&["vault.exe"]);
+    for act in ["list", "state", "lock", "enroll"] {
+        let mut command = Command::new(world.folder.join("vault.exe"));
+        world.surround(&mut command);
+        command.args(["--environment", "staging", "key", act]);
+
+        assert_eq!(
+            said_by(&mut command),
+            refusal(64, "알 수 없는 옵션: --environment"),
+            "{act}"
+        );
+    }
+}
+
+#[test]
 fn the_system_comes_before_a_missing_helper_and_before_a_word_that_the_act_does_not_take() {
     let world = world_with_programs(&["vault.exe"]);
 

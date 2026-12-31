@@ -72,6 +72,9 @@ mod new_recovery_keys;
 mod old_words;
 #[cfg(target_os = "macos")]
 mod opening;
+#[cfg(unix)]
+#[path = "../keys/options_before_the_keys.rs"]
+mod options_before_the_keys;
 #[cfg(target_os = "macos")]
 mod otp;
 #[cfg(unix)]

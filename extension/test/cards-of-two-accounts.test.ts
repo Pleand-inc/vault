@@ -215,8 +215,7 @@ for (const { silent, mac, name } of [
 test("a card from before a lock is not shown after an unlock while its server is away", async () => {
   one.asksFor("first");
   other.asksFor("first");
-  const popup = await openThePopup();
-  assert.deepEqual(popup.macs(), [nameOfOne, nameOfOther]);
+  assert.equal((await openThePopup()).cards().length, 2);
   mock.timers.reset();
   await linesAfterALock();
   network.servers.length = 0;

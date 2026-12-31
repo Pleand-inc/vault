@@ -1,7 +1,7 @@
 type NodeOfTheTests = ElementOfTheTests | string;
 
 const partsOfASelector =
-  /^(?:#(?<id>[\w-]+)|\.(?<name>[\w-]+)|\[(?<attribute>[\w-]+)=(?<value>[\w-]+)\]|(?<tag>[a-z][a-z\d]*))$/u;
+  /^(?:#(?<id>[\w-]+)|\.(?<name>[\w-]+)|\[(?<attribute>[\w-]+)(?:=(?<value>[\w-]+))?\]|(?<tag>[a-z][a-z\d]*))$/u;
 
 const partOfAPage =
   /<(?<end>\/)?(?<tag>[a-z][a-z\d]*)(?<attributes>(?:\s+[a-z-]+(?:="[^"]*")?)*)\s*\/?>|(?<text>[^<]+)/gu;
@@ -203,7 +203,10 @@ class ElementOfTheTests extends EventTarget {
     const { id, name, attribute, value, tag } = parts;
     if (id !== undefined) return this.id === id;
     if (name !== undefined) return this.className.split(" ").includes(name);
-    if (attribute !== undefined) return this.getAttribute(attribute) === value;
+    if (attribute !== undefined)
+      return value === undefined
+        ? this.hasAttribute(attribute)
+        : this.getAttribute(attribute) === value;
     return this.tag === tag;
   }
 
@@ -240,6 +243,8 @@ class InputOfTheTests extends ElementOfTheTests {
 }
 
 class TextAreaOfTheTests extends ElementOfTheTests {}
+
+class FormOfTheTests extends ElementOfTheTests {}
 
 class SelectOfTheTests extends ElementOfTheTests {
   private picked: ElementOfTheTests | null = null;
@@ -309,6 +314,7 @@ function createElement(tag: string) {
   if (tag === "input") return new InputOfTheTests(tag);
   if (tag === "select") return new SelectOfTheTests(tag);
   if (tag === "textarea") return new TextAreaOfTheTests(tag);
+  if (tag === "form") return new FormOfTheTests(tag);
   if (tag === "dialog") return new DialogOfTheTests(tag);
   if (tag === "button") return new ButtonOfTheTests(tag);
   return new ElementOfTheTests(tag);
@@ -371,6 +377,7 @@ Object.assign(globalThis, {
   HTMLInputElement: InputOfTheTests,
   HTMLSelectElement: SelectOfTheTests,
   HTMLTextAreaElement: TextAreaOfTheTests,
+  HTMLFormElement: FormOfTheTests,
   HTMLButtonElement: ButtonOfTheTests,
   HTMLDialogElement: DialogOfTheTests,
 });
@@ -427,9 +434,11 @@ export function listOfThePage(selector: string) {
   return list;
 }
 
+const asALineOfAPage = (text: string) => text.replaceAll(/\s+/gu, " ").trim();
+
 export const textsShownWithin = (element: object) =>
   shownWithin(element)
-    .map((each) => each.textOfItsOwn)
+    .map((each) => asALineOfAPage(each.textOfItsOwn))
     .filter((text) => text !== "");
 
 export function field(name: string) {

@@ -214,13 +214,13 @@ test("앱이 연결되지 않았으면 HostUnavailableError (원인 메시지 �
   useFakeChrome({
     runtime: {
       async sendNativeMessage() {
-        throw new Error("Specified native messaging host not found.");
+        throw new Error("Native host has exited.");
       },
     },
   });
   const err = await updateVault(unchanged).catch((e: unknown) => e);
   assert.ok(err instanceof HostUnavailableError);
-  assert.match(err.detail ?? "", /not found/);
+  assert.equal(err.detail, "Native host has exited.");
 });
 
 test("충돌이 아닌 호스트 오류는 다시 시도하지 않는다", async () => {

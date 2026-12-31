@@ -150,13 +150,17 @@ const HOST_RESPONSE_CHECKS = {
 export const isHostResponse = (value: unknown): value is HostResponse =>
   fitsEvery(value, HOST_RESPONSE_CHECKS);
 
+const saidOfAHostWithoutARegistration =
+  "Specified native messaging host not found.";
+
 export class HostUnavailableError extends Error {
   detail: string | undefined;
 
   constructor(detail?: string) {
     super("vault 앱과 연결되지 않았어요");
     this.name = "HostUnavailableError";
-    this.detail = detail;
+    this.detail =
+      detail === saidOfAHostWithoutARegistration ? undefined : detail;
   }
 }
 

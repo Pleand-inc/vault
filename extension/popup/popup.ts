@@ -13,6 +13,7 @@ import {
 } from "chrome-vault/popup/password-rows";
 import { PlacesOnTheEditScreen } from "chrome-vault/popup/places-on-the-edit-screen";
 import { TypeOnTheEditScreen } from "chrome-vault/popup/type-of-a-key";
+import { TypedPassword } from "chrome-vault/popup/typed-password";
 import {
   anAccountDoesNotOpen,
   theMovedEntryIsLeft,
@@ -188,6 +189,8 @@ const typeOfTheKey = new TypeOnTheEditScreen(() => {
   return { company, settings: file.settings };
 });
 
+const typedPassword = new TypedPassword(() => void touch());
+
 function usesOfEveryFile() {
   const [first, ...further] = state.files.map(({ uses }) => uses);
   return first?.with(further) ?? null;
@@ -220,6 +223,7 @@ function show(name: Screen) {
   $("#edit-unsure").replaceChildren();
   $("#edit-kept").replaceChildren();
   concealTheShownPassword();
+  typedPassword.empty();
   if (name === "list") approvals.takeNoPressForAMoment();
 }
 
@@ -550,10 +554,9 @@ function entryRow({ file, entry: e, fit }: Row) {
             "button",
             {
               class: "btn btn-sm",
-              title: "아이디 복사",
               onclick: () => copy(e.username ?? "", "아이디"),
             },
-            "ID",
+            "아이디 복사",
           ),
       ),
   );
@@ -846,12 +849,17 @@ function renderThePasskey(entry: Entry | null, now: Date) {
   );
 }
 
+function fieldToStartAt(entry: Entry | null) {
+  const name = input("#edit-name");
+  return entry === null && name.value === "" ? name : input("#edit-username");
+}
+
 function focusTheEditScreen(entry: Entry | null) {
   const firstOfTheUnsure =
     $("#edit-unsure").querySelector<HTMLButtonElement>("button");
   const startsWithTheUses = $("#edit-uses").hasChildNodes();
   if (startsWithTheUses) window.scrollTo(0, 0);
-  (firstOfTheUnsure ?? input(entry ? "#edit-username" : "#edit-name")).focus({
+  (firstOfTheUnsure ?? fieldToStartAt(entry)).focus({
     preventScroll: startsWithTheUses,
   });
 }
@@ -896,10 +904,7 @@ function openEdit(edited: EntryInAFile | null) {
     entry === null ||
     !editControls(entry).includes("reveal-password") ||
     !$("#edit-unsure").hidden;
-  for (const id of ["#edit-password", "#edit-password2"]) {
-    input(id).value = "";
-    input(id).placeholder = entry ? "바꾸지 않으려면 비워 두세요" : "";
-  }
+  typedPassword.openFor(entry);
   textArea("#edit-notes").value = entry?.notes ?? "";
   renderThePasskey(entry, now);
   $("#btn-share").hidden = !edited || !canBeSent(edited);
@@ -990,6 +995,7 @@ async function saveIn(
 
 $("#form-edit").addEventListener("submit", async (event) => {
   event.preventDefault();
+  typedPassword.conceal();
   const msg = $("#edit-msg");
   const { edited } = state;
   const url = addressOfTheForm(edited?.entry, input("#edit-url").value.trim());
@@ -1000,16 +1006,9 @@ $("#form-edit").addEventListener("submit", async (event) => {
     );
     return;
   }
-  const password = input("#edit-password").value;
+  const password = typedPassword.value;
   if (!password && !edited) {
     showMessage(msg, "비밀번호를 입력해 주세요");
-    return;
-  }
-  if (password !== input("#edit-password2").value) {
-    showMessage(
-      msg,
-      "두 번 입력한 비밀번호가 달라요. 같은 비밀번호를 입력해 주세요",
-    );
     return;
   }
 
@@ -1087,6 +1086,7 @@ $("#btn-share").addEventListener("click", () => {
       if (await sendEntries([id], d, btn)) panel.hidden = true;
     }),
   );
+  panel.scrollIntoView({ block: "nearest" });
 });
 
 const millisecondsAnApplyIsShown = 10 * 60_000;

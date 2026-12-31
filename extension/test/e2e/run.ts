@@ -487,7 +487,6 @@ try {
   await popup.type("#edit-name", "ext-entry");
   await popup.type("#edit-username", EXT_CRED.username);
   await popup.type("#edit-password", EXT_CRED.password);
-  await popup.type("#edit-password2", EXT_CRED.password);
   await popup.click("#btn-save");
   await until(
     popup,
@@ -613,15 +612,20 @@ try {
     return controls;
   };
   const controlsOfTheAskedKey = await controlsOfTheEditScreenOf(askedKey);
-  assert.ok(controlsOfTheAskedKey.some(({ value }) => value === "records"));
+  const valuesOfTheAskedKey = controlsOfTheAskedKey.map(({ value }) => value);
+  assert.ok(valuesOfTheAskedKey.includes("records"));
+  assert.ok(!valuesOfTheAskedKey.includes(askedKey.environment));
+  assert.ok(!valuesOfTheAskedKey.includes(askedKey.level));
+  const withoutTheirValues = (controls: typeof controlsOfTheAskedKey) =>
+    controls.map(({ id, text }) => ({ id, text }));
   assert.deepEqual(
-    controlsOfTheAskedKey,
-    await controlsOfTheEditScreenOf(keyWithNeither),
+    withoutTheirValues(controlsOfTheAskedKey),
+    withoutTheirValues(await controlsOfTheEditScreenOf(keyWithNeither)),
   );
   await popup.close();
   fs.writeFileSync(VAULT_FILE, withoutKeys);
   log(
-    "환경과 등급이 있는 키와 없는 키의 편집 화면: 보이는 칸과 버튼, 그 값이 서로 같음",
+    "환경과 등급이 있는 키와 없는 키의 편집 화면: 보이는 칸과 버튼이 서로 같고, 어느 칸의 값도 그 환경이나 등급이 아님",
   );
 
   const loginOfACompany = {

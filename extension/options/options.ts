@@ -1078,7 +1078,7 @@ function renderListening(s: ShareState) {
   } else if (s.error) {
     status.textContent = `받기를 시작하지 못했어요: ${s.error}`;
   } else {
-    status.textContent = "금고가 잠겨 있어서 받지 않아요";
+    status.textContent = "항목을 받을 준비를 하고 있어요";
   }
 }
 

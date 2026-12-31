@@ -110,7 +110,7 @@ async function offersTheChoiceForAKeyBesideAMaker(page: Page) {
   assert.deepEqual(
     await popup.$eval("#edit-change-field", (field) => {
       const select = field.querySelector("select");
-      const above = document.querySelector("#edit-password2");
+      const above = document.querySelector("#edit-password");
       return (
         select &&
         above && {

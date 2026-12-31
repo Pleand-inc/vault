@@ -266,6 +266,9 @@ jobs:
       - name: Fail when the built extension does not show where a key was used
         run: npm run test:uses-of-keys
         working-directory: extension
+      - name: Fail when the ends of a form or the way to the account are out of sight
+        run: npm run test:screens-in-sight
+        working-directory: extension
 
   installer:
     runs-on: windows-latest

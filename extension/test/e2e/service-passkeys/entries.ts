@@ -7,7 +7,11 @@ import type { PasskeyOfAService } from "chrome-vault/src/passkey-of-a-service";
 import { z } from "chrome-vault/src/schemas";
 import type { Entry } from "chrome-vault/src/vault";
 import { entryWith, passkeyOf } from "chrome-vault/test/asks-of-a-service";
-import { sleep, waitUntil } from "chrome-vault/test/e2e/changing-browser";
+import {
+  comeToAndPress,
+  sleep,
+  waitUntil,
+} from "chrome-vault/test/e2e/changing-browser";
 import {
   documentOf,
   pageWith,
@@ -91,7 +95,8 @@ const storagesOf = async (browser: SigningBrowser) => {
   );
 };
 
-const storagesOfADeviceThatShares = z.looseObject({
+const storagesOfADeviceInUse = z.looseObject({
+  local: z.looseObject({ "marks-of-keys-seen": z.array(z.string()) }),
   session: z.looseObject({ share: z.looseObject({ id: z.string() }) }),
 });
 
@@ -138,11 +143,14 @@ async function shapesWhile(
   const shapes = new Array<unknown>();
   const texts = new Array<string>();
   await browser.unlock();
+  const popup = await popupOf(browser);
+  await listIsShown(popup);
   await waitUntil(
-    "the device has its identity for sharing",
+    "the device has its identity for sharing and its popup was opened",
     async () =>
-      storagesOfADeviceThatShares.safeParse(await storagesOf(browser)).success,
+      storagesOfADeviceInUse.safeParse(await storagesOf(browser)).success,
   );
+  await popup.close();
   const read = async () => {
     await sleep(milliseconds.of(300));
     const storages = await storagesOf(browser);
@@ -166,7 +174,6 @@ async function saveAnEntry(browser: SigningBrowser, title: string) {
   await popup.type("#edit-url", "localhost.example.com");
   await popup.type("#edit-username", "carol");
   await popup.type("#edit-password", "pw-of-carol");
-  await popup.type("#edit-password2", "pw-of-carol");
   await popup.click("#btn-save");
   await listIsShown(popup);
   await popup.close();
@@ -178,10 +185,10 @@ async function deleteTheFirst(browser: SigningBrowser, hasAPasskey: boolean) {
   const popup = await popupOf(browser);
   await edit(popup, first.id);
   if (hasAPasskey) {
-    await popup.click("#btn-delete-with-its-passkey");
+    await comeToAndPress(popup, "#btn-delete-with-its-passkey");
     await popup.click("#question-confirm");
   } else {
-    await popup.click("#btn-delete");
+    await comeToAndPress(popup, "#btn-delete");
     await popup.click("#btn-delete");
   }
   await listIsShown(popup);
@@ -258,7 +265,7 @@ export const scenariosOfTheEntries = {
     const popup = await popupOf(browser);
     await edit(popup, entry.id);
     const asked = async () => {
-      await popup.click("#btn-delete-with-its-passkey");
+      await comeToAndPress(popup, "#btn-delete-with-its-passkey");
       assert.deepEqual(
         await popup.$eval("#question", (dialog) => [
           dialog.matches(":modal"),
@@ -299,7 +306,7 @@ export const scenariosOfTheEntries = {
         await popup.locator("#edit-notes").fill("새 메모");
         await browser.hold(awayFrom(entry));
         const before = browser.bytes();
-        await popup.click("#btn-delete-with-its-passkey");
+        await comeToAndPress(popup, "#btn-delete-with-its-passkey");
         await popup.click("#question-confirm");
         await popup.waitForFunction(
           () => document.querySelector("#edit-msg")?.textContent !== "",
@@ -328,7 +335,7 @@ export const scenariosOfTheEntries = {
     await browser.hold([entry]);
     const popup = await popupOf(browser);
     await edit(popup, entry.id);
-    await popup.click("#btn-delete");
+    await comeToAndPress(popup, "#btn-delete");
     assert.equal(
       await popup.$eval("#btn-delete", (button) => button.textContent?.trim()),
       "한 번 더 누르면 삭제",
@@ -383,7 +390,6 @@ export const scenariosOfTheEntries = {
     await listIsShown(popup);
     await edit(popup, entry.id);
     await popup.type("#edit-password", "pw-typed-later");
-    await popup.type("#edit-password2", "pw-typed-later");
     await popup.click("#btn-save");
     await listIsShown(popup);
 

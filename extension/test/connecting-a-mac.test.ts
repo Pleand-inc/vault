@@ -41,7 +41,11 @@ import {
   copyOpened,
   hostsThatTakeNoCopy,
 } from "chrome-vault/test/copies-for-a-mac";
-import { bytesAskedAs, serverOfTheTests } from "chrome-vault/test/fake-server";
+import {
+  bytesAskedAs,
+  refusalsFor,
+  serverOfTheTests,
+} from "chrome-vault/test/fake-server";
 import type { ServerOfTheTests } from "chrome-vault/test/fake-server";
 import { settingsWith } from "chrome-vault/test/fake-settings-of-the-keys";
 import { readOn } from "chrome-vault/test/followed-settings";
@@ -56,6 +60,11 @@ import {
   popupOn,
 } from "chrome-vault/test/popup-of-a-device";
 import { writingsOfBytes } from "chrome-vault/test/service-of-the-tests";
+
+const tenAreConnected = {
+  at: "step",
+  text: "명령을 연결한 Mac이 이미 10대예요. 쓰지 않는 Mac의 연결을 끊고 다시 시도해 주세요",
+};
 
 const notConnected = {
   at: "step",
@@ -344,7 +353,13 @@ for (const [name, answer] of [
 for (const [name, plan] of [
   ["is away", answeredWith(503)],
   ["was asked too often", answeredWith(429)],
-  ["has the keys", answeredWith(409, { reason: "keys-are-taken" })],
+  ...refusalsFor("keys-are-taken").map(
+    (refusal) =>
+      [
+        `has the keys and says so in ${Object.keys(refusal).join(" and ")}`,
+        answeredWith(409, refusal),
+      ] as const,
+  ),
 ] as const)
   test(`a press whose addition the server refuses because it ${name} connects nothing and says so`, async () => {
     const { fake, device, mac } = await deviceOnAMac();
@@ -354,6 +369,16 @@ for (const [name, plan] of [
 
     assert.deepEqual(after.message, notConnected);
     assert.equal(mac.askedFor("asking-device-connect").length, 0);
+  });
+
+for (const refusal of refusalsFor("another-state"))
+  test(`a Mac that is one too many is told that ten are connected when the server says so in ${Object.keys(refusal).join(" and ")}`, async () => {
+    const { fake, device } = await deviceOnAMac();
+    fake.next("POST /api/asking-devices", answeredWith(409, refusal));
+
+    const after = await pressToConnect(device);
+
+    assert.deepEqual(after.message, tenAreConnected);
   });
 
 test("an eleventh Mac is told that ten are connected, and its host hears of no connection", async () => {
@@ -369,10 +394,7 @@ test("an eleventh Mac is told that ten are connected, and its host hears of no c
 
   const after = await pressToConnect(device);
 
-  assert.deepEqual(after.message, {
-    at: "step",
-    text: "명령을 연결한 Mac이 이미 10대예요. 쓰지 않는 Mac의 연결을 끊고 다시 시도해 주세요",
-  });
+  assert.deepEqual(after.message, tenAreConnected);
   assert.equal(macsIn(after).offersToConnect, true);
   assert.equal(mac.askedFor("asking-device-connect").length, 0);
   assert.equal(mac.held, null);

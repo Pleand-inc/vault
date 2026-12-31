@@ -379,7 +379,7 @@ async function sendsFromTheBackgroundAlone(
     `${nameOfTheMac}의 명령 연결을 끊었어요`,
   );
   assert.deepEqual(await buttonsOf(popup, ended), []);
-  assert.equal(countOf("POST", /^\/api\/asking-devices\/[^/]+\/end$/u), 1);
+  assert.equal(countOf("POST", /^\/api\/asking-devices\/[^/]+:end$/u), 1);
   assert.equal(countOf("PUT", pathOfTheApprovals), 1);
   assert.deepEqual(
     requestsOfThePopup.filter((address) => address.startsWith("http")),

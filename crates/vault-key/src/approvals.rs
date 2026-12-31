@@ -100,8 +100,30 @@ struct Identified {
 }
 
 #[derive(Deserialize)]
+struct CodeOfARefusal {
+    code: String,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ReasonOfARefusal {
+    InTheError { error: CodeOfARefusal },
+    Alone { reason: String },
+}
+
+impl ReasonOfARefusal {
+    fn word(&self) -> &str {
+        match self {
+            Self::InTheError { error } => &error.code,
+            Self::Alone { reason } => reason,
+        }
+    }
+}
+
+#[derive(Deserialize)]
 struct RefusedForAReason {
-    reason: String,
+    #[serde(flatten)]
+    reason: ReasonOfARefusal,
     id: String,
 }
 
@@ -348,7 +370,7 @@ impl Approvals {
                 }),
             NOT_AS_IT_STANDS => read_as(&answered)
                 .filter(|RefusedForAReason { reason, id }| {
-                    reason == REASON_OF_AN_APPROVAL_THAT_WAITS && is_an_id(id)
+                    reason.word() == REASON_OF_AN_APPROVAL_THAT_WAITS && is_an_id(id)
                 })
                 .map_or(
                     AnswerToAQuestion::OfNoUse,

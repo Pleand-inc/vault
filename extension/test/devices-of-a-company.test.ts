@@ -236,7 +236,7 @@ test("끊기 at a device that shares the entries sends one end after its questio
   const { fake, company, d1, e1 } = await sharedWith("GitHub");
   await d1.match();
   const line =
-    `POST /api/companies/${company.id}/devices/${await e1.id()}/end` as const;
+    `POST /api/companies/${company.id}/devices/${await e1.id()}:end` as const;
   const at = await d1.atTheRowIn(company, e1);
 
   assert.deepEqual(await at.ask(), [
@@ -321,7 +321,7 @@ test("a device that a person who may manage did not enroll sends the end of anot
   assert.equal(sentence, "p@company.example의 기기를 끊었어요");
   assert.ok(
     linesOf(fake.asked.slice(from)).includes(
-      `POST /api/companies/${company.id}/devices/${await d1.id()}/end`,
+      `POST /api/companies/${company.id}/devices/${await d1.id()}:end`,
     ),
   );
 });

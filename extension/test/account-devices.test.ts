@@ -762,8 +762,8 @@ test("the end of another device sends one request with its identifier, and the l
   const ended = listOfDevices(await one.page.endADevice(list, row));
 
   assert.deepEqual(
-    linesOf(fake.asked).filter((line) => line.endsWith("/end")),
-    [`POST /api/devices/${row.id}/end`],
+    linesOf(fake.asked).filter((line) => line.endsWith("end")),
+    [`POST /api/devices/${row.id}:end`],
   );
   assert.equal(ended.sentence, "사무실 PC의 연결을 끊었어요");
   assert.equal(ended.message, null);
@@ -778,14 +778,14 @@ test("the end of a device that is gone reads the list again and shows no sentenc
   const one = await keptFirstDeviceOf(fake);
   const other = await furtherDeviceOf(fake, one.key);
   const list = listOfDevices(await one.device.page().load());
-  fake.next("POST /api/devices/gone/end", answeredWith(404));
+  fake.next("POST /api/devices/gone:end", answeredWith(404));
   const from = fake.asked.length;
   const ended = listOfDevices(
     await one.page.endADevice(list, { ...rowOf(list.rows, false), id: "gone" }),
   );
 
   assert.deepEqual(linesOf(fake.asked.slice(from)), [
-    "POST /api/devices/gone/end",
+    "POST /api/devices/gone:end",
     "GET /api/devices",
     "GET /api/keys",
     "GET /api/asking-devices",
@@ -801,7 +801,7 @@ test("an end that the server does not answer keeps the list with the sentence of
   await furtherDeviceOf(fake, one.key);
   const list = listOfDevices(await one.device.page().load());
   const row = rowOf(list.rows, false);
-  fake.next(`POST /api/devices/${row.id}/end`, lost);
+  fake.next(`POST /api/devices/${row.id}:end`, lost);
 
   assert.deepEqual(await one.page.endADevice(list, row), {
     ...list,
@@ -816,6 +816,10 @@ test("a device that ends itself forgets the account after the answer of the serv
   device.storage.data.set(nameOfTheWordsOfTheShopsOf("vault-1"), "words");
 
   assert.deepEqual(await page.endADevice(list, row), emptyStepOfTheServer);
+  assert.deepEqual(
+    linesOf(fake.asked).filter((line) => line.endsWith("end")),
+    [`POST /api/devices/${row.id}:end`],
+  );
   assert.equal(await device.connection(), null);
   assert.equal(device.storage.data.size, 0);
 });
@@ -824,7 +828,7 @@ test("an end of this device that the server did not take keeps the connection, a
   const fake = serverOfTheTests();
   const { device, page, list } = await keptFirstDeviceOf(fake);
   const row = rowOf(list.rows, true);
-  fake.next(`POST /api/devices/${row.id}/end`, answeredWith(503));
+  fake.next(`POST /api/devices/${row.id}:end`, answeredWith(503));
   const waiting = listOfDevices(await page.endADevice(list, row));
 
   assert.deepEqual(waiting, {
@@ -835,7 +839,7 @@ test("an end of this device that the server did not take keeps the connection, a
   const from = fake.asked.length;
   assert.deepEqual(await device.page().load(), emptyStepOfTheServer);
   assert.deepEqual(linesOf(fake.asked.slice(from)), [
-    `POST /api/devices/${row.id}/end`,
+    `POST /api/devices/${row.id}:end`,
   ]);
   assert.equal(await device.connection(), null);
 });
@@ -844,8 +848,8 @@ test("a page that is loaded while the server still does not take the end shows t
   const fake = serverOfTheTests();
   const { device, page, list } = await keptFirstDeviceOf(fake);
   const row = rowOf(list.rows, true);
-  fake.next(`POST /api/devices/${row.id}/end`, answeredWith(503));
-  fake.next(`POST /api/devices/${row.id}/end`, answeredWith(503));
+  fake.next(`POST /api/devices/${row.id}:end`, answeredWith(503));
+  fake.next(`POST /api/devices/${row.id}:end`, answeredWith(503));
   await page.endADevice(list, row);
 
   assert.deepEqual(await device.page().load(), {
@@ -864,7 +868,7 @@ test("an end of this device whose answer was lost is answered 401 the next time,
   const fake = serverOfTheTests();
   const { device, page, list } = await keptFirstDeviceOf(fake);
   const row = rowOf(list.rows, true);
-  fake.next(`POST /api/devices/${row.id}/end`, lostAfterActing);
+  fake.next(`POST /api/devices/${row.id}:end`, lostAfterActing);
   listOfDevices(await page.endADevice(list, row));
 
   assert.deepEqual(await device.page().load(), emptyStepOfTheServer);

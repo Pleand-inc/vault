@@ -225,7 +225,7 @@ export async function endAnEnrollment(
   return readAs(
     await answeredTo(server, device, {
       method: "POST",
-      path: `${pathOf(ended.company)}/devices/${encodeURIComponent(ended.device)}/end` as const,
+      path: `${pathOf(ended.company)}/devices/${encodeURIComponent(ended.device)}:end` as const,
     }),
     { form: z.unknown(), taken: [200], refused: refusalsOfACompany },
   );
@@ -245,15 +245,19 @@ export async function stateOf(
 export async function addARoot(
   server: Server,
   device: SigningDevice,
-  { company, ...body }: NewRoot,
+  root: NewRoot,
 ) {
   return readAs(
     await answeredTo(server, device, {
-      method: "POST",
-      path: `${pathOf(company)}/root` as const,
-      body,
+      method: "PUT",
+      path: `${pathOf(root.company)}/roots/${encodeURIComponent(root.grant.id)}` as const,
+      body: {
+        signature: root.signature,
+        grant: { signature: root.grant.signature },
+        wrapping: root.wrapping,
+      },
     }),
-    { form: z.unknown(), taken: [201], refused: refusalsOfACompany },
+    { form: z.unknown(), taken: [201, 200], refused: refusalsOfACompany },
   );
 }
 

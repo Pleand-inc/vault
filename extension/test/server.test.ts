@@ -31,7 +31,12 @@ import {
   ticketFor,
 } from "chrome-vault/src/server";
 import type { Server, SigningDevice, Ticket } from "chrome-vault/src/server";
-import { bytesAskedAs, serverOfTheTests } from "chrome-vault/test/fake-server";
+import { answeredWith } from "chrome-vault/test/account-pages";
+import {
+  bytesAskedAs,
+  refusalsFor,
+  serverOfTheTests,
+} from "chrome-vault/test/fake-server";
 import type { ServerOfTheTests } from "chrome-vault/test/fake-server";
 import { plain } from "code-checks/values/kind";
 import { seconds } from "code-checks/values/time";
@@ -447,8 +452,23 @@ test("a device is ended by its identifier in the path, and one that is gone is r
   const { device } = await connectedDevice(fake);
   const gone = await endADevice(serverOf(fake), device, "no/such device");
 
-  assert.equal(lastAsked(fake).path, "/api/devices/no%2Fsuch%20device/end");
-  assert.equal(lastAsked(fake).text, "");
+  const asked = lastAsked(fake);
+  assert.equal(asked.path, "/api/devices/no%2Fsuch%20device:end");
+  assert.equal(asked.text, "");
+  assert.equal(
+    await holdsUnder(
+      publicKeysOf(device.keyPairs).signature,
+      bytesAskedAs(asked.headers.get("vault-signature") ?? ""),
+      [
+        fake.settings.address,
+        "POST",
+        "/api/devices/no%2Fsuch%20device:end",
+        asked.headers.get("vault-time"),
+        createHash("sha256").update("").digest("base64url"),
+      ].join("\n"),
+    ),
+    true,
+  );
   assert.deepEqual(gone, { kind: "refused", status: 404, time: null });
   assert.equal(
     (await endADevice(serverOf(fake), device, device.device)).kind,
@@ -523,6 +543,55 @@ test("a one-time wrapping is put with its salt and its key, comes with the keys 
   assert.ok(left.kind === "taken");
   assert.deepEqual(left.body.keys, []);
 });
+
+const refusedCalls = [
+  [
+    "PUT /api/keys/recovery",
+    async (server, device, wrapping) =>
+      putAWrapping(server, device, { replaces: null, wrapping }),
+  ],
+  [
+    "PUT /api/keys/admission",
+    async (server, device, wrapping) =>
+      putAOneTimeWrapping(server, device, wrapping),
+  ],
+  [
+    "DELETE /api/keys/admission",
+    async (server, device) => takeTheOneTimeWrappingBack(server, device),
+  ],
+  [
+    "POST /api/devices/gone:end",
+    async (server, device) => endADevice(server, device, "gone"),
+  ],
+] satisfies [
+  string,
+  (
+    server: Server,
+    device: SigningDevice,
+    wrapping: Awaited<ReturnType<typeof wrappingOf>>,
+  ) => Promise<{ kind: string }>,
+][];
+
+for (const [line, call] of refusedCalls)
+  test(`${line} that is refused with 401 gives the time of the server in each form of a refusal`, async () => {
+    const fake = serverOfTheTests();
+    const { device, keyOfTheAccount } = await connectedDevice(fake);
+    const wrapping = await wrappingOf(
+      keyOfTheAccount,
+      "recovery",
+      newConnectionKey(),
+    );
+    const time = 1_766_372_400;
+    for (const refusal of refusalsFor("not-recognized")) {
+      fake.next(line, answeredWith(401, { ...refusal, time }));
+
+      assert.deepEqual(await call(serverOf(fake), device, wrapping), {
+        kind: "refused",
+        status: 401,
+        time,
+      });
+    }
+  });
 
 test("a request that the server of the tests refuses for its signature: another address, a late time", async () => {
   const fake = serverOfTheTests();

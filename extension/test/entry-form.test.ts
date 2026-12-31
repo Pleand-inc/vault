@@ -339,7 +339,7 @@ test("the row of a login has a button that copies its user name", async () => {
 
 const firstLinesWithoutAHost = [
   "vault 앱과 연결되지 않았어요",
-  "금고 파일은 vault 앱이 관리해요. 터미널에서 아래 명령을 한 번 실행해\n          주세요",
+  "금고 파일은 vault 앱이 관리해요. 터미널에서 아래 명령을 한 번 실행해 주세요",
   "vault chrome connect",
 ];
 

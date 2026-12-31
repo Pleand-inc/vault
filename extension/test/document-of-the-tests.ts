@@ -434,9 +434,11 @@ export function listOfThePage(selector: string) {
   return list;
 }
 
+const asALineOfAPage = (text: string) => text.replaceAll(/\s+/gu, " ").trim();
+
 export const textsShownWithin = (element: object) =>
   shownWithin(element)
-    .map((each) => each.textOfItsOwn)
+    .map((each) => asALineOfAPage(each.textOfItsOwn))
     .filter((text) => text !== "");
 
 export function field(name: string) {

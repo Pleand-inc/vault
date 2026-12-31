@@ -37,4 +37,4 @@ none
 ## Impact
 
 - `crates/vault/src/command_line.rs` and its tests, and one file of scenarios under `crates/vault/tests/keys`.
-- A command line that wrote an option before `key` and went on without it now takes the option or ends with 64.
+- A command line that wrote an option before `key` and went on without it now takes the option, ends with 64 where the act does not take it, or ends with 2 where the act refuses it, as it does an option that also stands after it.

@@ -48,6 +48,14 @@ export function isAPublicSuffix(
   );
 }
 
+export function siteOfAHost(host: string, suffixes: PublicSuffixes) {
+  const labels = host.split(".");
+  const suffix = labels.findIndex((_, at) =>
+    isAPublicSuffix(labels.slice(at).join("."), suffixes),
+  );
+  return suffix > 0 ? labels.slice(suffix - 1).join(".") : host;
+}
+
 let ofTheBuild: Promise<PublicSuffixes> | undefined;
 
 async function readThePublicSuffixes() {

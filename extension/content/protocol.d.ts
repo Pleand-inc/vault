@@ -46,6 +46,42 @@ interface VaultInlineResult {
   error?: string;
 }
 
+interface VaultPasswordInAField {
+  value: string;
+  isNew: boolean;
+}
+
+interface VaultLoginInTheFields {
+  passwords: VaultPasswordInAField[];
+  username: string;
+}
+
+interface VaultQuestionOfALogin {
+  kind: "keep" | "change";
+  whose: string;
+}
+
+type VaultOutcomeOfAnAnswer =
+  | { kind: "kept" | "changed" | "held-already" | "failed" | "over" }
+  | { kind: "asks"; question: VaultQuestionOfALogin };
+
+type VaultMessageOfATypedLogin =
+  | { type: "typed-login-taken"; login: VaultLoginInTheFields }
+  | { type: "typed-login-asks" }
+  | { type: "typed-login-answered"; isTaken: boolean }
+  | { type: "typed-login-ended" };
+
+interface VaultAnswersToATypedLogin {
+  "typed-login-taken": null;
+  "typed-login-asks": VaultQuestionOfALogin | null;
+  "typed-login-answered": VaultOutcomeOfAnAnswer;
+  "typed-login-ended": null;
+}
+
+interface VaultMessageOnATypedLogin {
+  type: "typed-login-waits" | "typed-login-over";
+}
+
 interface VaultPasskeyExtensions {
   credProps: boolean;
   prf: boolean;
@@ -161,3 +197,5 @@ declare var vaultChooseCandidate: (
 ) => VaultCandidate | null;
 
 declare var vaultInlineStarted: boolean | undefined;
+
+declare var vaultTypedLoginStarted: boolean | undefined;

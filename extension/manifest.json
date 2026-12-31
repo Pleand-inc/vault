@@ -46,7 +46,11 @@
   "content_scripts": [
     {
       "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
-      "js": ["content/choose.js", "content/inline.js"],
+      "js": [
+        "content/choose.js",
+        "content/inline.js",
+        "content/typed-login.js"
+      ],
       "run_at": "document_idle",
       "all_frames": false
     },

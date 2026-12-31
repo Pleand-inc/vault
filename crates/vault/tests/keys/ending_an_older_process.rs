@@ -11,7 +11,7 @@ use crate::older_process::{
 };
 use crate::process_of_the_keys::{answer_to_a_line, when};
 use crate::standing::{
-    has_no_listener, home_with_a_standing, request_sent_to, rest_of_what_it_wrote,
+    has_no_listener, home_with_a_standing, requests_sent_until_one_reaches, rest_of_what_it_wrote,
 };
 use crate::world::{entries_of, key_entry, key_entry_in};
 use std::fs;
@@ -189,10 +189,8 @@ fn a_standing_address_waits_for_such_a_process_before_the_presence_and_then_send
     assert_eq!(updated.home.world.prompts(), Vec::<String>::new());
     when(|| !updated.home.world.prompts().is_empty());
     assert!(updated.older.has_ended());
-    when(|| TcpStream::connect(("127.0.0.1", updated.port)).is_ok());
-    let _waits_for_its_answer = request_sent_to(updated.port).unwrap();
+    let _wait_for_their_answers = requests_sent_until_one_reaches(&service, updated.port);
 
-    when(|| service.accept().is_ok());
     let prompts = updated.home.world.prompts();
     assert_eq!(prompts.len(), 1);
     assert!(prompts[0].contains("first"), "{prompts:?}");
@@ -249,9 +247,7 @@ fn keys_that_a_deleted_file_of_an_earlier_install_holds_open_serve_each_command(
             .spawn()
             .unwrap(),
     };
-    when(|| TcpStream::connect(("127.0.0.1", port)).is_ok());
-    let _waits_for_its_answer = request_sent_to(port).unwrap();
-    when(|| service.accept().is_ok());
+    let _wait_for_their_answers = requests_sent_until_one_reaches(&service, port);
 
     assert_eq!(state.status.code(), Some(0), "{}", error_of(&state));
     assert!(text_of(&state.stdout).contains(" 까지 열려 있습니다."));

@@ -6,7 +6,7 @@ use crate::ports::free_port;
 use crate::process_of_the_keys::{answer_to_a_line, when};
 use std::fs::{self, Permissions};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpStream;
+use std::net::{TcpListener, TcpStream};
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
@@ -107,6 +107,16 @@ pub fn request_sent_to(port: u16) -> Option<TcpStream> {
     )
     .ok()?;
     Some(connection)
+}
+
+#[track_caller]
+pub fn requests_sent_until_one_reaches(service: &TcpListener, port: u16) -> Vec<TcpStream> {
+    let mut sent = Vec::new();
+    when(|| {
+        sent.extend(request_sent_to(port));
+        service.accept().is_ok()
+    });
+    sent
 }
 
 pub fn status_of_a_request_to(port: u16) -> Option<u16> {

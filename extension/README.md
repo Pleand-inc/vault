@@ -122,7 +122,7 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 
 첫 계정에만 되는 것이 있습니다.
 
-- 명령 연결하기, 승인 카드, 비밀번호 자동 변경, 키 자동 변경, 키의 사용 기록은 첫 계정의 항목에만 됩니다.
+- 명령 연결하기, 비밀번호 자동 변경, 키 자동 변경, 키의 사용 기록은 첫 계정의 항목에만 됩니다.
 - 사이트에 새로 만든 패스키와 다른 기기가 보낸 항목은 첫 계정에 놓입니다. 옮기려면 **보관할 곳** 을 바꿉니다.
 - 백업 파일에는 첫 계정의 항목만 들어갑니다. 다른 계정의 항목은 그 계정을 다시 연결하면 돌아오고, 아직 보내지 않은 것은 돌아오지 않습니다.
 - 금고를 여는 패스키를 추가하면 첫 계정에만 놓입니다.
@@ -166,6 +166,10 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 
 계정이 여러 개면 하나를 골라야 **승인** 이 눌립니다. 비밀번호가 없는 계정은 나오지 않고, 비밀번호는 카드에 보이지 않습니다.
 
+[한 금고에 계정 여럿](#한-금고에-계정-여럿)이면 연결된 계정마다 승인을 묻습니다. 아이콘의 수는 모든 계정의 것을 더한 수이고, 다른 계정의
+카드는 맨 위에 그 계정의 메일 주소가 나옵니다. **승인** 은 그 계정의 항목에서만 꺼내 보냅니다. 한 계정의 서버가 답하지 않거나 연결이 끊겨도
+나머지 계정의 카드는 그대로 쓸 수 있습니다.
+
 | 버튼 | 하는 일 |
 |---|---|
 | **승인** | 카드에 나온 키, 또는 고른 계정 하나의 주소·아이디·비밀번호를 이 기기의 금고에서 꺼내 그 Mac 만 열 수 있게 봉인해 보냅니다 |
@@ -186,14 +190,15 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 | 더 짧은 시간, 쓸 때마다 묻기, 중요한 키가 되는 종류 | 다음 카드부터 |
 | 더 긴 시간, 쓸 때마다 묻지 않기, 보통 키가 되는 종류 | 이 기기에서 확인한 뒤부터. 팝업에 **키 확인 설정이 바뀌었어요** 가 나오고, **바뀐 설정 보기** 가 여는 설정 페이지에서 패스키나 마스터 비밀번호로 확인합니다 |
 
-확인은 기기마다, 주인마다 따로 합니다. 서버에 닿지 못하면 기기는 따르던 설정을 그대로 따릅니다. 이미 열린 키의 시간은 바뀌지 않습니다.
+확인은 기기마다, 주인마다 따로 합니다. 한 금고에 계정이 여럿이면 두 계정에 함께 있는 회사도 계정마다 따로 확인합니다. 서버에 닿지 못하면
+기기는 따르던 설정을 그대로 따릅니다. 이미 열린 키의 시간은 바뀌지 않습니다.
 
 - 승인을 청한 Mac 의 `vault` 가 이전 버전이면 웹에서 정한 시간 대신 그 Mac 의 `keyMinutes` 와 `askedMinutes` 가 카드에 나옵니다. 설정을 믿기 전에
   키를 쓰는 Mac 을 업데이트합니다.
 - 회사에서 빠졌거나 서버가 그 회사를 알려 주지 않으면, 따르던 설정과 처음 값 가운데 더 자주 묻는 쪽을 따릅니다.
 
-명령을 연결한 Mac 에서는 그 Mac 에서 하는 인증과 인증 앱의 코드로 여는 키, 터미널의 `vault key list --vault` 도 그 Mac 의 확장이 따르는
-설정을 따릅니다. 확장은 따르는 설정을 금고의 키로 봉인해 그 Mac 의 `vault` 에 넘깁니다.
+명령을 연결한 Mac 에서는 그 Mac 에서 하는 인증과 인증 앱의 코드로 여는 키, 터미널의 `vault key list --vault` 도 그 Mac 의 확장이 첫 계정에서
+따르는 설정을 따릅니다. 확장은 따르는 설정을 금고의 키로 봉인해 그 Mac 의 `vault` 에 넘깁니다.
 
 - 웹에서 바꾼 설정은 금고가 열린 팝업이 그 Mac 에서 한 번 나온 뒤부터 따릅니다. 승인을 기다리는 카드가 없어도 됩니다. 넘겨받은 설정이
   없는 Mac 은 보통 키를 8시간, 중요한 키를 15분 동안 엽니다.
@@ -233,7 +238,7 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 | 설정 페이지 | **패스키로 금고 만들기** 의 **서버 찾기** 를 누를 때 | `/api/settings` |
 | 설정 페이지 | 연결된 기기에서 패스키를 계정에 놓고 지울 때 | `/api/keys` 와 그 아래 경로 |
 | 백그라운드 | 연결된 기기가 맞출 때 | `/api/entries`, `/api/companies`, 그 아래 경로, `/api/devices`, 끝까지 맞춘 뒤 `/api/words-of-the-shops` |
-| 백그라운드 | 연결된 기기의 금고를 열 때와 열려 있는 동안 30초마다, 팝업이 열려 있으면 5초마다, 카드의 버튼을 누를 때 | `/api/approvals` 와 그 아래 경로, 기다리는 승인이 있거나 Mac 의 연결을 끊을 때 `/api/asking-devices` 와 그 아래 경로, 팝업에 키를 묻는 카드가 있을 때와 그 카드의 **승인** 을 누를 때, 명령을 연결한 Mac 에서는 열린 금고의 팝업이 나올 때도 한 번 `/api/key-confirmation` |
+| 백그라운드 | 연결된 기기의 금고를 열 때와 열려 있는 동안 30초마다, 팝업이 열려 있으면 5초마다, 카드의 버튼을 누를 때. 연결된 계정마다 그 계정의 서버에 | `/api/approvals` 와 그 아래 경로, 기다리는 승인이 있거나 Mac 의 연결을 끊을 때 `/api/asking-devices` 와 그 아래 경로, 팝업에 키를 묻는 카드가 있을 때와 그 카드의 **승인** 을 누를 때, 명령을 연결한 Mac 에서는 열린 금고의 팝업이 나올 때도 한 번 `/api/key-confirmation` |
 | 백그라운드 | [`VAULT_SERVER_ADDRESS` 를 준 빌드](../README.md#빌드가-받는-값)에서 예전 버전의 연결에 서버의 주소가 없을 때 | `/api/settings` |
 
 #### 회사의 기기와 항목
@@ -645,8 +650,9 @@ src/commands-of-the-mac.ts 이 Mac 의 vault 가 간직하는 연결을 호스�
 src/asking-device-keys.ts 묻는 기기의 질문의 키를 끌어내고 그 Mac 에게 감싸기
 src/wrapping-for-a-public-key.ts 공개 키 하나에게 키를 감싸고 여는 연산 (회사의 키와 질문의 키가 함께 쓴다)
 src/server-of-asking-devices.ts /api/asking-devices 와 그 아래 요청
-src/approvals-of-this-device.ts 알람과 잠금에 맞춰 승인을 묻고, 팝업의 메시지에 답하기 (서비스 워커)
-src/approvals.ts      승인을 한 번 묻기, 카드의 내용 만들기, 누른 것을 서버에 보내기
+src/approvals-of-this-device.ts 알람과 잠금에 맞춰 계정마다 승인을 묻고, 팝업의 메시지에 그 계정으로 답하기 (서비스 워커)
+src/approvals.ts      한 계정의 승인을 한 번 묻기, 카드의 내용 만들기, 누른 것을 서버에 보내기
+src/number-of-those-that-wait.ts 한 계정에서 기다리는 승인의 수: 늦게 온 답이 새 수를 덮지 않게 하기
 src/server-of-approvals.ts /api/approvals 와 그 아래 요청
 src/question-of-an-approval.ts 묻는 기기의 질문 열기
 src/asked-keys.ts     키의 종류 여섯, 쓸 때마다 묻는 중요한 키인지 정하는 규칙 (test-vectors/asked-keys.json 의 경우를 명령과 함께 쓴다)
@@ -654,7 +660,7 @@ src/settings-of-the-keys.ts 키 확인 설정의 모양, 따르는 값과 확인
 src/request-for-the-settings-of-the-keys.ts /api/key-confirmation 을 3초까지 기다려 읽기
 src/kept-settings-of-the-keys.ts 이 기기가 따르는 키 확인 설정을 봉인해 간직하기
 src/settings-for-the-mac.ts 이 기기가 따르는 키 확인 설정을 봉인해 이 Mac 의 vault 에 넘기기
-src/words-of-the-settings-of-the-keys.ts 키 확인 설정이 화면에 내는 문장 (popup/changed-settings.ts 는 팝업의 문장과 버튼, options/card-of-the-changed-settings.ts 는 설정 페이지에서 확인하는 카드)
+src/words-of-the-settings-of-the-keys.ts 키 확인 설정이 화면에 내는 문장 (popup/changed-settings.ts 는 팝업의 문장과 버튼, options/card-of-the-changed-settings.ts 는 설정 페이지에서 확인하는 카드, options/accounts-with-settings.ts 는 그 카드가 보는 계정들)
 src/type-and-confirmation.ts 편집 화면에서 고른 종류와 쓸 때 확인을 키에 적기 (고르는 목록은 popup/type-of-a-key.ts)
 src/words-of-the-types.ts 종류와 중요한 키가 화면에 내는 말
 src/keys-for-an-approval.ts 질문의 키를 금고에서 찾기, 답에 담을 것 (answer-to-an-approval.ts 는 그 답을 봉인하기)
@@ -663,7 +669,7 @@ src/contents-of-a-card.ts 승인 하나에 카드가 무엇을 보일지 정하�
 src/what-a-card-shows.ts 두 카드가 같은 것을 보이는지
 src/messages-of-the-approvals.ts 팝업과 서비스 워커 사이의 메시지
 src/words-of-an-approval.ts 승인이 화면에 내는 문장
-src/number-on-the-icon.ts 아이콘의 수: 기다리는 승인, 없으면 받은 항목, 그것도 없으면 새 표시가 붙은 키
+src/number-on-the-icon.ts 아이콘의 수: 모든 계정에서 기다리는 승인, 없으면 받은 항목, 그것도 없으면 새 표시가 붙은 키
 src/question.ts       설정 페이지, 회사 계정 페이지, 팝업의 물음 상자
 src/passkey-calls.ts  사이트의 패스키 부름에 답하기: 질문을 띄우고 누른 것을 받아 끝내기 (서비스 워커)
 src/view-of-a-call.ts 부름 하나에 질문이 무엇을 보일지 정하기
@@ -698,7 +704,7 @@ content/passkey-calls.ts 그 스크립트와 서비스 워커를 잇고 질문�
 popup/passkey-question.ts 페이지 위에 뜨는 질문 (.html, .css 와 함께)
 popup/sight-of-the-question.ts 질문이 다 보이는지
 popup/                툴바 팝업: 잠금 해제, 패스키로 열기, 목록, 추가·편집, 사용 기록, 채우기, 다른 기기로 보내기(하나·여러 개)
-popup/approvals.ts    목록 위의 승인 카드들 (card-of-an-approval.ts 는 카드 하나, logins-of-a-card.ts 는 카드의 계정들과 고른 것)
+popup/approvals.ts    목록 위의 승인 카드들 (cards-of-an-account.ts 는 한 계정의 카드들, card-of-an-approval.ts 는 카드 하나, logins-of-a-card.ts 는 카드의 계정들과 고른 것)
 popup/password-rows.ts 편집 화면에서 비밀번호를 가린 채 두고 하나씩 보여 주는 줄
 popup/uses.ts         팝업의 행 표시, 편집 화면의 사용, 사용 기록 화면
 popup/files-in-the-popup.ts 팝업이 항목을 그 항목의 파일과 함께 들고 있기

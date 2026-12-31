@@ -45,6 +45,10 @@ import { bytesToB64 } from "chrome-vault/src/crypto";
 import type { Bytes } from "chrome-vault/src/crypto";
 import { bytesStoredAs } from "chrome-vault/src/device-keys";
 import {
+  openedFurtherVault,
+  validateFurtherVault,
+} from "chrome-vault/src/further-vault";
+import {
   countOfEntries,
   moment,
   version,
@@ -71,6 +75,7 @@ import {
   answeredAfterActingWith,
   furtherDeviceOf,
 } from "chrome-vault/test/account-pages";
+import { askingMacOf } from "chrome-vault/test/asking-mac";
 import { entryWith } from "chrome-vault/test/asks-of-a-service";
 import { bytesOf } from "chrome-vault/test/authenticators";
 import {
@@ -1058,10 +1063,11 @@ const accountsNamedOn = (page: Page) =>
   }));
 
 async function connectsAFurtherAccount() {
-  const { device, page } = await connectedDeviceOf(
+  const connected = await connectedDeviceOf(
     "two-accounts",
     ADDRESS_BESIDE_A_FURTHER_ONE,
   );
+  const { device, page } = connected;
   const further = addressOf60Characters("h");
   await Promise.all([
     page.waitForNavigation(),
@@ -1116,6 +1122,7 @@ async function connectsAFurtherAccount() {
     () => lastingOnTheAccount(ADDRESS_BESIDE_A_FURTHER_ONE).length === 1,
   );
   await popup.select("#edit-place", placeAtTheFurtherOne.value);
+  await popup.type("#edit-url", ADDRESS_OF_THE_SERVICE);
   await popup.click("#btn-save");
   await until(
     popup,
@@ -1132,6 +1139,69 @@ async function connectsAFurtherAccount() {
   );
   log(
     "보관할 곳을 다른 계정으로 바꾼 항목: 팝업의 줄에 그 계정의 이름이 나오고, 첫 계정에서 지워지고 다른 계정에 올라감",
+  );
+  return { connected, further };
+}
+
+async function keyOfTheFurtherAccountOn({
+  device,
+  page,
+  dek,
+}: ConnectedDevice) {
+  const folder = `${device.vaultFile}.further` as const;
+  const [file, ...others] = fs
+    .readdirSync(folder)
+    .filter((name) => !name.startsWith("."));
+  assert.ok(file);
+  assert.deepEqual(others, []);
+  const opened = await openedFurtherVault(
+    validateFurtherVault(
+      JSON.parse(fs.readFileSync(path.join(folder, file), "utf8")),
+    ),
+    dek,
+  );
+  assert.ok(opened);
+  const connection = await connectionOf({
+    kind: "open",
+    keyOfTheFile: opened.keyOfTheFile,
+    vault: opened.vault,
+    storage: storageOn(page),
+  });
+  assert.ok(connection);
+  return bytesStoredAs(connection.keyOfTheAccount);
+}
+
+async function approvesForTheFurtherAccount() {
+  const { connected, further } = await connectsAFurtherAccount();
+  const mac = await askingMacOf(
+    {
+      fake,
+      address: further,
+      keyOfTheAccount: await keyOfTheFurtherAccountOn(connected),
+    },
+    NAME_OF_64_CHARACTERS,
+  );
+  const approval = mac.asksForALogin(new URL(ADDRESS_OF_THE_SERVICE).origin);
+  const popup = await connected.device.open("popup/popup.html");
+  await popup.waitForSelector(".approval", { visible: true });
+  assert.equal(
+    await popup.$eval(".approval p", (line) => line.textContent),
+    further,
+  );
+  await fitsThePopup(popup, "approval-of-a-further-account");
+  await popup
+    .locator('.approval button[aria-disabled="false"]')
+    .filter((button) => button.textContent === "승인")
+    .click();
+  await until(
+    popup,
+    () =>
+      document.querySelector(".approval .msg")?.textContent === "승인했어요",
+  );
+  await popup.close();
+  assert.equal(mac.loginGivenTo(approval)["password"], PASSWORD_OF_AN_ENTRY);
+  log(
+    "다른 계정의 Mac 이 물은 로그인: 카드의 맨 위에 그 계정의 이름이 나오고, 승인하면 그 계정의 항목이 그 Mac 에게 감",
   );
 }
 
@@ -2912,7 +2982,7 @@ try {
     "회사 항목에 보관한 서비스의 패스키: 다른 구성원의 기기에서 로그인되고, 회사 항목이 지워진 뒤에는 브라우저가 답함",
   );
 
-  await connectsAFurtherAccount();
+  await approvesForTheFurtherAccount();
 
   if (process.platform === "darwin") await connectsTheCommandsOfAMac();
 

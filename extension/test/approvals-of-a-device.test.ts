@@ -16,6 +16,7 @@ import { keyAsked } from "chrome-vault/test/asking-mac";
 import { devicesWithoutAMatch } from "chrome-vault/test/devices-without-a-match";
 import type { Plan } from "chrome-vault/test/fake-server";
 import { loginOf } from "chrome-vault/test/logins-of-a-device";
+import { settled } from "chrome-vault/test/messages-on-their-way";
 import {
   deviceWithAPopup,
   keyOf,
@@ -28,7 +29,6 @@ import {
   pass,
   popupInACompany,
   popupOn,
-  settled,
 } from "chrome-vault/test/popup-of-a-device";
 import { assertNoneIsIn } from "chrome-vault/test/texts-in-clear";
 import { plain } from "code-checks/values/kind";

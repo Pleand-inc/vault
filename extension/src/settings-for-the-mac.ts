@@ -15,9 +15,9 @@ export const whatACopyIsBoundTo = (vault: string, askingDevice: string) =>
 
 export async function askingDeviceBeside(
   { server, signing }: Pick<ConnectedDevice, "server" | "signing">,
-  commands: CommandsOfTheMac,
+  commands: CommandsOfTheMac | null,
 ) {
-  const held = await commands.held();
+  const held = (await commands?.held()) ?? null;
   if (held === null) return null;
   return isOfTheAccount(held, {
     server: server.address,
@@ -53,7 +53,8 @@ async function handOver(holder: OpenVault, commands: CommandsOfTheMac) {
 
 export function handTheSettingsOver(
   holder: OpenVault,
-  commands: CommandsOfTheMac,
+  commands: CommandsOfTheMac | null,
 ) {
+  if (commands === null) return;
   handOver(holder, commands).catch((error: unknown) => console.error(error));
 }

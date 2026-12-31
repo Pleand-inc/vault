@@ -1,5 +1,4 @@
 import { UsesInThePopup } from "chrome-vault/popup/uses";
-import { accountWithoutAConnection } from "chrome-vault/src/account-words";
 import { entriesAfter } from "chrome-vault/src/changed-entries";
 import type {
   ChangeOfEntries,
@@ -16,7 +15,10 @@ import { settingsOfTheKeysOn } from "chrome-vault/src/kept-settings-of-the-keys"
 import { issuersOfADevice } from "chrome-vault/src/keys-to-change";
 import type { IssuersOfADevice } from "chrome-vault/src/keys-to-change";
 import { entriesInUse } from "chrome-vault/src/moves";
-import { accountsOnThisDevice } from "chrome-vault/src/names-of-the-accounts";
+import {
+  accountsOnThisDevice,
+  nameOfTheAccountOf,
+} from "chrome-vault/src/names-of-the-accounts";
 import { companiesOnThisDevice } from "chrome-vault/src/places-of-an-entry";
 import type { CompanyOnThisDevice } from "chrome-vault/src/places-of-an-entry";
 import { recipesOfADevice, recipesOfTheBuild } from "chrome-vault/src/recipes";
@@ -129,9 +131,7 @@ const aFurtherFile = ({ holder }: FurtherFile) =>
 export async function filesOfThePopup(holder: OpenVault, entries: Entry[]) {
   const { files, isOneMissing } = await furtherFilesOfThisDevice();
   const accounts = await accountsOnThisDevice(holder, files);
-  const nameOf = ({ vault }: OpenVault) =>
-    accounts.find((account) => account.vault === vault)?.name ??
-    accountWithoutAConnection;
+  const nameOf = (each: OpenVault) => nameOfTheAccountOf(each, accounts);
   const first = new FileInThePopup(theFirstFile(holder), nameOf(holder), true);
   await first.read(entries, await changesServedOn(holder));
   const further = await Promise.all(

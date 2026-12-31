@@ -1,4 +1,5 @@
 import { CardsOfTheApprovals } from "chrome-vault/popup/approvals";
+import type { AccountWithApprovals } from "chrome-vault/popup/cards-of-an-account";
 import { drawTheChangedSettings } from "chrome-vault/popup/changed-settings";
 import { filesOfThePopup } from "chrome-vault/popup/files-in-the-popup";
 import type {
@@ -165,12 +166,20 @@ drawTheChangedSettings($("#changed-settings"), () =>
 const approvals = new CardsOfTheApprovals({
   place: $("#approvals"),
   placeOfTheChangedSettings: $("#changed-settings"),
-  background: approvalsReachedBy((message) =>
-    chrome.runtime.sendMessage(message),
-  ),
+  accounts: () => state.files.map(accountWithApprovals),
   question,
   use: () => void touch(),
 });
+
+function accountWithApprovals({ account, isTheFirst, vault }: FileInThePopup) {
+  return {
+    background: approvalsReachedBy(
+      (message) => chrome.runtime.sendMessage(message),
+      isTheFirst ? null : vault,
+    ),
+    further: isTheFirst ? null : { vault, name: account },
+  } satisfies AccountWithApprovals;
+}
 
 const places = new PlacesOnTheEditScreen(showTheFieldOfTheChange);
 

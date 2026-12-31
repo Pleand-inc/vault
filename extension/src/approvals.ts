@@ -32,8 +32,6 @@ import {
   answerAboutKeys,
   keysNamedIn,
 } from "chrome-vault/src/keys-for-an-approval";
-import { countOfApprovals } from "chrome-vault/src/kinds-of-numbers";
-import type { CountOfApprovals } from "chrome-vault/src/kinds-of-numbers";
 import {
   answerAboutALogin,
   loginsFittingIn,
@@ -45,6 +43,7 @@ import type {
   ReplyToAPreparation,
   ReplyToARequest,
 } from "chrome-vault/src/messages-of-the-approvals";
+import type { NumberOfThoseThatWait } from "chrome-vault/src/number-of-those-that-wait";
 import { companiesOnThisDevice } from "chrome-vault/src/places-of-an-entry";
 import { askForTheSettingsOfTheKeys } from "chrome-vault/src/request-for-the-settings-of-the-keys";
 import { WayWithALimit, statusOfAskedTooOften } from "chrome-vault/src/server";
@@ -79,17 +78,17 @@ import { milliseconds } from "code-checks/values/time";
 
 export interface DeviceOfTheApprovals extends AsksOfADevice, DeviceWithAFile {
   local: StorageOfAConnection;
-  commands: CommandsOfTheMac;
-  showHowManyWait: (count: CountOfApprovals) => Promise<void>;
+  commands: CommandsOfTheMac | null;
+  number: NumberOfThoseThatWait;
 }
 
 interface WhatIsRead extends LookOfThePopup {
   readsTheSettings: boolean;
 }
 
-type PressedCard = Omit<
+type PressedCard = Pick<
   Extract<MessageOfTheApprovals, { type: "approvals-prepare" }>,
-  "type"
+  "card" | "login"
 >;
 
 type ConnectedDevice = NonNullable<
@@ -104,10 +103,16 @@ interface ConnectedVault {
 
 const longestWaitForTheSettingsOfTheKeys = milliseconds.of(3_000);
 
-const locked = { kind: "locked" } as const;
+export const locked = { kind: "locked" } as const;
 const notConnected = { kind: "not-connected" } as const;
+const unread = { kind: "unread" } as const;
+const away = { kind: "away" } as const;
 
-const noneWaits = new Array<string>();
+const listOfAnUnreadFile = {
+  kind: "unread",
+  connectedMacs: null,
+  aSettingWaits: null,
+} satisfies ReplyToAList;
 
 const hasNotEnded = ({ endedAt }: AskingDeviceOfTheServer) => endedAt === null;
 
@@ -192,37 +197,9 @@ function replyTo(answer: Answer, way: WayWithALimit) {
     : ({ kind: "not-taken" } as const);
 }
 
-class NumberOfThoseThatWait {
-  private readonly show: DeviceOfTheApprovals["showHowManyWait"];
-  private begun = 0;
-  private newest = 0;
-  private waiting = noneWaits;
-
-  constructor(show: DeviceOfTheApprovals["showHowManyWait"]) {
-    this.show = show;
-  }
-
-  readingBegins() {
-    this.begun += 1;
-    const reading = this.begun;
-    return async (waiting: string[]) => {
-      if (reading < this.newest) return;
-      this.newest = reading;
-      this.waiting = waiting;
-      await this.show(countOfApprovals.of(waiting.length));
-    };
-  }
-
-  async isOver(approval: string) {
-    if (!this.waiting.includes(approval)) return;
-    await this.readingBegins()(
-      this.waiting.filter((each) => each !== approval),
-    );
-  }
-
-  none() {
-    return this.readingBegins()(noneWaits);
-  }
+export function answerWithoutAFile({ type }: MessageOfTheApprovals) {
+  if (type === "approvals-list") return listOfAnUnreadFile;
+  return type === "approvals-prepare" ? unread : away;
 }
 
 export class ApprovalsOfADevice {
@@ -231,7 +208,7 @@ export class ApprovalsOfADevice {
 
   constructor(device: DeviceOfTheApprovals) {
     this.device = device;
-    this.number = new NumberOfThoseThatWait(device.showHowManyWait);
+    this.number = device.number;
   }
 
   answerTo(message: MessageOfTheApprovals) {
@@ -246,10 +223,6 @@ export class ApprovalsOfADevice {
     return this.end(message.mac);
   }
 
-  noneWaits() {
-    return this.number.none();
-  }
-
   async lookAtTheConnection() {
     const vault = await this.openVault();
     if (vault.kind === "not-connected") await this.number.none();
@@ -258,12 +231,7 @@ export class ApprovalsOfADevice {
   async list(reading: WhatIsRead) {
     const found = this.number.readingBegins();
     const vault = await this.openVault();
-    if (vault.kind === "unread")
-      return {
-        kind: "unread",
-        connectedMacs: null,
-        aSettingWaits: null,
-      } satisfies ReplyToAList;
+    if (vault.kind === "unread") return listOfAnUnreadFile;
     if (vault.kind !== "open") return this.closed(vault);
     return this.asking(vault, async (asks) => {
       const wereReadAtTheOpening =
@@ -303,8 +271,7 @@ export class ApprovalsOfADevice {
 
   async prepare({ card: shown, login }: PressedCard) {
     const vault = await this.openVault();
-    if (vault.kind === "unread")
-      return { kind: "unread" } satisfies ReplyToAPreparation;
+    if (vault.kind === "unread") return unread;
     if (vault.kind !== "open") return this.closed(vault);
     const answered = {
       approval: shown.approval,
@@ -358,8 +325,7 @@ export class ApprovalsOfADevice {
 
   private async requested(request: (asks: AsksOfAMatch) => Promise<Answer>) {
     const vault = await this.openVault();
-    if (vault.kind === "unread")
-      return { kind: "away" } satisfies ReplyToARequest;
+    if (vault.kind === "unread") return away;
     if (vault.kind !== "open") return this.closed(vault);
     return this.asking(
       vault,
@@ -419,7 +385,7 @@ export class ApprovalsOfADevice {
     const keyOfTheFile = await this.device.keyOfTheFile();
     if (keyOfTheFile === null) return locked;
     const file = await openedFileOf(this.device, keyOfTheFile);
-    if (file === null) return { kind: "unread" } as const;
+    if (file === null) return unread;
     const holder = {
       kind: "open",
       keyOfTheFile,

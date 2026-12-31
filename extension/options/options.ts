@@ -1,3 +1,4 @@
+import { accountsWithSettings } from "chrome-vault/options/accounts-with-settings";
 import { CardOfTheChangedSettings } from "chrome-vault/options/card-of-the-changed-settings";
 import { titleOfThePage as titleOfTheAccount } from "chrome-vault/src/account-words";
 import {
@@ -67,11 +68,7 @@ import {
   updateTheVaultOf,
   writeVaultFile,
 } from "chrome-vault/src/store";
-import {
-  openVaultOfThisDevice,
-  storageOf,
-  wayToAServer,
-} from "chrome-vault/src/this-device";
+import { storageOf, wayToAServer } from "chrome-vault/src/this-device";
 import {
   $,
   h,
@@ -566,7 +563,7 @@ const changedSettings = new CardOfTheChangedSettings({
   authenticator: authenticatorOfTheBrowser,
   vault: requireVault,
   commands: commandsReachedBy(callHost),
-  holder: openVaultOfThisDevice,
+  accounts: accountsWithSettings,
   openingOfTheVault,
   whileAsking,
   sayAboveTheCards: pageMessage,

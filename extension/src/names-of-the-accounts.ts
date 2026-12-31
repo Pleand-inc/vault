@@ -2,6 +2,7 @@ import { accountWithoutAConnection } from "chrome-vault/src/account-words";
 import { connectionOf } from "chrome-vault/src/connection";
 import type { OpenVault } from "chrome-vault/src/connection";
 import type { FurtherFile } from "chrome-vault/src/further-files";
+import type { PlaceOfAnEntry } from "chrome-vault/src/places-of-an-entry";
 
 export interface AccountOnThisDevice {
   vault: string;
@@ -12,6 +13,24 @@ export interface AccountOnThisDevice {
 export interface NamedAccount extends AccountOnThisDevice {
   name: string;
 }
+
+export interface AccountOfAPlace {
+  account: string;
+  isTheFirst: boolean;
+}
+
+export const nameBesideOtherAccounts = (
+  { company, name }: PlaceOfAnEntry,
+  { account, isTheFirst }: AccountOfAPlace,
+) =>
+  company !== null && isTheFirst ? name : (`${name} (${account})` as const);
+
+export const nameOfTheAccountOf = (
+  { vault }: OpenVault,
+  accounts: NamedAccount[],
+) =>
+  accounts.find((account) => account.vault === vault)?.name ??
+  accountWithoutAConnection;
 
 const compared = (address: string) => address.trim().toLowerCase();
 

@@ -128,6 +128,13 @@ async function furtherFileNamed(id: string, keyOfTheFirst: Bytes) {
   return { kind: "does-not-open" } satisfies ReadFile;
 }
 
+export async function furtherFileOfThisDevice(id: string) {
+  const keyOfTheFirst = await getSessionDek();
+  return keyOfTheFirst === null
+    ? ({ kind: "locked" } as const)
+    : furtherFileNamed(id, keyOfTheFirst);
+}
+
 async function listOfTheHost() {
   try {
     const { furtherVaults, unread = [] } = await callHost({

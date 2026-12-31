@@ -146,6 +146,13 @@ class ElementOfTheTests extends EventTarget {
     this.nodes.unshift(...added);
   }
 
+  before(...added: NodeOfTheTests[]) {
+    const { parent } = this;
+    if (parent === null) return;
+    parent.take(added);
+    parent.nodes.splice(parent.nodes.indexOf(this), 0, ...added);
+  }
+
   replaceChildren(...added: NodeOfTheTests[]) {
     for (const node of this.nodes)
       if (typeof node !== "string") node.parent = null;

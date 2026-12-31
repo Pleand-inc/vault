@@ -312,6 +312,32 @@ The icon in a form names an entry of a further file by the identifier of the fil
 - Reason: the question stays as it is on a device with one account, and `보관할 곳` moves the entry with its passkey.
 - Cost: the question does not see that a further file holds a passkey of the same account of the site.
 
+### `popup/cards-of-an-account.ts` `look` The popup asks for the approvals of each account by itself
+
+- Reason: a server that does not answer is waited for up to 10 seconds. One answer for all accounts would hold the cards of the others back for as long.
+- A card that appears stands below those that are shown, whichever account it is of, so that no button moves under a press.
+
+### `src/approvals-of-this-device.ts` `answerToAMessageOfTheApprovals` A further account is opened anew for each message about its approvals
+
+A message names the account by the identifier of its further file, and by `null` for the first account, whose file may be one that is not read.
+
+- Reason: a value that stays would hold the key of the further file after a lock. What outlasts a message is how many approvals wait.
+- Cost: a further file is read twice for a message, once to open its key and once for its entries.
+
+### `src/number-on-the-icon.ts` `showHowManyApprovalsWait` The number of the approvals is kept for each account
+
+- Reason: the browser ends the background script between two questions. With the sum alone the next one could not tell what an account whose server is away had counted for.
+- The number of a further account stands under the identifier of its file, because the file keeps the address of its person encrypted.
+- A lock takes every number away. A number that came back after the next unlock would tell of approvals that ended meanwhile.
+
+### `options/card-of-the-changed-settings.ts` The settings of a further account are confirmed by what opens the first file
+
+- Reason: the vault has one way to open, and a further file has none of its own.
+
+### `src/settings-for-the-mac.ts` `handTheSettingsOver` The commands of the Mac get the settings of the first account alone
+
+- Reason: the commands open the copy with the key of the first file. A copy that is sealed with another key would open to nothing, and they would follow the starting settings in the place of those that the person chose.
+
 ### `../test-vectors/further-file.json` The extension and the crates read one further file
 
 - Reason: the form of the file stands in TypeScript and in Rust, and a test in one language does not see a change in the other.

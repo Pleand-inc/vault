@@ -107,9 +107,14 @@ body {
   flex: none;
 }
 
+.approval-account,
 .approval-length {
   font-size: 12px;
   color: var(--muted);
+}
+
+.approval-account {
+  overflow-wrap: anywhere;
 }
 
 .approval-logins {

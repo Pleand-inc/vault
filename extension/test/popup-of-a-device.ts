@@ -2,18 +2,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { mock } from "node:test";
-import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { CardsOfTheApprovals } from "chrome-vault/popup/approvals";
 import type { PopupAroundTheCards } from "chrome-vault/popup/approvals";
 import { drawTheChangedSettings } from "chrome-vault/popup/changed-settings";
 import { ApprovalsOfADevice } from "chrome-vault/src/approvals";
-import type { DeviceOfTheApprovals } from "chrome-vault/src/approvals";
 import { bytesToB64 } from "chrome-vault/src/crypto";
 import {
   approvalsReachedBy,
   messageOfTheApprovalsIn,
 } from "chrome-vault/src/messages-of-the-approvals";
+import { NumberOfThoseThatWait } from "chrome-vault/src/number-of-those-that-wait";
 import { showHowManyApprovalsWait } from "chrome-vault/src/number-on-the-icon";
 import { questionOfThePage } from "chrome-vault/src/question";
 import type { WayToAServer } from "chrome-vault/src/server";
@@ -27,23 +26,27 @@ import {
 import { extensionFolder } from "chrome-vault/test/copied-extension";
 import {
   openAPage,
-  shownWithin,
   textsShownWithin,
 } from "chrome-vault/test/document-of-the-tests";
 import type { AskingDeviceOfTheFake } from "chrome-vault/test/fake-asking-devices";
 import { serverOfTheTests } from "chrome-vault/test/fake-server";
+import type { ServerOfTheTests } from "chrome-vault/test/fake-server";
 import {
   entryOf,
   firstDevice,
   furtherDevice,
 } from "chrome-vault/test/match-devices";
 import type { MatchingDevice } from "chrome-vault/test/match-devices";
-import { plain } from "code-checks/values/kind";
 import {
-  milliseconds,
-  millisecondsOfSeconds,
-  seconds,
-} from "code-checks/values/time";
+  givenUp,
+  onItsWay,
+  passAt,
+  settled,
+  whileHeld,
+} from "chrome-vault/test/messages-on-their-way";
+import { cardsShownIn } from "chrome-vault/test/shown-cards";
+import { plain } from "code-checks/values/kind";
+import { seconds } from "code-checks/values/time";
 import type { Seconds } from "code-checks/values/time";
 
 export const nameOfTheMac = "작업실 맥";
@@ -63,8 +66,6 @@ const html = readFileSync(
   path.join(extensionFolder, "popup/popup.html"),
   "utf8",
 );
-const turnsWithoutAMessage = 4;
-const step = milliseconds.of(500);
 
 export const keyOf = (
   title: string,
@@ -90,16 +91,6 @@ export const keysOfTheVault = () => [
   }),
 ];
 
-const messagesOnTheirWay = new Set<object>();
-const requestsHeld = new Set<object>();
-
-export async function settled() {
-  for (let quiet = 0; quiet < turnsWithoutAMessage; quiet += 1) {
-    await nextTurn();
-    if (messagesOnTheirWay.size > requestsHeld.size) quiet = 0;
-  }
-}
-
 type OnTheWay = (
   request: Request,
   go: () => Promise<Response>,
@@ -110,85 +101,6 @@ const lineOf = (request: Request) =>
 
 function straight(...[, go]: Parameters<OnTheWay>) {
   return go();
-}
-
-class ShownCard {
-  readonly element: HTMLElement;
-
-  constructor(element: HTMLElement) {
-    this.element = element;
-  }
-
-  texts() {
-    return textsShownWithin(this.element);
-  }
-
-  sentence() {
-    return this.element.querySelector(".msg")?.textContent ?? "";
-  }
-
-  button(text: string) {
-    const found = [...this.element.querySelectorAll("button")].find(
-      (each) => each.textContent === text && !each.hidden,
-    );
-    assert.ok(found, `the card shows no ${text}`);
-    return found;
-  }
-
-  buttons() {
-    return shownWithin(this.element)
-      .filter(({ tag }) => tag === "button")
-      .map((button) => button.textContent);
-  }
-
-  isPressable(text: string) {
-    return this.button(text).getAttribute("aria-disabled") === "false";
-  }
-
-  textsAt(name: string) {
-    const row = [...this.element.querySelectorAll("li")].find(
-      (each) => each.querySelector("strong")?.textContent === name,
-    );
-    assert.ok(row, `the card shows no key ${name}`);
-    return textsShownWithin(row).slice(1);
-  }
-
-  async press(text: string) {
-    this.button(text).click();
-    await settled();
-  }
-
-  logins() {
-    return this.rowsOfTheLogins().map((row) => textsShownWithin(row));
-  }
-
-  names() {
-    return this.logins().map(([name]) => name);
-  }
-
-  control(name: string) {
-    const row = this.rowsOfTheLogins().find(
-      (each) => textsShownWithin(each)[0] === name,
-    );
-    const control = row?.querySelector("input");
-    assert.ok(control, `the card lists no login ${name}`);
-    return control;
-  }
-
-  picked() {
-    return this.names().filter(
-      (name) => name !== undefined && this.control(name).checked,
-    );
-  }
-
-  async pick(name: string) {
-    this.control(name).click();
-    await settled();
-  }
-
-  private rowsOfTheLogins() {
-    return [...this.element.querySelectorAll<HTMLElement>(".approval-login")];
-  }
 }
 
 type PlacesOfAPopup = Pick<
@@ -205,13 +117,15 @@ export class PopupOfADevice {
   private readonly place: HTMLElement;
   private readonly placeOfTheChangedSettings: HTMLElement;
   private readonly cards: CardsOfTheApprovals;
+  private readonly number: NumberOfThoseThatWait;
 
   constructor(
     device: MatchingDevice,
     { place, placeOfTheChangedSettings }: PlacesOfAPopup,
-    showHowManyWait: DeviceOfTheApprovals["showHowManyWait"],
+    number: NumberOfThoseThatWait,
   ) {
     this.device = device;
+    this.number = number;
     this.place = place;
     this.placeOfTheChangedSettings = placeOfTheChangedSettings;
     this.worker = new ApprovalsOfADevice({
@@ -225,13 +139,18 @@ export class PopupOfADevice {
         return device.pages.disk.write(...written);
       },
       commands: device.pages.commands,
-      showHowManyWait,
+      number,
     });
     drawTheChangedSettings(placeOfTheChangedSettings, () => undefined);
     this.cards = new CardsOfTheApprovals({
       place,
       placeOfTheChangedSettings,
-      background: approvalsReachedBy((message) => this.told(message)),
+      accounts: () => [
+        {
+          background: approvalsReachedBy((message) => this.told(message), null),
+          further: null,
+        },
+      ],
       question: questionOfThePage(),
       use: () => {
         this.uses += 1;
@@ -257,7 +176,7 @@ export class PopupOfADevice {
     this.device.isLocked = true;
     this.device.session.data.delete("dek");
     this.close();
-    await this.worker.noneWaits();
+    await this.number.none();
   }
 
   holdTheNextAnswerTo(line: string) {
@@ -266,12 +185,11 @@ export class PopupOfADevice {
       const answer = await go();
       if (lineOf(request) !== line) return answer;
       this.onTheWay = straight;
-      const held = {};
-      requestsHeld.add(held);
-      await new Promise<undefined>((resolve) => {
-        releases.push(() => resolve(undefined));
-      });
-      requestsHeld.delete(held);
+      await whileHeld(
+        new Promise<undefined>((resolve) => {
+          releases.push(() => resolve(undefined));
+        }),
+      );
       return answer;
     };
     return {
@@ -286,18 +204,10 @@ export class PopupOfADevice {
     const releases = new Array<() => void>();
     this.onTheWay = async (request, go) => {
       if (!line.test(lineOf(request))) return go();
-      const held = {};
-      requestsHeld.add(held);
-      try {
-        await new Promise<undefined>((resolve, reject) => {
-          releases.push(() => resolve(undefined));
-          request.signal.addEventListener("abort", () =>
-            reject(new TypeError("fetch failed")),
-          );
-        });
-      } finally {
-        requestsHeld.delete(held);
-      }
+      const released = new Promise<undefined>((resolve) => {
+        releases.push(() => resolve(undefined));
+      });
+      await whileHeld(Promise.race([released, givenUp(request)]));
       return go();
     };
     return {
@@ -344,9 +254,7 @@ export class PopupOfADevice {
   }
 
   shownCards() {
-    return [...this.place.querySelectorAll<HTMLElement>(".approval")].map(
-      (element) => new ShownCard(element),
-    );
+    return cardsShownIn(this.place);
   }
 
   card(at = 0) {
@@ -370,30 +278,20 @@ export class PopupOfADevice {
     } satisfies WayToAServer;
   }
 
-  private async told(message: object) {
-    messagesOnTheirWay.add(message);
-    try {
-      return structuredClone(
+  private told(message: object) {
+    return onItsWay(async () =>
+      structuredClone(
         await this.worker.answerTo(
           messageOfTheApprovalsIn(structuredClone(message)),
         ),
-      );
-    } finally {
-      messagesOnTheirWay.delete(message);
-    }
+      ),
+    );
   }
 }
 
-export async function pass(length: Seconds) {
-  const end = Date.now() + plain(millisecondsOfSeconds(length));
-  while (Date.now() < end) {
-    for (const fake of serversOfTheTests) fake.advance(step);
-    mock.timers.tick(plain(step));
-    await settled();
-  }
-}
+const serversOfTheTests = new Set<ServerOfTheTests>();
 
-const serversOfTheTests = new Set<ReturnType<typeof serverOfTheTests>>();
+export const pass = (length: Seconds) => passAt(serversOfTheTests, length);
 
 class IconOfTheTests {
   text = "";
@@ -413,7 +311,7 @@ export function popupBeside(device: MatchingDevice) {
   return new PopupOfADevice(
     device,
     { place, placeOfTheChangedSettings },
-    async () => undefined,
+    new NumberOfThoseThatWait(async () => undefined),
   );
 }
 
@@ -421,6 +319,22 @@ function $(selector: string) {
   const element = document.querySelector<HTMLElement>(selector);
   assert.ok(element);
   return element;
+}
+
+export function openThePageOfThePopupWith({
+  now,
+}: Pick<ServerOfTheTests, "now">) {
+  mock.timers.reset();
+  mock.timers.enable({
+    apis: ["setTimeout", "setInterval", "Date"],
+    now: plain(now()),
+  });
+  openAPage(html);
+  $("#screen-list").hidden = false;
+  return {
+    place: $("#approvals"),
+    placeOfTheChangedSettings: $("#changed-settings"),
+  } satisfies PlacesOfAPopup;
 }
 
 export function popupOn(device: MatchingDevice) {
@@ -434,36 +348,28 @@ export function popupOn(device: MatchingDevice) {
   });
   serversOfTheTests.clear();
   serversOfTheTests.add(device.fake);
-  mock.timers.reset();
-  mock.timers.enable({
-    apis: ["setTimeout", "setInterval", "Date"],
-    now: plain(device.fake.now()),
-  });
-  openAPage(html);
-  $("#screen-list").hidden = false;
   return {
     icon,
     popup: new PopupOfADevice(
       device,
-      {
-        place: $("#approvals"),
-        placeOfTheChangedSettings: $("#changed-settings"),
-      },
-      showHowManyApprovalsWait,
+      openThePageOfThePopupWith(device.fake),
+      new NumberOfThoseThatWait((count) =>
+        showHowManyApprovalsWait("first", count),
+      ),
     ),
   };
 }
 
 export async function macBeside(
-  device: MatchingDevice,
+  { pages }: Pick<MatchingDevice, "pages">,
   name = nameOfTheMac,
   changed: Partial<AskingDeviceOfTheFake> = {},
 ) {
   return askingMacOf(
     {
-      fake: device.fake,
-      address: device.pages.address,
-      keyOfTheAccount: await device.pages.keyOfTheAccount(),
+      fake: pages.fake,
+      address: pages.address,
+      keyOfTheAccount: await pages.keyOfTheAccount(),
     },
     name,
     changed,

@@ -29,6 +29,30 @@ While the vault is locked and the host answers `asking-device-status` for the fi
 - **WHEN** the vault is locked, the host answers for the first account and for each further one with `device` null, and in another run does not know the message for the list of further files
 - **THEN** each time the title and the label of the icon are `vault: 눌러서 잠금 해제`
 
+### Requirement: The popup opens where a run would ask at the Mac
+
+When an asking ends with `not-connected`, `server-not-reached`, `unknown-type` or `bad-request`, or with `device-cannot-give` while the commands are not connected to the first account, the extension SHALL also open the popup, as at a press of the icon of a locked vault without connected commands. For every other end of an asking it SHALL not open it.
+
+#### Scenario: A server that cannot be reached
+
+- **WHEN** M has no network, and the person presses the icon
+- **THEN** the popup of the locked vault opens, and the box shows `승인을 청할 서버에 연결하지 못했어요. 금고를 잠금 해제해 채워 주세요`
+
+#### Scenario: The other ends that open it
+
+- **WHEN** askings end with `not-connected`, `unknown-type` and `bad-request`
+- **THEN** each time the popup of the locked vault opens, and the box shows the text of that end
+
+#### Scenario: Every other end
+
+- **WHEN** askings end for each reason of the requirement "An asking that ended says why" but `not-connected` and `server-not-reached`, and one because its host is ended by a signal
+- **THEN** no popup opens on M
+
+#### Scenario: A further account alone that has no login
+
+- **WHEN** M is connected to a further account alone, and the asking ends with `device-cannot-give`
+- **THEN** the popup of the locked vault opens, and the box shows `답한 기기의 금고에 이 사이트의 계정이 없어요`
+
 ### Requirement: A Mac that is no longer connected gives no held login
 
 An asking on a Mac that holds no connection SHALL end with `not-connected`, also when the process holds a login for its page. The process SHALL keep with a held login the asking device that asked for it, and SHALL give the login, whichever program asks for it, only while a connection that the Mac holds is that of this asking device. At the next request that it gets, the process SHALL drop a held login whose asking device the Mac no longer holds.
@@ -57,19 +81,24 @@ An asking on a Mac that holds no connection SHALL end with `not-connected`, also
 
 ### Requirement: An asking goes from one account of the Mac to the next
 
-An asking SHALL ask the accounts to which the commands are connected one after another, each with its asking device at its server: first the account that gave a login for the origin the last time, by the newest line of a login in the record file with that origin and `device` as `by`, then the first account, and then the further ones in the order of their identifiers in hexadecimal. It SHALL ask the next one only after an answer that holds `notGiven` with `no-login`, and SHALL end with `device-cannot-give` when each of them gave that answer. It SHALL keep its turn from the first of these questions to the last.
+An asking SHALL ask the accounts to which the commands are connected one after another, each with its asking device at its server: the first account, and then the further ones in the order of their identifiers in hexadecimal. It SHALL ask the next one only after an answer that holds `notGiven` with `no-login`, and SHALL end with `device-cannot-give` when each of them gave that answer. For every other end of a question it SHALL ask no other account.
 
-In the scenarios of this requirement and of the next one M is connected to a further account too, whose address is `name@home.example`, and D3 is a connected device of that account with an open vault.
+In the scenarios of this requirement and of those that follow it M is connected to a further account too, whose address is `name@home.example`, and D3 is a connected device of that account with an open vault.
 
 #### Scenario: A login of the further account
 
-- **WHEN** the vault of D3 alone holds a login that fits the page, the person presses the icon, `이유 보내기` on D2 and then `승인` on D3
-- **THEN** the form is filled, and the server got one approval of each asking device, that of the further account after the answer of D2
+- **WHEN** the two accounts are at two servers, the vault of D3 alone holds a login that fits the page, the person presses the icon, `이유 보내기` on D2 and then `승인` on D3
+- **THEN** the form is filled, and each server got one approval, of the asking device of its account alone, that of the further account after the answer of D2
 
-#### Scenario: The second time
+#### Scenario: Two further accounts
 
-- **WHEN** the further account gave a login for the origin, `vault key lock` is run, and the person presses the icon on a page of that origin again
-- **THEN** an approval of the further account waits, and the server got none of the first account
+- **WHEN** M is connected to one more further account, whose identifier comes before that of the other, and the person presses the icon and, at each approval, `이유 보내기`
+- **THEN** the approvals were added at the first account, at the one with the lower identifier and at the other, in that order
+
+#### Scenario: A question that got no answer of a device
+
+- **WHEN** the server of the first account cannot be reached, and in another run does not recognize its asking device, and the person presses the icon
+- **THEN** the first asking ends with `server-not-reached` and the other with `not-connected`, and the server of the further account got no request
 
 #### Scenario: A site that no account has
 
@@ -80,6 +109,34 @@ In the scenarios of this requirement and of the next one M is connected to a fur
 
 - **WHEN** the person presses the icon and then `거절` on D2
 - **THEN** the asking ends with `device-refused`, and no approval of the further account was added
+
+### Requirement: An asking asks first the account that gave a login for the origin the last time
+
+By the newest line of a login in the record file with the origin and `device` as `by`, the asking SHALL ask the account of that line before the others: the further account that the line names, of two with that address the one with the lower identifier, and the first account when the line names none. When the commands are no longer connected to that further account, it SHALL ask as if there were no such line.
+
+#### Scenario: The second time
+
+- **WHEN** the further account gave a login for the origin, `vault key lock` is run, and the person presses the icon on a page of that origin again
+- **THEN** an approval of the further account waits, and the server got none of the first account
+
+#### Scenario: A login that was held
+
+- **WHEN** the further account gave a login for the origin, it was given again while it was held, `vault key lock` is run, and the person presses the icon on a page of that origin again
+- **THEN** an approval of the further account waits, and the server got none of the first account
+
+#### Scenario: The account that gave it last
+
+- **WHEN** the further account gave a login for the origin and later the first account did, `vault key lock` is run, and the person presses the icon, and in another run the further account alone gave one for another origin
+- **THEN** each time an approval of the first account waits
+
+#### Scenario: An account that is no longer connected
+
+- **WHEN** the further account gave a login for the origin, M then forgot the connection of that account, and the person presses the icon
+- **THEN** an approval of the first account waits
+
+### Requirement: An asking keeps its turn from one account to the next
+
+An asking SHALL keep its turn from its first question to an account to its last.
 
 #### Scenario: A run between two questions
 

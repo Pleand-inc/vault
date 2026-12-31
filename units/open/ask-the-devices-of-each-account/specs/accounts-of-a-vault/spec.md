@@ -18,6 +18,11 @@ What the spec `settings-on-a-mac` says of the moments at which the extension han
 - **WHEN** the commands are connected to the further account alone, and the popup is opened with the open vault while no approval waits, and in another run they are connected to both accounts
 - **THEN** in the first run the host got one `asking-device-settings`, for the further account, and in the other one for each account
 
+#### Scenario: A setting that changed on the server of a further account
+
+- **WHEN** the commands are connected to both accounts, the popup stands open with a card of the further account, the person sets 1 hour for the usual keys of that account elsewhere, and the popup asks for the approvals three times after it
+- **THEN** the host got one `asking-device-settings` after the change, with the `furtherVault` of the further account, and its copy holds 1 hour as `usual`
+
 #### Scenario: Commands that are connected from the page of a further account
 
 - **WHEN** the person connects the commands on the page of the further account

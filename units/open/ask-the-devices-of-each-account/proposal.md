@@ -9,7 +9,8 @@ After this unit the commands of a Mac are connected to each account by itself, a
 ## What Changes
 
 - **The Mac keeps a connection of the commands for each account.** The page of each account connects, lists and ends its own, and the others stay as they are. The connection of the first account keeps the file that it has.
-- **A run asks one account after another.** It starts with the account that gave the key the last time, else with the first account, and goes on when a device answers that the key is not in its vault. A refusal ends the run as before.
+- **A run asks one account after another.** It starts with the account that gave the key the last time, else with the first account, and goes on when a device answers that the key is not in its vault. What an account did not have is asked for next, so that a run that cannot get all its keys ends before a person approved for nothing. A refusal ends the run as before.
+- **The end of one connection leaves the others.** A run whose connection to one account ended goes on with the other accounts.
 - **The asking of a login does the same**, and the icon of a locked vault offers it also when the commands are connected to a further account alone.
 - **A person can tell the accounts apart.** The lines that a run writes about a further account begin with its address, and the record of the runs names the further account that gave a key or a login.
 - **The extension hands the settings of each account to the connection of that account.**
@@ -19,6 +20,9 @@ What this unit does not build:
 - The keys of a further file at the Mac itself. A presence and a code open the keys of the first file alone, so that nothing on the Mac reads the settings of a further account yet.
 - An option with which a run names the account.
 - `vault key stand`, which asks no device.
+- A way past a server that is not reached. A run asks at the Mac then, as before, and asks no other account.
+
+The further files and this unit go out in one release: no released `vault` holds a further file and passes over the new field of the messages.
 
 ## Capabilities
 

@@ -20,6 +20,7 @@ pub fn until_no_process_holds_the_keys_at(socket: &Path) {
     }
 }
 
+#[track_caller]
 pub fn when(mut condition: impl FnMut() -> bool) {
     let deadline = Instant::now() + MOST_TIME_UNTIL_A_COPIED_PROGRAM_ACTS;
     while !condition() {

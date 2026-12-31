@@ -16,9 +16,9 @@ The extension was used from its first screen on in Chrome for Testing, as a pers
 
 - The screen for a new entry starts at its first empty field.
 - One field takes the password of a login. `보기` shows what was typed.
-- `만들기` beside the password of a new login writes one that the extension makes, and shows it.
+- `만들기` beside the password of a new login writes one that the extension makes, and shows it. The message of the form goes with the press.
 - A shown password is not copied. The form says how it gets to a site.
-- `취소`, `저장` and the message of the form stay in sight while the form is moved.
+- `취소`, `저장` and the message of the form stay in sight while the form is moved. They cover nothing that the Tab key comes to and not the devices to send to.
 - The button is called `아이디 복사`.
 - The first screen of a computer on which the program is not connected shows no English sentence.
 - The card for other devices says that the extension gets ready to receive.

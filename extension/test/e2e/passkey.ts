@@ -32,6 +32,7 @@ import {
 import { statesOfAConnection } from "chrome-vault/test/connections-of-an-earlier-version";
 import { folderOfTheBuild } from "chrome-vault/test/copied-extension";
 import type { VariablesOfABuild } from "chrome-vault/test/copied-extension";
+import { comeToAndPress } from "chrome-vault/test/e2e/changing-browser";
 import { cliTerminalOf } from "chrome-vault/test/e2e/cli-terminal";
 import { giveTheHostsAHome } from "chrome-vault/test/e2e/home-of-a-host";
 import {
@@ -720,6 +721,7 @@ try {
   };
   const pressAdd = async () => {
     await options.bringToFront();
+    await options.waitForSelector("#btn-add-passkey", { visible: true });
     await options.click("#btn-add-passkey");
   };
   const fillAnEntry = async (title: string) => {
@@ -727,7 +729,6 @@ try {
     await popup.type("#edit-name", title);
     await popup.type("#edit-username", "name@example.com");
     await popup.type("#edit-password", PASSWORD_OF_AN_ENTRY);
-    await popup.type("#edit-password2", PASSWORD_OF_AN_ENTRY);
   };
   const saveTheEntry = async () => {
     await popup.bringToFront();
@@ -1174,7 +1175,7 @@ try {
   const titlesBefore = await titlesOfTheFile();
   await popup.click(".entry-main");
   await popup.waitForSelector("#btn-delete:not([hidden])");
-  await popup.click("#btn-delete");
+  await comeToAndPress(popup, "#btn-delete");
   await popup.click("#btn-delete");
   await popup.waitForSelector("#screen-list:not([hidden])");
   assert.equal((await titlesOfTheFile()).length, titlesBefore.length - 1);
@@ -1228,6 +1229,9 @@ try {
   await type(options, "#restore-secret", PASSWORD);
   await options.click("#restore-overwrite");
   await options.click("#btn-restore");
+  await until(options, () =>
+    document.querySelector("#page-msg")?.textContent?.includes("복원했어요"),
+  );
   await statusIs(options, "locked");
   await theSlotsAreKeptBy("백업 복원");
   log(

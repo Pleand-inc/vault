@@ -535,6 +535,13 @@ export class ChangingBrowser {
   }
 }
 
+export async function comeToAndPress(popup: Page, button: string) {
+  await popup.$eval(button, (part) =>
+    part.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  await popup.click(button);
+}
+
 export const partsThatAreCutOff = (page: Page, parts: string) =>
   page.evaluate((selector) => {
     const { scrollWidth, clientWidth } = document.documentElement;

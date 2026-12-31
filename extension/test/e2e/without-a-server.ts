@@ -265,7 +265,6 @@ async function addAnEntry(popup: Page, title: string) {
   await popup.type("#edit-name", title);
   await popup.type("#edit-username", "name@example.com");
   await popup.type("#edit-password", passwordOfAnEntry);
-  await popup.type("#edit-password2", passwordOfAnEntry);
   await popup.click("#btn-save");
   await untilShown(popup, "#screen-list");
 }

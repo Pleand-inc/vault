@@ -20,6 +20,7 @@ import {
   controlsShownIn,
   listOfThePage,
   openAPage,
+  textsShownWithin,
 } from "chrome-vault/test/document-of-the-tests";
 import { serverAtThisTime } from "chrome-vault/test/fake-server";
 import { DeviceWithPasskeys } from "chrome-vault/test/passkey-pages";
@@ -35,6 +36,8 @@ const listeners = new Array<ListenerOfAChange>();
 export const popupOfTheTests = {
   aSettingWaits: false,
   isClosed: false,
+  addressesOfTheTab: new Array<string>(),
+  copied: new Array<string>(),
   tabsOpened: new Array<string>(),
   looks: new Array<MessageOfThePopup>(),
   backgroundIsSilent: false,
@@ -82,12 +85,20 @@ Object.assign(globalThis, {
       : Response.json({});
   },
 });
+Object.defineProperty(navigator, "clipboard", {
+  value: {
+    writeText: async (text: string) => {
+      popupOfTheTests.copied.push(text);
+    },
+  },
+});
 Object.assign(chrome.storage, {
   onChanged: { addListener: listeners.push.bind(listeners) },
 });
 Object.assign(chrome, {
   tabs: {
-    query: async () => [],
+    query: async () =>
+      popupOfTheTests.addressesOfTheTab.map((url) => ({ url })),
     create: async ({ url }: { url: string }) => {
       popupOfTheTests.tabsOpened.push(url);
     },
@@ -166,6 +177,21 @@ export async function openThePopupWith(entries: Entry[]) {
   for (const listener of listeners)
     listener({ dek: { newValue: bytesToB64(device.dek) } }, "session");
   await untilItShows("list");
+}
+
+export async function openThePopupWithoutAHost(said: string) {
+  const host = chrome.runtime.sendNativeMessage;
+  elementOf("#screen-connect").hidden = true;
+  Object.assign(chrome.runtime, {
+    sendNativeMessage: async () => {
+      throw new Error(said);
+    },
+  });
+  for (const listener of listeners)
+    listener({ dek: { newValue: bytesToB64(device.dek) } }, "session");
+  await untilItShows("connect");
+  Object.assign(chrome.runtime, { sendNativeMessage: host });
+  return textsShownWithin(elementOf("#screen-connect"));
 }
 
 export async function lockThePopup() {

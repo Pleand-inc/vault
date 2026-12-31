@@ -79,7 +79,7 @@ A press to copy, to cut or to drag what the field for the password holds SHALL t
 
 ### Requirement: `만들기` writes a made password into the form of a new login
 
-`만들기` SHALL stand after `보기` beside the password of a new login. A press SHALL write a password into the field in place of what it held and show it. A made password SHALL have 15 characters, drawn from the lower-case and the upper-case letters `a` to `z`, the digits and `!@#$`, with one or more of each of the four, and each draw SHALL come from the random source that the browser has for secrets. The press SHALL write nothing into the vault. The edit screen of an entry that is there SHALL have no such button.
+`만들기` SHALL stand after `보기` beside the password of a new login. A press SHALL write a password into the field in place of what it held and show it. A made password SHALL have 15 characters, drawn from the lower-case and the upper-case letters `a` to `z`, the digits and `!@#$`, one of each of the four and the others from all 66 alike, and each draw SHALL come from the random source that the browser has for secrets. The press SHALL write nothing into the vault, and SHALL take away the message of the form, whatever it said. The edit screen of an entry that is there SHALL have no such button.
 
 #### Scenario: The place of the button
 
@@ -91,10 +91,15 @@ A press to copy, to cut or to drag what the field for the password holds SHALL t
 - **WHEN** the person types a password for a new login and then presses `만들기`
 - **THEN** the field holds a made password in place of the typed one
 
+#### Scenario: A message that the form shows
+
+- **WHEN** the person presses `저장` for a new login without a password, and in another run for one with a site address that cannot be read, and then `만들기`
+- **THEN** the form shows the message of what is wrong after the first press and no message after the second
+
 #### Scenario: The source of a made password
 
 - **WHEN** two passwords are made while the random source of the browser for secrets gives the same bytes for both, and a third with other bytes
-- **THEN** the first two are the same, and the third differs
+- **THEN** the first two are the same, the third differs, and the source was asked 15 times or more for each of them
 
 #### Scenario: Two presses
 
@@ -104,7 +109,7 @@ A press to copy, to cut or to drag what the field for the password holds SHALL t
 #### Scenario: A thousand made passwords
 
 - **WHEN** the person presses `만들기` 1,000 times
-- **THEN** no password comes twice, each of the 66 characters occurs, no other character does, and each of the 15 places held a character of each of the four kinds
+- **THEN** no password comes twice, each holds the four kinds, each of the 66 characters occurs 100 times or more, no other character does, and each of the 15 places held a character of each of the four kinds
 
 #### Scenario: A made password that is saved
 
@@ -118,7 +123,7 @@ A press to copy, to cut or to drag what the field for the password holds SHALL t
 
 ### Requirement: The ends of the form stay in sight
 
-`취소`, `저장` and the message of the form SHALL be inside the popup whatever part of the form it shows. No field that has the focus SHALL be covered by them.
+`취소`, `저장` and the message of the form SHALL be inside the popup whatever part of the form it shows. No field and no button that the Tab key brings the focus to SHALL be covered by them, and neither SHALL the devices that a press on `다른 기기로 보내기` lists.
 
 #### Scenario: A form that is longer than the popup
 
@@ -133,7 +138,12 @@ A press to copy, to cut or to drag what the field for the password holds SHALL t
 #### Scenario: Going through the fields by the keyboard
 
 - **WHEN** the person goes from the first field to the last one and back with the Tab key in such a popup, and in another run while a message stands
-- **THEN** each field is whole between the head of the popup and what stands at its bottom while it has the focus
+- **THEN** each field, and each button on the way, is whole between the head of the popup and what stands at its bottom while it has the focus
+
+#### Scenario: The devices to send to
+
+- **WHEN** the person moves the form of L to its end in such a popup and presses `다른 기기로 보내기`
+- **THEN** what the press opens is whole between the head of the popup and what stands at its bottom
 
 ### Requirement: A row says what its button copies
 

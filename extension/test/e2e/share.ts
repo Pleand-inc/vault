@@ -17,6 +17,7 @@ import {
   folderOfTheBuild,
   serverOfABuild,
 } from "chrome-vault/test/copied-extension";
+import { comeToAndPress } from "chrome-vault/test/e2e/changing-browser";
 import { giveTheHostsAHome } from "chrome-vault/test/e2e/home-of-a-host";
 import {
   buildTheProgramIn,
@@ -455,7 +456,7 @@ try {
   await popup.waitForSelector("#screen-list:not([hidden]) .entry");
   await popup.click('.entry[data-id="e-mail"] .entry-main');
   await visible(popup, "#screen-edit");
-  await popup.click("#btn-share");
+  await comeToAndPress(popup, "#btn-share");
   await visible(popup, "#share-panel");
   const devices = await popup.$$eval(
     "#share-panel-devices [data-device]",
@@ -584,7 +585,7 @@ try {
     "알람이 울리면 받기를 되살린다",
   );
   await popup.click('.entry[data-id="e-mail"] .entry-main');
-  await popup.click("#btn-share");
+  await comeToAndPress(popup, "#btn-share");
   await popup.click("#share-panel-devices [data-device]");
   await toastIncludes(popup, "받는-PC에 1개를 보냈어요");
   assert.equal((await receiver.receivedEntries(PW_B)).length, 4);
@@ -599,7 +600,7 @@ try {
         (e) => e instanceof HTMLElement && e.hidden,
       )
     )
-      await popup.click("#btn-share");
+      await comeToAndPress(popup, "#btn-share");
     await visible(popup, "#share-panel-devices [data-device]");
     await popup.click("#share-panel-devices [data-device]");
   };

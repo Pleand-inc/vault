@@ -603,7 +603,6 @@ async function addInThePopupOf(
   await popup.type("#edit-name", title);
   await popup.type("#edit-username", "name");
   await popup.type("#edit-password", PASSWORD_OF_AN_ENTRY);
-  await popup.type("#edit-password2", PASSWORD_OF_AN_ENTRY);
   await popup.click("#btn-save");
   await until(
     popup,
@@ -1069,6 +1068,7 @@ async function connectsAFurtherAccount() {
   );
   const { device, page } = connected;
   const further = addressOf60Characters("h");
+  await settled(page);
   await Promise.all([
     page.waitForNavigation(),
     press(page, connectAFurtherAccount),
@@ -2277,6 +2277,7 @@ try {
   await untilTheHeadingIs(pageOfTheThird, "연결 키를 보관해 주세요");
   await visit("options/options.html");
   await untilTheOptionsAre(pageOfTheThird, "unlocked");
+  await pageOfTheThird.waitForSelector("#btn-add-passkey", { visible: true });
   await pageOfTheThird.click("#btn-add-passkey");
   await until(
     pageOfTheThird,

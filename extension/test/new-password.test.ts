@@ -43,13 +43,18 @@ test("each random choice comes from crypto.getRandomValues", (t) => {
     throw new Error("Math.random was asked");
   });
   let next = 0;
+  let asked = 0;
   t.mock.method(crypto, "getRandomValues", (bytes: Uint8Array) => {
     next += 7;
+    asked += 1;
     return bytes.fill(next % 251);
   });
   const madeFrom = (start: Start) => {
     next = starts[start];
-    return newPasswordFor(everySet);
+    asked = 0;
+    const made = newPasswordFor(everySet);
+    assert.ok(asked >= made.length);
+    return made;
   };
 
   const first = madeFrom("first");

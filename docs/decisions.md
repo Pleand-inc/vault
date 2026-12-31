@@ -71,9 +71,21 @@ The saved password is not put into an input. The button `#btn-reveal` puts it in
 
 - Reason: the listener given to `onLockStateChange` calls `init()` when the vault is unlocked and `state.dek` is empty; recording `state.dek` first keeps it from entering a second time.
 
-### `popup/popup.ts` `#form-edit` A new password is asked twice
+### `popup/typed-password.ts` `TypedPassword` A new password is typed once, and a press shows it
 
-- Reason: the input is masked, so the popup asks twice to catch a typo, as the CLI does.
+The button beside the field turns its type between `password` and `text`. While it is `text`, `spellcheck="false"` and `autocomplete="off"` ask the browser to send none of it to a spell check and to keep none of it for later forms. The value of a key has no such button.
+
+- Reason: a second field catches a mistake in a field that nobody sees. A person who can look sees the mistake, and a made or a pasted password has none.
+
+### `popup/typed-password.ts` `TypedPassword` A typed or made password does not leave the form by the clipboard
+
+The field refuses `copy`, `cut` and `dragstart`, and the form says that the password is filled after it was saved.
+
+- Reason: a press on the page closes the popup, and what was not saved is gone with it. A made password that was copied to a sign-up form first would then stand at the site and in the clipboard alone, and a saved password has no way to the clipboard.
+
+### `popup/typed-password.ts` `rulesOfAMadePassword` A made password has 15 characters with the symbols `!@#$`
+
+- Reason: sites cap the length and name the symbols that they take, and the popup does not know the rules of the site. Of the four Korean sites whose rules were looked up, the lowest cap is 15 characters, and each takes these four symbols or names none. 15 characters drawn from 66 are about 90 bits.
 
 ### `popup/popup.ts` `enter`, `src/background.ts` `entriesFor` A vault that the session key no longer opens is locked
 

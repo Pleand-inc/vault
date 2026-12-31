@@ -138,11 +138,6 @@ const sentencesAboveTheList = () =>
     .map(messageIn)
     .filter((sentence) => sentence !== "");
 
-function typeThePassword(password: string) {
-  type("비밀번호", password);
-  type("비밀번호 확인", password);
-}
-
 async function saveWithoutLeavingTheScreen() {
   press("저장");
   await untilItHolds("a reason", () => messageIn("#edit-msg") !== "");
@@ -173,7 +168,7 @@ test("an edit of an entry of the further account changes its file alone, also wh
   const file = structuredClone(hostOfThePopup.file);
 
   openTheEditScreenOf(home);
-  typeThePassword("changed");
+  type("새 비밀번호", "changed");
   await save();
 
   assert.equal(only(await account.entries()).password, "changed");
@@ -200,7 +195,7 @@ test("a new entry that is saved at the further account goes into its file, and t
   press("+ 추가");
   pick(placeOfTheEntry, placeAtHome);
   type("이름", "New at home");
-  typeThePassword("c");
+  type("비밀번호", "c");
   await save();
 
   const saved = only(await account.entries());

@@ -1,7 +1,7 @@
 import { h } from "chrome-vault/src/ui";
 
-const show = "보기";
-const hide = "숨기기";
+export const show = "보기";
+export const hide = "숨기기";
 const concealed = "••••••••";
 
 export interface HiddenPassword {

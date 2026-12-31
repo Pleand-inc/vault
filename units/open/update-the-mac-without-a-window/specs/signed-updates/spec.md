@@ -1,5 +1,34 @@
 ## MODIFIED Requirements
 
+### Requirement: A signed manifest of another form is refused
+
+`vault` SHALL refuse a `latest.json` of more than 64 KiB, and a proven manifest of another form than the purpose of this spec gives, with a name of a file that holds a path or that one of the two sides of an update uses for a file of its own, or with a size above 200 MiB. Each file of the manifest SHALL be held to that form, that for a further platform too. A field that the purpose does not name, and a file for a further platform that has the form, SHALL count for nothing.
+
+#### Scenario: A signed manifest of another form
+
+- **WHEN** a manifest that the key signed names the file `../vault`, `latest.json`, `Apply.LOG`, `setup.log`, `osascript.log`, `sudo.log`, `handed-over` or `bundle`, has the `publishedAt` `yesterday`, a file for the platform `macOS`, no asset, a `sha256` in upper case or of 63 digits, the size 0 or 209,715,201, the version `dev`, `1.1`, `1.1.9.1` or `1.1.1000000000`, or lacks the `version`, the `publishedAt`, or the `name`, the `sha256` or the `size` of a file
+- **THEN** each is refused, and nothing is downloaded
+
+#### Scenario: A signed text that is no manifest
+
+- **WHEN** the text that the key signed is `no json`, or `[]`
+- **THEN** each is refused, and nothing is downloaded
+
+#### Scenario: A faulty file for a further platform
+
+- **WHEN** a manifest that the key signed holds a right file for the platform of the computer, and one of 209,715,201 bytes for `windows-arm64`
+- **THEN** it is refused, and nothing is downloaded
+
+#### Scenario: A manifest of a later release
+
+- **WHEN** a manifest that the key signed holds a field `channel`, a further field in each asset, and a file for `windows-arm64` beside those of a release, `latest.json` holds a field `keyId`, and `vault update install --yes` runs
+- **THEN** it prints `최신 버전: 1.1.9 (업데이트 있음)` and downloads the file of its platform
+
+#### Scenario: A file that is too long
+
+- **WHEN** the source gives a `latest.json` of 65,537 bytes
+- **THEN** it is refused, and nothing is downloaded
+
 ### Requirement: The side of the administrator is started from an installed program alone
 
 `vault` SHALL ask the system for an administrator with its own path and the two files, on macOS through `osascript` where no rule of `sudo` let the update start before, and on Windows through the question of the User Account Control. Its own path is that of its file, with each link that it was started by followed. It SHALL refuse before the question, and before it starts `sudo`, when its program could be changed by the user: on macOS when the program, its folder or the folder that holds this one is not owned by root or can be written by another user, and on Windows when it does not lie in the folder `vault` of Program Files. On macOS the refusal SHALL say to install `vault` again, and name the installer and `scripts/install.sh`.

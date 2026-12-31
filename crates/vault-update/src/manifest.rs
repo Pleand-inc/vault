@@ -1,3 +1,4 @@
+use crate::handing_over::NAME_OF_THE_FILE_OF_BOTH;
 use crate::keys::{PrivateKey, PublicKey};
 use crate::version::is_a_version;
 use aws_lc_rs::digest::{Context, Digest, SHA256};
@@ -20,8 +21,10 @@ const START_OF_THE_SIGNED_TEXT: &str = "vault-update/v1\n";
 const LONGEST_NAME_OF_A_FILE: usize = 128;
 const DIGITS_OF_A_SHA256: usize = 64;
 const BYTES_OF_A_SIGNATURE: usize = 64;
-const NAMES_OF_THE_ADMINISTRATOR: [&str; 5] = [
+const NAMES_OF_AN_UPDATE: [&str; 7] = [
     NAME_OF_THE_MANIFEST,
+    NAME_OF_THE_FILE_OF_BOTH,
+    "sudo.log",
     "apply.log",
     "setup.log",
     "osascript.log",
@@ -41,7 +44,7 @@ pub enum Failure {
     NoFile,
     NotAPlatform(String),
     NotANameOfAFile(String),
-    NameOfTheAdministrator(String),
+    NameOfAnUpdate(String),
     NotASha256(String),
     NotASize(String, i64),
     NoFileForThePlatform(String, String),
@@ -86,7 +89,7 @@ impl fmt::Display for Failure {
             Self::NotANameOfAFile(text) => {
                 write!(formatter, "파일 이름이 올바르지 않습니다: {text:?}")
             }
-            Self::NameOfTheAdministrator(name) => {
+            Self::NameOfAnUpdate(name) => {
                 write!(formatter, "파일 이름 {name:?} 은 쓸 수 없습니다")
             }
             Self::NotASha256(name) => write!(
@@ -238,11 +241,11 @@ impl Asset {
         if !is_a_name_of_a_file(&self.name) {
             return Err(Failure::NotANameOfAFile(name()));
         }
-        if NAMES_OF_THE_ADMINISTRATOR
+        if NAMES_OF_AN_UPDATE
             .iter()
             .any(|taken| taken.eq_ignore_ascii_case(&self.name))
         {
-            return Err(Failure::NameOfTheAdministrator(name()));
+            return Err(Failure::NameOfAnUpdate(name()));
         }
         if !is_a_sha256(&self.sha256) {
             return Err(Failure::NotASha256(name()));

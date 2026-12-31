@@ -125,7 +125,11 @@ The standard input is a file in the folder of the download that holds the three 
 
 10 requirements were searched: the 7 of the delta `signed-updates`, the one of `install-of-the-vault`, and what this unit changes in one requirement each of `keys-for-commands` and `keys-by-a-code`. The run returned 72 clauses, 19 of them not shown or shown in part, and 8 behaviors.
 
+A second run searched "A signed manifest of another form is refused", which this unit changed after the first run: the two new files beside a download took names that no file of a release may have. It returned 7 clauses, 3 of them shown in part, and no behavior.
+
 Ended: 2026-12-31T11:31:14Z
+
+Ended: 2026-12-31T11:39:48Z
 
 Cut:
 
@@ -166,6 +170,9 @@ Added:
 | `vault` starts its own file for `part update` | | "The side of the administrator of an update" |
 | No message holds the form `part update` | | "The help and the forms" names `vault part update now` and that of an ordinary user |
 | The line on an enrollment that is not carried over goes to the standard output | | "An enrollment that cannot be carried over" |
+| A manifest of another form: a text that is no object, a field that is not there, a version of another count of numbers or of more digits | | "A signed manifest of another form" names them, and "A signed text that is no manifest" |
+| A further field of `latest.json` itself counts for nothing | | "A manifest of a later release" names one |
+| A file for a further platform that is itself faulty: one sentence of the requirement refused it, another ignored it | Each file of the manifest is held to the form, that for a further platform too, which is what `vault` does already | "A faulty file for a further platform" |
 
 Asked:
 

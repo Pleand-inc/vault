@@ -8,7 +8,7 @@ use vault_file::access::{new_file, FOR_THE_USER_ALONE};
 
 pub const WORDS_THAT_TAKE_THE_FILES: [&str; 2] = ["part", "update"];
 pub const LINE_OF_THE_BEGINNING: &str = "관리자 권한으로 설치를 시작했습니다.";
-const NAME_OF_THE_FILE_OF_BOTH: &str = "handed-over";
+pub const NAME_OF_THE_FILE_OF_BOTH: &str = "handed-over";
 const MOST_DIGITS_OF_THE_COUNT: u64 = 5;
 const END_OF_THE_COUNT: u8 = b'\n';
 

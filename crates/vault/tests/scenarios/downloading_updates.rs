@@ -221,7 +221,7 @@ fn a_manifest_of_a_later_release_is_taken() {
         r#"{{"version":"1.1.9","publishedAt":"2026-12-24T00:00:00Z","channel":"later","assets":{{"{platform}":{asset},"windows-arm64":{asset}}}}}"#
     ));
     let release = Release {
-        latest_json,
+        latest_json: latest_json.replacen('{', r#"{"keyId":"later","#, 1),
         ..release
     };
     server.now_answers(release.answers());

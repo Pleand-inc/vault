@@ -39,6 +39,13 @@ fn named(name: &str) -> Manifest {
     manifest_with("windows-amd64", asset)
 }
 
+fn of_the_version(version: &str) -> Manifest {
+    Manifest {
+        version: version.to_owned(),
+        ..manifest()
+    }
+}
+
 fn sized(size: i64) -> Manifest {
     manifest_with("windows-amd64", Asset { size, ..asset() })
 }
@@ -173,6 +180,7 @@ fn a_text_that_is_no_envelope_is_refused() {
             signed_whatever_it_is(b"no json", &key),
             "서명된 매니페스트가 올바른 JSON 이 아닙니다",
         ),
+        (signed_whatever_it_is(b"[]", &key), "꼴이 아닙니다: \"\""),
     ] {
         let failure = Manifest::proven(&envelope, &key.public_key()).unwrap_err();
 
@@ -193,6 +201,8 @@ fn a_signed_manifest_of_another_form_is_refused() {
         (named("Apply.LOG"), "쓸 수 없습니다"),
         (named("setup.log"), "쓸 수 없습니다"),
         (named("osascript.log"), "쓸 수 없습니다"),
+        (named("sudo.log"), "쓸 수 없습니다"),
+        (named("handed-over"), "쓸 수 없습니다"),
         (named("bundle"), "쓸 수 없습니다"),
         (
             Manifest {
@@ -213,12 +223,12 @@ fn a_signed_manifest_of_another_form_is_refused() {
         (summed(&"0".repeat(63)), "소문자 16진수가 아닙니다"),
         (sized(0), "크기가 올바르지 않습니다: 0"),
         (sized(LARGEST + 1), "크기가 올바르지 않습니다: 209715201"),
+        (of_the_version("dev"), "꼴이 아닙니다: \"dev\""),
+        (of_the_version("1.1"), "꼴이 아닙니다: \"1.1\""),
+        (of_the_version("1.1.9.1"), "꼴이 아닙니다: \"1.1.9.1\""),
         (
-            Manifest {
-                version: String::from("dev"),
-                ..manifest()
-            },
-            "꼴이 아닙니다: \"dev\"",
+            of_the_version("1.1.1000000000"),
+            "꼴이 아닙니다: \"1.1.1000000000\"",
         ),
     ] {
         let written = serde_json::to_vec(&faulty).unwrap();
@@ -229,6 +239,44 @@ fn a_signed_manifest_of_another_form_is_refused() {
         assert!(failure.contains(sentence), "{failure}");
         assert_eq!(faulty.signed(&key).unwrap_err().to_string(), failure);
     }
+}
+
+#[test]
+fn a_signed_manifest_that_lacks_a_field_is_refused() {
+    let key = PrivateKey::new().unwrap();
+    let whole = String::from_utf8(serde_json::to_vec(&manifest()).unwrap()).unwrap();
+    for field in ["version", "publishedAt", "name", "sha256", "size"] {
+        let without_it = whole.replace(&format!("\"{field}\":"), "\"later\":");
+        assert_ne!(without_it, whole);
+
+        let envelope = signed_whatever_it_is(without_it.as_bytes(), &key);
+
+        assert!(
+            Manifest::proven(&envelope, &key.public_key()).is_err(),
+            "{field}"
+        );
+    }
+}
+
+#[test]
+fn a_file_for_a_further_platform_is_held_to_the_form_of_each_file() {
+    let key = PrivateKey::new().unwrap();
+    let too_large = Asset {
+        size: LARGEST + 1,
+        ..asset()
+    };
+    let manifest = Manifest {
+        assets: BTreeMap::from([
+            (String::from("windows-amd64"), asset()),
+            (String::from("windows-arm64"), too_large),
+        ]),
+        ..manifest()
+    };
+    let written = serde_json::to_vec(&manifest).unwrap();
+
+    let read = Manifest::proven(&signed_whatever_it_is(&written, &key), &key.public_key());
+
+    assert!(matches!(read, Err(Failure::NotASize(..))));
 }
 
 #[test]

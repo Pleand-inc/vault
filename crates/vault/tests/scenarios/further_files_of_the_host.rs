@@ -36,8 +36,8 @@ fn further_vault(id: &str, opener: &str, made: &str) -> String {
 }
 
 struct VaultWithAFolder {
-    world: World,
     host: HostProcess,
+    world: World,
     id: String,
 }
 
@@ -46,8 +46,8 @@ impl VaultWithAFolder {
         let (world, made) = World::with_a_vault_of(&list_of(&[MAIL]));
         let host = HostProcess::in_the_world(&world);
         Self {
-            world,
             host,
+            world,
             id: made.vault.id().to_owned(),
         }
     }

@@ -5,7 +5,7 @@ use crate::own_file::OwnFile;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use std::io::{self, Write};
-use std::process::{Output, Stdio};
+use std::process::{ChildStdin, Output, Stdio};
 
 const PART_OF_THE_CONNECTION: &str = "asking-device";
 const ERROR_OF_THE_COMMANDS: &str = "asking-device";
@@ -105,6 +105,13 @@ fn connection_told_by(output: &Output) -> Option<Connection> {
     serde_json::from_slice(&output.stdout).ok()
 }
 
+fn offer(input: &[u8], mut program: ChildStdin) -> io::Result<()> {
+    match program.write_all(input) {
+        Err(cause) if cause.kind() == io::ErrorKind::BrokenPipe => Ok(()),
+        written => written,
+    }
+}
+
 impl CommandsHere {
     fn output_of(&self, word: &str, given: &impl Serialize) -> io::Result<Output> {
         let input = serde_json::to_vec(given).map_err(io::Error::other)?;
@@ -115,8 +122,8 @@ impl CommandsHere {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()?;
-        if let Some(mut stdin) = started.stdin.take() {
-            stdin.write_all(&input)?;
+        if let Some(stdin) = started.stdin.take() {
+            offer(&input, stdin)?;
         }
         started.wait_with_output()
     }

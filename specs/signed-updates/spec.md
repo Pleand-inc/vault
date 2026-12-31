@@ -10,7 +10,7 @@ A source is that of the spec `source-of-an-update`. A version is three numbers o
 
 The file for macOS is `vault-<version>-darwin-<arm64 or amd64>.tar.gz`, a bundle that holds the program `vault` and the folder `extension`. The file for Windows is the installer `vault-setup-<version>.exe`. The spec `install-of-the-vault` says how the two are made.
 
-An update has two sides. The side of the user finds, downloads and proves a version. The side of the administrator is `vault update --apply <file> <latest.json>`, which the side of the user starts through the question of the system for an administrator; it proves the file again and installs it.
+An update has two sides. The side of the user finds, downloads and proves a version. The side of the administrator proves the file again and installs it. It is `vault update --apply <file> <latest.json>`, which the side of the user starts through the question of the system for an administrator, or, on a Mac with the rule of `sudo` that the spec `install-of-the-vault` describes, `vault part update`, which `sudo` starts without a question.
 
 The workflow of a release is `.github/workflows/release.yml` of this repository. It builds a commit of `main`, signs the files with the tool of a release, and publishes them as the latest release of the repository that it runs in, which is the default source of the builds. The key of a release is the private key whose public key the source holds. A scenario on the workflow runs its steps with a repository, a version and a key of the tests in the place of those of this repository, and the builds then prove with the public key of the tests.
 

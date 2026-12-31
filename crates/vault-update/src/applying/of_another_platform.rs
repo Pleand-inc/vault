@@ -1,4 +1,4 @@
-use super::Failure;
+use super::{Failure, Proven};
 use crate::administrator::Administrator;
 use std::ffi::OsString;
 use std::path::Path;
@@ -21,7 +21,7 @@ impl Workplace {
         match *self {}
     }
 
-    pub fn install(&self, _file: &Path, _steps: &mut Vec<String>) -> Result<(), Failure> {
+    pub fn install(&self, _proven: &Proven, _steps: &mut Vec<String>) -> Result<(), Failure> {
         match *self {}
     }
 }

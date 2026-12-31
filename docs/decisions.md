@@ -604,6 +604,38 @@ The file is `/Library/Application Support/vault/bin/vault`. No install changes t
 - Cost: `vault` runs as root once more at each install.
 - Cost: the first update from a version that lay in `/usr/local/bin` puts the new one there too and starts no such step. The update after it, the installer or `../scripts/install.sh` does.
 
+### `../crates/vault/src/otp/rule_of_the_update.rs` An administrator of a Mac updates by a rule of `sudo`, and no window asks
+
+Each install writes one rule. It lets the users of the group `admin` start the installed `vault` with the words `part update` as root without a password.
+
+- Reason: the window does not show whether an update is a good one. The signature does, and root proves it again. A window at each release takes a password for nothing new, and a Mac that is reached over a network could not be updated.
+- Reason for the group: these users can run everything as root with their password already. The installer does not know for certain who the person is.
+- Rejected: `vault` and the extension in a folder of the user, where an update needs no root. Each program of the user could exchange them, and the extension fills passwords.
+- Rejected: a daemon of launchd that takes updates. Root would run all the time, and its socket needs `unsafe`.
+- Rejected: a question before the rule is written. The installer for macOS has no place for one. The install says in a line that it wrote the rule, and where.
+- Cost: a program of an administrator can start an update that the person did not ask for. It installs a version that the key of the releases signed and that is not older than the installed one.
+- Cost: `sudo` starts all of `vault` as root by this rule, so that nothing of `vault` may act on the environment or on a file before it read the two words.
+- Cost: a file that lets something run without a password stays when a person deletes `vault` by hand. The rule is not written, and an earlier one deleted, where a user can exchange the file that it names.
+
+### `../crates/vault-update/src/handing_over.rs` Root gets the files of an update on its standard input, and no path
+
+- Reason: a rule of `sudo` can fix its words only when none of them changes. Root then opens nothing that a user names, so that a link or an exchanged file leads it nowhere.
+- Rejected: a pattern for the paths in the rule. A `*` among the words of a command matches spaces and `/` too.
+- Cost: root reads what a program of the user sends. The count of the bytes of `latest.json` has at most five digits, the file is read after the signature held, and the reading ends one byte after the signed size.
+
+### `../crates/vault-update/src/asking/of_macos.rs` The window comes where the side of the administrator did not say that it began
+
+- Reason: `sudo` has many reasons not to start a program, and its status 1 is that of a failed update too. Before the line nothing was done, so that the window can follow safely.
+- Rejected: `sudo -n -l` before the start. It names a command that would need a password as one that is allowed.
+- Cost: where `sudo` does not answer, the window comes after 10 seconds, and in the host after 3.
+
+### `../crates/vault-update/src/turn.rs`, `../crates/vault-update/src/installed.rs` One update at a time replaces files, and it looks at the installed version once more
+
+- Reason: without a window a program of the user can start an update, hold it back while a newer version is installed, and then send a signed version in between, with a fault that the newest one mended. The program that waits knows its own version alone.
+- Reason for taking the turn after the proof: a program that starts an update and sends nothing would keep each later one out.
+- Rejected: to wait for the turn. A second update says that another one goes on, and the person starts it again.
+- Cost: the installer and `../scripts/install.sh` take no turn. A person who runs one while an update goes on can end with files of both.
+
 ### `../scripts/macos/postinstall`, `../scripts/install.sh` `manifest.json` of the extension is written after each other file
 
 - Reason: a loaded extension reloads itself when it reads another version from that file. It would load a folder that is written in part.

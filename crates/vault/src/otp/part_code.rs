@@ -7,7 +7,7 @@ pub mod machine;
 pub mod places;
 pub mod program;
 mod qr;
-mod replaceable;
+pub mod replaceable;
 pub mod rule;
 #[cfg(feature = "stand-ins")]
 mod stand_ins;

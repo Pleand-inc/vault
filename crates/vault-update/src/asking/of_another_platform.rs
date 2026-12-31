@@ -11,7 +11,15 @@ impl InstalledProgram {
         Err(Failure::AnotherPlatform)
     }
 
-    pub fn install(
+    pub fn install_by_a_rule(
+        &self,
+        _downloaded: &Downloaded,
+        _wait: Duration,
+    ) -> Result<Option<Installation>, Failure> {
+        match *self {}
+    }
+
+    pub fn install_after_a_question(
         &self,
         _downloaded: &Downloaded,
         _wait: Duration,

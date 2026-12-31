@@ -88,6 +88,8 @@ mod sources_of_updates;
 mod status_of_updates;
 mod support;
 #[cfg(target_os = "macos")]
+mod taking_an_update;
+#[cfg(target_os = "macos")]
 mod terminal;
 #[cfg(target_os = "macos")]
 mod token_of_updates;
@@ -97,6 +99,10 @@ mod typing;
 mod unread_vault;
 #[cfg(target_os = "macos")]
 mod updates_as_in_go;
+#[cfg(target_os = "macos")]
+mod updates_at_once;
+#[cfg(target_os = "macos")]
+mod updates_by_a_rule;
 #[cfg(target_os = "macos")]
 mod without_a_master_password;
 #[cfg(target_os = "macos")]

@@ -116,6 +116,7 @@ impl Computer {
             build: Build {
                 #[cfg(target_os = "macos")]
                 administrator: Administrator {
+                    sudo: world.folder.join("no-sudo"),
                     program_that_asks: world.folder.join("no-program-that-asks"),
                     ..build.administrator
                 },

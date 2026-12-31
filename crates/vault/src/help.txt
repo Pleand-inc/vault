@@ -64,7 +64,7 @@ vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니�
       마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.
   vault version                  이 vault 의 버전
   vault update check             새 버전이 있는지 확인
-  vault update install [--yes]   새 버전 설치 (--yes 는 묻지 않고 설치). 서명을 확인한 뒤 관리자 확인 창이 한 번 뜹니다
+  vault update install [--yes]   새 버전 설치 (--yes 는 묻지 않고 설치). 서명을 확인한 뒤 설치하고, 관리자 확인이 필요하면 창이 한 번 뜹니다
   vault update source [출처] [--token]
                                  업데이트 출처(github:소유자/저장소, https://…/, default)와 비공개 저장소의 읽기 토큰
 

@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 #[cfg(target_os = "macos")]
 use std::path::PathBuf;
+#[cfg(target_os = "macos")]
+use std::time::Duration;
 
 #[cfg(target_os = "macos")]
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -14,6 +16,8 @@ pub struct PlacesOfTheVault {
 pub struct Administrator {
     pub user: u32,
     pub group: u32,
+    pub sudo: PathBuf,
+    pub wait_for_sudo: Duration,
     pub program_that_asks: PathBuf,
     pub folder_of_the_copies: PathBuf,
     pub places: PlacesOfTheVault,
@@ -26,6 +30,8 @@ impl Administrator {
         Self {
             user: 0,
             group: 0,
+            sudo: PathBuf::from("/usr/bin/sudo"),
+            wait_for_sudo: Duration::from_secs(10),
             program_that_asks: PathBuf::from("/usr/bin/osascript"),
             folder_of_the_copies: PathBuf::from("/private/tmp"),
             places: PlacesOfTheVault {
@@ -51,14 +57,17 @@ impl Administrator {
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::{Administrator, PlacesOfTheVault};
+    use std::time::Duration;
 
     #[test]
-    fn root_installs_into_the_two_places_of_the_vault_after_the_question_of_macos() {
+    fn root_installs_into_the_two_places_of_the_vault_by_sudo_or_after_the_question_of_macos() {
         assert_eq!(
             Administrator::of_the_computer(),
             Administrator {
                 user: 0,
                 group: 0,
+                sudo: "/usr/bin/sudo".into(),
+                wait_for_sudo: Duration::from_secs(10),
                 program_that_asks: "/usr/bin/osascript".into(),
                 folder_of_the_copies: "/private/tmp".into(),
                 places: PlacesOfTheVault {

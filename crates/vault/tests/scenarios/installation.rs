@@ -92,6 +92,8 @@ impl Installation {
         installation.computer.build.administrator = Administrator {
             user: metadata.uid(),
             group: metadata.gid(),
+            sudo: folder.join("sudo.sh"),
+            wait_for_sudo: installation.computer.build.administrator.wait_for_sudo,
             program_that_asks: folder.join("asks.sh"),
             folder_of_the_copies: folder.join("copies"),
             places: PlacesOfTheVault {
@@ -122,10 +124,24 @@ impl Installation {
         &self.computer.world
     }
 
+    pub fn put_a_program(&self, name: &str, script: &str) -> PathBuf {
+        let program = self.world().folder.join(name);
+        fs::create_dir_all(program.parent().unwrap()).unwrap();
+        fs::write(&program, script).unwrap();
+        fs::set_permissions(&program, Permissions::from_mode(0o755)).unwrap();
+        program
+    }
+
     pub fn is_asked_by(&self, script: &str) {
-        let asks = self.world().folder.join("asks.sh");
-        fs::write(&asks, script).unwrap();
-        fs::set_permissions(asks, Permissions::from_mode(0o755)).unwrap();
+        self.put_a_program("asks.sh", script);
+    }
+
+    pub fn has_the_sudo(&self, script: &str) {
+        self.put_a_program("sudo.sh", script);
+    }
+
+    pub fn starts_of_sudo(&self) -> String {
+        fs::read_to_string(self.world().folder.join("sudo.txt")).unwrap_or_default()
     }
 
     pub fn questions(&self) -> String {

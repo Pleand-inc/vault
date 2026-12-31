@@ -1,7 +1,9 @@
 use super::messages::Message;
 use crate::surroundings::Surroundings;
-use crate::updates_of_this_computer::{download, install, updates_for, Failure};
+use crate::updates_of_this_computer::{download, installed_program, updates_for, Failure};
+use vault_update::asking::Installation;
 use vault_update::build::Build;
+use vault_update::downloading::Downloaded;
 use vault_update::updates::Status;
 
 const ERROR_OF_AN_UPDATE: &str = "update";
@@ -26,14 +28,24 @@ impl UpdateOfTheHost {
         message_on(updates_for(surroundings, &self.build).map(|updates| updates.status(asks_again)))
     }
 
+    fn install(&self, downloaded: &Downloaded) -> Result<Installation, Failure> {
+        let wait = self.build.times.for_the_administrator_in_the_host;
+        let program = installed_program(&self.build)?;
+        let by_a_rule = program
+            .install_by_a_rule(downloaded, wait)
+            .map_err(Failure::NotInstalled)?;
+        match by_a_rule {
+            Some(installation) => Ok(installation),
+            None => program
+                .install_after_a_question(downloaded, wait)
+                .map_err(Failure::NotInstalled),
+        }
+    }
+
     fn started(&self, surroundings: &Surroundings) -> Result<Status, Failure> {
         let updates = updates_for(surroundings, &self.build)?;
         let downloaded = download(&updates)?;
-        install(
-            &downloaded,
-            &self.build,
-            self.build.times.for_the_administrator_in_the_host,
-        )?;
+        self.install(&downloaded)?;
         Ok(Status {
             stage: Some(STAGE_OF_A_STARTED_INSTALLATION),
             ..updates.status(false)

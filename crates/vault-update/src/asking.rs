@@ -21,6 +21,7 @@ pub enum Failure {
     ChangeableByTheUser(PathBuf),
     NotInTheFolderOfTheVault { program: PathBuf, folder: PathBuf },
     PlaceNotRead(PathBuf, io::Error),
+    NotHandedOver(io::Error),
     NotAsked(PathBuf, io::Error),
     Declined,
     NotInstalled(String),
@@ -45,6 +46,10 @@ impl fmt::Display for Failure {
                 formatter,
                 "{} 를 읽지 못했습니다 ({cause})",
                 place.display()
+            ),
+            Self::NotHandedOver(cause) => write!(
+                formatter,
+                "내려받은 파일을 관리자 권한의 설치에 넘기지 못했습니다 ({cause})"
             ),
             Self::NotAsked(program, cause) => write!(
                 formatter,

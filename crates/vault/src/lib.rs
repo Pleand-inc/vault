@@ -32,11 +32,13 @@ use std::ffi::OsString;
 use std::fmt;
 use std::io::{self, Write};
 use surroundings::Surroundings;
-use updating::Updating;
+use updating::{words_after_the_part_of_an_update, Updating};
+use vault_update::applying::HandedOver;
 use vault_update::build::Build;
 
 const STATUS_OF_A_FAILURE: u8 = 1;
 const STATUS_WITHOUT_A_TERMINAL: u8 = 2;
+const STATUS_OF_A_WORD_AFTER_A_PART: u8 = 2;
 const STATUS_OF_A_MISUSE: u8 = 64;
 const STATUS_OF_A_CANCELLED_COMMAND: u8 = 130;
 
@@ -84,6 +86,8 @@ impl Failure {
         | Self::Otp(otp::Failure::OfAnAct { message, .. }) = self
         {
             Some(message.clone())
+        } else if self.is_of_a_word_after_a_part() {
+            Some(self.to_string())
         } else {
             Some(format!("vault: {self}"))
         }
@@ -109,6 +113,10 @@ impl Failure {
             self,
             Self::Misuse(_) | Self::SourceOfUpdates(source_of_updates::Failure::NotASource(_))
         )
+    }
+
+    fn is_of_a_word_after_a_part(&self) -> bool {
+        matches!(self, Self::Update(updating::Failure::WordsAfterUpdate))
     }
 
     fn is_of_no_terminal(&self) -> bool {
@@ -142,6 +150,8 @@ impl Failure {
             *status
         } else if self.is_of_a_misuse() {
             STATUS_OF_A_MISUSE
+        } else if self.is_of_a_word_after_a_part() {
+            STATUS_OF_A_WORD_AFTER_A_PART
         } else if self.is_of_no_terminal() {
             STATUS_WITHOUT_A_TERMINAL
         } else if self.is_of_a_person_who_cancelled() {
@@ -207,7 +217,9 @@ fn do_the_act(act: Act, build: Build) -> Result<(), Failure> {
                 .and_then(|told| print(&told))
         }
         Act::Update(how) => updating(build).update(&how).map_err(Failure::Update),
-        Act::ApplyAnUpdate(files) => updating(build).apply(&files).map_err(Failure::Update),
+        Act::ApplyAnUpdate(files) => updating(build)
+            .apply(&HandedOver::AsFiles(files))
+            .map_err(Failure::Update),
         Act::ChangeTheSource(change) => SourceOfUpdates {
             surroundings: surroundings(),
             build,
@@ -228,6 +240,16 @@ fn do_what_a_person_wrote(build: Build) -> Result<(), Failure> {
     }
     if let Some(done) = otp::run_a_part(&arguments) {
         return done.map_err(Failure::Otp);
+    }
+    if let Some(words) = words_after_the_part_of_an_update(&arguments) {
+        return Updating {
+            surroundings: Surroundings {
+                value_of: |_name| None,
+            },
+            ..updating(build)
+        }
+        .take_the_files(words)
+        .map_err(Failure::Update);
     }
     let act = act_of(arguments.into_iter()).map_err(Failure::Misuse)?;
     do_the_act(act, build)

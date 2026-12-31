@@ -527,6 +527,60 @@ jobs:
           status=0
           /usr/local/bin/vault login list || status=$?
           test "$status" = 2
+      - name: Fail when an administrator starts anything but an update without a password
+        timeout-minutes: 5
+        run: |
+          vault="/Library/Application Support/vault/bin/vault"
+          rule=/etc/sudoers.d/vault-update
+          begins='관리자 권한으로 설치를 시작했습니다.'
+          signs=$(mktemp -d "$RUNNER_TEMP/signs.XXXXXX")
+          sudo grep -a "sudo 규칙: $rule" /var/log/install.log
+          test "$(sudo stat -f '%Su:%Sg %Lp' "$rule")" = 'root:wheel 440'
+          test "$(sudo cat "$rule")" = '%admin ALL = (root) NOPASSWD: /Library/Application\ Support/vault/bin/vault part update'
+          sudo visudo -cf "$rule"
+          id -Gn | tr ' ' '\n' | grep -qx admin
+          if id -Gn _www | tr ' ' '\n' | grep -qx admin; then exit 1; fi
+          trap 'touch "$signs/give-back"' EXIT
+          sudo sh -c '
+            signs=$1 vault=$2 rule=$3
+            kept=$(mktemp -d)
+            for file in /etc/sudoers /etc/sudoers.d/*; do
+              if [ "$file" = "$rule" ] || ! grep -q NOPASSWD "$file"; then continue; fi
+              mkdir -p "$kept${file%/*}"
+              cp -p "$file" "$kept$file"
+              grep -v NOPASSWD "$kept$file" > "$file"
+            done
+            sudo -u _www sudo -n "$vault" part update < /dev/null > "$signs/said-to-no-administrator" 2>&1
+            touch "$signs/taken"
+            waited=0
+            while [ ! -e "$signs/give-back" ] && [ "$waited" -lt 120 ]; do sleep 1; waited=$((waited + 1)); done
+            (cd "$kept" && find . -type f) | while read -r file; do cat "$kept/$file" > "/$file"; done
+            touch "$signs/given-back"
+          ' sh "$signs" "$vault" "$rule" &
+          until [ -e "$signs/taken" ]; do sleep 1; done
+          sudo -k
+          cat "$signs/said-to-no-administrator"
+          grep -q '^sudo: \|sudoers' "$signs/said-to-no-administrator"
+          if grep -qF "$begins" "$signs/said-to-no-administrator"; then exit 1; fi
+          asks_for_a_password() {
+            if said=$(sudo -n "$@" 2>&1 < /dev/null); then echo "sudo started $*: $said"; exit 1; fi
+            echo "$said" | grep -q 'a password is required' || { echo "sudo said of $*: $said"; exit 1; }
+          }
+          asks_for_a_password /usr/bin/true
+          asks_for_a_password "$vault"
+          asks_for_a_password "$vault" version
+          asks_for_a_password "$vault" part install
+          asks_for_a_password "$vault" part update now
+          asks_for_a_password -u _www "$vault" part update
+          status=0
+          echo 'no update' | sudo -n "$vault" part update > "$signs/said" 2>&1 || status=$?
+          cat "$signs/said"
+          test "$status" = 1
+          test "$(head -n 1 "$signs/said")" = "$begins"
+          grep -qF '표준 입력으로 업데이트 파일을 받지 못했습니다' "$signs/said"
+          touch "$signs/give-back"
+          until [ -e "$signs/given-back" ]; do sleep 1; done
+          sudo -n /usr/bin/true
       - run: npm ci
         working-directory: extension
       - name: Fail when Chrome does not start the installed host

@@ -4,9 +4,8 @@ use crate::surroundings::{self, Surroundings};
 use std::fmt;
 use std::io;
 use std::path::PathBuf;
-use std::time::Duration;
 use vault_file::configuration;
-use vault_update::asking::{self, Installation, InstalledProgram};
+use vault_update::asking::{self, InstalledProgram};
 use vault_update::build::Build;
 use vault_update::downloading::{self, Downloaded};
 use vault_update::updates::{self, Updates};
@@ -59,13 +58,7 @@ pub fn download(updates: &Updates) -> Result<Downloaded, Failure> {
     updates.download().map_err(Failure::NotDownloaded)
 }
 
-pub fn install(
-    downloaded: &Downloaded,
-    build: &Build,
-    wait: Duration,
-) -> Result<Installation, Failure> {
+pub fn installed_program(build: &Build) -> Result<InstalledProgram, Failure> {
     let program = path_of_this_program().map_err(Failure::NoPathOfThisProgram)?;
-    InstalledProgram::of(&program, &build.administrator)
-        .and_then(|installed| installed.install(downloaded, wait))
-        .map_err(Failure::NotInstalled)
+    InstalledProgram::of(&program, &build.administrator).map_err(Failure::NotInstalled)
 }

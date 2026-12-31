@@ -32,7 +32,15 @@ impl InstalledProgram {
         }
     }
 
-    pub fn install(
+    pub fn install_by_a_rule(
+        &self,
+        _downloaded: &Downloaded,
+        _wait: Duration,
+    ) -> Result<Option<Installation>, Failure> {
+        Ok(None)
+    }
+
+    pub fn install_after_a_question(
         &self,
         downloaded: &Downloaded,
         _wait: Duration,

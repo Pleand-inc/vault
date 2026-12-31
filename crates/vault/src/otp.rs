@@ -5,6 +5,10 @@ mod part_code;
 #[cfg(target_os = "macos")]
 mod part_install;
 #[cfg(target_os = "macos")]
+mod rule_of_the_update;
+#[cfg(target_os = "macos")]
+mod sudoers;
+#[cfg(target_os = "macos")]
 mod through_sudo;
 
 #[cfg(target_os = "macos")]

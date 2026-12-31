@@ -13,6 +13,9 @@ pub mod folder;
 mod folder_of_a_test;
 pub mod folders;
 pub mod github;
+pub mod handing_over;
+#[cfg(target_os = "macos")]
+mod installed;
 pub mod keys;
 mod last_check;
 pub mod manifest;
@@ -24,5 +27,9 @@ pub mod replacing;
 pub mod source;
 #[cfg(windows)]
 mod system_of_windows;
+#[cfg(target_os = "macos")]
+pub mod turn;
 pub mod updates;
 pub mod version;
+#[cfg(target_os = "macos")]
+mod waiting;

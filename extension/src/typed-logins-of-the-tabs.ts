@@ -18,7 +18,6 @@ import { getSessionDek, touch, updateVault } from "chrome-vault/src/store";
 import {
   isHeld,
   isOneQuestion,
-  isOneUserName,
   keptLogin,
   passwordMeantBy,
   whatIsAsked,
@@ -27,6 +26,12 @@ import {
 } from "chrome-vault/src/typed-login";
 import type { TypedLogin, WhatIsAsked } from "chrome-vault/src/typed-login";
 import type { Entry, Vault } from "chrome-vault/src/vault";
+import {
+  isALoginLeft,
+  leaveTheLogin,
+  leaveTheSite,
+  sitesNotAsked,
+} from "chrome-vault/src/what-is-not-asked";
 import { plain } from "code-checks/values/kind";
 
 export const TYPED_LOGINS_ALARM = "typed-logins";
@@ -34,7 +39,6 @@ export const TYPED_LOGINS_ALARM = "typed-logins";
 const minutesBetweenLooks = 0.5;
 const longestTimeOfAQuestion = 5 * 60_000;
 const startOfTheNameOfALogin = "typed-login/";
-const nameOfTheLoginsLeft = "typed-logins-left";
 
 const messageOfATypedLogin = z.discriminatedUnion("type", [
   z.object({
@@ -45,7 +49,10 @@ const messageOfATypedLogin = z.discriminatedUnion("type", [
     }),
   }),
   z.object({ type: z.literal("typed-login-asks") }),
-  z.object({ type: z.literal("typed-login-answered"), isTaken: z.boolean() }),
+  z.object({
+    type: z.literal("typed-login-answered"),
+    answer: z.enum(["yes", "no", "not-at-this-site"]),
+  }),
   z.object({ type: z.literal("typed-login-ended") }),
 ]);
 
@@ -59,10 +66,6 @@ const heldLogin = z.object({
   present: z.string().nullable(),
   asked: whatIsAsked.nullable(),
 });
-
-const loginsLeft = z.array(
-  z.object({ site: z.string(), username: z.string() }),
-);
 
 type HeldLogin = z.infer<typeof heldLogin>;
 
@@ -192,21 +195,15 @@ async function lookAtTheTabNow(tab: Tab) {
   else await lookAt(tab, page);
 }
 
-async function readTheLoginsLeft() {
-  const { [nameOfTheLoginsLeft]: left } =
-    await chrome.storage.session.get(nameOfTheLoginsLeft);
-  return loginsLeft.safeParse(left).data ?? [];
+async function isAtASiteLeft({ page }: TypedLogin) {
+  const site = await siteOf(page);
+  return site !== null && (await sitesNotAsked()).includes(site);
 }
 
-const isLeft = async (site: string, username: string) =>
-  (await readTheLoginsLeft()).some(
-    (left) => left.site === site && isOneUserName(left.username, username),
-  );
-
-const leaveTheLogin = async ({ site, username }: HeldLogin) =>
-  chrome.storage.session.set({
-    [nameOfTheLoginsLeft]: [...(await readTheLoginsLeft()), { site, username }],
-  });
+async function whatIsStillAsked(typed: TypedLogin, logins: LoginOfAPage[]) {
+  const asks = whatToAsk(typed, logins, new Date());
+  return asks?.kind === "keep" && (await isAtASiteLeft(typed)) ? null : asks;
+}
 
 async function comparedWithTheVault(typed: TypedLogin) {
   const read = await loginsOfAPage(typed.page);
@@ -214,7 +211,7 @@ async function comparedWithTheVault(typed: TypedLogin) {
     ? null
     : {
         logins: read.logins,
-        asks: whatToAsk(typed, read.logins, new Date()),
+        asks: await whatIsStillAsked(typed, read.logins),
       };
 }
 
@@ -232,7 +229,7 @@ async function take(
     username: username.trim(),
   } satisfies TypedLogin;
   await takeTheUserNameOf(typed);
-  if (await isLeft(site, typed.username)) return;
+  if (await isALoginLeft({ site, username: typed.username })) return;
   if (!(await comparedWithTheVault(typed))?.asks) return;
   const since = moment.of(Date.now());
   await hold({ ...typed, tab, site, since, asked: null });
@@ -324,15 +321,34 @@ async function outcomeOfAYes(login: HeldLogin, asked: WhatIsAsked) {
   } satisfies VaultOutcomeOfAnAnswer;
 }
 
-async function answer(tab: Tab, isTaken: boolean) {
+async function outcomeOfANo(login: HeldLogin) {
+  await leaveTheLogin(login);
+  await forget(login.tab);
+  return over;
+}
+
+async function endWhatIsAskedNoMoreAt(site: string) {
+  for (const login of await heldLogins())
+    if (
+      login.site === site &&
+      (await comparedWithTheVault(login))?.asks === null
+    )
+      await endTheQuestionIn(login.tab);
+}
+
+async function outcomeAtASiteToLeave({ tab, site }: HeldLogin) {
+  if (!(await leaveTheSite(site))) return failed;
+  await forget(tab);
+  await endWhatIsAskedNoMoreAt(site);
+  return { kind: "site-left" } satisfies VaultOutcomeOfAnAnswer;
+}
+
+async function answer(tab: Tab, given: VaultAnswerToAQuestion) {
   const login = await heldLoginOf(tab);
   if (login === null || login.asked === null) return over;
-  if (!isTaken) {
-    await leaveTheLogin(login);
-    await forget(tab);
-    return over;
-  }
   try {
+    if (given === "no") return await outcomeOfANo(login);
+    if (given === "not-at-this-site") return await outcomeAtASiteToLeave(login);
     return await outcomeOfAYes(login, login.asked);
   } catch (error) {
     console.error(error);
@@ -365,7 +381,7 @@ export async function answerToATypedLogin(
     case "typed-login-asks":
       return inTurn(() => ask(tab));
     case "typed-login-answered":
-      return inTurn(() => answer(tab, message.isTaken));
+      return inTurn(() => answer(tab, message.answer));
     case "typed-login-ended":
       await inTurn(() => forget(tab));
       return null;

@@ -79,11 +79,15 @@ It stands in `chrome.storage.session` under the number of the tab, and goes at t
 - Reason for the site and not the origin: a sign-in at one host of a site often leads to another host of it.
 - Reason for the alarm: a message of each page at its load would find the same, and would start the worker at every page that a person opens. `chrome.webNavigation` needs one more permission.
 
-### `src/typed-logins-of-the-tabs.ts` `닫기` holds until the browser is closed
+### `src/what-is-not-asked.ts` `닫기` holds until the browser is closed, and `이 사이트는 묻지 않기` until it is taken back
 
-The site and the user name of a login that the person left stand in `chrome.storage.session`, without the password.
+The site and the user name of a login that the person left stand in `chrome.storage.session`, without the password. The sites that are not asked about stand in `chrome.storage.local` of one browser, sealed under the key of the vault file.
 
-- Reason: a list on the disk would tell in clear at which sites the person signs in.
+- Reason for the memory: `닫기` leaves one login for now, and the next browser may ask again.
+- Reason for the seal: the list tells at which sites the person has an account, and each program of the person can read the local storage of an extension. The vault is open whenever the list is read.
+- Reason against an entry of the vault: it would go to each device, and an earlier version of the programs would show it as a login.
+- Reason for the site and not the host: the question follows the tab through the pages of a site, and would come back at another host of it.
+- The question whether to change a password still comes at such a site. It comes only for a login that the vault holds, which would otherwise keep an old password in silence.
 
 ### `src/typed-login.ts` `whatToAsk` The user name counts before the present password, and two logins with one user name bring no question
 

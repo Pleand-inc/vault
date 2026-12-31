@@ -32,8 +32,10 @@ const furtherVault = await furtherVaultWith([], {
 export class VaultOfTwoFiles {
   readonly further = new FurtherFilesOfTheHost();
   readonly nameOfTheFurtherFile = furtherVault.own.vault;
+  readonly asked = new Array<HostRequest>();
   isAway = false;
   private vault: Vault;
+  private dek = dek;
   private writes = 0;
 
   constructor() {
@@ -42,11 +44,24 @@ export class VaultOfTwoFiles {
   }
 
   open() {
-    return openTheVault(bytesToB64(dek));
+    return openTheVault(bytesToB64(this.dek));
+  }
+
+  takesItsPlaceAgain() {
+    this.vault = vaultWithoutEntries;
+    this.dek = dek;
+  }
+
+  async givesItsPlaceToAnotherOne() {
+    const another = await createVault("another horse battery", []);
+    this.vault = another.vault;
+    this.dek = another.dek;
+    this.writes += 1;
+    this.further.takeAway(this.nameOfTheFurtherFile);
   }
 
   async hold(entries: Entry[], further: Entry[] = []) {
-    this.vault = await writeEntries(this.vault, dek, entries);
+    this.vault = await writeEntries(this.vault, this.dek, entries);
     this.writes += 1;
     this.further.put(
       await writeEntries(
@@ -58,7 +73,7 @@ export class VaultOfTwoFiles {
   }
 
   entries() {
-    return readEntries(this.vault, dek);
+    return readEntries(this.vault, this.dek);
   }
 
   entriesOfTheFurtherFile() {
@@ -69,6 +84,7 @@ export class VaultOfTwoFiles {
   }
 
   private answer(message: HostRequest) {
+    this.asked.push(structuredClone(message));
     if (this.isAway) return hostThatEnded satisfies HostResponse;
     if (isAFurtherRequest(message)) return this.further.answer(message);
     if (message.type === "write") {

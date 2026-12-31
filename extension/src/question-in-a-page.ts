@@ -28,12 +28,14 @@ const styles = `
     border:1px solid #e2e2ea;border-radius:10px;box-shadow:0 6px 24px rgb(0 0 0/.18);word-break:keep-all;overflow-wrap:anywhere}
   .head{font-size:11px;color:#676779;margin-bottom:4px}
   p{margin:0}
-  .sentence{font-weight:600}
+  .sentence{font-weight:600;text-wrap:balance}
   .whose{color:#676779}
-  .buttons{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+  .buttons{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:12px}
   .buttons[hidden]{display:none}
   button{all:unset;box-sizing:border-box;min-height:32px;padding:6px 12px;border-radius:8px;cursor:pointer;font-weight:500;color:#4f46e5}
+  button[hidden]{display:none}
   button:hover{background:#eef0ff}
+  .not-at-this-site{margin:0 auto 0 -4px;padding:6px 4px;color:#676779}
   .yes{background:#4f46e5;color:#fff}
   .yes:hover{background:#4338ca}
   button:focus-visible{outline:2px solid #4f46e5;outline-offset:2px}
@@ -57,11 +59,12 @@ export class QuestionInAPage {
   private readonly buttons = partWith("div", "buttons");
   private readonly yes = partWith("button", "yes");
   private readonly no = partWith("button", "no");
+  private readonly notAtThisSite = partWith("button", "not-at-this-site");
   private atItsPlaceSince = momentOfAPage.of(performance.now());
   private focusedBefore: HTMLElement | null = null;
-  private readonly answer: (isTaken: boolean) => void;
+  private readonly answer: (answer: VaultAnswerToAQuestion) => void;
 
-  constructor(answer: (isTaken: boolean) => void) {
+  constructor(answer: (answer: VaultAnswerToAQuestion) => void) {
     this.answer = answer;
     this.host.style.cssText = `all:initial;position:fixed;z-index:2147483647;top:${distanceFromTheEdges}px;right:${distanceFromTheEdges}px;`;
     const style = document.createElement("style");
@@ -71,10 +74,12 @@ export class QuestionInAPage {
     const status = document.createElement("div");
     status.setAttribute("role", "status");
     status.append(this.sentence, this.whose);
-    this.no.type = "button";
+    this.notAtThisSite.textContent = "이 사이트는 묻지 않기";
     this.no.textContent = "닫기";
-    this.yes.type = "button";
-    this.buttons.append(this.no, this.yes);
+    for (const button of [this.notAtThisSite, this.no, this.yes]) {
+      button.type = "button";
+      this.buttons.append(button);
+    }
     this.whole.append(head, status, this.buttons);
     this.root.append(style, this.whole);
     this.listen();
@@ -83,15 +88,16 @@ export class QuestionInAPage {
 
   private listen() {
     this.whole.addEventListener("mousedown", keepTheFocusInThePage);
-    for (const [button, isTaken] of [
-      [this.no, false],
-      [this.yes, true],
+    for (const [button, answer] of [
+      [this.notAtThisSite, "not-at-this-site"],
+      [this.no, "no"],
+      [this.yes, "yes"],
     ] as const)
       button.addEventListener("click", (event) => {
-        if (this.canTrust(event)) this.answer(isTaken);
+        if (this.canTrust(event)) this.answer(answer);
       });
     this.whole.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && event.isTrusted) this.answer(false);
+      if (event.key === "Escape" && event.isTrusted) this.answer("no");
     });
     this.whole.addEventListener("focusin", ({ relatedTarget }) => {
       if (
@@ -131,6 +137,7 @@ export class QuestionInAPage {
     this.sentence.textContent = sentences[kind];
     this.whose.textContent = whose;
     this.yes.textContent = wordsOfAYes[kind];
+    this.notAtThisSite.hidden = kind !== "keep";
   }
 
   sayThatItWasNotSaved() {

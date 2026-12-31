@@ -22,6 +22,7 @@ const lastWords = {
   kept: "저장했어요",
   changed: "바꿨어요",
   "held-already": "이미 금고에 있어요",
+  "site-left": "이제 이 사이트에서는 묻지 않아요. 설정에서 바꿀 수 있어요",
 } as const;
 
 function isAlive() {
@@ -98,17 +99,17 @@ class TypedLoginOfThePage {
   }
 
   private show(asked: VaultQuestionOfALogin) {
-    this.question ??= new QuestionInAPage((isTaken) => {
-      void this.answer(isTaken);
+    this.question ??= new QuestionInAPage((answer) => {
+      void this.answer(answer);
     });
     this.question.ask(asked);
     this.stand = "asked";
   }
 
-  private async answer(isTaken: boolean) {
+  private async answer(answer: VaultAnswerToAQuestion) {
     if (this.stand !== "asked") return;
     this.stand = "answering";
-    const outcome = await send({ type: "typed-login-answered", isTaken });
+    const outcome = await send({ type: "typed-login-answered", answer });
     if (this.stand === "answering") this.take(outcome ?? { kind: "failed" });
   }
 

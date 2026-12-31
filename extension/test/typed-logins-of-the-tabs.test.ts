@@ -2,96 +2,34 @@ import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
 
 import { LOCK_ALARM } from "chrome-vault/src/store";
-import type { Entry } from "chrome-vault/src/vault";
 import {
-  TabOfTheTests,
   alarms,
-  closeEachTab,
   computer,
   local,
   lockTheVault,
   ring,
   session,
 } from "chrome-vault/test/background-that-asks";
-import { VaultOfTwoFiles } from "chrome-vault/test/vault-of-two-files";
+import {
+  TabWithALogin,
+  askedTab,
+  beginWithAnEmptyVault,
+  changeOf,
+  isInTheMemory,
+  keepOf,
+  loginOf,
+  passwordBefore,
+  passwordTyped,
+  site,
+  vault,
+} from "chrome-vault/test/tab-with-a-login";
 
 const { TYPED_LOGINS_ALARM } =
   await import("chrome-vault/src/typed-logins-of-the-tabs");
 
-const site = "https://login.example.co.kr";
-const passwordTyped = "typed at the site";
-const passwordBefore = "held before";
 const oneMinute = 60_000;
 
-const vault = new VaultOfTwoFiles();
-
-const loginOf = (username: string, password: string, more = {}) =>
-  ({
-    id: `${username}-${password}`,
-    title: "쇼핑몰",
-    url: site,
-    username,
-    password,
-    ...more,
-  }) satisfies Entry;
-
-const keepOf = (username: string) => ({
-  kind: "keep",
-  whose: `${username} · login.example.co.kr`,
-});
-
-const changeOf = (username: string) => ({
-  kind: "change",
-  whose: `쇼핑몰 · ${username}`,
-});
-
-class TabWithALogin extends TabOfTheTests {
-  constructor(address = `${site}/login`) {
-    super(address);
-  }
-
-  types(username = "kim", password = passwordTyped) {
-    return this.sends({
-      type: "typed-login-taken",
-      login: { username, passwords: [{ value: password, isNew: false }] },
-    });
-  }
-
-  asks() {
-    return this.sends({ type: "typed-login-asks" });
-  }
-
-  answers(isTaken: boolean) {
-    return this.sends({ type: "typed-login-answered", isTaken });
-  }
-
-  async signsIn(username?: string, password?: string) {
-    await this.types(username, password);
-    await this.opens(`${site}/orders`);
-    return this.asks();
-  }
-}
-
-const isInTheMemory = (text = passwordTyped) =>
-  JSON.stringify([...session.data]).includes(text);
-
-async function askedTab(username?: string) {
-  const tab = new TabWithALogin();
-  assert.notEqual(await tab.signsIn(username), null);
-  return tab;
-}
-
-beforeEach(async () => {
-  mock.timers.reset();
-  await closeEachTab();
-  session.data.clear();
-  computer.messagesToThePages.length = 0;
-  vault.isAway = false;
-  vault.further.unread.length = 0;
-  vault.further.refusesWrites = false;
-  await vault.hold([]);
-  await vault.open();
-});
+beforeEach(beginWithAnEmptyVault);
 
 test("a sign-in asks about what the vault does not hold", async () => {
   await vault.hold([
@@ -130,7 +68,7 @@ test("a login that is not asked about never stands in the memory", async () => {
     loginOf("lee", "two"),
   ]);
   const tab = await askedTab("park");
-  await tab.answers(false);
+  await tab.answers("no");
   written.mock.resetCalls();
 
   for (const username of ["kim", "lee", "park"])
@@ -144,15 +82,15 @@ test("a login that is not asked about never stands in the memory", async () => {
 });
 
 test("a typed login stands in the memory until the answer and nowhere else", async () => {
-  for (const isTaken of [true, false]) {
+  for (const answer of ["yes", "no", "not-at-this-site"] as const) {
     await vault.hold([]);
-    const tab = await askedTab(isTaken ? "kim" : "lee");
+    const tab = await askedTab(answer);
     assert.equal(isInTheMemory(), true);
     assert.equal(
       JSON.stringify([...local.data]).includes(passwordTyped),
       false,
     );
-    await tab.answers(isTaken);
+    await tab.answers(answer);
     assert.equal(isInTheMemory(), false);
     await tab.opens(`${site}/next`);
     assert.equal(await tab.asks(), null);
@@ -274,7 +212,7 @@ test("a kept login is one entry more in the first file, and puts the lock off", 
   const tab = await askedTab();
   alarms.delete(LOCK_ALARM);
 
-  assert.deepEqual(await tab.answers(true), { kind: "kept" });
+  assert.deepEqual(await tab.answers("yes"), { kind: "kept" });
 
   const [kept, ...more] = await vault.entries();
   assert.ok(kept);
@@ -304,7 +242,7 @@ test("a changed password is written into the file that holds the login, and noth
   const tab = await askedTab();
   alarms.delete(LOCK_ALARM);
 
-  assert.deepEqual(await tab.answers(true), { kind: "changed" });
+  assert.deepEqual(await tab.answers("yes"), { kind: "changed" });
 
   const [changed] = await vault.entriesOfTheFurtherFile();
   assert.ok(changed);
@@ -325,7 +263,7 @@ test("a password that another device wrote after the question is replaced as wel
     { ...loginOf("kim", passwordBefore), password: "of another device" },
   ]);
 
-  assert.deepEqual(await tab.answers(true), { kind: "changed" });
+  assert.deepEqual(await tab.answers("yes"), { kind: "changed" });
 
   assert.equal((await vault.entries())[0]?.password, passwordTyped);
 });
@@ -359,7 +297,7 @@ test("a press writes nothing when the vault would ask another thing by then", as
     const tab = await askedTab();
     await vault.hold(after);
 
-    assert.deepEqual(await tab.answers(true), outcome);
+    assert.deepEqual(await tab.answers("yes"), outcome);
     assert.deepEqual(await vault.entries(), after);
     await tab.closes();
   }
@@ -368,9 +306,9 @@ test("a press writes nothing when the vault would ask another thing by then", as
 test("a question that took the place of another one is answered as itself", async () => {
   const tab = await askedTab();
   await vault.hold([loginOf("kim", passwordBefore)]);
-  await tab.answers(true);
+  await tab.answers("yes");
 
-  assert.deepEqual(await tab.answers(true), { kind: "changed" });
+  assert.deepEqual(await tab.answers("yes"), { kind: "changed" });
 
   assert.equal((await vault.entries())[0]?.password, passwordTyped);
 });
@@ -380,11 +318,11 @@ test("a write that failed can be pressed again", async () => {
     await vault.hold(held);
     const tab = await askedTab();
     vault.isAway = true;
-    assert.deepEqual(await tab.answers(true), { kind: "failed" });
+    assert.deepEqual(await tab.answers("yes"), { kind: "failed" });
     assert.equal(isInTheMemory(), true);
 
     vault.isAway = false;
-    await tab.answers(true);
+    await tab.answers("yes");
 
     const [written] = await vault.entries();
     assert.equal(written?.password, passwordTyped);
@@ -397,13 +335,13 @@ test("a further file that refuses the write keeps the question", async () => {
   const tab = await askedTab();
   vault.further.refusesWrites = true;
 
-  assert.deepEqual(await tab.answers(true), { kind: "failed" });
+  assert.deepEqual(await tab.answers("yes"), { kind: "failed" });
   assert.equal(isInTheMemory(), true);
 });
 
 test("a login that was left is not asked about again, also after a lock, and another one is", async () => {
   const tab = await askedTab();
-  assert.deepEqual(await tab.answers(false), { kind: "over" });
+  assert.deepEqual(await tab.answers("no"), { kind: "over" });
   await lockTheVault();
   await vault.open();
 
@@ -419,7 +357,7 @@ test("a login without a user name that was left is not asked about again at that
     kind: "keep",
     whose: "login.example.co.kr",
   });
-  await tab.answers(false);
+  await tab.answers("no");
 
   assert.equal(await tab.signsIn("", "another password"), null);
   await tab.opens("https://other.co.kr/login");
@@ -446,9 +384,9 @@ test("no answer and no message to a page holds the password", async () => {
   const tab = new TabWithALogin();
   const answers = [await tab.types(), await tab.asks()];
   vault.isAway = true;
-  answers.push(await tab.answers(true));
+  answers.push(await tab.answers("yes"));
   vault.isAway = false;
-  answers.push(await tab.answers(true));
+  answers.push(await tab.answers("yes"));
 
   assert.deepEqual(answers.at(-1), { kind: "kept" });
   assert.equal(
@@ -462,8 +400,8 @@ test("no answer and no message to a page holds the password", async () => {
 test("a press on a page without a question answers nothing", async () => {
   const tab = new TabWithALogin();
 
-  assert.deepEqual(await tab.answers(true), { kind: "over" });
+  assert.deepEqual(await tab.answers("yes"), { kind: "over" });
   await tab.types();
-  assert.deepEqual(await tab.answers(true), { kind: "over" });
+  assert.deepEqual(await tab.answers("yes"), { kind: "over" });
   assert.deepEqual(await vault.entries(), []);
 });

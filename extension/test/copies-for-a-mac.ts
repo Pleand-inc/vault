@@ -7,6 +7,7 @@ import { z } from "chrome-vault/src/schemas";
 import type { DeviceOfTheTests } from "chrome-vault/test/account-pages";
 import { MacOfTheTests } from "chrome-vault/test/mac-of-the-tests";
 import { boxOpenedByNode } from "chrome-vault/test/match-devices";
+import type { FurtherAccountOfADevice } from "chrome-vault/test/two-accounts";
 
 type CopyOfTheSettings = Extract<
   HostRequest,
@@ -28,6 +29,16 @@ export function macWithTheCommandsOf(device: DeviceOfTheTests) {
   );
   return { mac, askingDevice };
 }
+
+export const connectionToAFurtherAccountOn = (
+  mac: MacOfTheTests,
+  { id, pages }: Pick<FurtherAccountOfADevice, "id" | "pages">,
+) =>
+  mac.holdsTheConnectionOf(
+    pages.addressOfTheServer,
+    pages.fake.personOf(pages.address).id,
+    id,
+  );
 
 function macHolding(server: string, person: string) {
   const mac = new MacOfTheTests();

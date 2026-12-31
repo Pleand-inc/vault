@@ -2,6 +2,7 @@
 
 use crate::asking_device::asking_device;
 use crate::device_that_answers::AN_ADDRESS;
+use crate::mac_of_two_accounts::IDENTIFIER;
 use crate::mac_that_follows::{
     keys_of_two_owners, of_the_type, settings_of, settings_of_a_person, MacThatFollows, OfAnOwner,
 };
@@ -30,7 +31,7 @@ fn each_way_of_opening(mac: &MacThatFollows, tells: impl Fn(&[String])) {
 fn an_earlier_copy_that_is_put_back_counts() {
     let mac = MacThatFollows::new();
     mac.write_the_copy(&mac.copy_of(&settings_of_a_person(&OfAnOwner::with_usual(30, "day"))));
-    let copy = mac.world().places().settings_of_the_owners_file;
+    let copy = mac.file_of_the_copy();
     let earlier = fs::read(&copy).unwrap();
     mac.person_follows(&OfAnOwner::with_usual(1, "hour"));
     fs::write(copy, earlier).unwrap();
@@ -46,7 +47,7 @@ fn the_end_of_a_connection_takes_its_copy_along_and_an_open_key_keeps_its_end() 
     let mac = MacThatFollows::new();
     mac.person_follows(&OfAnOwner::with_usual(30, "day"));
     mac.takes_a_code();
-    let places = mac.world().places();
+    let places = mac.world().places().of_the_first_account;
     mac.reaches_its_server();
     mac.mac.server.with(|kept| kept.device_is_ended = true);
 
@@ -154,6 +155,36 @@ fn a_company_that_the_copy_does_not_name_has_the_settings_of_the_start() {
             "first, meter 키가 2027-02-14 08:00 까지 열려 있습니다."
         ]
     );
+}
+
+fn is_connected_to_a_further_account_with_an_hour(mac: &MacThatFollows) {
+    let further = mac.mac.is_connected_to(IDENTIFIER);
+    let an_hour = settings_of_a_person(&OfAnOwner::with_usual(1, "hour"));
+    let copy = mac.copy_bound_to((&mac.world().id, &further.device), &an_hour);
+    fs::write(further.places.settings_of_the_owners_file, copy).unwrap();
+}
+
+#[test]
+fn the_keys_of_the_first_file_follow_no_copy_beside_a_further_connection_alone() {
+    let mac = MacThatFollows::new();
+    is_connected_to_a_further_account_with_an_hour(&mac);
+    mac.mac.forgets_the_first_account();
+    mac.world().write_the_settings(r#"{"keyMinutes":120}"#);
+
+    mac.takes_a_code();
+
+    assert_eq!(mac.words()[0], "키가 10:00 까지 열려 있습니다.");
+}
+
+#[test]
+fn the_keys_of_the_first_file_follow_the_copy_of_the_first_account_beside_a_further_one() {
+    let mac = MacThatFollows::new();
+    mac.both_follow(&OfAnOwner::with_usual(30, "day"));
+    is_connected_to_a_further_account_with_an_hour(&mac);
+
+    mac.takes_a_code();
+
+    assert_eq!(mac.words()[0], "키가 2027-02-14 08:00 까지 열려 있습니다.");
 }
 
 #[test]

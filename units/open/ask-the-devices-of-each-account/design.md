@@ -72,6 +72,8 @@ Non-Goals:
 - Decision: `furtherVault` on the messages that are there.
 - Reason: the page of a further account opens only at a host that knows `further-list`, and each release that knows it knows this field. An earlier host is asked for the first account alone.
 - Rejected: messages of their own, as the further files have. There an earlier host would have answered with the first file.
+- The part of `vault` that the host starts checks the identifier and ends with 2, and the host turns that into `bad-request`. One place then decides what names a folder.
+- `status` and `keys` of that part read the standard input too, and an empty one is the first account. A host of an earlier version that still runs beside a replaced file starts the new part with an empty input.
 
 ### A run asks one account after another
 
@@ -113,6 +115,7 @@ Non-Goals:
 - Reason: a presence at the Mac needs a person in front of it and ends the asking. A device can answer from elsewhere, and its `no-key` lets the run go on.
 - Rejected: asking at the Mac first. A presence for a key of a further account would open nothing, and the run would end without having asked for it.
 - A key can leave the first file for a further account after the record was written. The presence then does not find it, and the run asks the further accounts for it, once.
+- A run hears its signals once. A presence that may be followed by a further account goes on hearing them, and the run then ends with 1 as a withdrawn one. During the last presence a signal ends the program at once, as before this unit.
 
 ### One turn for all accounts
 

@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use crate::mac_of_two_accounts::{given_by_the_further_account, mac_of_two_accounts};
 use crate::run_that_asks::{as_always, ConnectedMac, LINE_OF_ANOTHER_RUN, LINE_OF_THE_SERVER};
 use crate::server_of_the_tests::{Doing, StateOfAnApproval};
 use crate::support::{when, Reply};
@@ -55,6 +56,23 @@ fn a_run_adds_its_approval_after_that_of_the_run_before_it_was_given() {
     first.ended().succeeded();
     second.ended().succeeded();
     assert_eq!(mac.server.names_of_each_question(), [["first"], ["second"]]);
+}
+
+#[test]
+fn a_run_waits_for_another_that_asks_a_different_account() {
+    let (mac, further) = mac_of_two_accounts();
+    mac.has_recorded_a_run_with(given_by_the_further_account("private"));
+    let first = mac.starts(&["first"]);
+    mac.until_an_approval_of(&["first"]);
+    let mut second = mac.starts(&["private"]);
+    second.until_it_told(LINE_OF_ANOTHER_RUN);
+    assert!(further.was_asked_nothing());
+
+    mac.press_yes();
+    further.press_yes_at(&["private"]);
+
+    first.ended().succeeded();
+    second.ended().succeeded();
 }
 
 #[test]

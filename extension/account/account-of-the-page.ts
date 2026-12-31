@@ -143,15 +143,14 @@ export class FurtherAccount implements AccountOfThePage {
   readonly session;
   readonly file;
   readonly write = writeFurtherVault;
-  readonly commands = commandsReachedBy(async () => {
-    throw new HostUnavailableError();
-  });
+  readonly commands;
 
   constructor(first: FirstAccount, page: FileOfAFurtherPage) {
     this.first = first;
     this.page = page;
     this.session = sessionOf(page.vault);
     this.file = keptFileOfAFurtherVault(page.vault).read;
+    this.commands = commandsReachedBy(callHost, page.vault);
   }
 
   readonly vault = () => this.page.vault;

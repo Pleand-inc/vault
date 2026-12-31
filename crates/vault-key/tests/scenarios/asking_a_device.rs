@@ -1,11 +1,9 @@
 #![cfg(test)]
 
-use crate::connected_mac::asking_device;
+use crate::asking_device::AskingDevice;
 use crate::key_of_a_device::{handed, key_from_a_device, value_from_a_device};
 use crate::run_that_asks::{ConnectedMac, AN_ADDRESS, LINE_OF_THE_SERVER};
-use crate::server_of_the_tests::{
-    opened_for_the_device, question_in, Approval, Doing, Kept, Question,
-};
+use crate::server_of_the_tests::{Approval, Doing, Kept, Question};
 use crate::support::{
     asked, entries_of, key_entry, key_entry_in, names_in, names_of, no_service, order_of, service,
     value_of, Recorded, Reply,
@@ -325,17 +323,22 @@ fn a_run_of_open_keys_that_do_not_fit_together_asks_no_device() {
 fn a_question_opens_outside_vault_key_and_neither_changed_nor_for_another_asking_device() {
     let mac = ConnectedMac::new();
     mac.ask_and_withdraw(names_of(&["first"]));
-    let question = mac.server.with(|kept| kept.approvals[0].question.clone());
-    let device = asking_device().device;
+    let approval = mac.server.with(|kept| kept.approvals[0].clone());
 
-    assert_eq!(question_in(&question).keys, [named("first", None)]);
+    assert_eq!(approval.question().keys, [named("first", None)]);
+    let Approval {
+        question, asked_by, ..
+    } = approval;
     for place in 1..question.len() {
         let mut changed = question.clone();
         changed[place] ^= 1;
-        assert_eq!(opened_for_the_device(&changed, &device), None, "{place}");
+        assert_eq!(asked_by.opened(&changed), None, "{place}");
     }
-    let another = "00000000-0000-4000-8000-000000000000";
-    assert_eq!(opened_for_the_device(&question, another), None);
+    let another = AskingDevice {
+        device: String::from("00000000-0000-4000-8000-000000000000"),
+        ..asked_by
+    };
+    assert_eq!(another.opened(&question), None);
 }
 
 const SECONDS_IN_A_TIME: usize = "2027-01-15T08:00:00".len();

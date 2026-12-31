@@ -152,6 +152,9 @@ async function listOfTheHost() {
   }
 }
 
+export const furtherVaultsOfTheHost = async () =>
+  (await listOfTheHost())?.furtherVaults ?? [];
+
 export async function furtherFilesOfThisDevice() {
   const keyOfTheFirst = await getSessionDek();
   const listed = keyOfTheFirst === null ? null : await listOfTheHost();

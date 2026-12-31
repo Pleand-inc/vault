@@ -34,7 +34,7 @@ fn settings_of_a_connected_mac(
     let Ok(folders) = session.folders() else {
         return Ok(None);
     };
-    let places = places_with(session.file.clone(), &folders.home);
+    let places = places_with(session.file.clone(), &folders.home).of_the_first_account;
     settings_that_count(&places, (unlocked.vault.id(), &unlocked.key))
         .map_err(|cause| Failure::ConnectionNotRead(cause.to_string()))
 }

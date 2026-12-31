@@ -136,7 +136,7 @@ printf '{{"secret":"{secret}"}}'"#,
     }
 
     pub fn connection_file(&self) -> PathBuf {
-        self.places().connection_file
+        self.places().of_the_first_account.connection_file
     }
 
     pub fn record_file(&self) -> PathBuf {

@@ -1,6 +1,8 @@
 use crate::keys::Level;
 use crate::protocol::{Act, Names, Why};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fmt;
 use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
 use std::io::{self, Read, Write};
@@ -68,6 +70,20 @@ pub struct KeyOfALine {
     pub name: String,
     pub level: Option<Level>,
     pub by: Option<By>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AccountOfALine {
+    First,
+    Further { address: String },
+}
+
+impl From<Option<String>> for AccountOfALine {
+    fn from(written: Option<String>) -> Self {
+        written.map_or(Self::First, |address| Self::Further { address })
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -151,6 +167,8 @@ pub struct LineOfALogin {
     pub time: String,
     pub page: String,
     pub by: Option<By>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
     pub refused: Option<Refusal>,
 }
 
@@ -180,6 +198,7 @@ fn keys_of_a_refusal(names: &Names) -> Vec<KeyOfALine> {
             name: name.clone(),
             level: None,
             by: None,
+            account: None,
         })
         .collect()
 }
@@ -372,4 +391,41 @@ pub fn last_lines(file: &Path, count: usize) -> Result<Vec<u8>, Failure> {
     let lines = lines_of(&text);
     let of_the_last = lines.iter().rev().take(count).rev().copied();
     Ok(text_of(&of_the_last.collect::<Vec<_>>()))
+}
+
+fn each_that_is_read<Line: DeserializeOwned>(text: &[u8]) -> impl Iterator<Item = Line> + '_ {
+    lines_of(text)
+        .into_iter()
+        .filter_map(|line| serde_json::from_slice(line).ok())
+}
+
+const fn tells_an_account(by: By) -> bool {
+    match by {
+        By::Code | By::Presence | By::Window | By::Device => true,
+        By::Held | By::Added | By::AddedAsAValue => false,
+    }
+}
+
+pub fn accounts_that_gave_the_keys(
+    file: &Path,
+    environment: Option<&str>,
+) -> Result<HashMap<String, AccountOfALine>, Failure> {
+    let text = last_lines(file, MOST_LINES)?;
+    Ok(each_that_is_read::<FirstLine>(&text)
+        .filter(|line| line.act == Act::Run && line.environment.as_deref() == environment)
+        .flat_map(|line| line.keys)
+        .filter(|key| key.by.is_some_and(tells_an_account))
+        .map(|key| (key.name, key.account.into()))
+        .collect())
+}
+
+pub fn account_that_gave_the_login(
+    file: &Path,
+    page: &str,
+) -> Result<Option<AccountOfALine>, Failure> {
+    let text = last_lines(file, MOST_LINES)?;
+    Ok(each_that_is_read::<LineOfALogin>(&text)
+        .filter(|line| line.page == page && line.by == Some(By::Device))
+        .last()
+        .map(|line| line.account.into()))
 }

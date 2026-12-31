@@ -33,7 +33,7 @@ fn login_to_fill() -> LoginToFill {
 
 fn connected_world() -> World {
     let world = World::new();
-    connect_the_commands(&world.places().connection_file, "https://server.example");
+    connect_the_commands(&world.connection_file(), "https://server.example");
     world.start_agent(no_service());
     world
 }
@@ -229,7 +229,7 @@ fn a_held_login_is_given_for_no_other_origin() {
 fn an_asking_of_a_mac_that_is_not_connected_gives_no_held_login() {
     let mac = ConnectedMac::new();
     mac.is_given_the_login_for(PAGE);
-    fs::remove_file(mac.world.places().connection_file).unwrap();
+    fs::remove_file(mac.world.connection_file()).unwrap();
 
     let ended = mac.presses_the_icon_on(PAGE).ended();
 
@@ -241,7 +241,7 @@ fn an_asking_of_a_mac_that_is_not_connected_gives_no_held_login() {
 fn an_asking_of_another_asking_device_gets_no_login_of_the_one_before() {
     const ANOTHER_DEVICE: &str = "3f1f7c1e-6d0f-4a2b-8f5c-0a9b8c7d6e5f";
     let mac = ConnectedMac::new();
-    let connection_file = mac.world.places().connection_file;
+    let connection_file = mac.world.connection_file();
     let connection = fs::read_to_string(&connection_file).unwrap();
     let device = asking_device().device;
     let of_another_device = connection.replace(&device, ANOTHER_DEVICE);
@@ -263,7 +263,7 @@ fn an_asking_of_another_asking_device_gets_no_login_of_the_one_before() {
 fn a_login_of_a_connection_that_was_away_for_one_request_is_not_held_any_more() {
     let world = connected_world();
     world.hold_the_login_of(PAGE);
-    let connection_file = world.places().connection_file;
+    let connection_file = world.connection_file();
     let connection = fs::read(&connection_file).unwrap();
     fs::remove_file(&connection_file).unwrap();
     let mut program = world.connect();
@@ -281,7 +281,7 @@ fn any_request_drops_a_login_of_another_connection() {
     for line in [r#"{"ask":"state"}"#, "a request that it does not know"] {
         let world = connected_world();
         world.hold_the_login_of(PAGE);
-        let connection_file = world.places().connection_file;
+        let connection_file = world.connection_file();
         let connection = fs::read(&connection_file).unwrap();
         fs::remove_file(&connection_file).unwrap();
         let mut program = world.connect();
@@ -356,7 +356,7 @@ fn a_login_is_held_after_the_last_key_of_the_process_closed() {
 #[test]
 fn a_process_whose_last_login_ended_ends() {
     let world = World::new();
-    connect_the_commands(&world.places().connection_file, "https://server.example");
+    connect_the_commands(&world.connection_file(), "https://server.example");
     let agent = world.start_agent(no_service());
     world.hold_the_login_of(PAGE);
     thread::sleep(TIME_IN_WHICH_NOTHING_HAPPENS);

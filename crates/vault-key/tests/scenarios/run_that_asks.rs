@@ -114,7 +114,7 @@ impl ConnectedMac {
         let world = World::with_keys(&vault_of_the_mac(address));
         let folder = world.folder.clone();
         let server = ServerOfTheTests::with_the_clock(move || time_in(&folder));
-        connect_the_commands(&world.places().connection_file, &server.address());
+        connect_the_commands(&world.connection_file(), &server.address());
         Self {
             server,
             screen: ScreenOfAMac::with_its_presence_in(&world.folder),
@@ -133,7 +133,7 @@ impl ConnectedMac {
     }
 
     pub fn is_connected(&self) -> bool {
-        self.world.places().connection_file.exists()
+        self.world.connection_file().exists()
     }
 
     pub fn lock(&self) {

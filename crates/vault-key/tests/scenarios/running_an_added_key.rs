@@ -84,6 +84,7 @@ fn of_an_added_key(name: &str) -> KeyOfALine {
         name: name.to_owned(),
         level: Some(Level::Open),
         by: Some(By::Added),
+        account: None,
     }
 }
 
@@ -940,6 +941,7 @@ fn a_refused_run_of_an_added_key_leaves_a_line_with_the_word_of_its_refusal() {
             name: name.to_owned(),
             level: None,
             by: None,
+            account: None,
         };
         assert_eq!(line.keys, [of_the_refused_key]);
         assert_eq!(line.program.as_deref(), Some("curl"));
@@ -982,6 +984,7 @@ fn the_line_of_a_run_holds_a_key_of_the_scheme_variable_as_added_as_a_value() {
         name: String::from("database"),
         level: Some(Level::Open),
         by: Some(By::AddedAsAValue),
+        account: None,
     };
     assert_eq!(mac.world.first_lines().pop().unwrap().keys, [as_a_value]);
     let end = mac.world.end_lines().pop().unwrap();

@@ -17,13 +17,12 @@ import {
   withdrawTheAskingOf,
 } from "chrome-vault/src/askings-of-the-tabs";
 import { fillCredentials } from "chrome-vault/src/autofill";
-import { commandsReachedBy } from "chrome-vault/src/commands-of-the-mac";
+import { isAnAccountConnected } from "chrome-vault/src/connected-accounts-of-the-mac";
 import { isTheNameOfAConnection } from "chrome-vault/src/connection";
 import {
   passwordBeingSetIn,
   standOfThePassword,
 } from "chrome-vault/src/fields-of-a-change";
-import { callHost } from "chrome-vault/src/host";
 import {
   KEY_CHANGE_ALARM,
   changeTheKeys,
@@ -259,10 +258,8 @@ const candidatesFor = (entries: Entry[], now: Date) =>
         : [present];
     });
 
-async function whatAPressDoesOnALockedVault() {
-  const connection = await commandsReachedBy(callHost).held();
-  return connection?.device ? "asks-a-device" : "locked";
-}
+const whatAPressDoesOnALockedVault = async () =>
+  (await isAnAccountConnected()) ? "asks-a-device" : "locked";
 
 async function answerAboutTheAskingOf(
   tab: Tab,

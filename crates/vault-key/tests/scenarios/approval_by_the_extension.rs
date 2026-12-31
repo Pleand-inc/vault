@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use crate::connected_mac::{asking_device, presence_of_the_tests};
-use crate::server_of_the_tests::{question_in, Question};
+use crate::server_of_the_tests::Question;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use serde::Deserialize;
@@ -33,7 +33,9 @@ fn an_answer_that_the_extension_sealed_opens_to_the_keys_of_the_question_with_th
         id: answered.approval,
         question: URL_SAFE_NO_PAD.decode(answered.question).unwrap(),
     };
-    assert_eq!(question_in(&approval.question), answered.asked);
+    let question: Question =
+        serde_json::from_slice(&device.plaintext_in(&approval.question)).unwrap();
+    assert_eq!(question, answered.asked);
     let opened_by = AskingKey {
         key: device.private_key,
         public_key: device.encryption_public_key,

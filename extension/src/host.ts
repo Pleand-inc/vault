@@ -15,17 +15,24 @@ export type HostRequest =
   | { type: "further-write"; vault: FurtherVault; baseRevision: string | null }
   | { type: "update-status"; refresh?: boolean }
   | { type: "update-apply" }
-  | { type: "asking-device-status" }
-  | { type: "asking-device-keys" }
+  | { type: "asking-device-status"; furtherVault?: string }
+  | { type: "asking-device-keys"; furtherVault?: string }
   | {
       type: "asking-device-connect";
+      furtherVault?: string;
+      account?: string;
       server: string;
       person: string;
       device: string;
       questionKey: string;
     }
-  | { type: "asking-device-settings"; device: string; settings: Box }
-  | { type: "asking-device-forget"; device: string }
+  | {
+      type: "asking-device-settings";
+      furtherVault?: string;
+      device: string;
+      settings: Box;
+    }
+  | { type: "asking-device-forget"; furtherVault?: string; device: string }
   | { type: "login-ask"; page: string };
 
 export interface AppUpdateStatus {

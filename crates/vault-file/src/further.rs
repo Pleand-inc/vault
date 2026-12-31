@@ -42,8 +42,27 @@ impl Identifier {
         STANDARD.encode(self.bytes)
     }
 
+    #[must_use]
+    pub fn read_hexadecimal(text: &str) -> Option<Self> {
+        let is_written_so = text.len() == 2 * BYTES_OF_AN_IDENTIFIER
+            && text
+                .chars()
+                .all(|digit| matches!(digit, '0'..='9' | 'a'..='f'));
+        if !is_written_so {
+            return None;
+        }
+        u128::from_str_radix(text, 16).ok().map(|number| Self {
+            bytes: number.to_be_bytes(),
+        })
+    }
+
+    #[must_use]
+    pub fn hexadecimal(&self) -> String {
+        hexadecimal_of(&self.bytes)
+    }
+
     fn name_of_the_file(&self) -> String {
-        format!("{}{END_OF_A_FILE}", hexadecimal_of(&self.bytes))
+        format!("{}{END_OF_A_FILE}", self.hexadecimal())
     }
 }
 

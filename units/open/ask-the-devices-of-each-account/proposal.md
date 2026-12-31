@@ -36,8 +36,9 @@ The further files and this unit go out in one release: no released `vault` holds
 
 ## Impact
 
-- `crates/vault-key/src`: `places.rs`, `connection.rs`, `asking.rs`, `asking_a_device.rs`, `asking_for_a_login.rs`, `keys.rs`, `keys_of_a_device.rs`, `login_of_a_device.rs`, `desk.rs`, `record.rs`, `news.rs` and `acts.rs`.
-- `crates/vault/src/host.rs`, `host/request.rs`, `host/commands_of_the_mac.rs` and `host/further_files.rs`.
-- `extension/src`: `host.ts`, `commands-of-the-mac.ts`, `approvals-of-this-device.ts` and `background.ts`; `extension/account/account-of-the-page.ts` and `extension/options`.
+- `crates/vault-key/src`: the new `givers.rs`; `places.rs`, `connection.rs`, `asking.rs`, `asking_a_device.rs`, `asking_for_a_login.rs`, `added_run.rs`, `client.rs`, `protocol.rs`, `keys_of_a_device.rs`, `login_of_a_device.rs`, `choosing.rs`, `desk.rs`, `hold.rs`, `opening.rs`, `record.rs`, `news.rs` and `acts.rs`.
+- `crates/vault-file/src/further.rs`.
+- `crates/vault/src`: `host.rs`, `host/request.rs`, `host/commands_of_the_mac.rs`, `host/further_files.rs` and `commands/importance.rs`.
+- `extension/src`: the new `connected-accounts-of-the-mac.ts`; `host.ts`, `commands-of-the-mac.ts`, `connected-macs.ts`, `account.ts`, `further-files.ts`, `settings-for-the-mac.ts`, `approvals.ts`, `approvals-of-this-device.ts`, `askings-of-the-tabs.ts` and `background.ts`; `extension/account/account-of-the-page.ts` and `extension/options`.
 - `docs/decisions.md`, `README.md` and `extension/README.md`.
 - No request of the server that is new, no permission of the extension and no dependency.

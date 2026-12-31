@@ -1,5 +1,5 @@
 use crate::added_keys::OpenedAddedKey;
-use crate::keys_of_a_device::{HandedKey, KeyOfADevice};
+use crate::keys_of_a_device::{HandedKey, KeyForTheRun};
 use crate::login_of_a_device::{HandedLogin, LoginToFill};
 use crate::news::News;
 use crate::protocol::{Act, Answer, Ask, Names, OpenKey, OpenKeysOfTheVault, Why, Window};
@@ -256,7 +256,7 @@ fn with_the_added_keys(ask: Ask, added_keys: &[OpenedAddedKey]) -> Ask {
     }
 }
 
-fn with_each_key_of((order, keys_of_the_run): (&Order, &[KeyOfADevice]), ask: Ask) -> Ask {
+fn with_each_key_of((order, keys_of_the_run): (&Order, &[KeyForTheRun]), ask: Ask) -> Ask {
     let ask = with_the_added_keys(ask, &order.added_keys);
     if keys_of_the_run.is_empty() {
         return ask;
@@ -267,7 +267,7 @@ fn with_each_key_of((order, keys_of_the_run): (&Order, &[KeyOfADevice]), ask: As
     }
 }
 
-fn names_that_come_with_no_key((order, keys_of_the_run): (&Order, &[KeyOfADevice])) -> Vec<String> {
+fn names_that_come_with_no_key((order, keys_of_the_run): (&Order, &[KeyForTheRun])) -> Vec<String> {
     let environment = order.names.environment.as_deref();
     let is_added = |name: &str| {
         order
@@ -278,6 +278,7 @@ fn names_that_come_with_no_key((order, keys_of_the_run): (&Order, &[KeyOfADevice
     let is_of_the_run = |name: &str| {
         keys_of_the_run
             .iter()
+            .map(|of_the_run| &of_the_run.key)
             .any(|key| key.name == name && key.environment.as_deref() == environment)
     };
     iter::once(&order.names.name)
@@ -665,7 +666,7 @@ pub enum Look {
 
 pub fn run_without_a_person(
     socket: &Path,
-    (order, keys_of_the_run): (&Order, &[KeyOfADevice]),
+    (order, keys_of_the_run): (&Order, &[KeyForTheRun]),
     (surroundings, goes_on): (&dyn Surroundings, &dyn Fn() -> bool),
 ) -> Result<Look, Failure> {
     let ask = with_each_key_of(
@@ -809,8 +810,8 @@ pub fn hand_over_a_login(
 
 pub fn run_at_the_mac(
     socket: &Path,
-    (order, keys_of_the_run): (&Order, &[KeyOfADevice]),
-    surroundings: &dyn Surroundings,
+    (order, keys_of_the_run): (&Order, &[KeyForTheRun]),
+    (surroundings, goes_on): (&dyn Surroundings, &dyn Fn() -> bool),
 ) -> Result<GrantedRun, Failure> {
     let program = order.command.first().cloned();
     let opening = with_each_key_of(
@@ -821,7 +822,7 @@ pub fn run_at_the_mac(
             program: program.clone(),
         },
     );
-    let mut agent = opened(socket, &opening, (surroundings, &nothing_ends_it))?;
+    let mut agent = opened(socket, &opening, (surroundings, goes_on))?;
     let of_the_run = with_each_key_of(
         (order, keys_of_the_run),
         Ask::RunOfNames {
@@ -829,7 +830,7 @@ pub fn run_at_the_mac(
             program,
         },
     );
-    let (address, token) = address_and_token(&of_the_run, &mut agent, &nothing_ends_it)?;
+    let (address, token) = address_and_token(&of_the_run, &mut agent, goes_on)?;
     Ok(GrantedRun {
         agent,
         address,

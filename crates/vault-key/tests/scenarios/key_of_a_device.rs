@@ -17,6 +17,7 @@ pub fn handed_for(minutes: u32, key: KeyOfADevice) -> HandedKey {
     HandedKey {
         key,
         minutes: minutes.into(),
+        account: None,
     }
 }
 

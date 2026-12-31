@@ -144,7 +144,7 @@ fn keys_of_which_one_is_no_key_or_has_minutes_out_of_range_are_not_taken() {
         ],
         vec![HandedKey {
             minutes: serde_json::from_str("1.5").unwrap(),
-            key: a_key(),
+            ..handed(a_key())
         }],
     ] {
         let described = format!("{keys:?}");
@@ -638,6 +638,7 @@ fn the_first_line_of_a_run_says_which_keys_a_device_gave() {
         name: name.to_owned(),
         level: Some(level),
         by: Some(by),
+        account: None,
     };
     let lines = world.first_lines();
     assert_eq!(lines[0].keys, [key("records", Level::Asked, By::Device)]);

@@ -22,7 +22,7 @@ pub const ANOTHER_DEVICE: &str = "bbbbbbbb-0000-4000-8000-000000000002";
 const BYTES_OF_A_PUBLIC_KEY: usize = 65;
 const START_OF_AN_UNCOMPRESSED_POINT: u8 = 4;
 
-fn status_with(connection: [Option<&str>; 3]) -> Answered {
+pub fn status_with(connection: [Option<&str>; 3]) -> Answered {
     let [server, person, device] = connection.map(|value| value.map(str::to_owned));
     Answered {
         ok: true,

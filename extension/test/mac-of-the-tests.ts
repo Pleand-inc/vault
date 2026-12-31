@@ -9,12 +9,20 @@ import { HostError, HostUnavailableError } from "chrome-vault/src/host";
 import type { HostRequest, HostResponse } from "chrome-vault/src/host";
 import { unwrappedByNode } from "chrome-vault/test/wrapping-opened-by-node";
 
+type RequestOfTheCommands = Extract<
+  HostRequest,
+  { type: `asking-device-${string}` }
+>;
+
 type Offered = Extract<HostRequest, { type: "asking-device-connect" }>;
 
 type AnswerOfTheHost = HostResponse | "none" | "never";
 type CopiesOfATest = 0 | 1 | 2 | 3;
 
-interface HeldConnection extends Omit<Offered, "type" | "questionKey"> {
+interface HeldConnection extends Pick<
+  Offered,
+  "account" | "server" | "person" | "device"
+> {
   keyPairs: KeyPairsOfADevice;
   keyOfTheQuestions: string;
 }
@@ -23,6 +31,7 @@ const nameOfTheWrapping = "pleand-vault/approval/question-key/v1";
 const longestWaitForACopy = 5000;
 const turnsForAFurtherCopy = 50;
 
+const taken = { ok: true } satisfies HostResponse;
 const refused = { ok: false, error: "bad-request" } satisfies HostResponse;
 
 export const failureOfTheHost = {
@@ -30,12 +39,95 @@ export const failureOfTheHost = {
   error: "asking-device",
 } satisfies HostResponse;
 
+export const isARequestOfTheCommands = (
+  request: HostRequest,
+): request is RequestOfTheCommands => request.type.startsWith("asking-device-");
+
+class AccountOnAMac {
+  held: HeldConnection | null = null;
+  private waiting: KeyPairsOfADevice | null = null;
+
+  async told(message: RequestOfTheCommands) {
+    switch (message.type) {
+      case "asking-device-status":
+        return {
+          ok: true,
+          installed: true,
+          server: this.held?.server ?? null,
+          person: this.held?.person ?? null,
+          device: this.held?.device ?? null,
+        } satisfies HostResponse;
+      case "asking-device-keys":
+        return this.newKeys();
+      case "asking-device-connect":
+        return this.keep(message);
+      case "asking-device-settings":
+        return this.held?.device === message.device ? taken : refused;
+      case "asking-device-forget":
+        if (this.held?.device === message.device) this.held = null;
+        break;
+    }
+    return taken;
+  }
+
+  private async newKeys() {
+    this.waiting = await newKeyPairs();
+    return {
+      ok: true,
+      encryptionPublicKey: this.waiting.encryption.publicKey,
+      signaturePublicKey: this.waiting.signature.publicKey,
+    } satisfies HostResponse;
+  }
+
+  private keep({
+    furtherVault,
+    account,
+    server,
+    person,
+    device,
+    questionKey,
+  }: Offered) {
+    const keyPairs = this.waiting;
+    const isWithoutItsAddress =
+      furtherVault !== undefined && account === undefined;
+    if (keyPairs === null || isWithoutItsAddress) return refused;
+    try {
+      this.held = {
+        account,
+        server,
+        person,
+        device,
+        keyPairs,
+        keyOfTheQuestions: base64UrlOf(
+          unwrappedByNode(
+            questionKey,
+            { name: nameOfTheWrapping, boundTo: [person, device] },
+            keyPairs.encryption,
+          ),
+        ),
+      };
+    } catch {
+      return refused;
+    }
+    this.waiting = null;
+    return taken;
+  }
+}
+
 export class MacOfTheTests {
   readonly asked = new Array<HostRequest>();
   readonly answered = new Array<HostResponse>();
   private readonly planned = new Map<HostRequest["type"], AnswerOfTheHost>();
-  held: HeldConnection | null = null;
-  waiting: KeyPairsOfADevice | null = null;
+  private readonly first = new AccountOnAMac();
+  private readonly further = new Map<string, AccountOnAMac>();
+
+  get held() {
+    return this.first.held;
+  }
+
+  heldFor(furtherVault: string) {
+    return this.accountOf(furtherVault).held;
+  }
 
   answersEach(type: HostRequest["type"], answer: AnswerOfTheHost) {
     this.planned.set(type, answer);
@@ -45,14 +137,15 @@ export class MacOfTheTests {
     this.planned.clear();
   }
 
-  askedFor(type: HostRequest["type"]) {
-    return this.asked.filter((each) => each.type === type);
+  askedFor<Type extends HostRequest["type"]>(type: Type) {
+    return this.asked.filter(
+      (each): each is Extract<HostRequest, { type: Type }> =>
+        each.type === type,
+    );
   }
 
   copies() {
-    return this.asked.flatMap((each) =>
-      each.type === "asking-device-settings" ? [each] : [],
-    );
+    return this.askedFor("asking-device-settings");
   }
 
   async copiesOnceThereAre(count: CopiesOfATest) {
@@ -64,9 +157,9 @@ export class MacOfTheTests {
     return this.copies();
   }
 
-  holdsTheConnectionOf(server: string, person: string) {
+  holdsTheConnectionOf(server: string, person: string, furtherVault?: string) {
     const device = randomUUID();
-    this.held = {
+    this.accountOf(furtherVault).held = {
       server,
       person,
       device,
@@ -99,56 +192,16 @@ export class MacOfTheTests {
     return answer;
   };
 
-  private async told(message: HostRequest) {
-    if (message.type === "asking-device-status")
-      return {
-        ok: true,
-        installed: true,
-        server: this.held?.server ?? null,
-        person: this.held?.person ?? null,
-        device: this.held?.device ?? null,
-      } satisfies HostResponse;
-    if (message.type === "asking-device-keys") {
-      this.waiting = await newKeyPairs();
-      return {
-        ok: true,
-        encryptionPublicKey: this.waiting.encryption.publicKey,
-        signaturePublicKey: this.waiting.signature.publicKey,
-      } satisfies HostResponse;
-    }
-    if (message.type === "asking-device-connect") return this.keep(message);
-    if (message.type === "asking-device-settings")
-      return this.held?.device === message.device
-        ? ({ ok: true } satisfies HostResponse)
-        : refused;
-    if (message.type === "asking-device-forget") {
-      if (this.held?.device === message.device) this.held = null;
-      return { ok: true } satisfies HostResponse;
-    }
-    return { ok: false, error: "unknown-type" } satisfies HostResponse;
+  private accountOf(furtherVault: string | undefined) {
+    if (furtherVault === undefined) return this.first;
+    const account = this.further.get(furtherVault) ?? new AccountOnAMac();
+    this.further.set(furtherVault, account);
+    return account;
   }
 
-  private keep({ server, person, device, questionKey }: Offered) {
-    const keyPairs = this.waiting;
-    if (keyPairs === null) return refused;
-    try {
-      this.held = {
-        server,
-        person,
-        device,
-        keyPairs,
-        keyOfTheQuestions: base64UrlOf(
-          unwrappedByNode(
-            questionKey,
-            { name: nameOfTheWrapping, boundTo: [person, device] },
-            keyPairs.encryption,
-          ),
-        ),
-      };
-    } catch {
-      return refused;
-    }
-    this.waiting = null;
-    return { ok: true } satisfies HostResponse;
+  private async told(message: HostRequest) {
+    return isARequestOfTheCommands(message)
+      ? this.accountOf(message.furtherVault).told(message)
+      : ({ ok: false, error: "unknown-type" } satisfies HostResponse);
   }
 }

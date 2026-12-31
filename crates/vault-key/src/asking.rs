@@ -3,10 +3,11 @@ use crate::answer_of_a_device::{
 };
 use crate::asking_a_device::{self, Asker, Fault, Progress, Reply};
 use crate::client::{self, GrantedRun, Look, Order, Surroundings};
-use crate::connection::Connection;
+use crate::connection::ConnectedAccount;
+use crate::givers::{givers_in_order, AskedInVain, Giver, NeededKey};
 use crate::keys::Level;
-use crate::keys_of_a_device::{Each, GivenKey, HandedKey, KeyOfADevice, OpensFor};
-use crate::news::News;
+use crate::keys_of_a_device::{Each, GivenKey, HandedKey, KeyForTheRun, OpensFor};
+use crate::news::{start_of_a_line_about, News};
 use crate::opening::why_of_the_minutes;
 use crate::places::{self, minutes_in};
 use crate::protocol::{Act, Names, Why};
@@ -14,9 +15,11 @@ use crate::question::{KeysThatAreAsked, NamedKey};
 use crate::record::{self, file_name_of, FirstLine, Refusal, RunToRecord};
 use crate::serving::new_id;
 use crate::signals::Heard;
+use std::collections::HashMap;
 use std::fmt;
 use std::io;
 use std::iter;
+use std::mem;
 
 const START_OF_EACH_MESSAGE: &str = "키를 열지 못했습니다.";
 
@@ -28,8 +31,14 @@ pub enum Ending {
 }
 
 #[derive(Debug)]
+pub struct EndOfTheAsking {
+    pub account: Option<String>,
+    pub ending: Ending,
+}
+
+#[derive(Debug)]
 pub enum Failure {
-    Ended(Ending),
+    Ended(EndOfTheAsking),
     Client(client::Failure),
     Fault(Fault),
 }
@@ -41,6 +50,12 @@ fn labels_for_the(reason: Reason, not_given: &[NotGiven]) -> Option<String> {
         .map(|not_given| not_given.key.clone())
         .collect();
     (!keys.is_empty()).then(|| labels_of(&keys))
+}
+
+fn has_several_of_a_name(not_given: &[NotGiven]) -> bool {
+    not_given
+        .iter()
+        .any(|not_given| not_given.reason == Reason::TwoKeys)
 }
 
 fn write_what_was_not_given(
@@ -99,21 +114,77 @@ impl fmt::Display for Ending {
     }
 }
 
+impl fmt::Display for EndOfTheAsking {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let start = start_of_a_line_about(self.account.as_deref());
+        write!(formatter, "{start}{}", self.ending)
+    }
+}
+
 impl fmt::Display for Failure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Ended(ending) => write!(formatter, "{ending}"),
+            Self::Ended(end) => write!(formatter, "{end}"),
             Self::Client(cause) => write!(formatter, "{cause}"),
             Self::Fault(cause) => write!(formatter, "{START_OF_EACH_MESSAGE} {cause}."),
         }
     }
 }
 
+impl From<Ending> for Failure {
+    fn from(ending: Ending) -> Self {
+        Self::Ended(EndOfTheAsking {
+            account: None,
+            ending,
+        })
+    }
+}
+
 impl From<asking_a_device::Failure> for Failure {
     fn from(failure: asking_a_device::Failure) -> Self {
         match failure {
-            asking_a_device::Failure::Ended(ending) => Self::Ended(Ending::OfTheApproval(ending)),
+            asking_a_device::Failure::Ended(ending) => Ending::OfTheApproval(ending).into(),
             asking_a_device::Failure::Fault(fault) => Self::Fault(fault),
+        }
+    }
+}
+
+const fn is_about_the_asked_account(ending: asking_a_device::Ending) -> bool {
+    match ending {
+        asking_a_device::Ending::Refused
+        | asking_a_device::Ending::NotAnswered
+        | asking_a_device::Ending::AnswerNotOpened
+        | asking_a_device::Ending::AskedTooOften
+        | asking_a_device::Ending::ConnectionEnded => true,
+        asking_a_device::Ending::AnotherRequestAsks
+        | asking_a_device::Ending::Withdrawn
+        | asking_a_device::Ending::ScreenLocked => false,
+    }
+}
+
+impl Failure {
+    fn while_the_account_was_asked(
+        failure: asking_a_device::Failure,
+        account: Option<&String>,
+    ) -> Self {
+        match failure {
+            asking_a_device::Failure::Ended(ending) => Self::Ended(EndOfTheAsking {
+                account: account
+                    .filter(|_address| is_about_the_asked_account(ending))
+                    .cloned(),
+                ending: Ending::OfTheApproval(ending),
+            }),
+            asking_a_device::Failure::Fault(fault) => Self::Fault(fault),
+        }
+    }
+
+    #[must_use]
+    pub fn name_without_a_key_at_the_mac(&self) -> Option<&str> {
+        match self {
+            Self::Client(client::Failure::Refused(
+                Why::NoKey { name } | Why::NoKeyForTheEnvironment { name, .. },
+            )) => Some(name),
+            Self::Client(_) | Self::Ended(_) | Self::Fault(_) => None,
         }
     }
 }
@@ -131,24 +202,29 @@ impl From<&Ending> for Refusal {
 enum Found {
     Granted(GrantedRun),
     NotConnected,
-    Needs(Needed),
+    NobodyIsLeft,
+    DueAtTheMac(Vec<NeededKey>),
+    DueAtAnAccount(DueQuestion),
 }
 
-struct Needed {
-    connection: Connection,
+struct DueQuestion {
+    account: ConnectedAccount,
     names: Vec<String>,
 }
 
 enum Outcome {
-    KeysOfTheAnswerHeld,
-    AtTheMac(News),
+    Granted(GrantedRun),
+    LooksAgain,
+    AsksAtTheMac,
 }
 
 #[derive(Default)]
 struct ProgressOfARun {
     asking: Progress,
     ended_an_older_process: bool,
-    keys_of_the_run: Vec<KeyOfADevice>,
+    keys_of_the_run: Vec<KeyForTheRun>,
+    in_vain: AskedInVain,
+    not_given: Vec<NotGiven>,
 }
 
 impl ProgressOfARun {
@@ -157,6 +233,13 @@ impl ProgressOfARun {
             Ok(()) => Failure::Client(failure),
             Err(withdrawn) => withdrawn.into(),
         }
+    }
+
+    fn note_what_was_not_given(&mut self, giver: &Giver, not_given: Vec<NotGiven>) {
+        for NotGiven { key, .. } in &not_given {
+            self.in_vain.note(giver, &key.name);
+        }
+        self.not_given = not_given;
     }
 }
 
@@ -189,16 +272,23 @@ const fn minutes_of_the_question(asked: &KeysThatAreAsked, level: Level) -> u64 
 fn handed_and_kept_for_the_run(
     given: Vec<GivenKey>,
     asked: &KeysThatAreAsked,
-) -> (Vec<HandedKey>, Vec<KeyOfADevice>) {
+    account: Option<&String>,
+) -> (Vec<HandedKey>, Vec<KeyForTheRun>) {
     let mut handed = Vec::new();
     let mut kept_for_the_run = Vec::new();
     for GivenKey { key, opens_for } in given {
+        let account = account.cloned();
         match opens_for {
-            OpensFor::Each(Each::Use) => kept_for_the_run.push(key),
-            OpensFor::Minutes(minutes) => handed.push(HandedKey { key, minutes }),
+            OpensFor::Each(Each::Use) => kept_for_the_run.push(KeyForTheRun { key, account }),
+            OpensFor::Minutes(minutes) => handed.push(HandedKey {
+                key,
+                minutes,
+                account,
+            }),
             OpensFor::TheMinutesOfTheQuestion => handed.push(HandedKey {
                 minutes: minutes_of_the_question(asked, key.level).into(),
                 key,
+                account,
             }),
         }
     }
@@ -216,8 +306,8 @@ impl AskerOfARun {
             return Err(Failure::Client(client::Failure::NoCommand));
         }
         let granted = self.granted((order, surroundings));
-        if let Err(Failure::Ended(ending)) = &granted {
-            if let Err(why) = self.write_a_refusal(ending.into(), order) {
+        if let Err(Failure::Ended(end)) = &granted {
+            if let Err(why) = self.write_a_refusal((&end.ending).into(), order) {
                 surroundings.tell(&News::RunNotRecorded {
                     message: why.to_string(),
                 });
@@ -255,7 +345,10 @@ impl AskerOfARun {
         let mut progress = ProgressOfARun::default();
         let granted = self.granted_after_each_question(around, &mut progress);
         if let (
-            Err(Failure::Ended(Ending::OfTheApproval(asking_a_device::Ending::Withdrawn))),
+            Err(Failure::Ended(EndOfTheAsking {
+                ending: Ending::OfTheApproval(asking_a_device::Ending::Withdrawn),
+                ..
+            })),
             Some(heard),
         ) = (&granted, &progress.asking.signals)
         {
@@ -273,34 +366,51 @@ impl AskerOfARun {
             match self.found((order, surroundings), progress)? {
                 Found::Granted(run) => return Ok(run),
                 Found::NotConnected => return self.at_the_mac((order, surroundings), progress),
-                Found::Needs(needed) => drop(self.what_is_asked(order, needed.names)?),
-            }
-            if progress.asking.signals.is_none() {
-                let heard = (self.hear_signals)()
-                    .map_err(|cause| Failure::Fault(Fault::SignalsNotHeard(cause)))?;
-                progress.asking.signals = Some(heard);
-            }
-            let tell_that_it_waits = || surroundings.tell(&News::WaitsForAnotherRun);
-            let turn = self
-                .asker
-                .turn_to_ask((surroundings, &tell_that_it_waits), &mut progress.asking)?;
-            let outcome = match self.found((order, surroundings), progress)? {
-                Found::Granted(run) => return Ok(run),
-                Found::NotConnected => None,
-                Found::Needs(needed) => {
-                    Some(self.asked_of_a_device((needed, order), (surroundings, progress))?)
+                Found::NobodyIsLeft => {
+                    return Err(Ending::CannotGive(mem::take(&mut progress.not_given)).into())
                 }
-            };
-            drop(turn);
-            match outcome {
-                Some(Outcome::KeysOfTheAnswerHeld) => {}
-                Some(Outcome::AtTheMac(news)) => {
-                    surroundings.tell(&news);
-                    return self.at_the_mac((order, surroundings), progress);
+                Found::DueAtTheMac(needed) => {
+                    let around = (order, surroundings);
+                    match self.at_the_mac_before_an_account(&needed, (around, progress))? {
+                        Some(run) => return Ok(run),
+                        None => continue,
+                    }
                 }
-                None => return self.at_the_mac((order, surroundings), progress),
+                Found::DueAtAnAccount(due) => drop(self.what_is_asked(order, due.names)?),
+            }
+            match self.asked_in_its_turn((order, surroundings), progress)? {
+                Outcome::Granted(run) => return Ok(run),
+                Outcome::LooksAgain => {}
+                Outcome::AsksAtTheMac => return self.at_the_mac((order, surroundings), progress),
             }
         }
+    }
+
+    fn asked_in_its_turn(
+        &self,
+        (order, surroundings): (&Order, &dyn Surroundings),
+        progress: &mut ProgressOfARun,
+    ) -> Result<Outcome, Failure> {
+        if progress.asking.signals.is_none() {
+            let heard = (self.hear_signals)()
+                .map_err(|cause| Failure::Fault(Fault::SignalsNotHeard(cause)))?;
+            progress.asking.signals = Some(heard);
+        }
+        let tell_that_it_waits = || surroundings.tell(&News::WaitsForAnotherRun);
+        let turn = self
+            .asker
+            .turn_to_ask((surroundings, &tell_that_it_waits), &mut progress.asking)?;
+        let outcome = match self.found((order, surroundings), progress)? {
+            Found::Granted(run) => Outcome::Granted(run),
+            Found::DueAtAnAccount(due) => {
+                self.asked_of_a_device((due, order), (surroundings, progress))?
+            }
+            Found::NotConnected | Found::NobodyIsLeft | Found::DueAtTheMac(_) => {
+                Outcome::LooksAgain
+            }
+        };
+        drop(turn);
+        Ok(outcome)
     }
 
     fn found(
@@ -308,10 +418,11 @@ impl AskerOfARun {
         (order, surroundings): (&Order, &dyn Surroundings),
         progress: &mut ProgressOfARun,
     ) -> Result<Found, Failure> {
-        let Some(connection) = self.asker.connection()? else {
+        let accounts = self.asker.accounts()?;
+        if accounts.is_empty() {
             return Ok(Found::NotConnected);
-        };
-        loop {
+        }
+        let names = loop {
             let look = client::run_without_a_person(
                 &self.asker.places.socket,
                 (order, &progress.keys_of_the_run),
@@ -322,27 +433,100 @@ impl AskerOfARun {
                     progress.asking.check_that_it_goes_on()?;
                     return Ok(Found::Granted(run));
                 }
-                Look::NeedsAPerson { names } => {
-                    return Ok(Found::Needs(Needed { connection, names }))
-                }
+                Look::NeedsAPerson { names } => break names,
                 Look::OlderProcessEnded => progress.ended_an_older_process = true,
             }
-        }
+        };
+        let needed = self.needed_keys(names, (&accounts, order))?;
+        let Some(due) = progress.in_vain.next(&needed) else {
+            return Ok(Found::NobodyIsLeft);
+        };
+        let asked = accounts
+            .into_iter()
+            .find(|account| Giver::from(account) == due.giver);
+        Ok(match asked {
+            Some(account) => Found::DueAtAnAccount(DueQuestion {
+                account,
+                names: due.names,
+            }),
+            None => Found::DueAtTheMac(needed),
+        })
+    }
+
+    fn needed_keys(
+        &self,
+        names: Vec<String>,
+        (accounts, order): (&[ConnectedAccount], &Order),
+    ) -> Result<Vec<NeededKey>, Failure> {
+        let gave_the_last_time = if accounts.iter().any(|account| account.further.is_some()) {
+            let environment = order.names.environment.as_deref();
+            record::accounts_that_gave_the_keys(&self.asker.places.record_file, environment)
+                .map_err(|failure| {
+                    Failure::Client(client::Failure::Refused(why_it_is_not_recorded(&failure)))
+                })?
+        } else {
+            HashMap::new()
+        };
+        Ok(names
+            .into_iter()
+            .map(|name| NeededKey {
+                givers: givers_in_order(accounts, gave_the_last_time.get(&name)),
+                name,
+            })
+            .collect())
     }
 
     fn at_the_mac(
         &self,
-        (order, surroundings): (&Order, &dyn Surroundings),
+        around: (&Order, &dyn Surroundings),
         progress: &mut ProgressOfARun,
     ) -> Result<GrantedRun, Failure> {
         progress.asking.check_that_it_goes_on()?;
         progress.asking.signals = None;
-        let socket = &self.asker.places.socket;
-        let asked = (order, progress.keys_of_the_run.as_slice());
-        client::run_at_the_mac(socket, asked, surroundings).map_err(|failure| {
+        self.opened_at_the_mac(around, progress)
+    }
+
+    fn at_the_mac_before_an_account(
+        &self,
+        needed: &[NeededKey],
+        (around, progress): ((&Order, &dyn Surroundings), &mut ProgressOfARun),
+    ) -> Result<Option<GrantedRun>, Failure> {
+        let an_account_is_left = needed
+            .iter()
+            .any(|key| progress.in_vain.leave_an_account_for(key));
+        if !an_account_is_left {
+            return self.at_the_mac(around, progress).map(Some);
+        }
+        progress.asking.check_that_it_goes_on()?;
+        let failure = match self.opened_at_the_mac(around, progress) {
+            Ok(run) => return Ok(Some(run)),
+            Err(failure) => failure,
+        };
+        let asked_for_next = needed.iter().find(|key| {
+            failure.name_without_a_key_at_the_mac() == Some(key.name.as_str())
+                && progress.in_vain.leave_an_account_for(key)
+        });
+        let Some(key) = asked_for_next else {
+            return Err(failure);
+        };
+        progress.in_vain.note(&Giver::TheMac, &key.name);
+        Ok(None)
+    }
+
+    fn opened_at_the_mac(
+        &self,
+        (order, surroundings): (&Order, &dyn Surroundings),
+        progress: &ProgressOfARun,
+    ) -> Result<GrantedRun, Failure> {
+        client::run_at_the_mac(
+            &self.asker.places.socket,
+            (order, &progress.keys_of_the_run),
+            (surroundings, &|| progress.asking.goes_on()),
+        )
+        .map_err(|failure| {
             let asks_for_a_code = progress.ended_an_older_process
                 && matches!(failure, client::Failure::Refused(Why::NotEnrolled));
-            Failure::Client(if asks_for_a_code {
+            progress.failure_of(if asks_for_a_code {
                 client::Failure::NotEnrolledAfterTheUpdate
             } else {
                 failure
@@ -390,51 +574,83 @@ impl AskerOfARun {
         if fits.map_err(|cause| Failure::Fault(Fault::Question(cause)))? {
             Ok(asked)
         } else {
-            Err(Failure::Ended(Ending::TooManyKeys))
+            Err(Ending::TooManyKeys.into())
         }
     }
 
     fn asked_of_a_device(
         &self,
-        (Needed { connection, names }, order): (Needed, &Order),
+        (DueQuestion { account, names }, order): (DueQuestion, &Order),
         (surroundings, progress): (&dyn Surroundings, &mut ProgressOfARun),
     ) -> Result<Outcome, Failure> {
         let asked = self.what_is_asked(order, names)?;
+        let address = account.connection.account.as_ref();
         let tell_that_it_waits = || {
             surroundings.tell(&News::WaitsForAnApproval {
+                account: address.cloned(),
                 keys: labels_of(&asked.keys),
             });
         };
-        let reply = self.asker.reply_of_a_device(
-            (&connection, &asked),
-            ((surroundings, &tell_that_it_waits), &mut progress.asking),
-        )?;
+        let reply = self
+            .asker
+            .reply_of_a_device(
+                (&account, &asked),
+                ((surroundings, &tell_that_it_waits), &mut progress.asking),
+            )
+            .map_err(|failure| Failure::while_the_account_was_asked(failure, address))?;
         let opened = match reply {
             Reply::Opened(opened) => opened,
-            Reply::ServerNotReached => return Ok(Outcome::AtTheMac(News::ServerNotReached)),
-            Reply::DeviceEnded => return Ok(Outcome::AtTheMac(News::ConnectionEnded)),
+            Reply::ServerNotReached => {
+                surroundings.tell(&News::ServerNotReached {
+                    account: address.cloned(),
+                });
+                return Ok(Outcome::AsksAtTheMac);
+            }
+            Reply::DeviceEnded => {
+                surroundings.tell(&News::ConnectionEnded {
+                    account: address.cloned(),
+                    another_is_left: !self.asker.accounts()?.is_empty(),
+                });
+                return Ok(Outcome::LooksAgain);
+            }
         };
-        let keys = match opened.and_then(|opened| answer_to_the_question(&opened, &asked.keys)) {
-            Some(AnswerOfADevice::Keys(keys)) => keys,
+        match opened.and_then(|opened| answer_to_the_question(&opened, &asked.keys)) {
+            Some(AnswerOfADevice::Keys(keys)) => {
+                let keys = handed_and_kept_for_the_run(keys, &asked, address);
+                self.hold_the_given(keys, (surroundings, progress))?;
+                Ok(Outcome::LooksAgain)
+            }
+            Some(AnswerOfADevice::NotGiven(not_given)) if has_several_of_a_name(&not_given) => {
+                Err(Failure::Ended(EndOfTheAsking {
+                    account: address.cloned(),
+                    ending: Ending::CannotGive(not_given),
+                }))
+            }
             Some(AnswerOfADevice::NotGiven(not_given)) => {
-                return Err(Failure::Ended(Ending::CannotGive(not_given)))
+                progress.note_what_was_not_given(&Giver::from(&account), not_given);
+                Ok(Outcome::LooksAgain)
             }
-            None => {
-                return Err(Failure::Ended(Ending::OfTheApproval(
-                    asking_a_device::Ending::AnswerNotOpened,
-                )))
-            }
-        };
-        let (handed, kept_for_the_run) = handed_and_kept_for_the_run(keys, &asked);
-        progress.keys_of_the_run.extend(kept_for_the_run);
-        if !handed.is_empty() {
-            client::hand_over(
-                &self.asker.places.socket,
-                (handed, !progress.keys_of_the_run.is_empty()),
-                (surroundings, &|| progress.asking.goes_on()),
-            )
-            .map_err(|failure| progress.failure_of(failure))?;
+            None => Err(Failure::while_the_account_was_asked(
+                asking_a_device::Failure::Ended(asking_a_device::Ending::AnswerNotOpened),
+                address,
+            )),
         }
-        Ok(Outcome::KeysOfTheAnswerHeld)
+    }
+
+    fn hold_the_given(
+        &self,
+        (handed, kept_for_the_run): (Vec<HandedKey>, Vec<KeyForTheRun>),
+        (surroundings, progress): (&dyn Surroundings, &mut ProgressOfARun),
+    ) -> Result<(), Failure> {
+        progress.keys_of_the_run.extend(kept_for_the_run);
+        if handed.is_empty() {
+            return Ok(());
+        }
+        client::hand_over(
+            &self.asker.places.socket,
+            (handed, !progress.keys_of_the_run.is_empty()),
+            (surroundings, &|| progress.asking.goes_on()),
+        )
+        .map_err(|failure| progress.failure_of(failure))
     }
 }

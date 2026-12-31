@@ -303,7 +303,7 @@ fn the_commands_can_be_connected_on_linux_only_with_the_helper_beside_the_file_o
 #[test]
 fn a_connected_computer_that_lost_its_helper_gives_its_connection_on_macos_alone() {
     let computer = ComputerWithKeys::without_the_helper();
-    let connection_file = computer.places().connection_file;
+    let connection_file = computer.places().of_the_first_account.connection_file;
     fs::create_dir_all(connection_file.parent().unwrap()).unwrap();
     fs::write(
         connection_file,

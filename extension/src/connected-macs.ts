@@ -18,6 +18,7 @@ import { isOfTheAccount } from "chrome-vault/src/commands-of-the-mac";
 import type {
   CommandsOfTheMac,
   ConnectionOfTheMac,
+  OfferedConnection,
 } from "chrome-vault/src/commands-of-the-mac";
 import type { Bytes } from "chrome-vault/src/crypto";
 import type { DeviceToEnd } from "chrome-vault/src/device-that-a-company-needs";
@@ -50,6 +51,7 @@ export interface DeviceAtItsMac {
   commands: CommandsOfTheMac;
   keyOfTheAccount: Bytes;
   server: Server;
+  address: string;
   person: string;
   device: string;
   signed: <Got extends Answer>(
@@ -185,7 +187,7 @@ export async function macConnectedTo(at: DeviceAtItsMac, name: string) {
       ? nothingAdded(messagesOfTheMacs.tooManyMacs)
       : notConnected;
   const identity = { person: at.person, device: answer.body.device };
-  const isKept = await at.commands.keeps({
+  const offered = {
     ...identity,
     server: at.server.settings.address,
     questionKey: await questionKeyWrappedFor(
@@ -193,7 +195,8 @@ export async function macConnectedTo(at: DeviceAtItsMac, name: string) {
       identity,
       await keyOfTheQuestionsOf(at.keyOfTheAccount, publicKeys),
     ),
-  });
+  } satisfies OfferedConnection;
+  const isKept = await at.commands.keeps(offered, at.address);
   if (isKept) return { kind: "connected" } as const;
   await endAMac(at, identity.device);
   return {

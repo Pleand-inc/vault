@@ -54,7 +54,7 @@ const approvalsIn = ({ holder, ...file }: FurtherFile) =>
     ...file,
     way: wayToAServer,
     local: storageOf(chrome.storage.local),
-    commands: null,
+    commands: commandsReachedBy(callHost, holder.vault),
     number: numberOf(holder.vault),
   });
 

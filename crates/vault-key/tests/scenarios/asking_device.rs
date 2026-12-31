@@ -15,7 +15,7 @@ const WRAPPED_BY_THE_EXTENSION: &str =
 const NAME_OF_THE_PRESENCE_OF_THE_TESTS: &str = "examples/presence_of_the_tests";
 const SCALAR_THAT_SIGNS: [u8; 32] = [7; 32];
 
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AskingDevice {
     pub private_key: String,
@@ -44,9 +44,8 @@ pub fn presence_of_the_tests() -> PathBuf {
         .expect("cargo build --package vault-key --example presence_of_the_tests")
 }
 
-pub fn connect_the_commands(connection_file: &Path, server: &str) {
-    let device = asking_device();
-    let connection = Connection {
+pub fn connection_of(device: AskingDevice, server: &str) -> Connection {
+    Connection {
         server: server.to_owned(),
         person: device.person,
         device: device.device,
@@ -61,6 +60,11 @@ pub fn connect_the_commands(connection_file: &Path, server: &str) {
                 public_key: STANDARD.encode(public_key_that_checks_signatures()),
             },
         },
-    };
+        account: None,
+    }
+}
+
+pub fn connect_the_commands(connection_file: &Path, server: &str) {
+    let connection = connection_of(asking_device(), server);
     fs::write(connection_file, serde_json::to_vec(&connection).unwrap()).unwrap();
 }

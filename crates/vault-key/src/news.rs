@@ -11,12 +11,18 @@ pub enum News {
     },
     WaitsForAnotherRun,
     WaitsForAnApproval {
+        account: Option<String>,
         keys: String,
     },
     LoginWaitsForItsTurn,
     LoginWaitsForAnApproval,
-    ServerNotReached,
-    ConnectionEnded,
+    ServerNotReached {
+        account: Option<String>,
+    },
+    ConnectionEnded {
+        account: Option<String>,
+        another_is_left: bool,
+    },
     RunNotRecorded {
         message: String,
     },
@@ -35,6 +41,19 @@ pub enum News {
     },
 }
 
+#[must_use]
+pub fn start_of_a_line_about(account: Option<&str>) -> String {
+    account.map_or_default(|address| format!("{address} 계정: "))
+}
+
+const fn sentence_of_an_ended_connection(another_is_left: bool) -> &'static str {
+    if another_is_left {
+        "이 Mac의 명령 연결이 끊겼습니다."
+    } else {
+        "이 Mac의 명령 연결이 끊겨 이 Mac의 인증으로 키를 엽니다."
+    }
+}
+
 impl fmt::Display for News {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -47,9 +66,10 @@ impl fmt::Display for News {
             Self::WaitsForAnotherRun => formatter.write_str(
                 "이 Mac의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝나면 이어서 진행합니다.",
             ),
-            Self::WaitsForAnApproval { keys } => write!(
+            Self::WaitsForAnApproval { account, keys } => write!(
                 formatter,
-                "{keys}의 승인을 기다립니다. 금고가 열린 기기에서 10분 안에 승인하세요."
+                "{}{keys}의 승인을 기다립니다. 금고가 열린 기기에서 10분 안에 승인하세요.",
+                start_of_a_line_about(account.as_deref())
             ),
             Self::LoginWaitsForItsTurn => {
                 formatter.write_str(r#"{"event":"login-waits-for-its-turn"}"#)
@@ -57,11 +77,19 @@ impl fmt::Display for News {
             Self::LoginWaitsForAnApproval => {
                 formatter.write_str(r#"{"event":"login-waits-for-an-approval"}"#)
             }
-            Self::ServerNotReached => formatter.write_str(
-                "승인을 청할 서버에 연결하지 못했습니다. 이 Mac의 인증으로 키를 엽니다.",
+            Self::ServerNotReached { account } => write!(
+                formatter,
+                "{}승인을 청할 서버에 연결하지 못했습니다. 이 Mac의 인증으로 키를 엽니다.",
+                start_of_a_line_about(account.as_deref())
             ),
-            Self::ConnectionEnded => formatter.write_str(
-                "이 Mac의 명령 연결이 끊겨 이 Mac의 인증으로 키를 엽니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.",
+            Self::ConnectionEnded {
+                account,
+                another_is_left,
+            } => write!(
+                formatter,
+                "{}{} 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.",
+                start_of_a_line_about(account.as_deref()),
+                sentence_of_an_ended_connection(*another_is_left)
             ),
             Self::RunNotRecorded { message } => {
                 write!(formatter, "실행을 기록하지 못했습니다. {message}.")

@@ -59,9 +59,21 @@ test("the forms of one address of a server are read as its origin", () => {
     ["vault.company.example", address],
     ["HTTPS://vault.company.example:443/", address],
     ["localhost:4010", "https://localhost:4010"],
+    ["vault.company.example:8443", "https://vault.company.example:8443"],
     ["http://127.0.0.1:4010", "http://127.0.0.1:4010"],
   ] as const)
     assert.equal(addressIn(typed), origin, typed);
+});
+
+test("the address of a page of a server is read as that of the server", () => {
+  for (const typed of [
+    "https://vault.company.example/install",
+    "vault.company.example/install",
+    "https://vault.company.example/?settings=account",
+    "vault.company.example/sign-in?next=https://other.example/",
+    "https://vault.company.example/#how-to-begin",
+  ])
+    assert.equal(addressIn(typed), address, typed);
 });
 
 test("a text that is no address of a server is read as none", () => {
@@ -69,12 +81,9 @@ test("a text that is no address of a server is read as none", () => {
     "",
     " ",
     "http://vault.company.example",
-    "https://vault.company.example/api",
-    "https://vault.company.example/?a=1",
-    "https://vault.company.example/?",
-    "https://vault.company.example/#a",
-    "https://vault.company.example/#",
+    "http://vault.company.example/install",
     "https://name@vault.company.example",
+    "https://:word@vault.company.example/install",
     "name@vault.company.example",
     "ftp://vault.company.example",
     "a company",

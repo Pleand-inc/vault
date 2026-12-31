@@ -21,7 +21,7 @@ Without a connection the app SHALL show the step of the server and then the step
 #### Scenario: A server of the vault
 
 - **WHEN** the person types `vault.company.example` and presses `서버 찾기`
-- **THEN** the app showed the heading `회사 계정에 연결` and the field `회사 서버 주소` with the description `회사에서 받은 주소를 넣어 주세요`, one `GET /api/settings` was sent to `https://vault.company.example`, and the app shows `보기 회사`, `https://vault.company.example`, the field `회사 메일`, `코드 받기` and `서버 주소 바꾸기`
+- **THEN** the app showed the heading `회사 계정에 연결` and the field `회사 서버 주소` with the description `회사 금고 사이트의 주소를 넣어 주세요`, one `GET /api/settings` was sent to `https://vault.company.example`, and the app shows `보기 회사`, `https://vault.company.example`, the field `회사 메일`, `코드 받기` and `서버 주소 바꾸기`
 
 #### Scenario: An address without a server of the vault
 

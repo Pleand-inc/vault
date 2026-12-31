@@ -254,6 +254,15 @@ The step after `서버 찾기` shows the server and asks for the mail on one scr
 - Rejected: a screen of its own with a question about the server. It adds a press and shows nothing more, and nothing of the person leaves the device before `코드 받기` in either case.
 - Cost: a stranger whose address a person typed can show the name of the company and pass each request on to the real server. With the ticket of the person, and with the proof that the device sends after the person typed the connection key, the stranger can add a device to the account. That device has no key and opens no ciphertext, and it can write and delete entries of the account.
 
+### `src/server-settings.ts` `addressIn` The address of any page of the server is read as that of the server
+
+The path, the query and the fragment of what was typed are left out and sent nowhere.
+
+- Reason: the server and the web of the vault have one address, and a person takes it from the address bar, where it is that of a page.
+- Reason for the refusal of an address with a user: `name@company.example` is a mail address that was typed into the wrong field, and `https://vault.company.example@other.example` shows another host than the one that is asked.
+- Rejected: to look for a server at the addresses of the open tabs. The extension would send a request to sites that the person did not name.
+- Cost: a path that a person typed by mistake is not told to them. The page shows the address that was asked before a mail address leaves the device.
+
 ### `src/server-settings.ts` `mailDomain`, `src/mail-addresses.ts` A server that takes any mail address leaves the domain of the mail out, and the page then checks the form of the address
 
 - Reason: a value that is there is a domain, and `*`, `null` or an empty text is a mistake of the server. The server answers a request for a code in the same way for each address, so only the page can tell a person of a typing mistake.

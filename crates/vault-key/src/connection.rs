@@ -1,8 +1,9 @@
 use crate::address::is_an_address_of_a_server;
 use crate::asking_keys::AskingKeys;
 use crate::enclave::{self, HelperProgram};
-use crate::places::Places;
+use crate::places::{Places, PlacesOfAConnection};
 use crate::question_key::{ciphertext_of, AskingDevice, BYTES_OF_THE_KEY};
+use ::vault_file::further::Identifier;
 use ::vault_file::lock;
 use ::vault_file::sealed::Sealed;
 use ::vault_file::settings_of_the_keys::{
@@ -15,9 +16,11 @@ use base64::Engine;
 use p256::PublicKey;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use std::ffi::OsString;
 use std::fmt;
 use std::fs;
 use std::io;
+use std::iter;
 use std::path::Path;
 use zeroize::Zeroizing;
 
@@ -28,6 +31,8 @@ pub enum Failure {
     NotARequest(serde_json::Error),
     NotAnAddress,
     NotAnId,
+    NotAnIdentifier,
+    NotAnAddressOfAPerson,
     NoKeysWait,
     NotAKeyForThisMac,
     NotACopyOfTheSettings,
@@ -49,6 +54,8 @@ impl Failure {
             Self::NotARequest(_)
             | Self::NotAnAddress
             | Self::NotAnId
+            | Self::NotAnIdentifier
+            | Self::NotAnAddressOfAPerson
             | Self::NoKeysWait
             | Self::NotAKeyForThisMac
             | Self::NotACopyOfTheSettings
@@ -71,6 +78,12 @@ impl fmt::Display for Failure {
             Self::NotARequest(cause) => write!(formatter, "요청의 형식이 아닙니다: {cause}"),
             Self::NotAnAddress => formatter.write_str("server 가 서버의 주소가 아닙니다"),
             Self::NotAnId => formatter.write_str("person 이나 device 가 소문자 UUID 가 아닙니다"),
+            Self::NotAnIdentifier => {
+                formatter.write_str("furtherVault 가 금고 파일의 식별자가 아닙니다")
+            }
+            Self::NotAnAddressOfAPerson => {
+                formatter.write_str("account 가 사람의 메일 주소가 아닙니다")
+            }
             Self::NoKeysWait => formatter.write_str("연결을 기다리는 키가 없습니다"),
             Self::NotAKeyForThisMac => {
                 formatter.write_str("questionKey 가 이 Mac 의 키로 열리지 않습니다")
@@ -105,6 +118,13 @@ pub struct Connection {
     pub device: String,
     pub question_key: String,
     pub keys: AskingKeys,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
+}
+
+pub struct ConnectedAccount {
+    pub further: Option<Identifier>,
+    pub connection: Connection,
 }
 
 #[derive(Default, Serialize)]
@@ -121,6 +141,12 @@ pub struct PublicKeys {
     signature_public_key: String,
 }
 
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AboutAnAccount {
+    further_vault: Option<String>,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Offered {
@@ -128,6 +154,8 @@ struct Offered {
     person: String,
     device: String,
     question_key: String,
+    further_vault: Option<String>,
+    account: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -157,8 +185,55 @@ fn keep(file: &Path, kept: &impl Serialize) -> Result<(), Failure> {
     write_whole(file, &text).map_err(Failure::NotWritten)
 }
 
-fn alone_with_the_connection<Done>(
+pub fn places_that_are_asked_for(
     places: &Places,
+    request: &[u8],
+) -> Result<PlacesOfAConnection, Failure> {
+    let about = if request.is_empty() {
+        AboutAnAccount::default()
+    } else {
+        serde_json::from_slice(request).map_err(Failure::NotARequest)?
+    };
+    let further = about
+        .further_vault
+        .map(|id| Identifier::read(&id).ok_or(Failure::NotAnIdentifier))
+        .transpose()?;
+    Ok(places.of_the_account(further.as_ref()))
+}
+
+fn further_accounts_in(folder: &Path) -> io::Result<Vec<Identifier>> {
+    let listed = match fs::read_dir(folder) {
+        Err(cause) if cause.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        listed => listed?,
+    };
+    let names = listed
+        .map(|found| found.map(|folder| folder.file_name()))
+        .collect::<io::Result<Vec<OsString>>>()?;
+    let mut accounts: Vec<Identifier> = names
+        .iter()
+        .filter_map(|name| Identifier::read_hexadecimal(name.to_str()?))
+        .collect();
+    accounts.sort();
+    Ok(accounts)
+}
+
+pub fn of_each_account(places: &Places) -> Result<Vec<ConnectedAccount>, Failure> {
+    let further = further_accounts_in(&places.folder_of_the_further_accounts)
+        .map_err(Failure::NotRead)?
+        .into_iter()
+        .map(Some);
+    let connected = iter::once(None).chain(further).map(|further| {
+        let connection = of_the_commands(&places.of_the_account(further.as_ref()))?;
+        Ok(connection.map(|connection| ConnectedAccount {
+            further,
+            connection,
+        }))
+    });
+    connected.filter_map(Result::transpose).collect()
+}
+
+fn alone_with_the_connection<Done>(
+    places: &PlacesOfAConnection,
     work: impl FnOnce() -> Result<Done, Failure>,
 ) -> Result<Done, Failure> {
     lock::holding(&places.connection_file, work).map_err(Failure::NotLocked)?
@@ -173,6 +248,16 @@ fn is_an_id(text: &str) -> bool {
             .all(|character| matches!(character, '0'..='9' | 'a'..='f' | '-'))
 }
 
+fn is_an_address_of_a_person(text: &str) -> bool {
+    let has_two_sides = text
+        .split_once('@')
+        .is_some_and(|(name, host)| !name.is_empty() && !host.is_empty() && !host.contains('@'));
+    has_two_sides
+        && !text
+            .chars()
+            .any(|character| character.is_whitespace() || character.is_control())
+}
+
 fn public_key_for_the_server(public_key: &str) -> Result<String, Failure> {
     let bytes = STANDARD
         .decode(public_key)
@@ -182,11 +267,11 @@ fn public_key_for_the_server(public_key: &str) -> Result<String, Failure> {
         .map_err(Failure::NotAPublicKey)
 }
 
-pub fn of_the_commands(places: &Places) -> Result<Option<Connection>, Failure> {
+pub fn of_the_commands(places: &PlacesOfAConnection) -> Result<Option<Connection>, Failure> {
     kept_in(&places.connection_file)
 }
 
-pub fn status(places: &Places) -> Result<Status, Failure> {
+pub fn status(places: &PlacesOfAConnection) -> Result<Status, Failure> {
     Ok(
         of_the_commands(places)?.map_or_else(Status::default, |connection| Status {
             server: Some(connection.server),
@@ -196,7 +281,10 @@ pub fn status(places: &Places) -> Result<Status, Failure> {
     )
 }
 
-pub fn new_keys(places: &Places, helper: &HelperProgram) -> Result<PublicKeys, Failure> {
+pub fn new_keys(
+    places: &PlacesOfAConnection,
+    helper: &HelperProgram,
+) -> Result<PublicKeys, Failure> {
     let keys = helper.new_asking_keys().map_err(Failure::Helper)?;
     let public_keys = PublicKeys {
         encryption_public_key: public_key_for_the_server(&keys.encryption.public_key)?,
@@ -206,7 +294,10 @@ pub fn new_keys(places: &Places, helper: &HelperProgram) -> Result<PublicKeys, F
     Ok(public_keys)
 }
 
-fn connection_offered_by(request: &[u8], places: &Places) -> Result<Connection, Failure> {
+fn connection_offered_by(
+    request: &[u8],
+    places: &PlacesOfAConnection,
+) -> Result<Connection, Failure> {
     let offered: Offered = serde_json::from_slice(request).map_err(Failure::NotARequest)?;
     if !is_an_address_of_a_server(&offered.server) {
         return Err(Failure::NotAnAddress);
@@ -214,7 +305,14 @@ fn connection_offered_by(request: &[u8], places: &Places) -> Result<Connection, 
     if !is_an_id(&offered.person) || !is_an_id(&offered.device) {
         return Err(Failure::NotAnId);
     }
+    let of_a_further_account = offered.further_vault.map(|_id| {
+        offered
+            .account
+            .filter(|account| is_an_address_of_a_person(account))
+            .ok_or(Failure::NotAnAddressOfAPerson)
+    });
     Ok(Connection {
+        account: of_a_further_account.transpose()?,
         server: offered.server,
         person: offered.person,
         device: offered.device,
@@ -254,7 +352,11 @@ pub fn key_of_the_questions(
     }
 }
 
-pub fn connect(places: &Places, helper: &HelperProgram, request: &[u8]) -> Result<(), Failure> {
+pub fn connect(
+    places: &PlacesOfAConnection,
+    helper: &HelperProgram,
+    request: &[u8],
+) -> Result<(), Failure> {
     alone_with_the_connection(places, || {
         let connection = connection_offered_by(request, places)?;
         drop(key_of_the_questions(&connection, helper)?);
@@ -264,7 +366,7 @@ pub fn connect(places: &Places, helper: &HelperProgram, request: &[u8]) -> Resul
     })
 }
 
-fn take_away_the_settings(places: &Places) -> Result<(), Failure> {
+fn take_away_the_settings(places: &PlacesOfAConnection) -> Result<(), Failure> {
     match fs::remove_file(&places.settings_of_the_owners_file) {
         Ok(()) => Ok(()),
         Err(cause) if cause.kind() == io::ErrorKind::NotFound => Ok(()),
@@ -272,7 +374,7 @@ fn take_away_the_settings(places: &Places) -> Result<(), Failure> {
     }
 }
 
-pub fn keep_the_settings(places: &Places, request: &[u8]) -> Result<(), Failure> {
+pub fn keep_the_settings(places: &PlacesOfAConnection, request: &[u8]) -> Result<(), Failure> {
     let handed: HandedSettings = serde_json::from_slice(request).map_err(Failure::NotARequest)?;
     if !is_of_the_form_of_a_copy(&handed.settings) {
         return Err(Failure::NotACopyOfTheSettings);
@@ -286,7 +388,7 @@ pub fn keep_the_settings(places: &Places, request: &[u8]) -> Result<(), Failure>
 }
 
 pub fn settings_that_count(
-    places: &Places,
+    places: &PlacesOfAConnection,
     (vault, key): (&str, &VaultKey),
 ) -> Result<Option<SettingsOfTheOwners>, Failure> {
     let Some(connection) = of_the_commands(places)? else {
@@ -299,12 +401,12 @@ pub fn settings_that_count(
     Ok(Some(settings))
 }
 
-pub fn forget(places: &Places, request: &[u8]) -> Result<(), Failure> {
+pub fn forget(places: &PlacesOfAConnection, request: &[u8]) -> Result<(), Failure> {
     let ended: Ended = serde_json::from_slice(request).map_err(Failure::NotARequest)?;
     take_away_that_of(&ended.device, places)
 }
 
-pub fn take_away_that_of(device: &str, places: &Places) -> Result<(), Failure> {
+pub fn take_away_that_of(device: &str, places: &PlacesOfAConnection) -> Result<(), Failure> {
     alone_with_the_connection(places, || {
         if of_the_commands(places)?.is_some_and(|connection| connection.device == device) {
             take_away_the_settings(places)?;

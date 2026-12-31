@@ -1,13 +1,20 @@
 #![cfg(test)]
 
+use crate::mac_of_two_accounts::{given_by_the_further_account, mac_of_two_accounts};
 use crate::run_that_asks::{as_always, ConnectedMac, LINE_OF_ANOTHER_RUN, LINE_OF_THE_SERVER};
 use crate::server_of_the_tests::{Doing, StateOfAnApproval};
 use crate::support::{when, Reply};
+use std::fs::{File, TryLockError};
 use std::thread;
 use std::time::Duration;
 
 const TIME_IN_WHICH_NOTHING_HAPPENS: Duration = Duration::from_millis(400);
 const MESSAGE_OF_A_WAIT_THAT_WAS_TOO_LONG: &str = "키를 열지 못했습니다. 이 Mac의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝난 뒤 다시 실행하세요.";
+
+fn a_run_has_its_turn(mac: &ConnectedMac) -> bool {
+    let turn = File::open(mac.world.places().turn_file).unwrap();
+    matches!(turn.try_lock(), Err(TryLockError::WouldBlock))
+}
 
 #[test]
 fn three_runs_of_one_key_ask_once_and_two_of_them_say_once_that_they_wait() {
@@ -58,6 +65,23 @@ fn a_run_adds_its_approval_after_that_of_the_run_before_it_was_given() {
 }
 
 #[test]
+fn a_run_waits_for_another_that_asks_a_different_account() {
+    let (mac, further) = mac_of_two_accounts();
+    mac.has_recorded_a_run_with(given_by_the_further_account("private"));
+    let first = mac.starts(&["first"]);
+    mac.until_an_approval_of(&["first"]);
+    let mut second = mac.starts(&["private"]);
+    second.until_it_told(LINE_OF_ANOTHER_RUN);
+    assert!(further.was_asked_nothing());
+
+    mac.press_yes();
+    further.press_yes_at(&["private"]);
+
+    first.ended().succeeded();
+    second.ended().succeeded();
+}
+
+#[test]
 fn a_run_that_waited_for_another_asks_at_the_mac_when_the_connection_ended_meanwhile() {
     let mac = ConnectedMac::new();
     let first = mac.starts(&["first"]);
@@ -78,6 +102,7 @@ fn a_run_that_waited_for_another_asks_at_the_mac_when_the_connection_ended_meanw
 #[test]
 fn a_run_outlasts_the_prompt_of_the_run_before_it_and_asks_when_it_ended() {
     let mac = ConnectedMac::new();
+    mac.let_the_process_of_the_keys_start_slowly();
     mac.world.hold_the_next_prompts();
     let mut has_answered = false;
     mac.server.does(move |request| {
@@ -95,6 +120,7 @@ fn a_run_outlasts_the_prompt_of_the_run_before_it_and_asks_when_it_ended() {
     second.until_it_told(LINE_OF_ANOTHER_RUN);
     first.until_it_told(LINE_OF_THE_SERVER);
     when(|| mac.world.prompts().len() == 1);
+    when(|| a_run_has_its_turn(&mac));
 
     mac.world.set_minutes_after_the_start(11);
     thread::sleep(TIME_IN_WHICH_NOTHING_HAPPENS);

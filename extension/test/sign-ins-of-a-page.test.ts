@@ -193,6 +193,37 @@ test("the service accepts the assertion of the second of two accounts for its pu
   );
 });
 
+test("the question lists the accounts of a further file among those of the first by their names, each with the company of its own file, and the choice of one signs in with its passkey", async () => {
+  const atHome = await passkeyOf({ handle: Buffer.from("at home") });
+  const inUse = entryWith(atHome, { title: "나 메일" });
+  await extension.hold([
+    { ...entryWith(await passkeyOf(), { title: "가 메일" }), id: inUse.id },
+    entryWith(await passkeyOf(), { title: "다 메일" }),
+  ]);
+  const own = await extension.holdInAFurtherFile([
+    inUse,
+    entryWith(await passkeyOf(), { title: "라 메일", company }),
+  ]);
+  await extension.knowTheCompany(own);
+  const call = callOf(signIn());
+  const question = await call.question();
+
+  assert.deepEqual(
+    (await question.signIn()).accounts.map((each) => [each.name, each.company]),
+    [
+      ["가 메일", null],
+      ["나 메일", null],
+      ["다 메일", null],
+      ["라 메일", nameOfTheCompany],
+    ],
+  );
+  await question.signInWith(1);
+  assert.equal(
+    (await call.signedInBy(registeredWith(atHome))).toString(),
+    "at home",
+  );
+});
+
 test("the service accepts each of three sign-ins with a kept passkey, with and without a list, the counter at 0 and the user handle of the creation", async () => {
   const registered = await keptBy(creation());
   for (const allowed of [undefined, [registered.credential], undefined]) {

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { setImmediate } from "node:timers/promises";
 
 import type { FillResult } from "chrome-vault/src/autofill";
@@ -6,6 +8,7 @@ import type { HostRequest, HostResponse } from "chrome-vault/src/host";
 import { tab as tabKind } from "chrome-vault/src/kinds-of-numbers";
 import type { Tab } from "chrome-vault/src/kinds-of-numbers";
 import { fileOfTheServer } from "chrome-vault/src/server-settings";
+import { extensionFolder } from "chrome-vault/test/copied-extension";
 import { NativePort, storageArea } from "chrome-vault/test/fakes";
 
 interface StateOfAPage {
@@ -28,9 +31,20 @@ type StorageListener = (
 
 type MessageListener = (
   message: unknown,
-  sender: { id: string; url: string | undefined; tab: { id: Tab } },
+  sender: SenderOfTheTests,
   reply: (response?: unknown) => void,
 ) => boolean;
+
+interface SenderOfTheTests extends Pick<
+  chrome.runtime.MessageSender,
+  "frameId"
+> {
+  id: string;
+  url: string | undefined;
+  tab: { id: Tab; incognito: boolean };
+}
+
+type MessageToATab = VaultMessageToTheIcon | VaultMessageOnATypedLogin;
 
 interface Injection {
   target: { tabId: Tab };
@@ -42,6 +56,11 @@ const addressOfTheExtension =
   `chrome-extension://${idOfTheExtension}/` as const;
 const loadedVersion = "1.1.0";
 const turnsUntilNothingIsLeftToDo = 20;
+const nameOfTheSuffixes = "public_suffix_list.dat";
+const publicSuffixes = readFileSync(
+  path.join(extensionFolder, nameOfTheSuffixes),
+  "utf8",
+);
 
 export const shop = "https://shop.example.com";
 
@@ -54,15 +73,19 @@ const updateListeners = new Set<UpdateListener>();
 const removalListeners = new Set<RemovalListener>();
 const storageListeners = new Array<StorageListener>();
 const messageListeners = new Array<MessageListener>();
+const alarmListeners = new Array<(alarm: { name: string }) => void>();
+export const alarms = new Set<string>();
 const tabs = new Array<TabOfTheTests>();
 
 export class TabOfTheTests {
   readonly id = tabKind.of(tabs.length + 1);
   readonly boxes = new Array<VaultBox | null>();
   readonly filledWith = new Array<unknown[]>();
+  readonly toldOfATypedLogin = new Array<VaultMessageOnATypedLogin["type"]>();
   readonly page: StateOfAPage;
-  resultOfTheFill: FillResult;
+  resultOfTheFill: FillResult | boolean;
   holdsAForm = true;
+  incognito = false;
   private isClosed = false;
   private hasAnIconScript = true;
   private hasTakenTheAsking = false;
@@ -85,12 +108,17 @@ export class TabOfTheTests {
     return this.boxes.at(-1) ?? null;
   }
 
-  async sends(message: object) {
+  async sends(message: object, from: Partial<SenderOfTheTests> = {}) {
     const [listener] = messageListeners;
     assert.ok(listener);
-    const sender = { id: idOfTheExtension, url: this.page.url, tab: this };
+    const sender = {
+      id: idOfTheExtension,
+      url: this.page.url,
+      tab: this,
+      ...from,
+    };
     const answer = await new Promise<unknown>((resolve) => {
-      listener(message, sender, resolve);
+      if (!listener(message, sender, resolve)) resolve(undefined);
     });
     await quiet();
     return answer;
@@ -123,8 +151,13 @@ export class TabOfTheTests {
     await quiet();
   }
 
-  takes({ box }: VaultMessageToTheIcon) {
+  takes(message: MessageToATab) {
     if (!this.hasAnIconScript) throw new Error("Receiving end does not exist.");
+    if (message.type !== "asking-box") {
+      this.toldOfATypedLogin.push(message.type);
+      return undefined;
+    }
+    const { box } = message;
     this.boxes.push(box);
     this.hasTakenTheAsking ||= box !== null && this.holdsAForm;
     return box === null || this.hasTakenTheAsking;
@@ -191,20 +224,82 @@ export const hostThatEnded = {
   error: "none",
 } satisfies HostResponse;
 
-class AnswerOnTheConnection {
+export const connected = {
+  ok: true,
+  installed: true,
+  device: "the asking device",
+} satisfies HostResponse;
+
+export const notConnected = {
+  ok: true,
+  installed: true,
+  device: null,
+} satisfies HostResponse;
+
+class AnswersOnTheConnections {
   answer: HostResponse;
+  readonly ofFurtherAccounts = new Map<string, HostResponse>();
+  knowsFurtherFiles = true;
 
   constructor() {
-    this.answer = { ok: true, installed: true, device: "the asking device" };
+    this.answer = connected;
+  }
+
+  startAgain() {
+    this.answer = connected;
+    this.ofFurtherAccounts.clear();
+    this.knowsFurtherFiles = true;
+  }
+
+  to({ furtherVault }: { furtherVault?: string }) {
+    const answer =
+      furtherVault === undefined
+        ? this.answer
+        : this.ofFurtherAccounts.get(furtherVault);
+    if (answer === undefined || answer === hostThatEnded)
+      throw new Error("Native host has exited.");
+    return answer;
+  }
+
+  furtherFiles() {
+    return this.knowsFurtherFiles
+      ? ({
+          ok: true,
+          furtherVaults: [...this.ofFurtherAccounts.keys()],
+        } satisfies HostResponse)
+      : ({ ok: false, error: "unknown-type" } satisfies HostResponse);
   }
 }
 
-export const connection = new AnswerOnTheConnection();
+export const connection = new AnswersOnTheConnections();
 
-export async function openTheVault() {
-  session.data.set("dek", "a2V5");
+class FilesOfTheComputer {
+  answer: (message: HostRequest) => HostResponse = ({ type }) =>
+    type === "further-list"
+      ? connection.furtherFiles()
+      : { ok: true, vault: null, revision: null, location: "" };
+}
+
+export const files = new FilesOfTheComputer();
+
+async function tellOfTheKey(newValue?: string) {
   for (const listener of storageListeners)
-    listener({ dek: { newValue: "a2V5" } }, "session");
+    listener({ dek: { newValue } }, "session");
+  await quiet();
+}
+
+export async function openTheVault(key = "a2V5") {
+  session.data.set("dek", key);
+  await tellOfTheKey(key);
+}
+
+export async function lockTheVault() {
+  session.data.delete("dek");
+  await tellOfTheKey();
+}
+
+export async function ring(name: string) {
+  for (const listener of alarmListeners) listener({ name });
   await quiet();
 }
 
@@ -215,6 +310,7 @@ Object.assign(globalThis, {
     const url = typeof address === "string" ? address : address.url;
     if (!url.startsWith(addressOfTheExtension))
       computer.requestsToServers.push(url);
+    if (url.endsWith(nameOfTheSuffixes)) return new Response(publicSuffixes);
     return Response.json(
       url.endsWith(fileOfTheServer)
         ? null
@@ -228,11 +324,11 @@ Object.assign(globalThis, {
       onChanged: { addListener: storageListeners.push.bind(storageListeners) },
     },
     alarms: {
-      onAlarm: nobodyListens,
-      async create() {},
-      async clear() {
-        return true;
+      onAlarm: { addListener: alarmListeners.push.bind(alarmListeners) },
+      async create(name: string) {
+        alarms.add(name);
       },
+      clear: async (name: string) => alarms.delete(name),
     },
     action: {
       async setBadgeBackgroundColor() {},
@@ -253,7 +349,7 @@ Object.assign(globalThis, {
         removeListener: removalListeners.delete.bind(removalListeners),
       },
       get: async (id: Tab) => openTab(id).page,
-      async sendMessage(id: Tab, message: VaultMessageToTheIcon) {
+      async sendMessage(id: Tab, message: MessageToATab) {
         computer.messagesToThePages.push(structuredClone(message));
         return openTab(id).takes(message);
       },
@@ -267,7 +363,7 @@ Object.assign(globalThis, {
     },
     runtime: {
       id: idOfTheExtension,
-      getURL: (path: string) => `${addressOfTheExtension}${path}` as const,
+      getURL: (file: string) => `${addressOfTheExtension}${file}` as const,
       getManifest: () => ({ version: loadedVersion }),
       getPlatformInfo: async () => ({ os: "mac" }),
       reload() {
@@ -284,11 +380,9 @@ Object.assign(globalThis, {
         addListener: messageListeners.push.bind(messageListeners),
       },
       async sendNativeMessage(_: string, message: HostRequest) {
-        if (message.type !== "asking-device-status")
-          return { ok: true, vault: null, revision: null, location: "" };
-        if (connection.answer === hostThatEnded)
-          throw new Error("Native host has exited.");
-        return connection.answer;
+        return message.type === "asking-device-status"
+          ? connection.to(message)
+          : files.answer(message);
       },
     },
   },

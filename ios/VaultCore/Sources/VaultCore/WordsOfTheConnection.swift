@@ -3,7 +3,7 @@ import Foundation
 public enum WordsOfTheConnection {
   public static let heading = "회사 계정에 연결"
   public static let server = "회사 서버 주소"
-  public static let descriptionOfTheServer = "회사에서 받은 주소를 넣어 주세요"
+  public static let descriptionOfTheServer = "회사 금고 사이트의 주소를 넣어 주세요"
   public static let findTheServer = "서버 찾기"
   public static let changeTheServer = "서버 주소 바꾸기"
   public static let askForACode = "코드 받기"

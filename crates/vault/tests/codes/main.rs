@@ -23,6 +23,7 @@ mod paths_in_the_rules;
 #[path = "../../src/otp/part_code/qr.rs"]
 mod qr;
 mod replaceable;
+mod rule_of_the_update;
 mod rules;
 mod showing_the_secret;
 mod starting_hold;

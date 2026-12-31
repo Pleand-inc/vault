@@ -44,6 +44,11 @@ import type { AuthenticatorOfTheTests } from "chrome-vault/test/authenticators";
 import { serverOfTheTests } from "chrome-vault/test/fake-server";
 import type { ServerOfTheTests } from "chrome-vault/test/fake-server";
 import { storageArea } from "chrome-vault/test/fakes";
+import {
+  FurtherFilesOfTheHost,
+  isAFurtherRequest,
+} from "chrome-vault/test/further-files-of-the-host";
+import { isARequestOfTheCommands } from "chrome-vault/test/mac-of-the-tests";
 import type { Minutes } from "code-checks/values/time";
 
 export const passwordOfTheTests = "correct horse battery";
@@ -150,6 +155,7 @@ export class DeviceWithPasskeys {
   readonly authenticator: AuthenticatorOfTheTests;
   readonly local: DeviceOfTheTests["storage"];
   readonly session = storageArea();
+  readonly further = new FurtherFilesOfTheHost();
   readonly messages = new Array<HostRequest>();
   readonly alarms = new Map<string, Minutes>();
   readonly dek = made.dek;
@@ -190,7 +196,9 @@ export class DeviceWithPasskeys {
         },
         runtime: {
           sendNativeMessage: async (_: string, message: HostRequest) =>
-            this.answer(message),
+            isARequestOfTheCommands(message)
+              ? this.answerOfTheMac(message)
+              : this.answer(message),
         },
       },
     });
@@ -200,8 +208,16 @@ export class DeviceWithPasskeys {
     return `r${this.revision}` as const;
   }
 
+  private answerOfTheMac(message: HostRequest) {
+    return (
+      this.pages.mac?.send(message) ??
+      ({ ok: false, error: "unknown-type" } satisfies HostResponse)
+    );
+  }
+
   private answer(message: HostRequest) {
     this.messages.push(message);
+    if (isAFurtherRequest(message)) return this.further.answer(message);
     const answered = { ok: true, revision: this.nameOfTheRevision() };
     if (message.type !== "write")
       return {

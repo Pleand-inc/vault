@@ -212,6 +212,7 @@ fn key_of_a_line(name: &str, level: Level, by: By) -> KeyOfALine {
         name: name.to_owned(),
         level: Some(level),
         by: Some(by),
+        account: None,
     }
 }
 

@@ -1,7 +1,7 @@
 use crate::choosing::{Chosen, OpenKeys, Source};
 use crate::connection;
 use crate::keys::{label_of, Key, Level};
-use crate::keys_of_a_device::{held_when_each_fits, HandedKey, KeyOfADevice, KeysOfDevices};
+use crate::keys_of_a_device::{held_when_each_fits, HandedKey, KeyForTheRun, KeysOfDevices};
 use crate::login_of_a_device::{HandedLogin, LoginsOfDevices};
 use crate::open::{open_key, EndOfAnApproval, Open};
 use crate::opening::{approval_by_a_person, opened_by_a_presence};
@@ -42,6 +42,7 @@ struct UsedKey {
     key: Key,
     by: By,
     closing: Closing,
+    account: Option<String>,
 }
 
 impl Closing {
@@ -122,6 +123,7 @@ fn key_of_a_line(used: &UsedKey) -> KeyOfALine {
         name: used.key.name.clone(),
         level: Some(used.key.level),
         by: Some(used.by),
+        account: used.account.clone(),
     }
 }
 
@@ -198,9 +200,12 @@ impl Desk {
         if self.logins.is_empty() {
             return;
         }
-        let connection = connection::of_the_commands(places).ok().flatten();
-        self.logins
-            .drop_those_of_others_than(connection.as_ref().map(|held| held.device.as_str()));
+        let connected: Vec<String> = connection::of_each_account(places)
+            .into_iter()
+            .flatten()
+            .map(|account| account.connection.device)
+            .collect();
+        self.logins.drop_those_of_others_than(&connected);
     }
 
     #[must_use]
@@ -292,7 +297,12 @@ impl Desk {
                 open.by_what_it_was_opened(&key).ok_or(Why::KeysNotOpen)?
             }
         };
-        Ok(UsedKey { key, by, closing })
+        Ok(UsedKey {
+            key,
+            by,
+            closing,
+            account: None,
+        })
     }
 
     fn used_keys(&mut self, asked: &Asked, parts: &Parts) -> Result<Vec<UsedKey>, Why> {
@@ -320,25 +330,29 @@ impl Desk {
         let used: Vec<UsedKey> = chosen
             .into_iter()
             .map(|Chosen { key, source }| match source {
-                Source::ADevice { until } => Ok(UsedKey {
+                Source::ADevice { until, account } => Ok(UsedKey {
                     key,
                     by: By::Device,
                     closing: Closing::OfItsOwn { until },
+                    account,
                 }),
-                Source::ADeviceForTheRunAlone => Ok(UsedKey {
+                Source::ADeviceForTheRunAlone { account } => Ok(UsedKey {
                     key,
                     by: By::Device,
                     closing: Closing::WithTheRun,
+                    account,
                 }),
                 Source::TheVaultForTheRunAlone => Ok(UsedKey {
                     key,
                     by: By::Presence,
                     closing: Closing::WithTheRun,
+                    account: None,
                 }),
                 Source::Added { until } => Ok(UsedKey {
                     key,
                     by: By::Added,
                     closing: Closing::OfAnAddedKey { until },
+                    account: None,
                 }),
                 Source::TheVault | Source::TheVaultWithoutAnApproval => {
                     self.used_of_the_vault(key, (asked, now, parts))
@@ -426,6 +440,7 @@ impl Desk {
             time,
             page,
             by: Some(By::Held),
+            account: None,
             refused: None,
         };
         record::write_a_login(&parts.places.record_file, &line)
@@ -608,7 +623,7 @@ pub fn answer_to(ask: Ask, desk: &mut Desk, parts: &Parts) -> (Answer, Option<Gr
             answered
         }
         Ask::WithKeysOfTheRun { keys, wrapped } => {
-            let Some(given) = keys.iter().map(KeyOfADevice::as_a_key).collect() else {
+            let Some(given) = keys.iter().map(KeyForTheRun::given).collect() else {
                 return (refusal_of_a_key_of_a_device(), None);
             };
             desk.keys.given_for_the_run = given;

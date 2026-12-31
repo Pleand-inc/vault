@@ -24,7 +24,7 @@ In the scenarios V is a vault with the master password `correct horse battery` t
 
 ### Requirement: `vault` prints its help
 
-`vault` SHALL print the list of its commands with their options on the standard output and end with 0 for no command, for `help`, and for a command that it does not know that is given `--help` or `-h`. For a group of commands without an act, and for a group with `--help` or `-h`, it SHALL print the lines of that group alone and end with 0. For the group `otp` that holds with or without an act and whatever other words follow. For the groups `file`, `login`, `master`, `chrome` and `update` it holds with or without an act and wherever `--help` or `-h` stands on the command line, before the group too, other than for `vault update` with an old option, which the requirement of the old words takes, and for a command line with `--key` or with an option that `vault` does not know, which their requirements take. For the group `key` it holds for `--help` or `-h` before `key`, as the first word after `key`, as the first word after an act of the group, and wherever it stands after `add`, `list` or `remove` when `--vault` stands there too: any other one is a word of the act, which gets it with the others. Below `key add` with `--vault` the help SHALL name the words that `--type` takes: the six types and `none`. It SHALL ask nothing then, send no request, and open neither the terminal nor the file of the vault.
+`vault` SHALL print the list of its commands with their options on the standard output and end with 0 for no command, for `help` without the name of a group after it, and for a command that it does not know that is given `--help` or `-h`. For a group of commands without an act, and for a group with `--help` or `-h`, it SHALL print the lines of that group alone and end with 0. For the group `otp` that holds with or without an act and whatever other words follow. For the groups `file`, `login`, `master`, `chrome` and `update` it holds with or without an act and wherever `--help` or `-h` stands on the command line, before the group too, other than for `vault update` with an old option, which the requirement of the old words takes, and for a command line with `--key` or with an option that `vault` does not know, which their requirements take. For the group `key` it holds for `--help` or `-h` before `key`, as the first word after `key`, as the first word after an act of the group, and wherever it stands after `add`, `list` or `remove` when `--vault` stands there too: any other one is a word of the act, which gets it with the others. Below `key add` with `--vault` the help SHALL name the words that `--type` takes: the six types and `none`. It SHALL ask nothing then, send no request, and open neither the terminal nor the file of the vault.
 
 #### Scenario: Each way to the help
 
@@ -659,12 +659,27 @@ With `--key-file <path>` `vault master recover` SHALL take the first recovery ke
 
 ### Requirement: `vault version` prints the version of the build
 
-`vault version` SHALL print the version that the build gave it, which is `dev` when it gave none.
+`vault version` SHALL print the version that the build gave it, which is `dev` when it gave none. `vault --version` and `vault -V`, as the first word of the command line, SHALL do what `vault version` does with the words that follow. After another word each of the two is an option that `vault` does not know, or a word of the act where the group reads its own words. `-v` SHALL stay an option that `vault` does not know.
 
 #### Scenario: A build with a version and one without
 
 - **WHEN** `vault version` is run of a build with the version `1.1.7` and of a build without one
 - **THEN** the first prints `1.1.7`, the second `dev`, and each ends with 0
+
+#### Scenario: The version as an option
+
+- **WHEN** `vault --version`, `vault -V`, `vault --version extra` and `vault -V --url x` are run of a build with the version `1.1.7`
+- **THEN** each prints `1.1.7` on the standard output and nothing on the standard error, and ends with 0
+
+#### Scenario: An option that is refused
+
+- **WHEN** `vault login --version`, `vault login list -V`, `vault --help --version`, `vault --version --bogus` and `vault -v` are run
+- **THEN** each says on the standard error that its last word is an option that `vault` does not know, writes nothing on the standard output, and ends with 64
+
+#### Scenario: The version among the words of an act
+
+- **WHEN** `vault key run records VALUE -- <command> --version` and the same line with `-V` in its place are run of an added key of the scheme `variable`, and `vault otp enroll --version`
+- **THEN** the command gets `--version` in the first and `-V` in the second as its last word, the third writes the three forms that the spec `keys-by-a-code` gives and ends with 64, and none prints a version
 
 ### Requirement: `vault` ends without a message of its inside at a file that it cannot read
 
@@ -677,7 +692,7 @@ For a file of the vault that has another form, for a configuration file that can
 
 ### Requirement: A group of `vault` reads an act after its name
 
-`vault` SHALL read `file`, `login`, `master`, `chrome` and `update` as groups of commands: `file` with the acts `init`, `where` and `use`, `login` with `add`, `list` and `remove`, `master` with `change`, `recover` and `recovery-key`, `chrome` with `connect` and `disconnect`, and `update` with `check`, `install` and `source`. The group is the first word of the command line that is no option and no value of an option, and the act is the next such word: an option stands before the group, between the group and the act, and after the act, as it stood before and after a command. `vault <group> <act>` SHALL do, with the words and the options of the command line, what the requirements say of that command. For a word after the group that is no act of it, on a command line with neither `--help` nor `-h`, `vault` SHALL write on the standard error the line `vault: 알 수 없는 명령 "<group> <word>".` and after it the lines of the help of that group, write nothing on the standard output, end with 64, send no request, and open neither the terminal nor the file of the vault. `vault update` with `--apply`, which a program starts, and with `--check` or `--yes` and no act, which are old words, has no such word: the first does what the spec `signed-updates` says of it, and the others what the requirement of the old words says.
+`vault` SHALL read `file`, `login`, `master`, `chrome` and `update` as groups of commands: `file` with the acts `init`, `where` and `use`, `login` with `add`, `list` and `remove`, `master` with `change`, `recover` and `recovery-key`, `chrome` with `connect` and `disconnect`, and `update` with `check`, `install` and `source`. The group is the first word of the command line that is no option and no value of an option, and the act is the next such word: an option stands before the group, between the group and the act, and after the act, as it stood before and after a command. `vault <group> <act>` SHALL do, with the words and the options of the command line, what the requirements say of that command. For a word after the group that is no act of it and not `help`, on a command line with neither `--help` nor `-h`, `vault` SHALL write on the standard error the line `vault: 알 수 없는 명령 "<group> <word>".` and after it the lines of the help of that group, write nothing on the standard output, end with 64, send no request, and open neither the terminal nor the file of the vault. `vault update` with `--apply`, which a program starts, and with `--check` or `--yes` and no act, which are old words, has no such word: the first does what the spec `signed-updates` says of it, and the others what the requirement of the old words says.
 
 #### Scenario: Each act is read
 
@@ -830,3 +845,36 @@ For a name that a key has and no login, in either case, `vault login remove` SHA
 
 - **WHEN** a person runs `vault login remove records` on a vault that holds a login `Records` with a passkey and a key `records` without an environment, and confirms
 - **THEN** the command ends with 0, the vault holds the login no more, and the key is as it was
+
+### Requirement: The word `help` beside a group prints the help of that group
+
+`vault help <group>` and `vault <group> help` SHALL print on the standard output the lines of the help for that group alone and end with 0, for each of the groups `file`, `login`, `master`, `chrome`, `otp`, `key` and `update`, on each system. The group is the first word after `help`, or `help` the first word after the group, and the words that follow the two count for nothing. For another first word after `help`, `vault` SHALL print the whole help. An option that `vault help` refuses is refused at `vault help <group>` too, and one that `vault <group> --help` refuses at `vault <group> help`, each with the same line. `vault` SHALL ask nothing then, send no request, and open neither the terminal nor the file of the vault.
+
+#### Scenario: Both forms at each group
+
+- **WHEN** `vault help <group>` and `vault <group> help` are run for each of the seven groups, and `vault help key run`, `vault key help run`, `vault otp help enroll`, `vault login help add Bank` and `vault chrome --dir D help` as well, on macOS, Linux and Windows, without a controlling terminal, where `VAULT_FILE` names a named pipe into which nobody writes and the source of an update counts its requests
+- **THEN** each prints on the standard output the lines of the help for the commands of its group and no line of another group, writes nothing on the standard error, ends with 0 at once, and no request was sent
+
+#### Scenario: Another word after `help`
+
+- **WHEN** `vault help version`, `vault help show` and `vault help show key` are run
+- **THEN** each prints what `vault help` prints and ends with 0
+
+#### Scenario: The word `help` after an act of a group
+
+- **WHEN** `vault login remove help` is run where a login is named `help`, and `vault file use help`
+- **THEN** the first asks about that login, the second writes the path `help` into the settings file, and neither prints a line of the help
+
+#### Scenario: A refused option beside the word `help`
+
+- **WHEN** `vault help key --bogus`, `vault login help --bogus`, `vault key help --key bearer` and `vault update help --check` are run
+- **THEN** the first two say `vault: 알 수 없는 옵션: --bogus`, the third `vault: --key 는 --scheme 으로 바뀌었습니다` and the fourth `vault: vault update --check 는 vault update check 로 바뀌었습니다` on the standard error, and each writes nothing on the standard output and ends with 64
+
+### Requirement: The whole help ends with the way to the help of one group
+
+The last line of the whole help SHALL be `한 묶음의 명령만 보려면 vault help key 처럼 묶음의 이름을 적습니다.` The help of a group SHALL not hold it.
+
+#### Scenario: The end of the two helps
+
+- **WHEN** `vault help` and, for each of the seven groups, `vault help <group>` are run
+- **THEN** the last line of the first is that line, and no line of the others is

@@ -105,13 +105,13 @@ A TypeScript file of `extension/` imports another file of `extension/` by a path
 
 #### Scenario: A content script that gives a number its kind
 
-- **WHEN** `content/passkey-calls.ts` and `content/passkey-page.ts` import a kind of a number, and `npm run build` is run in `extension/`
-- **THEN** `dist/content/passkey-calls.js` and `dist/content/passkey-page.js` hold the code of the frame of the kinds, and no other file of `dist/content` does
+- **WHEN** `content/passkey-calls.ts`, `content/passkey-page.ts`, a module that `content/inline.ts` imports and one that `content/typed-login.ts` imports each import a kind of a number, and `npm run build` is run in `extension/`
+- **THEN** `dist/content/inline.js`, `dist/content/passkey-calls.js`, `dist/content/passkey-page.js` and `dist/content/typed-login.js` hold the code of the frame of the kinds, and no other file of `dist/content` does
 
 #### Scenario: The names that a content script gives its page
 
 - **WHEN** each file of `dist/content` is run twice as a script in a page that holds no name
-- **THEN** the second run ends with no error of a name that is declared twice, and the page holds `vaultChooseCandidate` after `content/choose.js`, `vaultInlineStarted` after `content/inline.js`, and no name after `content/passkey-calls.js` and `content/passkey-page.js`
+- **THEN** the second run ends with no error of a name that is declared twice, and the page holds `vaultChooseCandidate` after `content/choose.js`, `vaultInlineStarted` and `vaultFillTheNewPassword` after `content/inline.js`, `vaultTypedLoginStarted` after `content/typed-login.js`, and no name after `content/passkey-calls.js` and `content/passkey-page.js`
 
 #### Scenario: The files that are copied
 

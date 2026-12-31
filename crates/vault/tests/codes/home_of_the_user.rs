@@ -111,8 +111,12 @@ impl Home {
             command: vec![String::from("true")],
             added_keys: Vec::new(),
         };
-        let granted =
-            client::run_at_the_mac(&self.places().socket, (&order, &[]), &NoOtherProcess).unwrap();
+        let granted = client::run_at_the_mac(
+            &self.places().socket,
+            (&order, &[], None),
+            (&NoOtherProcess, &|| true),
+        )
+        .unwrap();
         let status = client::status_of_the_command(&order, granted, &NoOtherProcess).unwrap();
         assert_eq!(status, 0);
     }

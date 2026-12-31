@@ -119,7 +119,8 @@ pub fn opened_by(key: &VaultKey, parts: &Parts) -> Result<Open, Failure> {
     let text = fs::read_to_string(&parts.places.vault_file).map_err(Failure::VaultNotRead)?;
     let vault = vault_file::read(&text).map_err(Failure::Vault)?;
     let entries = vault.entries(key).map_err(failure_of_the_entries)?;
-    let owners = connection::settings_that_count(&parts.places, (vault.id(), key))
+    let of_the_first_account = &parts.places.of_the_first_account;
+    let owners = connection::settings_that_count(of_the_first_account, (vault.id(), key))
         .map_err(Failure::Connection)?;
     let times = Times::of(of_the_settings_file, owners);
     Ok(Open::new(entries, &times, ((parts.clock)(), Way::ByACode)))

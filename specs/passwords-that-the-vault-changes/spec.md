@@ -96,12 +96,12 @@ The manifest SHALL name for the changes no permission and no host beyond those t
 
 ### Requirement: The edit screen offers the change for a login that a recipe serves
 
-The screen that edits a login SHALL show, below the fields of the password, the choice `비밀번호 자동 변경` with `안 함`, `30일마다` and `90일마다` and the description `금고가 열려 있을 때 사이트에서 새 비밀번호로 바꿔요`, when the file holds the login with a password and a recipe serves it. What the person types into the open screen SHALL not change whether the choice is shown. The choice SHALL stand at the period of `change` when the recipe that `change` names serves the login, and at `안 함` otherwise. On the screen of a new entry and of every other entry the popup SHALL show no such choice.
+The screen that edits a login SHALL show, below the field for a new password, the choice `비밀번호 자동 변경` with `안 함`, `30일마다` and `90일마다` and the description `금고가 열려 있을 때 사이트에서 새 비밀번호로 바꿔요`, when the file holds the login with a password and a recipe serves it. What the person types into the open screen SHALL not change whether the choice is shown. The choice SHALL stand at the period of `change` when the recipe that `change` names serves the login, and at `안 함` otherwise. On the screen of a new entry and of every other entry the popup SHALL show no such choice.
 
 #### Scenario: Logins with and without a recipe
 
 - **WHEN** the edit screen is opened for a login with the address `http://localhost:47318` and a user name and without `change`, for X, and for one with 90 days
-- **THEN** each shows the choice below `비밀번호 확인` with its description, at `안 함`, at `30일마다` and at `90일마다`
+- **THEN** each shows the choice below `새 비밀번호` with its description, at `안 함`, at `30일마다` and at `90일마다`
 
 #### Scenario: Entries that no recipe serves
 

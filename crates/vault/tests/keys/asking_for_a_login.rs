@@ -19,7 +19,6 @@ use serde::Deserialize;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
-use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{ChildStdin, ChildStdout, Command, Stdio};
 use std::thread;
@@ -263,7 +262,7 @@ impl Mac {
                 .unwrap(),
         };
         when(|| self.home.has_a_process_that_holds_the_keys());
-        let mut connection = BufReader::new(UnixStream::connect(self.home.socket()).unwrap());
+        let mut connection = self.home.connect();
         let taken = text_of_the_answer_to(
             &mut connection,
             &format!(
@@ -280,7 +279,7 @@ impl Mac {
 const ASKED_BY_THE_EXTENSION: &str =
     r#"{"id":7,"type":"login-ask","page":"https://shop.example.com"}"#;
 const ANSWER_WITH_THE_LOGIN: &str =
-    r#"{"id":7,"ok":true,"username":"main@shop.example.com","password":"password of 본점 5ecret"}"#;
+    r#"{"id":7,"ok":true,"username":"main@shop.example.com","password":"opens 본점 5ecret"}"#;
 const STATUS_OF_THE_CONNECTION: &str = r#"{"type":"asking-device-status"}"#;
 
 fn messages_until_the_answer(host: &mut HostThatIsAsked) -> Vec<String> {
@@ -649,7 +648,7 @@ fn answers_of_the_process_beside_a_held_login(mac: &Mac) -> String {
     ];
     lines
         .map(|line| {
-            let mut connection = BufReader::new(UnixStream::connect(mac.home.socket()).unwrap());
+            let mut connection = mac.home.connect();
             text_of_the_answer_to(&mut connection, line)
         })
         .concat()

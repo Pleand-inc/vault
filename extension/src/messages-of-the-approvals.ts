@@ -105,23 +105,32 @@ const replyToARequest = z.object({
   ]),
 });
 
+const idOfAFurtherVault = z.string().nullable();
+
 const messageOfTheApprovals = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("approvals-list"),
+    furtherVault: idOfAFurtherVault,
     readsTheMacs: z.boolean(),
     isAtAnOpening: z.boolean(),
   }),
   z.object({
     type: z.literal("approvals-prepare"),
+    furtherVault: idOfAFurtherVault,
     card: confirmedCard,
     login: z.string().nullable(),
   }),
   z.object({
     type: z.literal("approvals-answer"),
+    furtherVault: idOfAFurtherVault,
     approval: z.string(),
     answer: z.string().nullable(),
   }),
-  z.object({ type: z.literal("approvals-end"), mac: z.string() }),
+  z.object({
+    type: z.literal("approvals-end"),
+    furtherVault: idOfAFurtherVault,
+    mac: z.string(),
+  }),
 ]);
 
 export const fieldsOfAKeyOnACard = keyOnACard.keyof().options;
@@ -152,7 +161,7 @@ export type MessageOfTheApprovals = z.infer<typeof messageOfTheApprovals>;
 
 export type LookOfThePopup = Omit<
   Extract<MessageOfTheApprovals, { type: "approvals-list" }>,
-  "type"
+  "type" | "furtherVault"
 >;
 
 export const isAMessageOfTheApprovals = (message: unknown) =>
@@ -167,19 +176,26 @@ export const messageOfTheApprovalsIn = (message: unknown) =>
 
 type Send = (message: MessageOfTheApprovals) => Promise<unknown>;
 
-export const approvalsReachedBy = (send: Send) => ({
+export const approvalsReachedBy = (
+  send: Send,
+  furtherVault: MessageOfTheApprovals["furtherVault"],
+) => ({
   list: async (look: LookOfThePopup) =>
-    replyToAList.parse(await send({ type: "approvals-list", ...look })),
+    replyToAList.parse(
+      await send({ type: "approvals-list", furtherVault, ...look }),
+    ),
   prepare: async (card: ConfirmedCard, login: string | null) =>
     replyToAPreparation.parse(
-      await send({ type: "approvals-prepare", card, login }),
+      await send({ type: "approvals-prepare", furtherVault, card, login }),
     ),
   answer: async (approval: string, answer: string | null) =>
     replyToARequest.parse(
-      await send({ type: "approvals-answer", approval, answer }),
+      await send({ type: "approvals-answer", furtherVault, approval, answer }),
     ),
   end: async (mac: string) =>
-    replyToARequest.parse(await send({ type: "approvals-end", mac })),
+    replyToARequest.parse(
+      await send({ type: "approvals-end", furtherVault, mac }),
+    ),
 });
 
 export type ApprovalsOfTheBackground = ReturnType<typeof approvalsReachedBy>;

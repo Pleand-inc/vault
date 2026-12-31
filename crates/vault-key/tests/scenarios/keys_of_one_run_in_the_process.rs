@@ -5,7 +5,7 @@ use crate::support::{
     granted_on, key_entry, names_of, no_service, sender_to, service, Recorded, Reply, World,
 };
 use vault_key::keys::Level;
-use vault_key::keys_of_a_device::KeyOfADevice;
+use vault_key::keys_of_a_device::{KeyForTheRun, KeyOfADevice};
 use vault_key::protocol::{Act, Answer, Ask, Why};
 use vault_key::record::{By, KeyOfALine};
 
@@ -13,7 +13,10 @@ const AN_ADDRESS: &str = "https://localhost:1/";
 
 fn run_with(keys: Vec<KeyOfADevice>, names: &[&str]) -> Ask {
     Ask::WithKeysOfTheRun {
-        keys,
+        keys: keys
+            .into_iter()
+            .map(|key| KeyForTheRun { key, account: None })
+            .collect(),
         wrapped: Box::new(run_without_a_person(&names_of(names))),
     }
 }
@@ -38,6 +41,7 @@ fn a_key_that_comes_with_a_request_serves_its_run_and_is_open_to_no_other_progra
             name: String::from("first"),
             level: Some(Level::Open),
             by: Some(By::Device),
+            account: None,
         }]
     );
 }

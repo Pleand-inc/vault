@@ -8,9 +8,7 @@ use crate::standing::{
     rest_of_what_it_wrote, standing_in,
 };
 use std::fs::{self, Permissions};
-use std::io::BufReader;
 use std::os::unix::fs::PermissionsExt;
-use std::os::unix::net::UnixStream;
 use std::os::unix::process::ExitStatusExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -153,7 +151,7 @@ fn a_run_whose_line_a_full_disk_does_not_take_ends_with_1_and_starts_nothing() {
 fn a_process_that_is_killed_writes_no_line_of_an_end() {
     let home = Home::with_a_vault();
     let mut holding = holding_the_keys_after(&home, "true");
-    let mut connection = BufReader::new(UnixStream::connect(home.socket()).unwrap());
+    let mut connection = home.connect();
     let answer = answer_to_a_line(&mut connection, r#"{"ask":"run","name":"measuring-1"}"#);
     assert!(matches!(answer, Answer::Run { .. }), "{answer:?}");
 

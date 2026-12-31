@@ -1,4 +1,4 @@
-use super::{name_in, Failure};
+use super::{name_in, Failure, Proven};
 use crate::administrator::Administrator;
 use crate::command_lines_of_windows::arguments_of_the_installer;
 use crate::folders::{delete_folders_in, new_folder};
@@ -57,7 +57,8 @@ impl Workplace {
         self.is_of_an_administrator
     }
 
-    pub fn install(&self, file: &Path, steps: &mut Vec<String>) -> Result<(), Failure> {
+    pub fn install(&self, proven: &Proven, steps: &mut Vec<String>) -> Result<(), Failure> {
+        let file = &proven.file;
         let is_an_installer = file
             .extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"));

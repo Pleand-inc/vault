@@ -9,6 +9,7 @@ import type {
 } from "chrome-vault/src/call-of-a-page";
 import type { OpenVault } from "chrome-vault/src/connection";
 import type { Bytes } from "chrome-vault/src/crypto";
+import { furtherFilesOfThisDevice } from "chrome-vault/src/further-files";
 import { ConflictError } from "chrome-vault/src/host";
 import { withoutTheMarkOfThePasskey } from "chrome-vault/src/marks-of-an-entry";
 import type {
@@ -39,7 +40,10 @@ import {
   writeEntries,
 } from "chrome-vault/src/vault";
 import type { Entry, Vault } from "chrome-vault/src/vault";
-import type { PlaceOfACall } from "chrome-vault/src/view-of-a-call";
+import type {
+  PlaceOfACall,
+  VaultOfACall,
+} from "chrome-vault/src/view-of-a-call";
 import type { ReasonOfNoAnswer } from "chrome-vault/src/words-of-a-passkey";
 
 const mostWrites = 3;
@@ -108,6 +112,19 @@ export const companiesBeside = async (vault: Vault, keyOfTheFile: Bytes) =>
     vault: vault.id,
     storage: storageOf(chrome.storage.local),
   } satisfies OpenVault);
+
+export async function furtherVaultsOfACall() {
+  const { files } = await furtherFilesOfThisDevice();
+  return Promise.all(
+    files.map(
+      async ({ holder, entries }) =>
+        ({
+          entries,
+          companies: await companiesOnThisDevice(holder),
+        }) satisfies VaultOfACall,
+    ),
+  );
+}
 
 const noAnswer = (reason: ReasonOfNoAnswer) =>
   ({ kind: "no-answer", reason }) satisfies ResultOfAPress;
@@ -223,13 +240,27 @@ function passkeyPressed(
   );
 }
 
+async function passkeyPressedInAFurtherFile(
+  press: PressThatSignsIn,
+  rpId: string,
+) {
+  const { files } = await furtherFilesOfThisDevice();
+  return (
+    files
+      .map(({ entries }) => passkeyPressed(press, rpId, entries))
+      .find((passkey) => passkey !== null) ?? null
+  );
+}
+
 export async function signInOf(
   { asked, place, isOver }: WaitingCall<SignInOfAPage>,
   press: PressThatSignsIn,
 ) {
   const stand = await standOfTheVault();
   if (stand.kind !== "open") return noOpenVault(stand.kind);
-  const passkey = passkeyPressed(press, place.rpId, stand.entries);
+  const passkey =
+    passkeyPressed(press, place.rpId, stand.entries) ??
+    (await passkeyPressedInAFurtherFile(press, place.rpId));
   if (passkey === null) return noAnswer("not-signed");
   if (isOver()) return { kind: "over" } satisfies ResultOfAPress;
   try {

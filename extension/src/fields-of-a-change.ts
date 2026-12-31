@@ -106,6 +106,19 @@ function withKept(entry: Entry, added: string[], since: string) {
   return all.length === 0 ? {} : { passwordKept: all };
 }
 
+export const withPasswordsKept = (
+  entry: Entry,
+  passwords: string[],
+  now: Date,
+) =>
+  passwords.length === 0
+    ? entry
+    : ({
+        ...entry,
+        ...withKept(entry, passwords, now.toISOString()),
+        updatedAt: now.toISOString(),
+      } satisfies Entry);
+
 export function withoutThePasswordBeingSet(entry: Entry, now: Date) {
   const { passwordBeingSet: _, ...rest } = entry;
   return { ...rest, updatedAt: now.toISOString() } satisfies Entry;

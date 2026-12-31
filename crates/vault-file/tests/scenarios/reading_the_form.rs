@@ -1,45 +1,14 @@
 #![cfg(test)]
 
+use crate::changed_fields::{names_the_field, with, within, without};
 use crate::software_passkey::{list_of, Passkey};
-use crate::support::{
-    fields_in, fields_of, json_of, raw, vault_from, vault_with, FieldsAsWritten, ONE_LOGIN,
-};
+use crate::support::{fields_of, json_of, vault_from, vault_with, FieldsAsWritten, ONE_LOGIN};
 use serde_json::value::RawValue;
 use vault_file::form::{self, Failure};
-use vault_file::{fields, passkeys, slots};
+use vault_file::{passkeys, slots};
 
 fn refusal_of(fields: &FieldsAsWritten) -> Failure {
     form::read(json_of(fields).as_bytes()).err().unwrap()
-}
-
-fn with(fields: &FieldsAsWritten, name: &str, value: &str) -> FieldsAsWritten {
-    let mut changed = fields.clone();
-    changed.insert(name.to_owned(), raw(value));
-    changed
-}
-
-fn without(fields: &FieldsAsWritten, name: &str) -> FieldsAsWritten {
-    let mut changed = fields.clone();
-    changed.remove(name).unwrap();
-    changed
-}
-
-fn within(
-    fields: &FieldsAsWritten,
-    name: &str,
-    changed: impl FnOnce(&FieldsAsWritten) -> FieldsAsWritten,
-) -> FieldsAsWritten {
-    let inner = changed(&fields_in(fields[name].get()));
-    with(fields, name, &json_of(&inner))
-}
-
-fn names_the_field(failure: &fields::Failure, name: &str) -> bool {
-    match failure {
-        fields::Failure::NotAnObject(_) => false,
-        fields::Failure::Missing(field)
-        | fields::Failure::Empty(field)
-        | fields::Failure::OfAnotherKind(field, _) => field == name,
-    }
 }
 
 #[test]

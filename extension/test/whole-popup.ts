@@ -4,7 +4,10 @@ import path from "node:path";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { bytesToB64 } from "chrome-vault/src/crypto";
-import type { ReplyToAList } from "chrome-vault/src/messages-of-the-approvals";
+import type {
+  ContentsOfACard,
+  ReplyToAList,
+} from "chrome-vault/src/messages-of-the-approvals";
 import { readEntries, writeEntries } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
 import {
@@ -17,37 +20,52 @@ import {
   controlsShownIn,
   listOfThePage,
   openAPage,
+  textsShownWithin,
 } from "chrome-vault/test/document-of-the-tests";
+import { serverAtThisTime } from "chrome-vault/test/fake-server";
 import { DeviceWithPasskeys } from "chrome-vault/test/passkey-pages";
+import { connectedFurtherAccountOn } from "chrome-vault/test/two-accounts";
 
 type ListenerOfAChange = (changes: object, area: string) => void;
 
 const longestWait = 5000;
 
-const device = new DeviceWithPasskeys();
+const device = new DeviceWithPasskeys(serverAtThisTime());
 const listeners = new Array<ListenerOfAChange>();
 
 export const popupOfTheTests = {
   aSettingWaits: false,
   isClosed: false,
+  addressesOfTheTab: new Array<string>(),
+  copied: new Array<string>(),
   tabsOpened: new Array<string>(),
   looks: new Array<MessageOfThePopup>(),
   backgroundIsSilent: false,
+  furtherVaultsWithACard: new Set<string>(),
 };
 
 interface MessageOfThePopup {
   type: string;
+  furtherVault?: string | null;
   isAtAnOpening?: boolean;
 }
+
+const aCard = {
+  kind: "unconfirmed",
+  approval: "an approval",
+} satisfies ContentsOfACard;
 
 function answerOfTheBackground(message: MessageOfThePopup) {
   if (message.type !== "approvals-list") return undefined;
   popupOfTheTests.looks.push(message);
   if (popupOfTheTests.backgroundIsSilent)
     return new Promise<ReplyToAList>(() => undefined);
+  const { furtherVaultsWithACard } = popupOfTheTests;
   return {
     kind: "listed",
-    cards: [],
+    cards: furtherVaultsWithACard.has(message.furtherVault ?? "")
+      ? [aCard]
+      : [],
     connectedMacs: null,
     aSettingWaits: popupOfTheTests.aSettingWaits,
   } satisfies ReplyToAList;
@@ -60,20 +78,34 @@ Object.assign(globalThis, {
       popupOfTheTests.isClosed = true;
     },
   },
-  fetch: async () => Response.json({}),
+  fetch: async (...sent: Parameters<typeof fetch>) => {
+    const request = new Request(...sent);
+    return device.fake.addresses.includes(new URL(request.url).origin)
+      ? device.fake.fetch(request)
+      : Response.json({});
+  },
+});
+Object.defineProperty(navigator, "clipboard", {
+  value: {
+    writeText: async (text: string) => {
+      popupOfTheTests.copied.push(text);
+    },
+  },
 });
 Object.assign(chrome.storage, {
   onChanged: { addListener: listeners.push.bind(listeners) },
 });
 Object.assign(chrome, {
   tabs: {
-    query: async () => [],
+    query: async () =>
+      popupOfTheTests.addressesOfTheTab.map((url) => ({ url })),
     create: async ({ url }: { url: string }) => {
       popupOfTheTests.tabsOpened.push(url);
     },
   },
 });
 Object.assign(chrome.runtime, {
+  getPlatformInfo: async () => ({ os: "mac" }),
   getURL: (name: string) => `chrome-extension://an-extension/${name}` as const,
   sendMessage: async (message: MessageOfThePopup) =>
     answerOfTheBackground(message),
@@ -107,6 +139,15 @@ export const holderOfThePopup = () => {
   return holder;
 };
 
+export const furtherAccountOfThePopup = (entries: Entry[]) =>
+  connectedFurtherAccountOn(
+    { dek: device.dek, file: () => device.file, pages: device.pages },
+    device.further,
+    entries,
+  );
+
+export const hostOfThePopup = device;
+
 export const requestsOfThePopup = () => device.fake.asked.length;
 
 export async function connectThePopup() {
@@ -126,12 +167,31 @@ export function press(name: string) {
   found.control.click();
 }
 
-export async function openThePopupWith(entries: Entry[]) {
+export async function changeTheFileOutsideThePopup(entries: Entry[]) {
   device.put(await writeEntries(device.file, device.dek, entries));
+}
+
+export async function openThePopupWith(entries: Entry[]) {
+  await changeTheFileOutsideThePopup(entries);
   await device.open();
   for (const listener of listeners)
     listener({ dek: { newValue: bytesToB64(device.dek) } }, "session");
   await untilItShows("list");
+}
+
+export async function openThePopupWithoutAHost(said: string) {
+  const host = chrome.runtime.sendNativeMessage;
+  elementOf("#screen-connect").hidden = true;
+  Object.assign(chrome.runtime, {
+    sendNativeMessage: async () => {
+      throw new Error(said);
+    },
+  });
+  for (const listener of listeners)
+    listener({ dek: { newValue: bytesToB64(device.dek) } }, "session");
+  await untilItShows("connect");
+  Object.assign(chrome.runtime, { sendNativeMessage: host });
+  return textsShownWithin(elementOf("#screen-connect"));
 }
 
 export async function lockThePopup() {
@@ -183,4 +243,10 @@ export async function save() {
   press("저장");
   await untilItShows("list");
   return entriesOfTheFile();
+}
+
+export async function deleteTheOpenEntry() {
+  press("삭제");
+  press("한 번 더 누르면 삭제");
+  await untilItShows("list");
 }

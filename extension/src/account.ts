@@ -90,6 +90,7 @@ import type {
 } from "chrome-vault/src/device-that-a-company-needs";
 import { FileOfAMatch } from "chrome-vault/src/file-of-a-match";
 import type { DeviceWithAFile } from "chrome-vault/src/file-of-a-match";
+import type { AccountOfAFile } from "chrome-vault/src/further-vault";
 import {
   keepTheCompanies,
   keptCompaniesOf,
@@ -240,6 +241,13 @@ export interface QuestionBeforeAnAct {
 
 export type Holder = { kind: "none" } | { kind: "locked" } | OpenVault;
 
+export interface AccountsOfThePage {
+  addressOfTheFile: () => Promise<string | null>;
+  serverToStartWith: () => Promise<string | null>;
+  isAtAnother: (account: AccountOfAFile) => Promise<boolean>;
+  keepAFileFor: (account: AccountOfAFile) => Promise<void>;
+}
+
 export interface World {
   way: WayToAServer;
   textOfTheLink: string;
@@ -251,6 +259,7 @@ export interface World {
   file: DeviceWithAFile["file"];
   write: DeviceWithAFile["write"];
   commands: CommandsOfTheMac;
+  accounts: AccountsOfThePage;
 }
 
 interface Pass {
@@ -346,19 +355,6 @@ const stepOfTheServer = (held: Connection | null, typed: string) =>
     isForAConnection: held !== null && held.server === null,
     typed,
   }) satisfies ServerScreen;
-
-const stepOfTheAddress = (
-  server: SettingsOfTheServer,
-  held: Connection | null,
-  message: Message | null,
-) =>
-  ({
-    kind: "address",
-    server,
-    fixed: held?.address ?? null,
-    typed: "",
-    message,
-  }) satisfies AddressScreen;
 
 const recoveryOf = (wrappings: WrappingOfTheServer[]) =>
   wrappings.find((wrapping) => wrapping.kind === "recovery");
@@ -516,7 +512,7 @@ export class Account {
             kind: "found-server",
             server: settings,
           } satisfies FoundServerScreen)
-        : stepOfTheAddress(settings, held, null);
+        : this.stepOfTheAddress(settings, held, null);
     });
   }
 
@@ -804,7 +800,21 @@ export class Account {
     this.pass = null;
     return this.named === null
       ? this.restarted()
-      : stepOfTheAddress(this.named, await this.read(), message);
+      : this.stepOfTheAddress(this.named, await this.read(), message);
+  }
+
+  private async stepOfTheAddress(
+    server: SettingsOfTheServer,
+    held: Connection | null,
+    message: Message | null,
+  ) {
+    return {
+      kind: "address",
+      server,
+      fixed: held?.address ?? (await this.world.accounts.addressOfTheFile()),
+      typed: "",
+      message,
+    } satisfies AddressScreen;
   }
 
   private serverOfTheFlow() {
@@ -944,11 +954,11 @@ export class Account {
     return this.list(nothingSaid, macsWhenThePageIsOpened);
   }
 
-  private firstStepOf(held: Connection | null) {
+  private async firstStepOf(held: Connection | null) {
     const server = held?.server ?? null;
-    return server === null
-      ? stepOfTheServer(held, this.linked)
-      : stepOfTheAddress(server, held, null);
+    if (server !== null) return this.stepOfTheAddress(server, held, null);
+    const ofTheAccount = await this.world.accounts.serverToStartWith();
+    return stepOfTheServer(held, ofTheAccount ?? this.linked);
   }
 
   private async afterTheEnd() {
@@ -983,6 +993,18 @@ export class Account {
         ...screen,
         typed,
         message: atTheField(addressThatIsNotTaken(mailDomain)),
+      } satisfies AddressScreen;
+    const isThere = await this.world.accounts.isAtAnother({
+      server: screen.server.address,
+      address,
+    });
+    if (isThere)
+      return {
+        ...screen,
+        typed,
+        message: (screen.fixed === null ? atTheField : atTheStep)(
+          messages.accountThatIsThere,
+        ),
       } satisfies AddressScreen;
     this.pass = null;
     this.named = screen.server;
@@ -1126,6 +1148,19 @@ export class Account {
     });
   }
 
+  private async accountToAdd(fresh: KeyOfANewConnection | null) {
+    const held = await this.read();
+    if (held === null && fresh === null) return null;
+    if (held?.state.kind === "connected") return null;
+    const address = held?.address ?? this.pass?.address;
+    return address === undefined
+      ? null
+      : ({
+          server: this.serverOfTheFlow().settings.address,
+          address,
+        } satisfies AccountOfAFile);
+  }
+
   private async waiting(fresh: KeyOfANewConnection | null) {
     const address = this.pass?.address;
     const server = serverOfAConnection.parse(this.serverOfTheFlow().settings);
@@ -1176,6 +1211,11 @@ export class Account {
     screen: StepWithATicket,
     fresh: KeyOfANewConnection | null,
   ) {
+    const account = await this.accountToAdd(fresh);
+    if (account === null) return this.restarted();
+    if (await this.world.accounts.isAtAnother(account))
+      return this.backAtTheAddress(atTheStep(messages.accountThatIsThere));
+    await this.world.accounts.keepAFileFor(account);
     const waiting = await this.waiting(fresh);
     if (waiting === null) return this.restarted();
     const added = {
@@ -1313,6 +1353,7 @@ export class Account {
       commands: this.world.commands,
       keyOfTheAccount: keyOfTheAccountOf(held),
       server,
+      address: held.address,
       person,
       device,
       signed: (request) => this.signed(request),

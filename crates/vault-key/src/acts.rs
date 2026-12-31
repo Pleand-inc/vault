@@ -14,7 +14,7 @@ use crate::hold;
 use crate::news::News;
 use crate::open_files;
 use crate::parts::Parts;
-use crate::places::{self, places, places_with, Places};
+use crate::places::{self, places, places_with, Places, PlacesOfAConnection};
 use crate::protocol::{Names, Why};
 use crate::record;
 use crate::request_for_a_login::{self, Received};
@@ -237,8 +237,8 @@ impl Surroundings for SurroundingsOfThisMac {
             | News::EndNotRecorded { .. }
             | News::WaitsForAnotherRun
             | News::WaitsForAnApproval { .. }
-            | News::ServerNotReached
-            | News::ConnectionEnded
+            | News::ServerNotReached { .. }
+            | News::ConnectionEnded { .. }
             | News::RunNotRecorded { .. }
             | News::KeysClosed { .. }
             | News::AskingAgain { .. }
@@ -356,9 +356,9 @@ fn tell_the_state(places: &Places) -> Result<u8, Failure> {
             return Ok(STATUS_OF_CLOSED_KEYS);
         }
         State::HeldByAProcessThatTakesNoKeys(window)
-            if connection::of_the_commands(places)
+            if connection::of_each_account(places)
                 .map_err(Failure::Connection)?
-                .is_none() =>
+                .is_empty() =>
         {
             words_of_each_open_key((Some(&window), None, &[]), now, &local_time_of)
         }
@@ -412,34 +412,42 @@ fn request_on_the_input() -> Result<Vec<u8>, Failure> {
     Ok(request)
 }
 
+fn request_about_an_account() -> Result<(PlacesOfAConnection, Vec<u8>), Failure> {
+    let request = request_on_the_input()?;
+    let places = connection::places_that_are_asked_for(&places_of_this_user()?, &request)
+        .map_err(Failure::Connection)?;
+    Ok((places, request))
+}
+
 fn tell_the_connection() -> Result<u8, Failure> {
-    let status = connection::status(&places_of_this_user()?).map_err(Failure::Connection)?;
+    let (places, _) = request_about_an_account()?;
+    let status = connection::status(&places).map_err(Failure::Connection)?;
     print_as_json(&status).map(|()| 0)
 }
 
 fn make_the_keys_of_a_connection(program: &Program) -> Result<u8, Failure> {
-    let keys = connection::new_keys(&places_of_this_user()?, &program.helper)
-        .map_err(Failure::Connection)?;
+    let (places, _) = request_about_an_account()?;
+    let keys = connection::new_keys(&places, &program.helper).map_err(Failure::Connection)?;
     print_as_json(&keys).map(|()| 0)
 }
 
 fn connect_this_mac(program: &Program) -> Result<u8, Failure> {
-    let places = places_of_this_user()?;
-    connection::connect(&places, &program.helper, &request_on_the_input()?)
+    let (places, request) = request_about_an_account()?;
+    connection::connect(&places, &program.helper, &request)
         .map(|()| 0)
         .map_err(Failure::Connection)
 }
 
 fn keep_the_settings_of_the_owners() -> Result<u8, Failure> {
-    let places = places_of_this_user()?;
-    connection::keep_the_settings(&places, &request_on_the_input()?)
+    let (places, request) = request_about_an_account()?;
+    connection::keep_the_settings(&places, &request)
         .map(|()| 0)
         .map_err(Failure::Connection)
 }
 
 fn forget_the_connection() -> Result<u8, Failure> {
-    let places = places_of_this_user()?;
-    connection::forget(&places, &request_on_the_input()?)
+    let (places, request) = request_about_an_account()?;
+    connection::forget(&places, &request)
         .map(|()| 0)
         .map_err(Failure::Connection)
 }

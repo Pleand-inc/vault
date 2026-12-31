@@ -701,6 +701,14 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
 
 export type ServerOfTheTests = ReturnType<typeof serverOfTheTests>;
 
+export function serverAtThisTime(
+  ...given: Parameters<typeof serverOfTheTests>
+) {
+  const server = serverOfTheTests(...given);
+  server.advance(millisecondsMoved.of(Date.now() - plain(server.now())));
+  return server;
+}
+
 export const bytesAskedAs = (text: string) => {
   const bytes = bytesOfBase64Url(text);
   if (bytes === null) throw new Error("not base64url");

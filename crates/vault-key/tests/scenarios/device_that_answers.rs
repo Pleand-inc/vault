@@ -12,11 +12,11 @@ pub const LINE_OF_ANOTHER_RUN: &str =
     "이 Mac의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝나면 이어서 진행합니다.";
 pub const PAGE: &str = "https://shop.example.com";
 pub const USER_NAME: &str = "main@shop.example.com";
-pub const PASSWORD_OF_THE_LOGIN: &str = "password of 본점 5ecret";
+pub const PASSWORD_OF_THE_LOGIN: &str = "opens 본점 5ecret";
 pub const EVENT_OF_THE_TURN: &str = r#"{"event":"login-waits-for-its-turn"}"#;
 pub const EVENT_OF_THE_APPROVAL: &str = r#"{"event":"login-waits-for-an-approval"}"#;
 pub const LINE_WITH_THE_LOGIN: &str =
-    r#"{"ok":true,"username":"main@shop.example.com","password":"password of 본점 5ecret"}"#;
+    r#"{"ok":true,"username":"main@shop.example.com","password":"opens 본점 5ecret"}"#;
 
 pub fn answer_with_the_login_at(address: &str) -> String {
     format!(

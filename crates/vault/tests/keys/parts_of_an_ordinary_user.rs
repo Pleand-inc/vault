@@ -12,7 +12,13 @@ use std::fs::{self, DirEntry};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const PARTS_OF_ROOT: [&str; 4] = ["part lock", "part hold", "part code", "part install"];
+const PARTS_OF_ROOT: [&str; 5] = [
+    "part lock",
+    "part hold",
+    "part code",
+    "part install",
+    "part update",
+];
 
 fn folders_whose_enrollment_and_rules_are_pipes(home: &Home) -> [(&'static str, PathBuf); 2] {
     let [code_folder, rule_folder] = ["code", "rules"].map(|name| home.folder.join(name));

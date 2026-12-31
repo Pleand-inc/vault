@@ -1,28 +1,25 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setImmediate as nextTurn } from "node:timers/promises";
 
-import { CardOfTheChangedSettings } from "chrome-vault/options/card-of-the-changed-settings";
-import {
-  companyNotKeptYet,
-  keepTheCompanies,
-} from "chrome-vault/src/kept-companies";
-import { settingsOfTheKeysOn } from "chrome-vault/src/kept-settings-of-the-keys";
-import {
-  answerWithTheSettings,
-  settingsFollowedFor,
-} from "chrome-vault/src/settings-of-the-keys";
-import { $ } from "chrome-vault/src/ui";
 import { withoutTheMasterPassword } from "chrome-vault/src/vault";
-import {
-  codeGivenOn,
-  keyToKeep,
-  listOfDevices,
-} from "chrome-vault/test/account-pages";
 import {
   CredentialOfTheTests,
   failureOf,
 } from "chrome-vault/test/authenticators";
+import {
+  aMonthWaits,
+  cardOn,
+  company,
+  connectedDevice,
+  follow,
+  followedBy,
+  holderOn,
+  nameOfTheCompany,
+  ofThePerson,
+  readFor,
+  theChangedSettingsAreFollowed,
+  thirtyDays,
+} from "chrome-vault/test/card-of-the-options-page";
 import {
   copyOpened,
   hostsThatTakeNoCopy,
@@ -30,20 +27,13 @@ import {
   macsOfNoAccountOf,
 } from "chrome-vault/test/copies-for-a-mac";
 import {
-  buttonOf,
-  controlsShownIn,
-  openAPage,
-  textsShownWithin,
-} from "chrome-vault/test/document-of-the-tests";
-import {
   settingsWith,
   typesOfTheStart,
 } from "chrome-vault/test/fake-settings-of-the-keys";
 import type { SettingsToSet } from "chrome-vault/test/fake-settings-of-the-keys";
-import { confirmedOn, readOn } from "chrome-vault/test/followed-settings";
+import { confirmedOn } from "chrome-vault/test/followed-settings";
 import {
   assertAnAskFor,
-  openDevice,
   passwordOfTheTests,
   waysToOpenNoSlot,
 } from "chrome-vault/test/passkey-pages";
@@ -52,90 +42,22 @@ import type { DeviceWithPasskeys } from "chrome-vault/test/passkey-pages";
 const heading = "키 확인 설정이 바뀌었어요";
 const whatAConfirmationDoes =
   "웹에서 키를 덜 자주 묻도록 바꿨어요. 확인하면 이 기기가 바뀐 설정을 따라요. 그때까지는 더 자주 묻는 쪽을 따라요";
-const ofThePerson = "내 개인 키";
-const follow = "바뀐 설정 따르기";
 const theMasterPassword = "마스터 비밀번호";
-const theChangedSettingsAreFollowed = "이제 바뀐 설정을 따라요";
 const theSettingsStay = "패스키를 확인하지 못해서 설정을 그대로 두었어요";
 const wrongPassword = "비밀번호가 맞지 않아요. 다시 입력해 주세요";
 const theSettingsChangedAgain =
   "설정이 다시 바뀌어서 그대로 두었어요. 바뀐 내용을 확인하고 다시 눌러 주세요";
-const aMonthWaits = "보통 키: 8시간 → 30일";
 const tenYearsWait = "보통 키: 8시간 → 10년";
-
-const company = "11111111-1111-4111-8111-111111111111";
-const nameOfTheCompany = "보기 회사";
-const thirtyDays = { usual: [30, "day"] } satisfies SettingsToSet;
 const tenYears = { usual: [10, "year"] } satisfies SettingsToSet;
-
-const holderOn = ({ pages: { holder } }: DeviceWithPasskeys) => {
-  assert.ok(holder.kind === "open");
-  return holder;
-};
 
 const reads = (
   device: DeviceWithPasskeys,
   person: SettingsToSet,
   ofTheCompany: SettingsToSet = {},
-) =>
-  readOn(
-    holderOn(device),
-    answerWithTheSettings.parse({
-      person: settingsWith(person),
-      companies: [{ company, ...settingsWith(ofTheCompany) }],
-    }),
-  );
+) => readFor(holderOn(device), person, ofTheCompany);
 
-const followedOn = async (
-  device: DeviceWithPasskeys,
-  owner: string | null = null,
-) => settingsFollowedFor(await settingsOfTheKeysOn(holderOn(device)), owner);
-
-function cardOn(device: DeviceWithPasskeys) {
-  openAPage('<body><section id="card" hidden></section></body>');
-  const presses = new Array<Promise<void>>();
-  const saidAboveTheCards = new Array<string>();
-  const card = new CardOfTheChangedSettings({
-    ...device.openPage(),
-    card: $("#card"),
-    commands: device.pages.commands,
-    holder: async () => (device.isOpen() ? holderOn(device) : null),
-    openingOfTheVault: () => device.openPage().isStillOpen,
-    whileAsking: async (_, ask) => {
-      const asked = ask();
-      presses.push(asked);
-      await asked;
-    },
-    sayAboveTheCards: (text) => saidAboveTheCards.push(text),
-    focusWhatIsLeft: () => undefined,
-  });
-  return {
-    saidAboveTheCards,
-    draw: () => card.draw(),
-    texts: () => textsShownWithin($("#card")),
-    names: () => controlsShownIn("#card").map(({ name }) => name),
-    type(password: string) {
-      const field = document.querySelector("input");
-      assert.ok(field);
-      field.value = password;
-    },
-    async press() {
-      buttonOf(follow).click();
-      await Promise.all(presses);
-      await nextTurn();
-    },
-  };
-}
-
-async function connectedDevice() {
-  const device = await openDevice();
-  const { page, screen } = await codeGivenOn(device.pages);
-  listOfDevices(await page.confirmKept(keyToKeep(screen), true));
-  await keepTheCompanies(holderOn(device), {
-    [company]: companyNotKeptYet(nameOfTheCompany),
-  });
-  return device;
-}
+const followedOn = (device: DeviceWithPasskeys, owner: string | null = null) =>
+  followedBy(holderOn(device), owner);
 
 async function whereThirtyDaysWait() {
   const device = await connectedDevice();

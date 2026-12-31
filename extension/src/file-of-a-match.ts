@@ -1,22 +1,26 @@
 import type { Bytes } from "chrome-vault/src/crypto";
 import { ConflictError, HostUnavailableError } from "chrome-vault/src/host";
 import { Stopped } from "chrome-vault/src/stopped";
-import type { VaultFile } from "chrome-vault/src/store";
 import {
   InvalidVaultError,
   readEntries,
   writeEntries,
 } from "chrome-vault/src/vault";
-import type { Entry, Vault } from "chrome-vault/src/vault";
+import type { Entry, VaultWithEntries } from "chrome-vault/src/vault";
+
+export interface FileWithEntries {
+  vault: VaultWithEntries | null;
+  revision: string | null;
+}
 
 export interface DeviceWithAFile {
   keyOfTheFile: () => Promise<Bytes | null>;
-  file: () => Promise<VaultFile>;
-  write: (vault: Vault, revision: string | null) => Promise<unknown>;
+  file: () => Promise<FileWithEntries>;
+  write: (vault: VaultWithEntries, revision: string | null) => Promise<unknown>;
 }
 
 export interface OpenedFile {
-  vault: Vault;
+  vault: VaultWithEntries;
   revision: string | null;
   entries: Entry[];
 }
@@ -121,7 +125,7 @@ export class FileOfAMatch {
     );
   }
 
-  private async write(file: OpenedFile, next: Vault) {
+  private async write(file: OpenedFile, next: VaultWithEntries) {
     this.held = null;
     try {
       await this.device.write(next, file.revision);

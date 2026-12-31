@@ -1,6 +1,6 @@
 use crate::added_keys::OpenedAddedKey;
 use crate::keys::Key;
-use crate::keys_of_a_device::KeysOfDevices;
+use crate::keys_of_a_device::{KeyGivenForTheRun, KeysOfDevices};
 use crate::open::{Access, Open};
 use crate::opening::is_of_the_address_and_the_scheme_of;
 use crate::protocol::{Act, Names, Why};
@@ -11,16 +11,23 @@ pub struct OpenKeys {
     pub of_the_vault: Option<Open>,
     pub of_devices: KeysOfDevices,
     pub added_for_the_ask: Vec<OpenedAddedKey>,
-    pub given_for_the_run: Vec<Key>,
+    pub given_for_the_run: Vec<KeyGivenForTheRun>,
 }
 
 pub enum Source {
     TheVault,
     TheVaultForTheRunAlone,
     TheVaultWithoutAnApproval,
-    ADevice { until: SystemTime },
-    ADeviceForTheRunAlone,
-    Added { until: Option<SystemTime> },
+    ADevice {
+        until: SystemTime,
+        account: Option<String>,
+    },
+    ADeviceForTheRunAlone {
+        account: Option<String>,
+    },
+    Added {
+        until: Option<SystemTime>,
+    },
 }
 
 const TROUBLE_OF_AN_ADDED_KEY: &str = "넣은 키가 키의 형식이 아닙니다";
@@ -62,7 +69,10 @@ impl OpenKeys {
     fn of_a_device(&self, (name, environment): (&str, Option<&str>)) -> Option<Chosen> {
         self.of_devices.named(name, environment).map(|held| Chosen {
             key: held.key.clone(),
-            source: Source::ADevice { until: held.until },
+            source: Source::ADevice {
+                until: held.until,
+                account: held.account.clone(),
+            },
         })
     }
 
@@ -108,10 +118,12 @@ impl OpenKeys {
     fn given_for_the_run(&self, (name, environment): (&str, Option<&str>)) -> Option<Chosen> {
         self.given_for_the_run
             .iter()
-            .find(|key| key.name == name && key.environment.as_deref() == environment)
-            .map(|key| Chosen {
-                key: key.clone(),
-                source: Source::ADeviceForTheRunAlone,
+            .find(|given| given.key.name == name && given.key.environment.as_deref() == environment)
+            .map(|given| Chosen {
+                key: given.key.clone(),
+                source: Source::ADeviceForTheRunAlone {
+                    account: given.account.clone(),
+                },
             })
     }
 

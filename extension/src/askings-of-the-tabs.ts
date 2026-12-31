@@ -5,6 +5,7 @@ import type {
   RefusalOfALogin,
 } from "chrome-vault/src/asking-of-a-login";
 import { fillCredentials } from "chrome-vault/src/autofill";
+import { isTheFirstAccountConnected } from "chrome-vault/src/connected-accounts-of-the-mac";
 import type { Tab } from "chrome-vault/src/kinds-of-numbers";
 import { withoutAReload } from "chrome-vault/src/update";
 import {
@@ -27,6 +28,10 @@ const errorsThatOpenThePopup = new Set([
   "server-not-reached",
   ...errorsOfAnEarlierVersion,
 ]);
+
+const opensThePopup = async (error: string) =>
+  errorsThatOpenThePopup.has(error) ||
+  (error === "device-cannot-give" && !(await isTheFirstAccountConnected()));
 
 type EventOf<Listened extends "onUpdated" | "onRemoved"> = Parameters<
   Parameters<(typeof chrome.tabs)[Listened]["addListener"]>[0]
@@ -102,7 +107,7 @@ class AskingOfATab {
         void this.show();
       },
       gets: (login) => void this.fillWith(login),
-      isRefused: (refusal) => this.sayTheReasonOf(refusal),
+      isRefused: (refusal) => void this.sayTheReasonOf(refusal),
       getsNoAnswer: () => this.endWith(noLoginCame),
     });
     void this.show();
@@ -151,13 +156,13 @@ class AskingOfATab {
     void this.show();
   }
 
-  private sayTheReasonOf({ error, message }: RefusalOfALogin) {
+  private async sayTheReasonOf({ error, message }: RefusalOfALogin) {
     this.endWith(
       errorsOfAnEarlierVersion.has(error)
         ? theProgramsAreOfAnEarlierVersion
         : message,
     );
-    if (errorsThatOpenThePopup.has(error))
+    if (await opensThePopup(error))
       chrome.action.openPopup().catch(() => undefined);
   }
 

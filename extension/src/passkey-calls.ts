@@ -20,6 +20,7 @@ import type {
 } from "chrome-vault/src/messages-of-a-question";
 import {
   companiesBeside,
+  furtherVaultsOfACall,
   keptPasskeyOf,
   signInOf,
   standOfTheVault,
@@ -43,6 +44,7 @@ import {
 import type {
   KindOfAView,
   PlaceOfACall,
+  VaultOfACall,
   ViewOfACall,
 } from "chrome-vault/src/view-of-a-call";
 import { plain } from "code-checks/values/kind";
@@ -217,14 +219,16 @@ class StandingCall {
       return viewOfALockedVault(this.asked, this.place.rpId);
     if (stand.kind !== "open") return null;
     const { entries, vault, keyOfTheFile } = stand;
-    const held = {
+    const first = {
       entries,
       companies: await companiesBeside(vault, keyOfTheFile),
+    } satisfies VaultOfACall;
+    if (this.asked.kind === "creation")
+      return viewOfACreation(this.asked, this.place, first);
+    return viewOfASignIn(this.asked, this.place.rpId, {
+      vaults: [first, ...(await furtherVaultsOfACall())],
       now: new Date(),
-    };
-    return this.asked.kind === "creation"
-      ? viewOfACreation(this.asked, this.place, held)
-      : viewOfASignIn(this.asked, this.place.rpId, held);
+    });
   }
 
   private async decide() {

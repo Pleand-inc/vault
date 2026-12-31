@@ -2,12 +2,17 @@ use crate::command_line::HowToUpdate;
 use crate::console::{self, Console};
 use crate::surroundings::Surroundings;
 use crate::terminal::{self, Terminal};
-use crate::updates_of_this_computer::{self as of_this_computer, download, install, updates_for};
+use crate::updates_of_this_computer::{
+    self as of_this_computer, download, installed_program, updates_for,
+};
+use std::ffi::OsString;
 use std::fmt;
 use std::io::{self, Write};
-use vault_update::applying::{Applied, FilesToApply, NotApplied};
+use vault_update::applying::{Applied, HandedOver, NotApplied};
 use vault_update::asking::{self, Installation};
 use vault_update::build::Build;
+use vault_update::downloading::Downloaded;
+use vault_update::handing_over::{LINE_OF_THE_BEGINNING, WORDS_THAT_TAKE_THE_FILES};
 use vault_update::updates::{Status, Updates};
 
 const START_OF_A_STEP_THAT_WRITES: &str = "쓰기 extension/";
@@ -20,7 +25,16 @@ pub enum Failure {
     Cancelled,
     OfThisComputer(of_this_computer::Failure),
     NotApplied(NotApplied),
+    WordsAfterUpdate,
     NotPrinted(io::Error),
+}
+
+pub fn words_after_the_part_of_an_update(arguments: &[OsString]) -> Option<&[OsString]> {
+    let [part, update, words @ ..] = arguments else {
+        return None;
+    };
+    let is_taken = cfg!(target_os = "macos") && [part, update] == WORDS_THAT_TAKE_THE_FILES;
+    is_taken.then_some(words)
 }
 
 impl Failure {
@@ -44,6 +58,9 @@ impl fmt::Display for Failure {
             Self::Cancelled => terminal::Failure::Cancelled.fmt(formatter),
             Self::OfThisComputer(cause) => cause.fmt(formatter),
             Self::NotApplied(cause) => cause.fmt(formatter),
+            Self::WordsAfterUpdate => {
+                formatter.write_str("update 뒤에는 아무것도 적지 않습니다.")
+            }
             Self::NotPrinted(cause) => {
                 write!(formatter, "표준 출력에 쓰지 못했습니다 ({cause})")
             }
@@ -136,15 +153,31 @@ impl<Output: Write> Updating<Output> {
         Err(Failure::Cancelled)
     }
 
+    fn installation_of(&mut self, downloaded: &Downloaded) -> Result<Installation, Failure> {
+        let not_installed =
+            |cause| Failure::OfThisComputer(of_this_computer::Failure::NotInstalled(cause));
+        let wait = self.build.times.for_the_administrator_in_a_terminal;
+        let program = installed_program(&self.build).map_err(Failure::OfThisComputer)?;
+        let by_a_rule = program
+            .install_by_a_rule(downloaded, wait)
+            .map_err(not_installed)?;
+        if let Some(installation) = by_a_rule {
+            return Ok(installation);
+        }
+        self.print("관리자 확인 창이 뜨면 허용하세요.\n")?;
+        program
+            .install_after_a_question(downloaded, wait)
+            .map_err(not_installed)
+    }
+
     fn install(&mut self, updates: &Updates) -> Result<(), Failure> {
         self.print("\n내려받는 중…\n")?;
         let downloaded = download(updates).map_err(Failure::OfThisComputer)?;
         self.print(&format!(
-            "내려받고 서명과 SHA-256 을 확인했습니다: {}\n관리자 확인 창이 뜨면 허용하세요. 설치가 끝나면 Chrome 확장은 다음에 쓰일 때 스스로 다시 로드됩니다.\n",
+            "내려받고 서명과 SHA-256 을 확인했습니다: {}\n설치가 끝나면 Chrome 확장은 다음에 쓰일 때 스스로 다시 로드됩니다.\n",
             downloaded.name
         ))?;
-        let wait = self.build.times.for_the_administrator_in_a_terminal;
-        match install(&downloaded, &self.build, wait).map_err(Failure::OfThisComputer)? {
+        match self.installation_of(&downloaded)? {
             Installation::Ended(said) if said.is_empty() => Ok(()),
             Installation::Ended(said) => self.print(&format!("{said}\n")),
             Installation::Started => self.print(&format!(
@@ -174,10 +207,18 @@ impl<Output: Write> Updating<Output> {
         self.install(&updates)
     }
 
-    pub fn apply(&mut self, files: &FilesToApply) -> Result<(), Failure> {
+    pub fn apply(&mut self, files: &HandedOver) -> Result<(), Failure> {
         let applied = files
             .apply(&self.build, self.surroundings.value_of)
             .map_err(Failure::NotApplied)?;
         self.print(&text_of_the_installed(&applied))
+    }
+
+    pub fn take_the_files(&mut self, words: &[OsString]) -> Result<(), Failure> {
+        if !words.is_empty() {
+            return Err(Failure::WordsAfterUpdate);
+        }
+        self.print(&format!("{LINE_OF_THE_BEGINNING}\n"))?;
+        self.apply(&HandedOver::OnTheStandardInput)
     }
 }

@@ -18,7 +18,7 @@ use vault_key::enclave::{self, Agreement, Enclave, EnclaveKey};
 use vault_key::enroll;
 use vault_key::escapes::hex_of;
 use vault_key::open_files;
-use vault_key::places::{presence_file_of, Places};
+use vault_key::places::{presence_file_of, Places, PlacesOfAConnection};
 use vault_key::sealed::{random_bytes, seal};
 use zeroize::Zeroizing;
 
@@ -149,9 +149,8 @@ pub fn places_in(folder: &Path) -> Places {
         vault_file,
         settings_file: folder.join("vault-key.json"),
         record_file: folder.join("vault-key-record.jsonl"),
-        connection_file: folder.join("vault-key-connection.json"),
-        settings_of_the_owners_file: folder.join("vault-key-settings-of-the-owners.json"),
-        waiting_keys_file: folder.join("vault-key-waiting-keys.json"),
+        of_the_first_account: PlacesOfAConnection::in_the_folder(folder),
+        folder_of_the_further_accounts: folder.join("vault-key-accounts"),
         turn_file: folder.join("vault-key-turn-to-ask.lock"),
         added_keys_file: folder.join("added-keys.json"),
         socket: folder.join("agent.sock"),

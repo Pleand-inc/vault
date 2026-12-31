@@ -148,6 +148,7 @@ fn delete_each_but(
 fn finish_the_install_with(program: &Path, steps: &mut Vec<String>) -> Result<(), Failure> {
     let ended = Command::new(program)
         .args(WORDS_THAT_FINISH_AN_INSTALL)
+        .env_clear()
         .stdin(Stdio::null())
         .output()
         .map_err(|cause| Failure::NewVaultNotStarted(program.to_owned(), cause))?;
@@ -158,6 +159,20 @@ fn finish_the_install_with(program: &Path, steps: &mut Vec<String>) -> Result<()
     }
     let said = String::from_utf8_lossy(&ended.stderr);
     Err(Failure::NotFinished(said.trim().to_owned()))
+}
+
+impl PlacesOfTheVault {
+    pub fn folder_of_the_vault_given_to(&self, owner: &Owner) -> Result<PathBuf, Failure> {
+        let folder = self
+            .folder_of_the_program
+            .parent()
+            .unwrap_or(&self.folder_of_the_program);
+        fs::create_dir_all(folder)
+            .and_then(|()| chown(folder, Some(owner.user), Some(owner.group)))
+            .and_then(|()| fs::set_permissions(folder, Permissions::from_mode(MODE_OF_A_FOLDER)))
+            .map_err(not_replaced(folder))?;
+        Ok(folder.to_owned())
+    }
 }
 
 impl Replacement {
@@ -208,12 +223,7 @@ impl Replacement {
         let Some(owner) = &self.owner else {
             return fs::create_dir_all(folder).map_err(not_replaced(folder));
         };
-        if let Some(above) = folder.parent() {
-            fs::create_dir_all(above)
-                .and_then(|()| chown(above, Some(owner.user), Some(owner.group)))
-                .and_then(|()| fs::set_permissions(above, Permissions::from_mode(MODE_OF_A_FOLDER)))
-                .map_err(not_replaced(above))?;
-        }
+        self.places.folder_of_the_vault_given_to(owner)?;
         self.make_a_folder(folder).map_err(not_replaced(folder))
     }
 

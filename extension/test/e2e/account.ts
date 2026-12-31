@@ -9,8 +9,10 @@ import path from "node:path";
 import type { Row } from "chrome-vault/src/account";
 import {
   accept,
+  connectAFurtherAccount,
   connectAfterTheQuestion,
   connectTheCommands,
+  headingOfTheOtherAccounts,
   headingOfTheMacs,
   messagesOfTheMacs,
   questionOfAnotherAccount,
@@ -43,6 +45,10 @@ import { bytesToB64 } from "chrome-vault/src/crypto";
 import type { Bytes } from "chrome-vault/src/crypto";
 import { bytesStoredAs } from "chrome-vault/src/device-keys";
 import {
+  openedFurtherVault,
+  validateFurtherVault,
+} from "chrome-vault/src/further-vault";
+import {
   countOfEntries,
   moment,
   version,
@@ -69,6 +75,7 @@ import {
   answeredAfterActingWith,
   furtherDeviceOf,
 } from "chrome-vault/test/account-pages";
+import { askingMacOf } from "chrome-vault/test/asking-mac";
 import { entryWith } from "chrome-vault/test/asks-of-a-service";
 import { bytesOf } from "chrome-vault/test/authenticators";
 import {
@@ -122,6 +129,9 @@ const ADDRESS_WITH_A_PASSKEY = "passkey@company.example";
 const ADDRESS_THAT_KEEPS_A_PASSKEY = "keeps-a-passkey@company.example";
 const ADDRESS_OF_A_SECOND_MEMBER = "second-member@company.example";
 const ADDRESS_WITH_A_MAC = "mac@company.example";
+const ADDRESS_BESIDE_A_FURTHER_ONE = "beside-a-further-one@company.example";
+const headingsOfTheMacs =
+  process.platform === "darwin" ? [headingOfTheMacs] : [];
 const ALICE = "alice@example.com";
 const BOB = "bob@example.com";
 const CAROL = "carol@example.com";
@@ -593,7 +603,6 @@ async function addInThePopupOf(
   await popup.type("#edit-name", title);
   await popup.type("#edit-username", "name");
   await popup.type("#edit-password", PASSWORD_OF_AN_ENTRY);
-  await popup.type("#edit-password2", PASSWORD_OF_AN_ENTRY);
   await popup.click("#btn-save");
   await until(
     popup,
@@ -1043,6 +1052,189 @@ async function keyOfTheQuestionsOn({ device, page, dek }: ConnectedDevice) {
   });
 }
 
+const accountsNamedOn = (page: Page) =>
+  page.evaluate(() => ({
+    own: document.querySelector("#name-of-the-account")?.textContent ?? "",
+    heading: document.querySelector("#other-accounts h2")?.textContent ?? "",
+    others: [...document.querySelectorAll("#other-accounts a")].map(
+      (link) => link.textContent ?? "",
+    ),
+  }));
+
+async function connectsAFurtherAccount() {
+  const connected = await connectedDeviceOf(
+    "two-accounts",
+    ADDRESS_BESIDE_A_FURTHER_ONE,
+  );
+  const { device, page } = connected;
+  const further = addressOf60Characters("h");
+  await settled(page);
+  await Promise.all([
+    page.waitForNavigation(),
+    press(page, connectAFurtherAccount),
+  ]);
+  await page.waitForSelector("#field-server");
+  assert.equal(
+    await page.$eval("#field-server", (e) =>
+      e instanceof HTMLInputElement ? e.value : null,
+    ),
+    ADDRESS_OF_THE_SERVER,
+  );
+  await fitsANarrowWindow(page, "server-of-a-further-account");
+  await toTheStepOfTheCode(page, further);
+  await withTheCode(page, further);
+  await untilTheHeadingIs(page, "연결 키를 보관해 주세요");
+  await page.reload();
+  await untilTheHeadingIs(page, "연결된 기기");
+  await page.waitForSelector("#name-of-the-account:not(:empty)");
+  assert.deepEqual(await accountsNamedOn(page), {
+    own: further,
+    heading: headingOfTheOtherAccounts,
+    others: [ADDRESS_BESIDE_A_FURTHER_ONE],
+  });
+  await fitsANarrowWindow(page, "further-account");
+  log(
+    "다른 계정 연결하기: 첫 계정의 서버가 채워진 새 페이지에서 연결하고, 다시 연 페이지에 그 계정의 이름과 첫 계정으로 가는 링크",
+  );
+
+  await addInThePopupOf(device, "첫 계정의 항목");
+  const popup = await device.open("popup/popup.html");
+  await popup.waitForSelector("#btn-add", { visible: true });
+  await popup.click(".entry-main");
+  await popup.waitForSelector("#edit-place", { visible: true });
+  const places = await popup.$$eval("#edit-place option", (options) =>
+    options.map((option) => ({
+      name: option.textContent ?? "",
+      value: option.value,
+    })),
+  );
+  assert.deepEqual(
+    places.map(({ name }) => name),
+    [
+      `개인 (${ADDRESS_BESIDE_A_FURTHER_ONE})` as const,
+      `개인 (${further})` as const,
+    ],
+  );
+  await fitsThePopup(popup, "places-of-two-accounts");
+  const [, placeAtTheFurtherOne] = places;
+  assert.ok(placeAtTheFurtherOne);
+  await untilTheTestSees(
+    () => lastingOnTheAccount(ADDRESS_BESIDE_A_FURTHER_ONE).length === 1,
+  );
+  await popup.select("#edit-place", placeAtTheFurtherOne.value);
+  await popup.type("#edit-url", ADDRESS_OF_THE_SERVICE);
+  await popup.click("#btn-save");
+  await until(
+    popup,
+    (name: string) =>
+      document.querySelector(".entry .entry-marks")?.textContent === name,
+    further,
+  );
+  await fitsThePopup(popup, "entry-of-a-further-account");
+  await popup.close();
+  await untilTheTestSees(
+    () =>
+      lastingOnTheAccount(ADDRESS_BESIDE_A_FURTHER_ONE).length === 0 &&
+      lastingOnTheAccount(further).length === 1,
+  );
+  log(
+    "보관할 곳을 다른 계정으로 바꾼 항목: 팝업의 줄에 그 계정의 이름이 나오고, 첫 계정에서 지워지고 다른 계정에 올라감",
+  );
+  return { connected, further };
+}
+
+async function furtherFileOn({ device, dek }: ConnectedDevice) {
+  const folder = `${device.vaultFile}.further` as const;
+  const [file, ...others] = fs
+    .readdirSync(folder)
+    .filter((name) => !name.startsWith("."));
+  assert.ok(file);
+  assert.deepEqual(others, []);
+  const opened = await openedFurtherVault(
+    validateFurtherVault(
+      JSON.parse(fs.readFileSync(path.join(folder, file), "utf8")),
+    ),
+    dek,
+  );
+  assert.ok(opened);
+  return opened;
+}
+
+async function keyOfTheFurtherAccountOn(connected: ConnectedDevice) {
+  const { keyOfTheFile, vault } = await furtherFileOn(connected);
+  const connection = await connectionOf({
+    kind: "open",
+    keyOfTheFile,
+    vault,
+    storage: storageOn(connected.page),
+  });
+  assert.ok(connection);
+  return bytesStoredAs(connection.keyOfTheAccount);
+}
+
+async function approvesForTheFurtherAccount() {
+  const { connected, further } = await connectsAFurtherAccount();
+  const mac = await askingMacOf(
+    {
+      fake,
+      address: further,
+      keyOfTheAccount: await keyOfTheFurtherAccountOn(connected),
+    },
+    NAME_OF_64_CHARACTERS,
+  );
+  const approval = mac.asksForALogin(new URL(ADDRESS_OF_THE_SERVICE).origin);
+  const popup = await connected.device.open("popup/popup.html");
+  await popup.waitForSelector(".approval", { visible: true });
+  assert.equal(
+    await popup.$eval(".approval p", (line) => line.textContent),
+    further,
+  );
+  await fitsThePopup(popup, "approval-of-a-further-account");
+  await popup
+    .locator('.approval button[aria-disabled="false"]')
+    .filter((button) => button.textContent === "승인")
+    .click();
+  await until(
+    popup,
+    () =>
+      document.querySelector(".approval .msg")?.textContent === "승인했어요",
+  );
+  await popup.close();
+  assert.equal(mac.loginGivenTo(approval)["password"], PASSWORD_OF_AN_ENTRY);
+  log(
+    "다른 계정의 Mac 이 물은 로그인: 카드의 맨 위에 그 계정의 이름이 나오고, 승인하면 그 계정의 항목이 그 Mac 에게 감",
+  );
+  return { connected, further };
+}
+
+type DeviceOfTwoAccounts = Awaited<
+  ReturnType<typeof approvesForTheFurtherAccount>
+>;
+
+async function connectsTheCommandsOfTheFurtherAccount(
+  mac: MacWithCommands,
+  { connected, further }: DeviceOfTwoAccounts,
+) {
+  const { device, page } = connected;
+  const ofTheFirst = mac.connection();
+  device.standsOn(mac);
+  await page.reload();
+  await settled(page);
+  await pressAndSettle(page, connectTheCommands, ".macs");
+  assert.ok((await textOf(page)).includes(theCommandsAreConnected));
+  const { vault } = await furtherFileOn(connected);
+  const { person, account } = mac.connectionOfTheAccountIn(vault);
+  assert.deepEqual(
+    { person, account },
+    { person: fake.personOf(further).id, account: further },
+  );
+  assert.deepEqual(mac.connection(), ofTheFirst);
+  await fitsANarrowWindow(page, "macs-of-a-further-account");
+  log(
+    "다른 계정의 페이지에서 연결한 명령: 그 계정의 연결이 따로 생기고, 첫 계정의 연결은 그대로임",
+  );
+}
+
 async function connectsTheCommandsOfAMac() {
   const mac = new MacWithCommands(path.join(tmp, "mac"));
   mac.build();
@@ -1128,6 +1320,7 @@ async function connectsTheCommandsOfAMac() {
   );
   assert.equal(mac.connection().person, fake.personOf(ADDRESS_WITH_A_MAC).id);
   log("다른 계정에 연결된 Mac: 물은 뒤에 이 계정에 연결함");
+  return mac;
 }
 
 async function visitOn({ browser }: Device) {
@@ -1278,7 +1471,10 @@ try {
   assert.equal(server.autocapitalize, "off");
   assert.ok(server.pixelsOfTheText >= server.pixelsOfARem);
   assert.equal(server.invalid, null);
-  assert.deepEqual(server.described, ["회사에서 받은 주소를 넣어 주세요", ""]);
+  assert.deepEqual(server.described, [
+    "회사 금고 사이트의 주소를 넣어 주세요",
+    "",
+  ]);
   assert.deepEqual(linesAsked(), []);
   await fitsANarrowWindow(page, "server");
   const topOfFinding = await topOf(page, "서버 찾기");
@@ -1286,7 +1482,7 @@ try {
     "서버 걸음: 제목, 레이블, 설명, 버튼, 칸의 힌트. 누르기 전에는 요청 없음",
   );
 
-  await typeInto(page, "#field-server", `${ADDRESS_OF_THE_SERVER}/api`);
+  await typeInto(page, "#field-server", "name@company.example");
   await pressAndSettle(page, "서버 찾기");
   const noAddress = await fieldOf(page, "#field-server");
   assert.equal(noAddress.invalid, "true");
@@ -1299,7 +1495,7 @@ try {
   assert.deepEqual(linesAsked(), []);
   await fitsANarrowWindow(page, "server-no-address");
   fake.next("GET /api/settings", away);
-  await typeInto(page, "#field-server", ADDRESS_OF_THE_SERVER);
+  await typeInto(page, "#field-server", `${ADDRESS_OF_THE_SERVER}/install`);
   await pressAndSettle(page, "서버 찾기");
   assert.equal(
     (await fieldOf(page, "#field-server")).described[1],
@@ -1308,7 +1504,7 @@ try {
   assert.equal(await topOf(page, "서버 찾기"), topOfFinding);
   await fitsANarrowWindow(page, "server-not-found");
   log(
-    "주소가 아닌 글은 요청 없이, 서버가 없는 주소는 요청 하나 뒤에 칸에 메시지와 포커스, 메시지가 버튼을 밀지 않음",
+    "주소가 아닌 글은 요청 없이, 서버의 한 페이지의 주소는 그 서버에 요청 하나 뒤에 칸에 메시지와 포커스, 메시지가 버튼을 밀지 않음",
   );
 
   const releaseTheSettings = holdAt("GET /api/settings");
@@ -1682,6 +1878,7 @@ try {
 
   assert.deepEqual(await namesOfTheButtons(page, ".devices + .actions"), [
     "다른 기기 연결하기",
+    connectAFurtherAccount,
     "연결 키 새로 만들기",
   ]);
   fake.next("PUT /api/keys/admission", away);
@@ -1693,7 +1890,7 @@ try {
   assert.equal(await headingOf(page), "연결된 기기");
   assert.equal(await page.$(".key-in-groups"), null);
   log(
-    "기기 목록 바로 아래에 다른 기기 연결하기, 그다음 연결 키 새로 만들기. 서버가 없으면 경고와 목록, 키 없음",
+    "기기 목록 바로 아래에 다른 기기 연결하기, 다른 계정 연결하기, 그다음 연결 키 새로 만들기. 서버가 없으면 경고와 목록, 키 없음",
   );
 
   const madeAt = Date.now();
@@ -2114,6 +2311,7 @@ try {
   await untilTheHeadingIs(pageOfTheThird, "연결 키를 보관해 주세요");
   await visit("options/options.html");
   await untilTheOptionsAre(pageOfTheThird, "unlocked");
+  await pageOfTheThird.waitForSelector("#btn-add-passkey", { visible: true });
   await pageOfTheThird.click("#btn-add-passkey");
   await until(
     pageOfTheThird,
@@ -2193,8 +2391,17 @@ try {
   );
   const partOfTheCompany = await partsOfThePage(pageOfTheThird);
   assert.deepEqual(partOfTheCompany, {
-    headings: [NAME_OF_A_COMPANY_OF_40_CHARACTERS, "항목"],
-    places: ["actions", "company", "entries"],
+    headings: [
+      ...headingsOfTheMacs,
+      NAME_OF_A_COMPANY_OF_40_CHARACTERS,
+      "항목",
+    ],
+    places: [
+      "actions",
+      ...headingsOfTheMacs.map(() => "actions"),
+      "company",
+      "entries",
+    ],
     areBelowEachOther: true,
   });
   log(
@@ -2810,7 +3017,12 @@ try {
     "회사 항목에 보관한 서비스의 패스키: 다른 구성원의 기기에서 로그인되고, 회사 항목이 지워진 뒤에는 브라우저가 답함",
   );
 
-  if (process.platform === "darwin") await connectsTheCommandsOfAMac();
+  const deviceOfTwoAccounts = await approvesForTheFurtherAccount();
+
+  if (process.platform === "darwin") {
+    const mac = await connectsTheCommandsOfAMac();
+    await connectsTheCommandsOfTheFurtherAccount(mac, deviceOfTwoAccounts);
+  }
 
   assert.deepEqual(pageErrors, []);
   console.log(`\n통과: 걸음 ${step}개`);

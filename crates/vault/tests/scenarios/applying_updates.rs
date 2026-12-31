@@ -14,7 +14,7 @@ use vault_update::keys::PrivateKey;
 
 const NOT_SIGNED_WITH_THE_KEY: &str = "latest.json 의 서명이 이 빌드의 공개키와 맞지 않습니다";
 
-fn installation_and_release(version: &str) -> (Installation, Release) {
+pub fn installation_and_release(version: &str) -> (Installation, Release) {
     let computer = Computer::with_a_build_without_a_source();
     let release = computer.release_with(version, &new_bundle().bytes());
     (Installation::on(computer), release)
@@ -173,6 +173,29 @@ fn the_record_holds_each_file_that_was_written_and_deleted() {
             "끝".to_owned(),
         ]
     );
+}
+
+#[test]
+fn the_last_step_gets_nothing_of_the_environment_of_the_update() {
+    let (installation, release) = installation_and_release_of_the_program(
+        "#!/bin/sh\nif [ \"$1\" = part ]; then /usr/bin/env; exit 0; fi\necho 1.1.9\n",
+    );
+    let of_the_update = [
+        "HOME",
+        "SUDO_USER",
+        "VAULT_BIN_DIR",
+        "OF_THE_UPDATE",
+        "PATH",
+    ]
+    .map(|variable| (variable, "/of-the-update"));
+
+    let mut command = applying(&installation, &installation.files_of(&release));
+    let said = said_by(command.envs(of_the_update));
+
+    assert_eq!((said.status, said.error.as_str()), (0, ""), "{said:?}");
+    let steps = installation.record().join("\n");
+    assert!(steps.contains("PWD="), "{steps}");
+    assert!(!steps.contains("/of-the-update"), "{steps}");
 }
 
 fn installation_and_release_of_the_program(program: &str) -> (Installation, Release) {

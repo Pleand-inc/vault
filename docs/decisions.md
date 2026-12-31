@@ -1,20 +1,27 @@
 # Decisions
 
-The entries below are about the code of the Chrome extension in `extension/`, in the section [Types of keys](#types-of-keys) also about the crates that decide and show whether a key is asked for, in the section [Changes of keys](#changes-of-keys) also about the command that adds a key, in the section [Programs of the keys](#programs-of-the-keys) about the programs that do the work of `vault key` and of `vault otp`, in the section [Commands of a Mac](#commands-of-a-mac) also about the code that keeps the connection of the commands, the ends of the open keys and the keys that a program adds, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
+The entries below are about the code of the Chrome extension in `extension/`, in the section [Further accounts](#further-accounts) also about the crates that read and write a further file, in the section [Types of keys](#types-of-keys) also about the crates that decide and show whether a key is asked for, in the section [Changes of keys](#changes-of-keys) also about the command that adds a key, in the section [Programs of the keys](#programs-of-the-keys) about the programs that do the work of `vault key` and of `vault otp`, in the section [Commands of a Mac](#commands-of-a-mac) also about the code that keeps the connections of the commands, the account that is asked, the ends of the open keys and the keys that a program adds, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
 
 Code of the extension, of the app and of the releases that has no entry here has no recorded reason beyond what its names, its tests and the specs in `specs/` say.
 
 ## Content scripts
 
-### `content/protocol.d.ts`, `content/choose.ts` The content scripts share their types through a global declaration file and their functions through globals
+### `content/protocol.d.ts`, `content/choose.ts` The content scripts share their types through a global declaration file, and their functions through modules that the build joins into each
 
-The message types that the content scripts and `src/background.ts` both read are global declarations in `content/protocol.d.ts`, which emits nothing; `src/background.ts` uses the same names. `content/choose.ts` assigns `globalThis.vaultChooseCandidate`, declared as a `var` in `content/protocol.d.ts`, and `content/inline.ts` calls it by that name; the manifest loads `content/choose.js` before `content/inline.js` in the same isolated world.
+The message types that the content scripts and `src/background.ts` both read are global declarations in `content/protocol.d.ts`, which emits nothing; `src/background.ts` uses the same names. A function that two content scripts need stands in a module of `src/`, as `src/presses-in-a-page.ts` does for `content/inline.ts` and `content/typed-login.ts`, and the build puts its code into each of the two files. `content/choose.ts` is older than that: it assigns `globalThis.vaultChooseCandidate`, declared as a `var` in `content/protocol.d.ts`, and `content/inline.ts` calls it by that name; the manifest loads `content/choose.js` before `content/inline.js` in the same isolated world.
 
-- Reason: a content script is a classic script and not a module, so it cannot import, and a name that it defines is a global of the isolated world. `content/choose.ts` assigns to `globalThis` instead of declaring a top-level function, because Oxlint reads a `.ts` file as a module and reported the top-level function as unused.
+- Reason: Chrome runs a content script as a classic script and not as a module, so the built file cannot import, and a name that it defines is a global of the isolated world. `content/choose.ts` assigns to `globalThis` instead of declaring a top-level function, because Oxlint reads a `.ts` file as a module and reported the top-level function as unused.
 
 ### `content/inline.ts` `makeIcon`, `openMenu` The icon and the list are drawn in a closed Shadow DOM
 
 - Reason: a page script cannot read what is inside a closed Shadow DOM, such as the list of usernames. `test/e2e/run.ts` checks from the page that the `shadowRoot` of `vault-inline-icon` is `null`.
+
+### `src/place-in-a-field.ts` `placeOfTheIconIn` The browser is asked what a pointer reaches at the end of a field
+
+The icon stands at the right side of its field. Where `document.elementsFromPoint` names an element of the page there that does not hold the field and that begins right of its middle, the icon stands left of that element. `content/inline.ts` asks again at each look at the page and at the events of `eventsThatMoveAField`.
+
+- Reason: pages show a password by a button of their own at that place, which is built from a `button`, a `div` or a picture and named in the language of the page. What a pointer reaches in place of the field is what the icon would take from the person. A page can show such a button by its style alone, for a field with a text or with the focus, and then no element changes that the observer of the page would report.
+- Cost: a mark that lets the pointer through, a button that begins left of the middle, and a button that shows only under the pointer are covered as before.
 
 ### `src/background.ts` `handleInline` The site is judged by `sender.url` only, and the password never reaches the content script
 
@@ -22,12 +29,12 @@ The service worker reads the address of the calling frame from `sender.url`, whi
 
 - Reason: not recorded.
 
-### `content/inline.ts` `trustworthyClick` A click on the icon or the list is taken only when it passes a check against clickjacking
+### `src/presses-in-a-page.ts` `trustworthyClick` A click on what the extension draws in a page is taken only when it passes a check against clickjacking
 
-The click must be made by a person (`isTrusted`), the product of the opacity of the icon and of its ancestors must be at least 0.9 (`opaque`), and, unless the press came from the keyboard, the topmost element at the point of the click must be the icon.
+The click must be made by a person (`isTrusted`), the product of the opacity of the drawn element and of its ancestors must be at least 0.9 (`isOpaque`), and, unless the press came from the keyboard, the topmost element at the point of the click must be the drawn element. `content/inline.ts` asks it for the icon, the list and the box, and `src/question-in-a-page.ts` for the question about a typed login.
 
 - Reason: against clickjacking.
-- Cost: a cover that lets the click through (`pointer-events:none`) is not caught by this check. The filled value is still only an entry that fits the address of the site, so the attacker who can use it is limited to one who put a script into the same site (XSS and the like).
+- Cost: a cover that lets the click through (`pointer-events:none`) is not caught by this check. The filled value is still only an entry that fits the address of the site, and a typed login is kept for that address alone, so the attacker who can use it is limited to one who put a script into the same site (XSS and the like).
 
 ### `content/inline.ts` `removeLeftoversOfEarlierInstance`, `teardown` A new instance removes what an earlier one left, and a disconnected instance stops by itself
 
@@ -55,6 +62,78 @@ A page of the origin that is loaded again, or another one with a sign-in form, g
 - The origin is that of the address that Chrome gives of the sender, and what a message says of it is not read.
 - Cost: a page that draws its sign-in form after it loaded counts as one without a form, and the person presses once more.
 
+### `content/typed-login.ts`, `src/login-in-the-fields.ts` A typed login is taken at the press, and not from the request of the page
+
+The script reads the fields of the form of the press at the moment of the press, and hands their values to the service worker. A press counts on a button that is no way out, on a link that leads nowhere, on Enter in a field, and when it submits the form.
+
+- Reason: the values stand in the fields at that moment. `webRequest` would show the extension each request of each site.
+- Reason for the form of the press alone: a page can hold a form to sign in, one to sign up and a search, and the fields of another form are not what the person sends.
+- Cost: a page that empties its fields before the press reaches the document, one that keeps its password field in a shadow root, and one that signs in at a press on something that is none of these bring no question.
+
+### `content/typed-login.ts` The question waits until no password field was in sight for one second
+
+A field that is turned off counts as one in sight.
+
+- Reason: a browser is not told whether a site took a login. That the form is gone is the sign that other password managers use as well. A page that signs in without a load often shows a sign of waiting in place of its form, and then the form again, and many forms turn their fields off while they wait.
+- Cost: a page that leads to a second step, such as a code, gets the question before the sign-in is at its end, and a site that shows a refusal on a page without a password field gets the question for a wrong password.
+
+### `src/typed-logins-of-the-tabs.ts` A typed login stands in the memory of the browser for at most five minutes, and stays with its tab and its site
+
+It stands in `chrome.storage.session` under the number of the tab, and goes at the answer, at a lock, when the tab is closed or goes to another site, and five minutes after the press. An alarm of 30 seconds stands only while a login is held. The site is the name below the public suffix.
+
+- Reason for the storage: the service worker ends after 30 seconds without an event, and the storage is closed to web pages and to content scripts.
+- Reason for five minutes: a second step by mail or phone takes minutes.
+- Reason for the site and not the origin: a sign-in at one host of a site often leads to another host of it.
+- Reason for the alarm: a message of each page at its load would find the same, and would start the worker at every page that a person opens. `chrome.webNavigation` needs one more permission.
+
+### `src/what-is-not-asked.ts` `닫기` holds until the browser is closed, and `이 사이트는 묻지 않기` until it is taken back
+
+The site and the user name of a login that the person left stand in `chrome.storage.session`, without the password. The sites that are not asked about stand in `chrome.storage.local` of one browser, sealed under the key of the vault file.
+
+- Reason for the memory: `닫기` leaves one login for now, and the next browser may ask again.
+- Reason for the seal: the list tells at which sites the person has an account, and each program of the person can read the local storage of an extension. The vault is open whenever the list is read.
+- Reason against an entry of the vault: it would go to each device, and an earlier version of the programs would show it as a login.
+- Reason for the site and not the host: the question follows the tab through the pages of a site, and would come back at another host of it.
+- The question whether to change a password still comes at such a site. It comes only for a login that the vault holds, which would otherwise keep an old password in silence.
+
+### `src/typed-login.ts` `whatToAsk` The user name counts before the present password, and two logins with one user name bring no question
+
+- Reason: a present password that the vault does not hold means that the one in the vault is old, and the user name still says which login it is. The present password finds the login only where the form names no user of the vault.
+- Reason for two logins: the question would have to say which of the two it means, and a wrong press would take a password that is still needed.
+
+### `src/question-in-a-page.ts` A press on the question counts after it stood for half a second at its place
+
+- Reason: the page decides when its form goes, and with it when the question comes. It could let the question come under a press that is on its way, or move and scale it under one, and a press on `바꾸기` takes the place of a password that the vault holds.
+
+### `src/made-logins.ts` `makeALogin` A made password is in the vault before it is in the page
+
+- Reason: nobody has seen it. A page can go on in a way that brings no question about the login, and the password would then stand at the site alone.
+- Cost: a person who leaves the sign-up has a login in the vault that no site knows.
+
+### `src/made-logins.ts` The logins that were made stand in the memory of the browser by their identifiers, until it is closed
+
+A site whose logins were all made since the browser was opened still gets the offer of a password, and a press or a sign-in finds by them which login it means.
+
+- Reason: a site often refuses the first sign-up, and the person makes another password for the same login. A mark in the vault would have to be taken away by each program that changes a password.
+
+### `src/made-logins-of-a-page.ts` `holdsMadeLoginsAlone` A login at another host of the site keeps the offer away
+
+- Reason: a site often changes a password on another host than the one of its sign-in. A login that was made there would leave the old password with the login that the person uses.
+- Cost: two services on hosts of one site count as one, and the person writes the password of the second there.
+
+### `src/made-logins-of-a-page.ts` `MadeLoginsOfAPage` A press writes into a made login of the same user name, or into one without a name that was not sent
+
+- Reason: a page can take a sign-up in a way that the extension does not see, so a login that was not sent can be one of an account that exists. The user name that is sent joins two logins, and the passwords of the one that goes stay for 30 days.
+- Cost: a password made beside a wrong user name leaves a login of that name in the vault.
+
+### `src/fields-for-a-new-password.ts` A lone password field without a mark gets no offer
+
+- Reason: a sign-in looks the same. Two fields ask for a password twice, and of three the first asks for the present one.
+
+### `content/inline.ts` `fillTheNewPassword`, `src/autofill.ts` `fillTheNewPassword` The service worker hands a made password to a function that the script of the icons left in its world
+
+- Reason: that script knows the fields of the pressed icon, and a script that `chrome.scripting.executeScript` starts holds no import, so the rule for the fields would stand there a second time. The answer to the message of the press holds no password, and the page does not reach that world.
+
 ### `src/autofill.ts` `fillCredentials` The injected code compares the whole origin before it reads the page
 
 - Reason: the tab may go to another page between the answer and the fill. With the name of the host alone, a page of another scheme or port would be filled.
@@ -71,9 +150,23 @@ The saved password is not put into an input. The button `#btn-reveal` puts it in
 
 - Reason: the listener given to `onLockStateChange` calls `init()` when the vault is unlocked and `state.dek` is empty; recording `state.dek` first keeps it from entering a second time.
 
-### `popup/popup.ts` `#form-edit` A new password is asked twice
+### `popup/typed-password.ts` `TypedPassword` A new password is typed once, and a press shows it
 
-- Reason: the input is masked, so the popup asks twice to catch a typo, as the CLI does.
+The button beside the field turns its type between `password` and `text`. While it is `text`, `spellcheck="false"` and `autocomplete="off"` ask the browser to send none of it to a spell check and to keep none of it for later forms. The value of a key has no such button.
+
+- Reason: a second field catches a mistake in a field that nobody sees. A person who can look sees the mistake, and a made or a pasted password has none.
+
+### `popup/typed-password.ts` `TypedPassword` A typed or made password does not leave the form by the clipboard
+
+The field refuses `copy`, `cut` and `dragstart`, and the form says that the password is filled after it was saved.
+
+- Reason: a press on the page closes the popup, and what was not saved is gone with it. A made password that was copied to a sign-up form first would then stand at the site and in the clipboard alone, and a saved password has no way to the clipboard.
+
+### `src/rules-of-a-made-password.ts` `rulesOfAMadePassword` A made password has 15 characters with the symbols `!@#$`
+
+The popup and the icon at a field of a site make it by the same rules.
+
+- Reason: sites cap the length and name the symbols that they take, and the popup does not know the rules of the site. Of the four Korean sites whose rules were looked up, the lowest cap is 15 characters, and each takes these four symbols or names none. 15 characters drawn from 66 are about 90 bits.
 
 ### `popup/popup.ts` `enter`, `src/background.ts` `entriesFor` A vault that the session key no longer opens is locked
 
@@ -203,6 +296,15 @@ The step after `서버 찾기` shows the server and asks for the mail on one scr
 - Rejected: a screen of its own with a question about the server. It adds a press and shows nothing more, and nothing of the person leaves the device before `코드 받기` in either case.
 - Cost: a stranger whose address a person typed can show the name of the company and pass each request on to the real server. With the ticket of the person, and with the proof that the device sends after the person typed the connection key, the stranger can add a device to the account. That device has no key and opens no ciphertext, and it can write and delete entries of the account.
 
+### `src/server-settings.ts` `addressIn` The address of any page of the server is read as that of the server
+
+The path, the query and the fragment of what was typed are left out and sent nowhere.
+
+- Reason: the server and the web of the vault have one address, and a person takes it from the address bar, where it is that of a page.
+- Reason for the refusal of an address with a user: `name@company.example` is a mail address that was typed into the wrong field, and `https://vault.company.example@other.example` shows another host than the one that is asked.
+- Rejected: to look for a server at the addresses of the open tabs. The extension would send a request to sites that the person did not name.
+- Cost: a path that a person typed by mistake is not told to them. The page shows the address that was asked before a mail address leaves the device.
+
 ### `src/server-settings.ts` `mailDomain`, `src/mail-addresses.ts` A server that takes any mail address leaves the domain of the mail out, and the page then checks the form of the address
 
 - Reason: a value that is there is a domain, and `*`, `null` or an empty text is a mistake of the server. The server answers a request for a code in the same way for each address, so only the page can tell a person of a typing mistake.
@@ -249,6 +351,101 @@ After it made a vault with a passkey, the options page puts the address into the
 - Rejected: to write the address at the update from the side of the administrator. That side has no key of the file.
 - Rejected: to connect a device again when its connection holds no server. A person who kept no connection key could not come back.
 - Cost: a device that skips that release, or whose vault was not opened before the next one, has to be given the address by its person once. Its connection, keys and entries stay.
+
+## Further accounts
+
+The first file is the file of the vault, and it holds the entries of the first account that a device was connected to. A further file holds those of one more account.
+
+### `src/further-files.ts`, `../crates/vault/src/host/further_files.rs` Each account of a device has a file of its own
+
+- Reason: a program of an earlier version, a second profile of the browser and a filter that is missed in new code each read the first file whole. With the accounts in two files none of them can send an entry of one account to the other, or take an entry of a company for one that was left.
+- Rejected: one file with a mark on the entries of a further account. It keeps a move in one write and needs no request of the app. In a run, a match that did not know the mark made an entry of a company personal, and the next match of the member deleted it at the company for everybody.
+- Cost: the list, the fill, the sign-in and the match read several files, and a move is two writes.
+
+### `src/further-vault.ts` `openedFurtherVault` The key of the first file opens each further file
+
+A further file holds its own key, encrypted under the key of the first file, and no master password, no recovery key and no passkey.
+
+- Reason: the vault is opened once. The key of a file stays when its master password, its recovery key or its passkeys change, so that such a change touches no further file.
+- Rejected: one key for both files. The file could not say by opening which vault it belongs to, and one key would open the entries of both accounts.
+- Cost: a further file cannot be opened without the first. When the first is lost, the entries of a further account come back from its account, and those that were not sent yet do not.
+
+### `src/further-vault.ts` `accountOfAFile` A further file names its account, encrypted
+
+- Reason: a connection belongs to one profile of the browser and goes away when its person ends it, while the file stays. With the account in the file each profile shows the same accounts, and an account that is connected again finds its file.
+- Rejected: the name from the connection alone. In a second profile the file would have no name, and connecting its account there would make a second file with the same entries.
+- Rejected: the account in clear. The app does not need the address of a person.
+
+### `../crates/vault/src/host/request.rs` The requests for the further files have names of their own
+
+- Reason: an app of an earlier version ignores a field that it does not know. It would answer `read` with the first file whichever file a new field names, and `write` would put a further file in the place of the first.
+- Rejected: a field on `read` and `write`, with a question for the version of the app before it.
+
+### `account/account-of-the-page.ts` `keepAFileFor` A further file is made right before the connection of its account is kept
+
+Until then its identifier and its key stand in the memory of the page. When the file is not written, no connection is kept.
+
+- Reason: a person who goes back leaves nothing behind, and no connection names a file that is not there.
+- Rejected: a file at the press of `다른 계정 연결하기`. It leaves an empty file for each try.
+
+### `src/account.ts` The end of a further account leaves its file
+
+- Reason: the entries belong to the person. An end that deleted them would take away the ones that were not sent.
+
+### `account/account-of-the-page.ts` An address that the device has at the same server is refused before a code is asked for
+
+- Reason: two files of one account would show each entry twice.
+- Rejected: taking up the file of that account from the step of the address. The page would change the account that it is open for in the middle of its steps.
+
+### `popup/files-in-the-popup.ts`, `src/background.ts` `namedWithItsFile` An entry is held together with its file
+
+The icon in a form names an entry of a further file by the identifier of the file and that of the entry. The name is compared as a whole and not taken apart.
+
+- Reason: one identifier can stand in two files, after an earlier extension in a second profile connected the first file to the account of a further one, or after a backup was restored.
+- Rejected: the identifier of the entry alone. An edit, a deletion or a fill would take the first of the two that it finds.
+
+### `popup/popup.ts` An entry that moves to another account is added there before it is deleted where it was
+
+- Reason: a cut between the two writes leaves the entry twice and never not at all.
+- Cost: the person deletes the one that was left, as the popup tells them.
+
+### `src/passkey-calls.ts` `viewOfTheVault` A new passkey of a site goes into the first file
+
+- Reason: the question stays as it is on a device with one account, and `보관할 곳` moves the entry with its passkey.
+- Cost: the question does not see that a further file holds a passkey of the same account of the site.
+
+### `popup/cards-of-an-account.ts` `look` The popup asks for the approvals of each account by itself
+
+- Reason: a server that does not answer is waited for up to 10 seconds. One answer for all accounts would hold the cards of the others back for as long.
+- A card that appears stands below those that are shown, whichever account it is of, so that no button moves under a press.
+
+### `src/approvals-of-this-device.ts` `answerToAMessageOfTheApprovals` A further account is opened anew for each message about its approvals
+
+A message names the account by the identifier of its further file, and by `null` for the first account, whose file may be one that is not read.
+
+- Reason: a value that stays would hold the key of the further file after a lock. What outlasts a message is how many approvals wait.
+- Cost: a further file is read twice for a message, once to open its key and once for its entries.
+
+### `src/number-on-the-icon.ts` `showHowManyApprovalsWait` The number of the approvals is kept for each account
+
+- Reason: the browser ends the background script between two questions. With the sum alone the next one could not tell what an account whose server is away had counted for.
+- The number of a further account stands under the identifier of its file, because the file keeps the address of its person encrypted.
+- A lock takes every number away. A number that came back after the next unlock would tell of approvals that ended meanwhile.
+
+### `options/card-of-the-changed-settings.ts` The settings of a further account are confirmed by what opens the first file
+
+- Reason: the vault has one way to open, and a further file has none of its own.
+
+### `src/settings-for-the-mac.ts` `handTheSettingsOver` The settings of each account go to the connection that the commands of the Mac have for it
+
+The copy is sealed with the key of the file of its account and kept beside the connection of that account.
+
+- Reason: a key that a device gives follows the settings of its account by the answer of that device. The copy is for the keys that the Mac opens by itself.
+- Cost: the Mac opens the first file alone, so that nothing opens the copy of a further account yet.
+
+### `../test-vectors/further-file.json` The extension and the crates read one further file
+
+- Reason: the form of the file stands in TypeScript and in Rust, and a test in one language does not see a change in the other.
 
 ## Passkeys of the vault
 
@@ -414,6 +611,38 @@ The file is `/Library/Application Support/vault/bin/vault`. No install changes t
 - Cost: `vault` runs as root once more at each install.
 - Cost: the first update from a version that lay in `/usr/local/bin` puts the new one there too and starts no such step. The update after it, the installer or `../scripts/install.sh` does.
 
+### `../crates/vault/src/otp/rule_of_the_update.rs` An administrator of a Mac updates by a rule of `sudo`, and no window asks
+
+Each install writes one rule. It lets the users of the group `admin` start the installed `vault` with the words `part update` as root without a password.
+
+- Reason: the window does not show whether an update is a good one. The signature does, and root proves it again. A window at each release takes a password for nothing new, and a Mac that is reached over a network could not be updated.
+- Reason for the group: these users can run everything as root with their password already. The installer does not know for certain who the person is.
+- Rejected: `vault` and the extension in a folder of the user, where an update needs no root. Each program of the user could exchange them, and the extension fills passwords.
+- Rejected: a daemon of launchd that takes updates. Root would run all the time, and its socket needs `unsafe`.
+- Rejected: a question before the rule is written. The installer for macOS has no place for one. The install says in a line that it wrote the rule, and where.
+- Cost: a program of an administrator can start an update that the person did not ask for. It installs a version that the key of the releases signed and that is not older than the installed one.
+- Cost: `sudo` starts all of `vault` as root by this rule, so that nothing of `vault` may act on the environment or on a file before it read the two words.
+- Cost: a file that lets something run without a password stays when a person deletes `vault` by hand. The rule is not written, and an earlier one deleted, where a user can exchange the file that it names.
+
+### `../crates/vault-update/src/handing_over.rs` Root gets the files of an update on its standard input, and no path
+
+- Reason: a rule of `sudo` can fix its words only when none of them changes. Root then opens nothing that a user names, so that a link or an exchanged file leads it nowhere.
+- Rejected: a pattern for the paths in the rule. A `*` among the words of a command matches spaces and `/` too.
+- Cost: root reads what a program of the user sends. The count of the bytes of `latest.json` has at most five digits, the file is read after the signature held, and the reading ends one byte after the signed size.
+
+### `../crates/vault-update/src/asking/of_macos.rs` The window comes where the side of the administrator did not say that it began
+
+- Reason: `sudo` has many reasons not to start a program, and its status 1 is that of a failed update too. Before the line nothing was done, so that the window can follow safely.
+- Rejected: `sudo -n -l` before the start. It names a command that would need a password as one that is allowed.
+- Cost: where `sudo` does not answer, the window comes after 10 seconds, and in the host after 3.
+
+### `../crates/vault-update/src/turn.rs`, `../crates/vault-update/src/installed.rs` One update at a time replaces files, and it looks at the installed version once more
+
+- Reason: without a window a program of the user can start an update, hold it back while a newer version is installed, and then send a signed version in between, with a fault that the newest one mended. The program that waits knows its own version alone.
+- Reason for taking the turn after the proof: a program that starts an update and sends nothing would keep each later one out.
+- Rejected: to wait for the turn. A second update says that another one goes on, and the person starts it again.
+- Cost: the installer and `../scripts/install.sh` take no turn. A person who runs one while an update goes on can end with files of both.
+
 ### `../scripts/macos/postinstall`, `../scripts/install.sh` `manifest.json` of the extension is written after each other file
 
 - Reason: a loaded extension reloads itself when it reads another version from that file. It would load a folder that is written in part.
@@ -504,11 +733,26 @@ The Secure Enclave uses no key while the screen is locked, as [platform-facts.md
 - Rejected: a try of the Secure Enclave at each status. The page asks for the status whenever it is opened, and the press tells of a Mac that makes no key already.
 - Cost: on a Mac without a Secure Enclave the page offers the connection, and the press ends with the sentence for a Mac that makes no keys.
 
-### `../crates/vault-key/src/connection.rs` One connection for a Mac, in a file of its own that is replaced as a whole
+### `../crates/vault-key/src/connection.rs` One connection for each account, in a file of its own that is replaced as a whole
 
-The file stands beside `vault-key.json`. The handles of the keys that wait for a connection stand in a further file, and the connection in use stays until the new one was opened once.
+The file of the first account stands beside `vault-key.json`. The handles of the keys that wait for a connection stand in another file, and the connection in use stays until the new one was opened once.
 
 - Reason: a program that rewrote `vault-key.json` could lose what a person wrote there. A press that fails halfway leaves a Mac that worked as it was.
+
+### `../crates/vault-key/src/places.rs` The connection of a further account stands in a folder that is named by its further file
+
+The folder is `vault-key-accounts/<identifier in hexadecimal>/` beside `vault-key.json`, and its files have the names of those of the first account.
+
+- Reason: the extension and the host call the account by that identifier already. The person and the server can change behind one file, and the connection is then replaced in its place.
+- Rejected: one file with a list of connections. An earlier `vault` reads the one connection of that file, and a write for one account would touch the others.
+- Rejected: the folder beside the further file. It can stand in a folder that another program copies elsewhere, such as one that syncs, and a connection is of one Mac.
+
+### `../crates/vault/src/host/request.rs` The messages about the connection name a further account in a field
+
+`furtherVault` is missing or null for the first account.
+
+- Reason: the page of a further account opens only at a host that knows the further files, and each release that knows them knows this field.
+- `vault` started once more by the host checks the identifier, so that one place decides what names a folder. It reads the standard input for each act, and an empty input is the first account: a host of an earlier version that still runs beside a replaced file goes on.
 
 ### `src/settings-for-the-mac.ts` `handTheSettingsOver` The extension hands its Mac the settings that it follows, and the commands read none from the server
 
@@ -564,10 +808,32 @@ The file stands beside `vault-key.json`. The handles of the keys that wait for a
 - A first request without an answer is sent once more, with a new question. The server may have added the approval and only its answer was lost. The second then gets the id of that approval, and the run withdraws it.
 - After a 429 and after a 401 while it waits, the run ends and does not ask at the Mac: the person said no, or ended the connection, and a prompt would ask the same thing again.
 
+### `../crates/vault-key/src/givers.rs` `givers_in_order`, `AskedInVain::next` A run asks one account after another, and the next one only for a key that the last one does not have
+
+- Reason: a device answers for a key that its vault does not hold already, so that the server and the devices need nothing new, and a person sees a card of an account only when that account may hold the key.
+- Rejected: asking every account at once. Each run would bring a card on the devices of an account that has nothing to do with it, and the devices of a company would be asked for the names of personal keys each time.
+- Rejected: the names of the keys of each account handed to the commands. They would stand on the Mac in clear, also those that no command ever used.
+- The account that gave a key the last time is asked first. The record of the runs says which one it was, because it holds the names of the keys and how each was opened already. A record that is old, cut or gone costs a press and changes no result.
+- What an account did not have is asked for next. A run that cannot get all its keys starts nothing, and in this order it ends before a person approved keys that open and are not used.
+- Cost: the first use of a key of a further account takes two presses.
+
+### `../crates/vault-key/src/asking.rs` `AskerOfARun` A server that is not reached ends the asking, and a connection that ended does not
+
+- Reason: that an account does not have a key is known only from its answer. A further account asked in the place of one that is away would show a card for a name that may be of the other. An account whose connection ended has no answer left to wait for, and the run goes on as on a Mac that never had it.
+- Rejected: asking at the Mac when one of two connections ended. The Mac opens the first file alone, so that a key of a further account would end the run although a device can give it.
+- Cost: while the server of the first account is away, a key of a further account that no run used before is not reached.
+
+### `../crates/vault-key/src/givers.rs` `Giver::TheMac` A Mac whose first account is not connected asks the further accounts first and at the Mac last
+
+- Reason: a presence needs a person in front of the Mac and ends the asking. A device can answer from elsewhere, and its answer that it has no such key lets the run go on.
+- Rejected: asking at the Mac first. A presence for a key of a further account would open nothing, and the run would end without having asked for it.
+- A run hears its signals once. A presence that may be followed by a further account goes on hearing them, and the run then ends as a withdrawn one. During the last presence a signal ends the program at once.
+
 ### `../crates/vault-key/src/asking_a_device.rs` `turn_to_ask` The runs and the askings for a login of a Mac ask one after another, by a lock that the system frees
 
 - Reason: an agent starts commands side by side, and the server takes one waiting approval of a Mac. Runs of one key, and tabs of one site, then need one press. A run that is killed leaves no lock behind.
 - Rejected: one question that gathers the keys of several runs. The first one is sealed and may be on a screen when the second run starts.
+- The lock is one for all accounts, because the person sees one card of a Mac at a time. A run takes it anew for each question. An asking for a login keeps it through all its questions, because the person waits for it in front of the page.
 
 ### `../crates/vault-key/src/approvals.rs` `exchanged` The time of the server is taken as its difference to the clock of the Mac when the answer came
 
@@ -586,6 +852,7 @@ The file stands beside `vault-key.json`. The handles of the keys that wait for a
 - Rejected: an approval that opens the whole vault. It gives every entry for one press, and a copy of the key of the file would have to be left where the other devices can open it.
 - The Mac checks the address of the login against the page by the rule that fills (`../crates/vault-key/src/address.rs`), because a device of an earlier or a changed version could send another one. One table of addresses, `../crates/vault-key/tests/fixtures/addresses-of-logins-and-pages.json`, is read by the tests of both languages.
 - Only a Mac with connected commands asks. A locked extension holds nothing that signs, and a key that it could read while it is locked would be a key in a file.
+- The accounts are asked in the order in which a run asks them. When none of them has the login and the first one is not connected, the popup opens to unlock (`src/askings-of-the-tabs.ts` `opensThePopup`): the locked vault of the Mac may have it, and no device was asked for that one.
 
 ### `../crates/vault-key/src/login_of_a_device.rs` `LoginsOfDevices` The process that holds the keys holds a login for its minutes
 

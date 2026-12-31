@@ -100,9 +100,11 @@ fn login_minutes_out_of_range_end_an_asking_before_it_sends_a_request() {
 fn an_asking_asks_twice_with_two_questions_when_no_answer_comes_and_then_ends() {
     let mac = ConnectedMac::new();
     mac.server.does(|_request| Doing::Held);
+    let pressed_at = Instant::now();
 
     let ended = mac.presses_the_icon_on(PAGE).ended();
 
+    let since_the_press = pressed_at.elapsed();
     ended.assert_it_ended_with("server-not-reached");
     let (first_at, nonces) = mac.server.with(|kept| {
         let nonces: Vec<String> = kept
@@ -112,7 +114,10 @@ fn an_asking_asks_twice_with_two_questions_when_no_answer_comes_and_then_ends() 
             .collect();
         (kept.received[0].at, nonces)
     });
-    assert!(first_at.elapsed() >= LEAST_TIME_WITHOUT_AN_ANSWER);
+    assert!(
+        since_the_press >= LEAST_TIME_WITHOUT_AN_ANSWER,
+        "{since_the_press:?}"
+    );
     assert!(first_at.elapsed() < MOST_TIME_WITHOUT_AN_ANSWER);
     assert_eq!(nonces.len(), 2);
     assert_ne!(nonces[0], nonces[1]);

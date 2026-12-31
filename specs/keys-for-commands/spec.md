@@ -2264,7 +2264,7 @@ The edit screen that the extension shows for a key has no field, no list and no 
 #### Scenario: The edit screen of a key with both
 
 - **WHEN** a person opens the edit screen of a key with the environment `production` and `level: asked`, and that of a key with neither, on a device that shares the entries of no company, where no issuer serves the two keys, no use of them was recorded and neither holds an earlier value or a passkey
-- **THEN** each of the two screens shows the fields `이름`, `사이트 주소`, `아이디`, `비밀번호`, `비밀번호 확인` and `메모`, the lists `종류` and `쓸 때 확인`, the buttons `삭제`, `다른 기기로 보내기`, `취소` and `저장`, and no other control, and no control of the first has `production` or `asked` as its value
+- **THEN** each of the two screens shows the fields `이름`, `사이트 주소`, `아이디`, `새 비밀번호` and `메모`, the lists `종류` and `쓸 때 확인`, the buttons `삭제`, `다른 기기로 보내기`, `취소` and `저장`, and no other control, and no control of the first has `production` or `asked` as its value
 
 ### Requirement: A maker is given to no command
 
@@ -2375,12 +2375,17 @@ On macOS and on Linux, `vault key <act>`, for the acts `add`, `list` and `remove
 
 ### Requirement: `vault key` refuses a word that is no act
 
-`vault key` with a first word that is none of the nine acts, and neither `--help` nor `-h`, SHALL write the forms of the nine commands on the standard error, end with 64 and start nothing, whatever words follow, a word of the help among them.
+`vault key` with a first word that is none of the nine acts, and none of `help`, `--help` and `-h`, SHALL write the forms of the nine commands on the standard error, end with 64 and start nothing, whatever words follow, a word of the help among them.
 
 #### Scenario: A word that is no act
 
 - **WHEN** `vault key show`, `vault key added`, `vault key Run`, `vault key ''`, `vault key show records` and `vault key show --help` are run while no process holds the keys
 - **THEN** each writes the forms of the nine commands on the standard error and nothing on the standard output, ends with 64, and no process holds the keys after it
+
+#### Scenario: The word `help` after an act
+
+- **WHEN** `vault key run help VALUE -- <command>` and then `vault key remove help` are run while an added key `help` of the scheme `variable` is there
+- **THEN** the command gets the value of that key, the key is taken away after it, and `vault` prints no line of the help
 
 ### Requirement: `vault key` is of macOS and of Linux
 
@@ -2599,7 +2604,7 @@ For a name that a login has and no key, in either case, `vault key remove --vaul
 
 ### Requirement: `vault` starts its own file with words that no person types
 
-On macOS and on Linux `vault` SHALL take, as its first words, `part agent` for the process that holds the keys, `part asking-device` with one of `status`, `keys`, `connect`, `forget` and `settings` for an act of the host on the connection of the commands, `part login ask` for the asking of a login, `part lock` to close the keys, and `part hold` with the path of a vault file to open them with the key of the vault. On macOS it SHALL also take `part presence` with one of `make`, `agree`, `make-asking-keys`, `sign` and `open` for an act of the helper, and `part code` with one of `enroll`, `open`, `forget` and `adopt` for an act of the codes, which the spec `keys-by-a-code` describes, and `part install` for the last step of an install, which the spec `install-of-the-vault` describes. Where it needs one of these it SHALL start its own file and no program that it finds by a name. Its own file is the one that stands, when the part is started, at the path that `vault` was started from, with each link to it followed, also when that file took the place of the one that `vault` was started as. `part` with no word after it, or with another word than `agent`, `asking-device`, `login`, `lock`, `hold` and, on macOS, `presence`, `code` and `install`, SHALL end as a command that `vault` does not know, and so SHALL each `part` on Windows. A misuse after one of these words, which a word after an act of `presence` is not, SHALL end with 2 and write one line on the standard error, which is `login 뒤에는 ask 만 적습니다.` for `login` without `ask` after it, and which names the five acts for `presence` without one of them after it. After `code` it SHALL write the forms that the spec `keys-by-a-code` gives in the place of that line. The help of `vault` and its messages SHALL hold none of these forms.
+On macOS and on Linux `vault` SHALL take, as its first words, `part agent` for the process that holds the keys, `part asking-device` with one of `status`, `keys`, `connect`, `forget` and `settings` for an act of the host on the connection of the commands, `part login ask` for the asking of a login, `part lock` to close the keys, and `part hold` with the path of a vault file to open them with the key of the vault. On macOS it SHALL also take `part presence` with one of `make`, `agree`, `make-asking-keys`, `sign` and `open` for an act of the helper, and `part code` with one of `enroll`, `open`, `forget` and `adopt` for an act of the codes, which the spec `keys-by-a-code` describes, `part install` for the last step of an install, which the spec `install-of-the-vault` describes, and `part update` for the side of the administrator of an update, which the spec `signed-updates` describes. Where it needs one of these it SHALL start its own file and no program that it finds by a name. Its own file is the one that stands, when the part is started, at the path that `vault` was started from, with each link to it followed, also when that file took the place of the one that `vault` was started as. `part` with no word after it, or with another word than `agent`, `asking-device`, `login`, `lock`, `hold` and, on macOS, `presence`, `code`, `install` and `update`, SHALL end as a command that `vault` does not know, and so SHALL each `part` on Windows. A misuse after one of these words, which a word after an act of `presence` is not, SHALL end with 2 and write one line on the standard error, which is `login 뒤에는 ask 만 적습니다.` for `login` without `ask` after it, and which names the five acts for `presence` without one of them after it. After `code` it SHALL write the forms that the spec `keys-by-a-code` gives in the place of that line. The help of `vault` and its messages SHALL hold none of these forms.
 
 #### Scenario: The process that holds the keys
 
@@ -2616,6 +2621,11 @@ On macOS and on Linux `vault` SHALL take, as its first words, `part agent` for t
 - **WHEN** the host was started through a link in a folder that holds other programs named `vault` and `vault-key`, and gets `asking-device-status`, `asking-device-keys`, `asking-device-connect`, `asking-device-settings`, `asking-device-forget` and `login-ask`
 - **THEN** it started the file that the link leads to with `part asking-device status`, `part asking-device keys`, `part asking-device connect`, `part asking-device settings`, `part asking-device forget` and `part login ask`, in that order, and none of the other programs
 
+#### Scenario: The side of the administrator of an update
+
+- **WHEN** on a Mac with the rule for the update `vault update install --yes` is started through a link in the folder that is first on the `PATH`, and that folder holds other programs named `vault` and `sudo`
+- **THEN** `/usr/bin/sudo` got the path of the file that the link leads to with `part update`, and none of the other programs was started
+
 #### Scenario: A file that took the place of the first one
 
 - **WHEN** the host goes on, another file takes the place of the file of `vault` that it was started as, and in another case the link by which it was started is made to lead to another file, and the host gets `asking-device-status`
@@ -2628,7 +2638,7 @@ On macOS and on Linux `vault` SHALL take, as its first words, `part agent` for t
 
 #### Scenario: Each word that `part` takes
 
-- **WHEN** on macOS `vault part agent`, `vault part asking-device` with each of `status`, `keys`, `connect`, `forget` and `settings`, `vault part login ask`, `vault part lock`, `vault part hold <vault file>` and `vault part presence` with each of its five acts are run, each with what it takes on its standard input, and an ordinary user runs `vault part code enroll <vault file>`, `vault part code open 123456`, `vault part code forget`, `vault part code adopt` and `vault part install`, and in another run those before `vault part presence` are run on Linux
+- **WHEN** on macOS `vault part agent`, `vault part asking-device` with each of `status`, `keys`, `connect`, `forget` and `settings`, `vault part login ask`, `vault part lock`, `vault part hold <vault file>` and `vault part presence` with each of its five acts are run, each with what it takes on its standard input, and an ordinary user runs `vault part code enroll <vault file>`, `vault part code open 123456`, `vault part code forget`, `vault part code adopt`, `vault part install` and `vault part update`, and in another run those before `vault part presence` are run on Linux
 - **THEN** none ends with 2, as a misuse does, or with 64, as a command that `vault` does not know does
 
 #### Scenario: A word after an act of the helper
@@ -2638,12 +2648,12 @@ On macOS and on Linux `vault` SHALL take, as its first words, `part agent` for t
 
 #### Scenario: `part` without a word that it takes
 
-- **WHEN** `vault part`, `vault part run records ADDRESS TOKEN -- true` and `vault part Agent` are run on macOS, `vault part presence`, `vault part presence make`, `vault part code forget` and `vault part install` on Linux, and `vault part`, `vault part hold`, `vault part lock`, `vault part code forget`, `vault part install`, `vault part agent`, `vault part asking-device status`, `vault part login ask` and `vault part presence make` on Windows
+- **WHEN** `vault part`, `vault part run records ADDRESS TOKEN -- true` and `vault part Agent` are run on macOS, `vault part presence`, `vault part presence make`, `vault part code forget`, `vault part install` and `vault part update` on Linux, and `vault part`, `vault part hold`, `vault part lock`, `vault part code forget`, `vault part install`, `vault part update`, `vault part agent`, `vault part asking-device status`, `vault part login ask` and `vault part presence make` on Windows
 - **THEN** each says `vault: 알 수 없는 명령 "part". vault help 를 보세요.` on the standard error, writes nothing on the standard output, ends with 64, and no process holds the keys after it
 
 #### Scenario: A misuse after a word that it takes
 
-- **WHEN** `vault part agent x`, `vault part asking-device`, `vault part asking-device show`, `vault part asking-device status x`, `vault part login`, `vault part login add`, `vault part login ask x`, `vault part lock x`, `vault part hold` and, on macOS, `vault part install now` are run
+- **WHEN** `vault part agent x`, `vault part asking-device`, `vault part asking-device show`, `vault part asking-device status x`, `vault part login`, `vault part login add`, `vault part login ask x`, `vault part lock x`, `vault part hold` and, on macOS, `vault part install now` and `vault part update now` are run
 - **THEN** each ends with 2, writes one line on the standard error, which is `login 뒤에는 ask 만 적습니다.` for `vault part login` and `vault part login add`, and nothing on the standard output, and no process holds the keys after it
 
 #### Scenario: A word that is no act of the helper
@@ -2653,8 +2663,8 @@ On macOS and on Linux `vault` SHALL take, as its first words, `part agent` for t
 
 #### Scenario: The help and the forms
 
-- **WHEN** `vault help`, `vault part --help`, `vault key --help`, `vault otp --help`, `vault key show`, `vault key run`, `vault part agent x`, `vault part asking-device show`, `vault part login`, `vault part login ask x`, `vault part lock x`, `vault part hold` and, on macOS, `vault part install now`, `vault part presence show` and `vault part code show` are run
-- **THEN** no output holds `vault part`, `part agent`, `part asking-device`, `part login`, `part lock`, `part hold`, `part install`, `part presence` or `part code`, the standard error of those from `vault part agent x` on does not hold the word `part`, and that of `vault part code show` holds `vault otp enroll`, `vault otp open <6자리 코드>` and `vault otp forget`
+- **WHEN** `vault help`, `vault part --help`, `vault key --help`, `vault otp --help`, `vault key show`, `vault key run`, `vault part agent x`, `vault part asking-device show`, `vault part login`, `vault part login ask x`, `vault part lock x`, `vault part hold` and, on macOS, `vault part install now`, `vault part update now`, `vault part update` of an ordinary user, `vault part presence show` and `vault part code show` are run
+- **THEN** no output holds `vault part`, `part agent`, `part asking-device`, `part login`, `part lock`, `part hold`, `part install`, `part update`, `part presence` or `part code`, the standard error of those from `vault part agent x` on does not hold the word `part`, and that of `vault part code show` holds `vault otp enroll`, `vault otp open <6자리 코드>` and `vault otp forget`
 
 ### Requirement: `vault part presence` does an act of the helper
 

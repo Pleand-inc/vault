@@ -1,5 +1,6 @@
 use crate::added_keys::NAME_OF_THE_FILE;
 use ::vault_file::configuration::{self, NameOfTheVaultFile};
+use ::vault_file::further::Identifier;
 use ::vault_file::place::{default_file_in, named, path_from, Named};
 use serde::de::IgnoredAny;
 use serde::Deserialize;
@@ -75,14 +76,31 @@ impl From<configuration::Failure> for Failure {
     }
 }
 
+#[derive(Clone, Debug)]
+pub struct PlacesOfAConnection {
+    pub connection_file: PathBuf,
+    pub waiting_keys_file: PathBuf,
+    pub settings_of_the_owners_file: PathBuf,
+}
+
+impl PlacesOfAConnection {
+    #[must_use]
+    pub fn in_the_folder(folder: &Path) -> Self {
+        Self {
+            connection_file: folder.join("vault-key-connection.json"),
+            waiting_keys_file: folder.join("vault-key-waiting-keys.json"),
+            settings_of_the_owners_file: folder.join("vault-key-settings-of-the-owners.json"),
+        }
+    }
+}
+
 pub struct Places {
     pub vault_file: PathBuf,
     pub presence_file: PathBuf,
     pub settings_file: PathBuf,
     pub record_file: PathBuf,
-    pub connection_file: PathBuf,
-    pub waiting_keys_file: PathBuf,
-    pub settings_of_the_owners_file: PathBuf,
+    pub of_the_first_account: PlacesOfAConnection,
+    pub folder_of_the_further_accounts: PathBuf,
     pub turn_file: PathBuf,
     pub added_keys_file: PathBuf,
     pub socket: PathBuf,
@@ -146,12 +164,24 @@ pub fn places_with(vault_file: PathBuf, home: &Path) -> Places {
         vault_file,
         settings_file: folder.join("vault-key.json"),
         record_file: folder.join("vault-key-record.jsonl"),
-        connection_file: folder.join("vault-key-connection.json"),
-        waiting_keys_file: folder.join("vault-key-waiting-keys.json"),
-        settings_of_the_owners_file: folder.join("vault-key-settings-of-the-owners.json"),
+        of_the_first_account: PlacesOfAConnection::in_the_folder(&folder),
+        folder_of_the_further_accounts: folder.join("vault-key-accounts"),
         turn_file: folder.join("vault-key-turn-to-ask.lock"),
         added_keys_file: folder.join(NAME_OF_THE_FILE),
         socket: folder.join("key").join("agent.sock"),
+    }
+}
+
+impl Places {
+    #[must_use]
+    pub fn of_the_account(&self, further: Option<&Identifier>) -> PlacesOfAConnection {
+        further.map_or_else(
+            || self.of_the_first_account.clone(),
+            |id| {
+                let folder = self.folder_of_the_further_accounts.join(id.hexadecimal());
+                PlacesOfAConnection::in_the_folder(&folder)
+            },
+        )
     }
 }
 

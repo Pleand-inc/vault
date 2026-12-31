@@ -4,6 +4,7 @@ use crate::adopting_from_the_account::{
     mac_enrolled_by_the_vault_at_the_place_of_the_link, output_where_the_account_has_the_enrollment,
 };
 use crate::mac::{Mac, DANA};
+use crate::rule_of_the_update::told_before_the_rule_of_the_update;
 use crate::rules::rules_for;
 use crate::support::{
     assert_ended_with, assert_refused_with, code_of, text_of, SECONDS_IN_THE_STEP_100, SECRET,
@@ -37,7 +38,7 @@ fn is_there(path: &PathBuf) -> bool {
 
 fn assert_ended_with_0_and_told(told: &str, output: &Output) {
     assert_ended_with(0, output);
-    assert_eq!(text_of(&output.stdout), told);
+    assert_eq!(told_before_the_rule_of_the_update(output), told);
     assert_eq!(text_of(&output.stderr), "");
 }
 
@@ -217,7 +218,7 @@ fn an_enrollment_that_cannot_be_carried_over_loses_its_rules_and_is_told_first()
 
     assert_ended_with(0, &output);
     assert_eq!(
-        text_of(&output.stdout),
+        told_before_the_rule_of_the_update(&output),
         format!("{LOST_ENROLLMENT}{KEYS_OF_AN_EARLIER_INSTALL}")
     );
     assert!(text_of(&output.stderr).contains("등록 파일"));

@@ -1,15 +1,20 @@
-use super::Failure;
+use super::{Failure, Proven};
 use crate::administrator::{Administrator, PlacesOfTheVault};
-use crate::bundle::Bundle;
+use crate::bundle::{Bundle, NAME_OF_THE_PROGRAM};
 use crate::folders::new_folder;
+use crate::installed::Installed;
 use crate::replacing::{Owner, Replacement};
+use crate::turn::Turn;
+use crate::version::is_newer;
 use rustix::process::geteuid;
 use std::env;
 use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
+const TIME_OF_AN_ANSWER: Duration = Duration::from_secs(10);
 const VARIABLE_OF_THE_PROGRAM: &str = "VAULT_BIN_DIR";
 const VARIABLE_OF_THE_EXTENSION: &str = "VAULT_EXT_DIR";
 const START_OF_A_FOLDER_OF_THE_ADMINISTRATOR: &str = "vault-update-";
@@ -87,14 +92,44 @@ impl Workplace {
         self.owner.is_some()
     }
 
-    pub fn install(&self, file: &Path, steps: &mut Vec<String>) -> Result<(), Failure> {
-        let bundle =
-            Bundle::taken_from(file, &self.folder.join("bundle")).map_err(Failure::Bundle)?;
+    fn turn_of(&self, owner: &Owner) -> Result<Turn, Failure> {
+        let folder = self
+            .places
+            .folder_of_the_vault_given_to(owner)
+            .map_err(Failure::NotReplaced)?;
+        Turn::of(owner.user, &folder).map_err(Failure::Turn)
+    }
+
+    fn refuse_an_older_version(&self, owner: &Owner, version: &str) -> Result<(), Failure> {
+        let program = self.places.folder_of_the_program.join(NAME_OF_THE_PROGRAM);
+        match (Installed { program }).version_within(TIME_OF_AN_ANSWER, owner.user) {
+            Some(installed) if is_newer(&installed, version) => Err(Failure::Older {
+                installed,
+                version: version.to_owned(),
+            }),
+            Some(_) | None => Ok(()),
+        }
+    }
+
+    fn replace_with(&self, bundle: &Bundle, steps: &mut Vec<String>) -> Result<(), Failure> {
         Replacement {
             places: self.places.clone(),
             owner: self.owner.clone(),
         }
-        .install(&bundle, steps)
+        .install(bundle, steps)
         .map_err(Failure::NotReplaced)
+    }
+
+    pub fn install(&self, proven: &Proven, steps: &mut Vec<String>) -> Result<(), Failure> {
+        let bundle = Bundle::taken_from(&proven.file, &self.folder.join("bundle"))
+            .map_err(Failure::Bundle)?;
+        let Some(owner) = &self.owner else {
+            return self.replace_with(&bundle, steps);
+        };
+        let turn = self.turn_of(owner)?;
+        self.refuse_an_older_version(owner, &proven.version)?;
+        let replaced = self.replace_with(&bundle, steps);
+        drop(turn);
+        replaced
     }
 }

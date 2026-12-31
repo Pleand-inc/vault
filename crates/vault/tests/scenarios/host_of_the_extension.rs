@@ -15,10 +15,10 @@ use vault_file::lock;
 use vault_file::stored::revision_of;
 
 const PING: &str = r#"{"type":"ping"}"#;
-const READ: &str = r#"{"type":"read"}"#;
+pub const READ: &str = r#"{"type":"read"}"#;
 const LONGEST_REQUEST: u32 = 16 * 1024 * 1024;
 const LONGEST_ANSWER: usize = 1024 * 1024;
-const LATER: (&str, &str) = ("later", r#"{"kept":[1,2.50],"by":"a later <version>"}"#);
+pub const LATER: (&str, &str) = ("later", r#"{"kept":[1,2.50],"by":"a later <version>"}"#);
 
 fn a_vault() -> (World, HostProcess) {
     let (world, _made) = World::with_a_vault_of(&list_of(&[MAIL]));
@@ -32,7 +32,7 @@ fn no_vault() -> (World, HostProcess) {
     (world, host)
 }
 
-fn json_of(path: &Path) -> String {
+pub fn json_of(path: &Path) -> String {
     serde_json::to_string(path).unwrap()
 }
 
@@ -45,7 +45,7 @@ fn text_without_line_ends(entries: &[&str]) -> String {
     text.replace(['\n', ' '], "")
 }
 
-fn with_more(vault: &str, (name, value): (&str, &str)) -> String {
+pub fn with_more(vault: &str, (name, value): (&str, &str)) -> String {
     vault.replacen('{', &format!("{{\"{name}\":{value},"), 1)
 }
 
@@ -58,11 +58,11 @@ fn without(vault: &str, name: &str) -> String {
     format!("{{{}}}", fields.join(","))
 }
 
-fn write_of(vault: &str, revision: &str) -> String {
+pub fn write_of(vault: &str, revision: &str) -> String {
     format!(r#"{{"type":"write","vault":{vault},"baseRevision":{revision}}}"#)
 }
 
-fn assert_failure(answer: &Fields, error: &str) {
+pub fn assert_failure(answer: &Fields, error: &str) {
     assert_eq!(answer["ok"], "false", "{answer:?}");
     assert_eq!(answer["error"], quoted(error), "{answer:?}");
     assert!(answer["message"].len() > 2, "{answer:?}");

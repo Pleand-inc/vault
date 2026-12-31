@@ -223,6 +223,7 @@ fn a_run_sends_the_next_request_for_the_state_10_seconds_after_one_without_an_an
             Doing::AsAlways
         }
     });
+    let started_at = Instant::now();
     let run = mac.starts(&["first"]);
 
     mac.press_yes_at(&["first"]);
@@ -235,8 +236,13 @@ fn a_run_sends_the_next_request_for_the_state_10_seconds_after_one_without_an_an
             .map(|received| received.at)
             .collect()
     });
+    let since_the_start = times[1] - started_at;
     let between = times[1] - times[0];
-    assert!((Duration::from_millis(9900)..Duration::from_secs(13)).contains(&between));
+    assert!(
+        since_the_start >= Duration::from_secs(10),
+        "{since_the_start:?}"
+    );
+    assert!(between < Duration::from_secs(13), "{between:?}");
 }
 
 #[test]

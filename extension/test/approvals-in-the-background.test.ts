@@ -9,7 +9,7 @@ import { askingMacOf } from "chrome-vault/test/asking-mac";
 import {
   APPROVALS_ALARM,
   MATCH_ALARM,
-  addressOfTheExtension,
+  addressOfThePopup as popup,
   alarmsCleared,
   alarmsMade,
   build,
@@ -32,7 +32,6 @@ import { macWithTheCommandsOf } from "chrome-vault/test/copies-for-a-mac";
 import { keyOf } from "chrome-vault/test/popup-of-a-device";
 
 const connectedItem = itemOfTheConnection();
-const popup = `${addressOfTheExtension}popup/popup.html` as const;
 const mac = await askingMacOf(
   {
     fake,
@@ -45,6 +44,7 @@ const lineOfTheSettings = "GET /api/settings";
 const lineOfTheApprovals = "GET /api/approvals";
 const list = {
   type: "approvals-list",
+  furtherVault: null,
   readsTheMacs: false,
   isAtAnOpening: false,
 };
@@ -157,6 +157,7 @@ test("a page of the extension reads the cards and sends an answer through the ba
 
   const refusal = {
     type: "approvals-answer",
+    furtherVault: null,
     approval: approval.id,
     answer: null,
   };

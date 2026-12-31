@@ -107,9 +107,14 @@ body {
   flex: none;
 }
 
+.approval-account,
 .approval-length {
   font-size: 12px;
   color: var(--muted);
+}
+
+.approval-account {
+  overflow-wrap: anywhere;
 }
 
 .approval-logins {
@@ -420,19 +425,43 @@ body {
   user-select: none;
 }
 
+#edit-password[type="text"] {
+  font-family: var(--mono);
+}
+
 .edit-actions,
 .edit-ends {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   align-items: center;
 }
 
-.edit-actions {
-  flex-wrap: wrap;
+#screen-edit {
+  padding-bottom: 0;
 }
 
 .edit-ends {
-  margin-left: auto;
+  position: sticky;
+  bottom: 0;
+  justify-content: flex-end;
+  margin: 12px -12px 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.edit-ends .msg {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
+html:has(#screen-edit:not([hidden])) {
+  scroll-padding: 60px 0 72px;
+}
+
+html:has(#screen-edit:not([hidden]) #edit-msg:not(:empty)) {
+  scroll-padding-bottom: 140px;
 }
 
 /* 앱 업데이트 띠 */

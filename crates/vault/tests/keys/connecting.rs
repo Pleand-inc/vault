@@ -1,6 +1,7 @@
 #![cfg(test)]
 
-use crate::asking_device::{asking_device, presence_of_the_tests, AskingDevice};
+use crate::asking_device::{asking_device, connection_of, presence_of_the_tests, AskingDevice};
+use crate::asking_of_a_run;
 use crate::commands::{command_of_the_part, error_of, output_of_the_part, text_of};
 use crate::home::Home;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
@@ -11,6 +12,22 @@ use std::process::{Output, Stdio};
 
 struct Mac {
     home: Home,
+}
+
+fn output_of_an_act(home: &Home, act: &str, input: &str) -> Output {
+    let mut started = command_of_the_part(home, &["asking-device", act])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    started
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    started.wait_with_output().unwrap()
 }
 
 impl Mac {
@@ -24,19 +41,7 @@ impl Mac {
     }
 
     fn does(&self, act: &str, input: &str) -> Output {
-        let mut started = command_of_the_part(&self.home, &["asking-device", act])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        started
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(input.as_bytes())
-            .unwrap();
-        started.wait_with_output().unwrap()
+        output_of_an_act(&self.home, act, input)
     }
 
     fn waits_with_the_key_of(&self, wrapped: &AskingDevice) {
@@ -74,6 +79,40 @@ fn a_key_that_the_extension_wrapped_opens() {
 
     assert_eq!(output.status.code(), Some(0), "{}", error_of(&output));
     assert!(mac.home.connection_file().exists());
+}
+
+#[test]
+fn a_run_names_the_address_that_a_further_account_was_connected_with() {
+    let mac = asking_of_a_run::Mac::new();
+    let connection_file = mac.home.connection_file();
+    fs::remove_file(&connection_file).unwrap();
+    let folder = connection_file
+        .with_file_name("vault-key-accounts")
+        .join("8a3f00000000000000000000000000d1");
+    let connection = connection_of(asking_device(), &mac.server.address());
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(
+        folder.join("vault-key-waiting-keys.json"),
+        serde_json::to_vec(&connection.keys).unwrap(),
+    )
+    .unwrap();
+    let offer = format!(
+        r#"{{"furtherVault":"ij8AAAAAAAAAAAAAAAAA0Q==","account":"name@home.example","server":"{}","person":"{}","device":"{}","questionKey":"{}"}}"#,
+        connection.server, connection.person, connection.device, connection.question_key
+    );
+    let connected = output_of_an_act(&mac.home, "connect", &offer);
+    assert_eq!(connected.status.code(), Some(0), "{}", error_of(&connected));
+
+    let run = mac.starts(&["first"]);
+    mac.press_yes_at(&["first"]);
+
+    let output = run.output();
+    assert_eq!(output.status.code(), Some(0), "{}", error_of(&output));
+    let line = error_of(&output);
+    assert!(
+        line.starts_with("name@home.example 계정: first의 승인을 기다립니다."),
+        "{line}"
+    );
 }
 
 #[test]

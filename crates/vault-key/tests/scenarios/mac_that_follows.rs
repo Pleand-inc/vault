@@ -13,6 +13,7 @@ use crate::support::{
 use rustls::pki_types::CertificateDer;
 use std::fs;
 use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
 use vault_key::client::{self, State};
 use vault_key::connection;
 use vault_key::sealed::seal;
@@ -153,7 +154,7 @@ impl MacThatFollows {
         let folder = world.folder.clone();
         let server = ServerOfTheTests::with_the_clock(move || time_in(&folder));
         server.does(|_request| Doing::NotReached);
-        connect_the_commands(&world.places().connection_file, &server.address());
+        connect_the_commands(&world.connection_file(), &server.address());
         Self {
             mac: ConnectedMac {
                 server,
@@ -194,8 +195,13 @@ impl MacThatFollows {
         self.copy_bound_to((&self.world().id, &asking_device().device), settings)
     }
 
+    pub fn file_of_the_copy(&self) -> PathBuf {
+        let places = self.world().places().of_the_first_account;
+        places.settings_of_the_owners_file
+    }
+
     pub fn write_the_copy(&self, copy: &str) {
-        fs::write(self.world().places().settings_of_the_owners_file, copy).unwrap();
+        fs::write(self.file_of_the_copy(), copy).unwrap();
     }
 
     pub fn follows_the_settings(&self, settings: &str) {
@@ -204,7 +210,8 @@ impl MacThatFollows {
             asking_device().device,
             self.copy_of(settings)
         );
-        connection::keep_the_settings(&self.world().places(), request.as_bytes()).unwrap();
+        let places = self.world().places().of_the_first_account;
+        connection::keep_the_settings(&places, request.as_bytes()).unwrap();
     }
 
     pub fn follows(&self, person: &OfAnOwner, company: &OfAnOwner) {

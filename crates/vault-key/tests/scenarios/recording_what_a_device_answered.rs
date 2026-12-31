@@ -61,6 +61,7 @@ fn key_that_was_not_given(name: &str) -> KeyOfALine {
         name: name.to_owned(),
         level: None,
         by: None,
+        account: None,
     }
 }
 

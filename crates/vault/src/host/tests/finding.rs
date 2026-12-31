@@ -1,8 +1,8 @@
 #![cfg(test)]
 
 use super::support::{
-    at_this_device, connected, fields_in, free_port, listen_as, receiving, studio, Fields,
-    HostHere, ReceivingHost, A_MOMENT,
+    at_this_device, connected, fields_in, free_port, listen_as, receiving, receiving_for, studio,
+    Fields, HostHere, ReceivingHost, A_MOMENT,
 };
 use std::net::{SocketAddr, SocketAddrV4, UdpSocket};
 use std::thread;
@@ -59,11 +59,9 @@ fn a_host_receives_under_the_name_of_the_request_or_that_of_the_device() {
         (listen_as("studio", "id-a"), Some("\"studio\"")),
         (r#"{"type":"share-listen"}"#.to_owned(), None),
     ] {
-        let mut host = HostHere::that_receives_at(free_port());
-        let answer = host.ask(&request);
+        let (host, answer) = receiving_for(&request);
 
-        assert_eq!(answer["ok"], "true", "{answer:?}");
-        assert!(answer["port"].parse::<u16>().unwrap() > 0);
+        assert!(host.port > 0);
         assert!(name.is_none_or(|name| answer["name"] == name));
         assert!(!answer["name"].contains('.') && answer["name"].len() > 2);
         let addresses = answer.get("addrs").map_or("[]", String::as_str);

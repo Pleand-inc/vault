@@ -1,5 +1,7 @@
 mod commands_of_the_mac;
 mod file_of_the_vault;
+mod further_files;
+mod kept_file;
 mod login_of_another_device;
 mod messages;
 mod request;
@@ -89,6 +91,9 @@ impl Answering {
         match request.kind.as_str() {
             "read" => file_of_the_vault::read(&file),
             "write" => file_of_the_vault::write(&file, request),
+            "further-list" => further_files::list(&file),
+            "further-read" => further_files::read(&file, &request),
+            "further-write" => further_files::write(&file, request),
             unknown => Message::failure(
                 "unknown-type",
                 format!("vault 앱이 모르는 요청이에요: {unknown:?}"),
@@ -111,8 +116,8 @@ impl Answering {
             "share-send" => self.sending.send(&request),
             "share-disconnect" => self.sending.disconnect(),
             "share-close" => self.sending.close(),
-            "asking-device-status" => self.commands.status(),
-            "asking-device-keys" => self.commands.new_keys(),
+            "asking-device-status" => self.commands.status(request),
+            "asking-device-keys" => self.commands.new_keys(request),
             "asking-device-connect" => self.commands.connect(request),
             "asking-device-settings" => self.commands.keep_the_settings(request),
             "asking-device-forget" => self.commands.forget(request),

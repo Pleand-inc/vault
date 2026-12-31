@@ -8,12 +8,19 @@ import type {
   CountOfEntries,
   CountOfKeysWithAMark,
 } from "chrome-vault/src/kinds-of-numbers";
+import { z } from "chrome-vault/src/schemas";
 import { plain } from "code-checks/values/kind";
 
 const nameOfTheEntriesNotSeen = "unseenReceived";
 const nameOfTheApprovalsThatWait = "approvals-that-wait";
 const nameOfTheKeysWithANewMark = "keys-with-a-new-mark";
 const colorBehindTheNumber = "#4f46e5";
+const none = countOfApprovals.of(0);
+
+const countsOfTheAccounts = z.record(
+  z.string(),
+  z.unknown().refine(countOfApprovals.is),
+);
 
 async function entriesNotSeen() {
   const { [nameOfTheEntriesNotSeen]: kept } = await chrome.storage.local.get(
@@ -22,10 +29,17 @@ async function entriesNotSeen() {
   return countOfEntriesNotSeen.is(kept) ? plain(kept) : 0;
 }
 
-async function approvalsThatWait() {
+async function approvalsThatWaitAtEachAccount() {
   const { [nameOfTheApprovalsThatWait]: kept } =
     await chrome.storage.session.get(nameOfTheApprovalsThatWait);
-  return countOfApprovals.is(kept) ? plain(kept) : 0;
+  return countsOfTheAccounts.safeParse(kept).data ?? {};
+}
+
+async function approvalsThatWait() {
+  let sum = 0;
+  for (const count of Object.values(await approvalsThatWaitAtEachAccount()))
+    sum += plain(count);
+  return sum;
 }
 
 async function keysWithANewMark() {
@@ -68,11 +82,22 @@ export const forgetTheEntriesNotSeen = () =>
     await drawTheNumber();
   });
 
-export const showHowManyApprovalsWait = (count: CountOfApprovals) =>
+export const showHowManyApprovalsWait = (
+  account: string,
+  count: CountOfApprovals,
+) =>
   inTurn(async () => {
-    const next = plain(count);
-    if (next === (await approvalsThatWait())) return;
-    await chrome.storage.session.set({ [nameOfTheApprovalsThatWait]: next });
+    const kept = await approvalsThatWaitAtEachAccount();
+    if (count === (kept[account] ?? none)) return;
+    await chrome.storage.session.set({
+      [nameOfTheApprovalsThatWait]: { ...kept, [account]: count },
+    });
+    await drawTheNumber();
+  });
+
+export const forgetTheApprovalsThatWait = () =>
+  inTurn(async () => {
+    await chrome.storage.session.remove(nameOfTheApprovalsThatWait);
     await drawTheNumber();
   });
 

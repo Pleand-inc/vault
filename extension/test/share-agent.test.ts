@@ -375,6 +375,18 @@ for (const typed of [50_123, 99_999])
     );
   });
 
+test("받기가 시작되기 전에 연결 요청 받기를 누르면 받기를 시작하고 연결 요청을 기다린다", async () => {
+  await useChrome(vault, dek);
+  await pairedWith([]);
+  const { listening: listenedBefore } = await getShareState();
+
+  const { listening, pairing } = await startPairing();
+
+  assert.equal(listenedBefore, false);
+  assert.equal(listening, true);
+  assert.equal(pairing?.stage, "waiting");
+});
+
 test("연결 요청 받기는 누른 때부터 2분 동안 열려 있고, 2분이 지나면 닫힌다", async (t) => {
   await useChrome(vault, dek);
   await pairedWith([]);

@@ -15,7 +15,18 @@ type VaultInlineState =
   | "reloading"
   | "error";
 
+interface VaultFormForANewPassword {
+  username: string;
+  length: import("chrome-vault/src/kinds-of-numbers").LengthOfAPassword;
+  isAChange: boolean;
+}
+
+interface VaultMessageToMake extends VaultFormForANewPassword {
+  type: "inline-make";
+}
+
 type VaultInlineMessage =
+  | VaultMessageToMake
   | { type: "inline-status" }
   | { type: "inline-fill"; entryId: string; withTheNewPassword?: true }
   | { type: "inline-unlock" }
@@ -37,6 +48,7 @@ interface VaultInlineStatus {
   ok: boolean;
   state: VaultInlineState;
   candidates?: VaultCandidate[];
+  makesAPassword?: true;
 }
 
 interface VaultInlineResult {
@@ -44,6 +56,52 @@ interface VaultInlineResult {
   state?: VaultInlineState;
   reason?: string;
   error?: string;
+}
+
+interface VaultPasswordInAField {
+  value: string;
+  isNew: boolean;
+}
+
+interface VaultLoginInTheFields {
+  passwords: VaultPasswordInAField[];
+  username: string;
+}
+
+interface VaultQuestionOfALogin {
+  kind: "keep" | "change";
+  whose: string;
+}
+
+type VaultAnswerToAQuestion = "yes" | "no" | "not-at-this-site";
+
+type VaultOutcomeOfAnAnswer =
+  | {
+      kind:
+        | "kept"
+        | "changed"
+        | "held-already"
+        | "site-left"
+        | "failed"
+        | "over";
+    }
+  | { kind: "asks"; question: VaultQuestionOfALogin };
+
+type VaultMessageOfATypedLogin =
+  | { type: "typed-login-taken"; login: VaultLoginInTheFields }
+  | { type: "typed-login-asks" }
+  | { type: "typed-login-answered"; answer: VaultAnswerToAQuestion }
+  | { type: "typed-login-ended" };
+
+interface VaultAnswersToATypedLogin {
+  "typed-login-taken": null;
+  "typed-login-asks": VaultQuestionOfALogin | null;
+  "typed-login-answered": VaultOutcomeOfAnAnswer;
+  "typed-login-ended": null;
+}
+
+interface VaultMessageOnATypedLogin {
+  type: "typed-login-waits" | "typed-login-over";
 }
 
 interface VaultPasskeyExtensions {
@@ -160,4 +218,10 @@ declare var vaultChooseCandidate: (
   pageText: string,
 ) => VaultCandidate | null;
 
+declare var vaultFillTheNewPassword:
+  | ((password: string) => boolean)
+  | undefined;
+
 declare var vaultInlineStarted: boolean | undefined;
+
+declare var vaultTypedLoginStarted: boolean | undefined;

@@ -16,14 +16,13 @@ import {
   withdrawEachAsking,
   withdrawTheAskingOf,
 } from "chrome-vault/src/askings-of-the-tabs";
-import { fillCredentials } from "chrome-vault/src/autofill";
-import { commandsReachedBy } from "chrome-vault/src/commands-of-the-mac";
+import { fillCredentials, fillTheNewPassword } from "chrome-vault/src/autofill";
+import { isAnAccountConnected } from "chrome-vault/src/connected-accounts-of-the-mac";
 import { isTheNameOfAConnection } from "chrome-vault/src/connection";
 import {
   passwordBeingSetIn,
   standOfThePassword,
 } from "chrome-vault/src/fields-of-a-change";
-import { HostUnavailableError, callHost } from "chrome-vault/src/host";
 import {
   KEY_CHANGE_ALARM,
   changeTheKeys,
@@ -31,6 +30,13 @@ import {
 } from "chrome-vault/src/key-changes";
 import { tab as tabKind } from "chrome-vault/src/kinds-of-numbers";
 import type { Tab } from "chrome-vault/src/kinds-of-numbers";
+import { loginsOfAPage } from "chrome-vault/src/logins-of-a-page";
+import type { LoginOfAPage } from "chrome-vault/src/logins-of-a-page";
+import {
+  makeALogin,
+  offersToMakeAPassword,
+  readAsAMessageToMake,
+} from "chrome-vault/src/made-logins";
 import { tellsThatTheMarksWereSeen } from "chrome-vault/src/marks-seen";
 import {
   MATCH_ALARM,
@@ -39,7 +45,6 @@ import {
   startAMatch,
 } from "chrome-vault/src/matches";
 import { isAMessageOfTheApprovals } from "chrome-vault/src/messages-of-the-approvals";
-import { entriesInUse } from "chrome-vault/src/moves";
 import {
   answerTheCallsOfThePages,
   canAnswerAt,
@@ -57,24 +62,30 @@ import {
   isShareMessage,
   stopListening,
 } from "chrome-vault/src/share-agent";
-import { entryFillability, pageSupport } from "chrome-vault/src/site";
+import { pageSupport } from "chrome-vault/src/site";
 import { startsAMatch } from "chrome-vault/src/state-of-the-match";
 import {
   LOCK_ALARM,
   MARK_OF_A_WRITE,
   getSessionDek,
-  loadVault,
   lock,
   onLockStateChange,
   touch,
 } from "chrome-vault/src/store";
+import {
+  TYPED_LOGINS_ALARM,
+  answerToATypedLogin,
+  forgetEachTypedLogin,
+  lookAtEachTypedLogin,
+  readAsAMessageOfATypedLogin,
+  showTheTypedLoginOf,
+} from "chrome-vault/src/typed-logins-of-the-tabs";
 import { checkForUpdate, injectIntoOpenTabs } from "chrome-vault/src/update";
 import {
   USES_ALARM,
   readTheUsesWhenAnHourPassed,
   seeTheMarksOfTheKeys,
 } from "chrome-vault/src/uses-of-this-device";
-import { InvalidVaultError, readEntries } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
 import { milliseconds } from "code-checks/values/time";
 
@@ -86,10 +97,11 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === LOCK_ALARM) void lock();
   if (alarm.name === SHARE_ALARM) void ensureListening();
   if (alarm.name === MATCH_ALARM) giveAServerAndStartAMatch();
-  if (alarm.name === CHANGE_ALARM) changeAPassword();
+  if (alarm.name === CHANGE_ALARM) void changeAPassword();
   if (alarm.name === KEY_CHANGE_ALARM) changeTheKeys();
   if (alarm.name === APPROVALS_ALARM) askForTheApprovals();
   if (alarm.name === USES_ALARM) readTheUsesWhenAnHourPassed();
+  if (alarm.name === TYPED_LOGINS_ALARM) lookAtEachTypedLogin();
 });
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
@@ -113,6 +125,7 @@ void chrome.alarms.create(KEY_CHANGE_ALARM, {
 closeTheTabsOfTheChanges();
 void ensureListening();
 answerTheCallsOfThePages();
+lookAtEachTypedLogin();
 onLockStateChange((isUnlocked) => {
   if (isUnlocked) {
     withdrawEachAsking();
@@ -124,6 +137,7 @@ onLockStateChange((isUnlocked) => {
     endToAskForTheApprovals();
     stopListening();
     closeTheTabsOfTheChanges();
+    void forgetEachTypedLogin();
   }
 });
 
@@ -203,6 +217,13 @@ chrome.runtime.onMessage.addListener(
       canAnswerAt(sender.origin).then(reply, () => reply(false));
       return true;
     }
+    const aboutATypedLogin = readAsAMessageOfATypedLogin(message);
+    if (aboutATypedLogin !== null) {
+      answerToATypedLogin(aboutATypedLogin, sender).then(reply, () =>
+        reply(null),
+      );
+      return true;
+    }
     if (!sender.tab || !isInlineMessage(message)) return false;
     handleInline(message, sender).then(reply, (err: unknown) =>
       reply(errorReply(err)),
@@ -211,36 +232,41 @@ chrome.runtime.onMessage.addListener(
   },
 );
 
-type EntriesFor =
-  | { state: "ready"; entries: Entry[] }
-  | { state: Exclude<VaultInlineState, "ready">; entries?: undefined };
+const namedWithItsFile = ({ vault, entry }: LoginOfAPage) =>
+  vault === null
+    ? entry
+    : ({ ...entry, id: `${vault}/${entry.id}` as const } satisfies Entry);
 
 async function entriesFor(pageUrl: string) {
-  const dek = await getSessionDek();
-  if (!dek) return { state: "locked" } satisfies EntriesFor;
-  let vault;
-  try {
-    vault = await loadVault();
-  } catch (err) {
-    if (err instanceof HostUnavailableError)
-      return { state: "disconnected" } satisfies EntriesFor;
-    throw err;
-  }
-  if (!vault) return { state: "none" } satisfies EntriesFor;
-  let entries: Entry[];
-  try {
-    entries = await readEntries(vault, dek);
-  } catch (err) {
-    if (!(err instanceof InvalidVaultError)) throw err;
-    await lock();
-    return { state: "locked" } satisfies EntriesFor;
-  }
+  const read = await loginsOfAPage(pageUrl);
   return {
-    state: "ready",
-    entries: entriesInUse(entries).filter(
-      (e) => entryFillability(e, pageUrl) === "ok",
-    ),
-  } satisfies EntriesFor;
+    read,
+    state: read.state,
+    entries: read.state === "ready" ? read.logins.map(namedWithItsFile) : [],
+  };
+}
+
+const isInAPrivateWindow = ({ tab }: chrome.runtime.MessageSender) =>
+  tab?.incognito !== false;
+
+async function makeAndFill(
+  message: VaultMessageToMake,
+  sender: chrome.runtime.MessageSender,
+  origin: string,
+) {
+  const form = readAsAMessageToMake(message);
+  const tabId = sender.tab?.id;
+  if (form === null || tabId === undefined || isInAPrivateWindow(sender))
+    return { ok: false, reason: "no-form" } satisfies VaultInlineResult;
+  const password = await makeALogin(origin, form);
+  if (password === null)
+    return { ok: false, reason: "not-made" } satisfies VaultInlineResult;
+  const [injection] = await chrome.scripting.executeScript({
+    target: { tabId, frameIds: [sender.frameId ?? 0] },
+    func: fillTheNewPassword,
+    args: [origin, password],
+  });
+  return { ok: injection?.result === true } satisfies VaultInlineResult;
 }
 
 const candidatesFor = (entries: Entry[], now: Date) =>
@@ -261,10 +287,8 @@ const candidatesFor = (entries: Entry[], now: Date) =>
         : [present];
     });
 
-async function whatAPressDoesOnALockedVault() {
-  const connection = await commandsReachedBy(callHost).held();
-  return connection?.device ? "asks-a-device" : "locked";
-}
+const whatAPressDoesOnALockedVault = async () =>
+  (await isAnAccountConnected()) ? "asks-a-device" : "locked";
 
 async function answerAboutTheAskingOf(
   tab: Tab,
@@ -285,6 +309,7 @@ async function answerAboutTheAskingOf(
       break;
     case "inline-shown-again":
       showTheAskingOf(tab);
+      showTheTypedLoginOf(tab);
       break;
   }
   return { ok: true } satisfies VaultInlineResult;
@@ -306,17 +331,23 @@ async function handleInline(
       ) {
         return { ok: false, state: "reloading" } satisfies VaultInlineStatus;
       }
-      const { state, entries = [] } = await entriesFor(pageUrl);
+      const { read, state, entries } = await entriesFor(pageUrl);
       const candidates = candidatesFor(entries, new Date());
+      const makesAPassword =
+        !isInAPrivateWindow(sender) &&
+        (await offersToMakeAPassword(pageUrl, read));
       return {
         ok: true,
         state:
           state === "locked" ? await whatAPressDoesOnALockedVault() : state,
         candidates,
+        ...(makesAPassword && { makesAPassword }),
       } satisfies VaultInlineStatus;
     }
+    case "inline-make":
+      return makeAndFill(message, sender, new URL(pageUrl).origin);
     case "inline-fill": {
-      const { state, entries = [] } = await entriesFor(pageUrl);
+      const { state, entries } = await entriesFor(pageUrl);
       if (state !== "ready")
         return { ok: false, state } satisfies VaultInlineResult;
       const entry = entries.find((e) => e.id === message.entryId);

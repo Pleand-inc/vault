@@ -4,7 +4,7 @@ use crate::approvals::{
 };
 use crate::asking_keys::Ciphertext;
 use crate::client::Surroundings;
-use crate::connection::{self, key_of_the_questions, Connection, KeyOfTheQuestions};
+use crate::connection::{self, key_of_the_questions, ConnectedAccount, KeyOfTheQuestions};
 use crate::enclave::{self, HelperProgram};
 use crate::places::Places;
 use crate::question::{self, sealed_with};
@@ -138,8 +138,8 @@ impl Progress {
 }
 
 impl Asker {
-    pub fn connection(&self) -> Result<Option<Connection>, Failure> {
-        connection::of_the_commands(&self.places).map_err(|cause| Fault::Connection(cause).into())
+    pub fn accounts(&self) -> Result<Vec<ConnectedAccount>, Failure> {
+        connection::of_each_account(&self.places).map_err(|cause| Fault::Connection(cause).into())
     }
 
     fn has_passed(&self, time: Duration, since: SystemTime) -> bool {
@@ -174,12 +174,13 @@ impl Asker {
 
     pub fn reply_of_a_device(
         &self,
-        (connection, what): (&Connection, &impl Serialize),
+        (account, what): (&ConnectedAccount, &impl Serialize),
         ((surroundings, tell_that_it_waits), progress): (
             (&dyn Surroundings, &dyn Fn()),
             &mut Progress,
         ),
     ) -> Result<Reply, Failure> {
+        let connection = &account.connection;
         let key = match key_of_the_questions(connection, &self.helper) {
             Ok(key) => key,
             Err(connection::Failure::Helper(enclave::Failure::ScreenLocked(_))) => {
@@ -193,7 +194,7 @@ impl Asker {
             Added::Approval(approval) => approval,
             Added::ServerNotReached => return Ok(Reply::ServerNotReached),
             Added::DeviceEnded => {
-                self.take_away(connection)?;
+                self.take_away(account)?;
                 return Ok(Reply::DeviceEnded);
             }
         };
@@ -202,7 +203,7 @@ impl Asker {
             .answer_of_a_device((&mut approvals, &approval.id), (surroundings, progress))
             .or_else(|failure| {
                 if matches!(failure, Failure::Ended(Ending::ConnectionEnded)) {
-                    self.take_away(connection)?;
+                    self.take_away(account)?;
                 }
                 Err(failure)
             })?;
@@ -226,8 +227,9 @@ impl Asker {
         }
     }
 
-    fn take_away(&self, connection: &Connection) -> Result<(), Failure> {
-        connection::take_away_that_of(&connection.device, &self.places)
+    fn take_away(&self, account: &ConnectedAccount) -> Result<(), Failure> {
+        let places = self.places.of_the_account(account.further.as_ref());
+        connection::take_away_that_of(&account.connection.device, &places)
             .map_err(|cause| Fault::Connection(cause).into())
     }
 

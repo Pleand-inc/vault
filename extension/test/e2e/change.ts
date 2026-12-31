@@ -914,7 +914,7 @@ async function offersTheChoice() {
     const popup = await chromium.editOver(page, id);
     const shown = await popup.$eval("#edit-change-field", (field) => {
       const select = field.querySelector("select");
-      const above = document.querySelector("#edit-password2");
+      const above = document.querySelector("#edit-password");
       return field.getClientRects().length > 0 && select && above
         ? {
             period: select.value,
@@ -1253,7 +1253,6 @@ const typedOnTheScreen = {
   "#edit-notes": "새 메모",
   "#edit-change": "90",
   "#edit-password": "typed-secret-2",
-  "#edit-password2": "typed-secret-2",
 } as const;
 
 const fieldsOfTheScreen = (popup: Page) =>

@@ -2,10 +2,17 @@
 
 pub use crate::asking_device::{asking_device, connect_the_commands, presence_of_the_tests};
 
+use crate::support::World;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use vault_key::enclave::HelperProgram;
+
+impl World {
+    pub fn connection_file(&self) -> PathBuf {
+        self.places().of_the_first_account.connection_file
+    }
+}
 
 #[derive(Clone)]
 pub struct ScreenOfAMac {

@@ -1,11 +1,13 @@
 use crate::added_keys::OpenedAddedKey;
-use crate::keys_of_a_device::{HandedKey, KeyOfADevice};
+use crate::keys_of_a_device::{HandedKey, KeyForTheRun};
 use crate::login_of_a_device::{HandedLogin, LoginToFill};
 use crate::news::News;
+use crate::place_in_the_line::PlaceInTheLine;
 use crate::protocol::{Act, Answer, Ask, Names, OpenKey, OpenKeysOfTheVault, Why, Window};
 use crate::relay;
 use crate::standing::Standing;
 use std::fmt;
+use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::iter;
 use std::net::{AddrParseError, SocketAddr};
@@ -222,14 +224,15 @@ fn reached(
     last.map(BufReader::new).map_err(Failure::AgentNotReached)
 }
 
-fn answer_to(
-    ask: &Ask,
+fn answer_while(
+    (ask, turn_until_it_asked): (&Ask, Option<File>),
     agent: &mut BufReader<UnixStream>,
-    goes_on: &dyn Fn() -> bool,
+    goes_on: &mut dyn FnMut() -> bool,
 ) -> Result<Answer, Failure> {
     let mut line = Zeroizing::new(serde_json::to_vec(ask).map_err(Failure::AskNotWritten)?);
     line.push(b'\n');
     let asked = agent.get_mut().write_all(&line);
+    drop(turn_until_it_asked);
     let mut answer = Zeroizing::new(Vec::new());
     loop {
         match agent.read_until(b'\n', &mut answer) {
@@ -246,6 +249,58 @@ fn answer_to(
     }
 }
 
+fn answer_to(
+    ask: &Ask,
+    agent: &mut BufReader<UnixStream>,
+    goes_on: &dyn Fn() -> bool,
+) -> Result<Answer, Failure> {
+    answer_while((ask, None), agent, &mut || goes_on())
+}
+
+fn first_answer_to(
+    ask: &Ask,
+    at_the_agent: (&Path, &mut BufReader<UnixStream>),
+    goes_on: &dyn Fn() -> bool,
+) -> Result<Answer, Failure> {
+    first_answer_in_a_turn((ask, None), at_the_agent, goes_on)
+}
+
+fn first_answer_in_a_turn(
+    ask_and_turn: (&Ask, Option<File>),
+    (socket, agent): (&Path, &mut BufReader<UnixStream>),
+    goes_on: &dyn Fn() -> bool,
+) -> Result<Answer, Failure> {
+    let mut place = PlaceInTheLine::taken_now_at(socket);
+    let mut was_passed_over = false;
+    let answered = answer_while(ask_and_turn, agent, &mut || {
+        if was_passed_over || !goes_on() {
+            return false;
+        }
+        was_passed_over = place.was_passed_over();
+        true
+    });
+    match answered {
+        Err(Failure::NoAnswer(cause)) if was_passed_over && is_a_pause(&cause) => Err(
+            Failure::NoAnswer(io::Error::from(io::ErrorKind::UnexpectedEof)),
+        ),
+        answered => answered,
+    }
+}
+
+fn until_a_process_answers<Told>(
+    ask: &dyn Fn() -> Result<Told, Failure>,
+    goes_on: &dyn Fn() -> bool,
+) -> Result<Told, Failure> {
+    let mut told = ask();
+    for _ in 1..TRIES_TO_BE_ANSWERED {
+        if !matches!(told, Err(Failure::NoAnswer(_) | Failure::NotAsked(_))) || !goes_on() {
+            break;
+        }
+        told = ask();
+    }
+    told
+}
+
 fn with_the_added_keys(ask: Ask, added_keys: &[OpenedAddedKey]) -> Ask {
     if added_keys.is_empty() {
         return ask;
@@ -256,7 +311,7 @@ fn with_the_added_keys(ask: Ask, added_keys: &[OpenedAddedKey]) -> Ask {
     }
 }
 
-fn with_each_key_of((order, keys_of_the_run): (&Order, &[KeyOfADevice]), ask: Ask) -> Ask {
+fn with_each_key_of((order, keys_of_the_run): (&Order, &[KeyForTheRun]), ask: Ask) -> Ask {
     let ask = with_the_added_keys(ask, &order.added_keys);
     if keys_of_the_run.is_empty() {
         return ask;
@@ -267,7 +322,7 @@ fn with_each_key_of((order, keys_of_the_run): (&Order, &[KeyOfADevice]), ask: As
     }
 }
 
-fn names_that_come_with_no_key((order, keys_of_the_run): (&Order, &[KeyOfADevice])) -> Vec<String> {
+fn names_that_come_with_no_key((order, keys_of_the_run): (&Order, &[KeyForTheRun])) -> Vec<String> {
     let environment = order.names.environment.as_deref();
     let is_added = |name: &str| {
         order
@@ -278,6 +333,7 @@ fn names_that_come_with_no_key((order, keys_of_the_run): (&Order, &[KeyOfADevice
     let is_of_the_run = |name: &str| {
         keys_of_the_run
             .iter()
+            .map(|of_the_run| &of_the_run.key)
             .any(|key| key.name == name && key.environment.as_deref() == environment)
     };
     iter::once(&order.names.name)
@@ -346,7 +402,7 @@ pub fn end_an_older_process_at(
         return Ok(true);
     };
     let mut agent = BufReader::new(agent);
-    match state_told_by(&mut agent, &nothing_ends_it) {
+    match state_first_told_by((socket, &mut agent), &nothing_ends_it) {
         Ok(State::HeldByAnOlderProcess) => {
             end_the_older_process(socket, agent, &nothing_ends_it)?;
             surroundings.tell(&News::KeysClosedByTheUpdate);
@@ -387,14 +443,15 @@ fn hands_keys_over(ask: &Ask) -> bool {
 
 fn opened(
     socket: &Path,
-    ask: &Ask,
+    (ask, mut turn_until_it_asked): (&Ask, Option<File>),
     (surroundings, goes_on): (&dyn Surroundings, &dyn Fn() -> bool),
 ) -> Result<BufReader<UnixStream>, Failure> {
     let mut has_ended_an_older_process = false;
     let mut last = Failure::OlderProcessGoesOn;
     for _ in 0..TRIES_TO_BE_ANSWERED {
         let mut agent = reached(socket, surroundings, goes_on)?;
-        match answer_to(ask, &mut agent, goes_on) {
+        let ask_and_turn = (ask, turn_until_it_asked.take());
+        match first_answer_in_a_turn(ask_and_turn, (socket, &mut agent), goes_on) {
             Ok(Answer::Opened) => return Ok(agent),
             Ok(Answer::Unknown) => {
                 end_the_older_process(socket, agent, goes_on)?;
@@ -473,7 +530,7 @@ fn standing_run(
         },
         &order.added_keys,
     );
-    let mut agent = opened(socket, &opening, (surroundings, goes_on))?;
+    let mut agent = opened(socket, (&opening, None), (surroundings, goes_on))?;
     let standing = with_the_added_keys(
         Ask::StandOfNames {
             names: order.names.clone(),
@@ -665,7 +722,7 @@ pub enum Look {
 
 pub fn run_without_a_person(
     socket: &Path,
-    (order, keys_of_the_run): (&Order, &[KeyOfADevice]),
+    (order, keys_of_the_run): (&Order, &[KeyForTheRun]),
     (surroundings, goes_on): (&dyn Surroundings, &dyn Fn() -> bool),
 ) -> Result<Look, Failure> {
     let ask = with_each_key_of(
@@ -683,7 +740,7 @@ pub fn run_without_a_person(
             Err(_) if names.is_empty() => reached(socket, surroundings, goes_on)?,
             Err(_) => return Ok(Look::NeedsAPerson { names }),
         };
-        let answer = match answer_to(&ask, &mut agent, goes_on) {
+        let answer = match first_answer_to(&ask, (socket, &mut agent), goes_on) {
             Ok(answer) => answer,
             Err(failure @ (Failure::NoAnswer(_) | Failure::NotAsked(_))) if goes_on() => {
                 last = failure;
@@ -725,7 +782,7 @@ pub fn hand_over(
     } else {
         taking
     };
-    opened(socket, &ask, around).map(drop)
+    opened(socket, (&ask, None), around).map(drop)
 }
 
 fn tells_that_no_key_is_open(
@@ -743,9 +800,11 @@ fn tells_that_no_key_is_open(
     }
 }
 
+type ProcessToAsk = Result<Option<BufReader<UnixStream>>, Failure>;
+
 fn answer_of_a_process_that_takes_logins(
     ask: &Ask,
-    process: &dyn Fn() -> Result<Option<BufReader<UnixStream>>, Failure>,
+    (socket, process): (&Path, &dyn Fn() -> ProcessToAsk),
     goes_on: &dyn Fn() -> bool,
 ) -> Result<Option<Answer>, Failure> {
     let mut until = None;
@@ -753,7 +812,7 @@ fn answer_of_a_process_that_takes_logins(
         let Some(mut agent) = process()? else {
             return Ok(None);
         };
-        let answered = answer_to(ask, &mut agent, goes_on);
+        let answered = first_answer_to(ask, (socket, &mut agent), goes_on);
         let deadline =
             *until.get_or_insert_with(|| Instant::now() + TIME_OF_AN_OLDER_PROCESS_TO_END);
         let has_time = || Instant::now() < deadline && goes_on();
@@ -785,7 +844,7 @@ pub fn held_login(
         page: page.to_owned(),
     };
     let process = || Ok(connected(socket).ok().map(BufReader::new));
-    match answer_of_a_process_that_takes_logins(&ask, &process, goes_on)? {
+    match answer_of_a_process_that_takes_logins(&ask, (socket, &process), goes_on)? {
         None | Some(Answer::NoLoginHeld) => Ok(None),
         Some(Answer::Login(login)) => Ok(Some(login)),
         Some(answer) => Err(failure_of_another(answer)),
@@ -798,7 +857,8 @@ pub fn hand_over_a_login(
     (surroundings, goes_on): (&dyn Surroundings, &dyn Fn() -> bool),
 ) -> Result<(), Failure> {
     let process = || reached(socket, surroundings, goes_on).map(Some);
-    match answer_of_a_process_that_takes_logins(&Ask::TakeLogin(handed), &process, goes_on)? {
+    let ask = Ask::TakeLogin(handed);
+    match answer_of_a_process_that_takes_logins(&ask, (socket, &process), goes_on)? {
         Some(Answer::LoginHeld) => Ok(()),
         Some(answer) => Err(failure_of_another(answer)),
         None => Err(Failure::NoAnswer(io::Error::from(
@@ -809,8 +869,8 @@ pub fn hand_over_a_login(
 
 pub fn run_at_the_mac(
     socket: &Path,
-    (order, keys_of_the_run): (&Order, &[KeyOfADevice]),
-    surroundings: &dyn Surroundings,
+    (order, keys_of_the_run, turn_until_it_asked): (&Order, &[KeyForTheRun], Option<File>),
+    (surroundings, goes_on): (&dyn Surroundings, &dyn Fn() -> bool),
 ) -> Result<GrantedRun, Failure> {
     let program = order.command.first().cloned();
     let opening = with_each_key_of(
@@ -821,7 +881,11 @@ pub fn run_at_the_mac(
             program: program.clone(),
         },
     );
-    let mut agent = opened(socket, &opening, (surroundings, &nothing_ends_it))?;
+    let mut agent = opened(
+        socket,
+        (&opening, turn_until_it_asked),
+        (surroundings, goes_on),
+    )?;
     let of_the_run = with_each_key_of(
         (order, keys_of_the_run),
         Ask::RunOfNames {
@@ -829,7 +893,7 @@ pub fn run_at_the_mac(
             program,
         },
     );
-    let (address, token) = address_and_token(&of_the_run, &mut agent, &nothing_ends_it)?;
+    let (address, token) = address_and_token(&of_the_run, &mut agent, goes_on)?;
     Ok(GrantedRun {
         agent,
         address,
@@ -864,15 +928,19 @@ pub fn status_of_the_command(
 }
 
 fn lock_while(socket: &Path, goes_on: &dyn Fn() -> bool) -> Result<(), Failure> {
-    let Ok(agent) = connected(socket) else {
-        return Ok(());
+    let lock = || {
+        let Ok(agent) = connected(socket) else {
+            return Ok(());
+        };
+        let mut agent = BufReader::new(agent);
+        let answer = first_answer_to(&Ask::Close, (socket, &mut agent), goes_on)?;
+        if answer == Answer::Closed {
+            Ok(())
+        } else {
+            Err(failure_of_another(answer))
+        }
     };
-    let answer = answer_to(&Ask::Close, &mut BufReader::new(agent), goes_on)?;
-    if answer == Answer::Closed {
-        Ok(())
-    } else {
-        Err(failure_of_another(answer))
-    }
+    until_a_process_answers(&lock, goes_on)
 }
 
 pub fn lock(socket: &Path) -> Result<(), Failure> {
@@ -880,10 +948,21 @@ pub fn lock(socket: &Path) -> Result<(), Failure> {
 }
 
 fn state_while(socket: &Path, goes_on: &dyn Fn() -> bool) -> Result<State, Failure> {
-    let Ok(agent) = connected(socket) else {
-        return Ok(State::Closed);
+    let state = || {
+        let Ok(agent) = connected(socket) else {
+            return Ok(State::Closed);
+        };
+        state_first_told_by((socket, &mut BufReader::new(agent)), goes_on)
     };
-    state_told_by(&mut BufReader::new(agent), goes_on)
+    until_a_process_answers(&state, goes_on)
+}
+
+fn state_first_told_by(
+    (socket, agent): (&Path, &mut BufReader<UnixStream>),
+    goes_on: &dyn Fn() -> bool,
+) -> Result<State, Failure> {
+    let answer = first_answer_to(&Ask::StateOfEachKey, (socket, &mut *agent), goes_on)?;
+    state_in(answer, agent, goes_on)
 }
 
 fn state_told_by(
@@ -891,6 +970,14 @@ fn state_told_by(
     goes_on: &dyn Fn() -> bool,
 ) -> Result<State, Failure> {
     let answer = answer_to(&Ask::StateOfEachKey, agent, goes_on)?;
+    state_in(answer, agent, goes_on)
+}
+
+fn state_in(
+    answer: Answer,
+    agent: &mut BufReader<UnixStream>,
+    goes_on: &dyn Fn() -> bool,
+) -> Result<State, Failure> {
     if let Answer::StateOfEachKey {
         window,
         keys_with_their_own_ends,

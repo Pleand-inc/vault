@@ -11,6 +11,9 @@ use vault_update::applying::FilesToApply;
 
 const DIGITS_OF_A_CODE: usize = 6;
 const OPTION_OF_THE_VAULT: &str = "--vault";
+const HELP: &str = "help";
+const VERSION: &str = "version";
+const OPTIONS_FOR_THE_VERSION: [&str; 2] = ["--version", "-V"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Group {
@@ -644,8 +647,13 @@ impl Written {
 
     fn act_without_a_group(self) -> Result<Act, Failure> {
         match self.command.as_str() {
-            "" | "help" => Ok(Act::PrintTheHelp),
-            "version" => Ok(Act::PrintTheVersion),
+            "" => Ok(Act::PrintTheHelp),
+            HELP => Ok(self
+                .words
+                .first()
+                .and_then(|word| Group::of(word))
+                .map_or(Act::PrintTheHelp, Act::PrintTheHelpOf)),
+            VERSION => Ok(Act::PrintTheVersion),
             _ if self.has(Flag::Help) => Ok(Act::PrintTheHelp),
             _ => Err(Failure::UnknownCommand(self.command)),
         }
@@ -660,6 +668,7 @@ impl Written {
         }
         let word = self.words.remove(0);
         match (group, word.as_str()) {
+            (_, HELP) => Ok(Act::PrintTheHelpOf(group)),
             (Group::File, "init") => Ok(Act::OnTheVault(CommandOfTheVault::Init)),
             (Group::File, "where") => Ok(Act::TellWhereTheFileIs),
             (Group::File, "use") => self.file_to_use().map(Act::UseTheFile),
@@ -706,7 +715,7 @@ fn act_of_the_codes(written: &Written, rest: &[OsString]) -> Result<Act, Failure
         .map(|word| word.to_str().unwrap_or_default())
         .collect();
     match words.as_slice() {
-        [] => Ok(Act::PrintTheHelpOf(Group::Codes)),
+        [] | [HELP, ..] => Ok(Act::PrintTheHelpOf(Group::Codes)),
         _ if words.iter().copied().any(asks_for_the_help) => Ok(Act::PrintTheHelpOf(Group::Codes)),
         ["enroll"] => Ok(Act::OnTheCodes(CommandOfTheCodes::Enroll)),
         ["open", code] if is_a_code(code) => Ok(Act::OnTheCodes(CommandOfTheCodes::Open {
@@ -747,7 +756,7 @@ fn act_of_vault_key(rest: &[OsString]) -> Result<Act, Failure> {
         return Ok(Act::PrintTheHelpOf(Group::Keys));
     };
     let is_of_the_help = |word: &OsString| word.to_str().is_some_and(asks_for_the_help);
-    if is_of_the_help(act) {
+    if act == HELP || is_of_the_help(act) {
         return Ok(Act::PrintTheHelpOf(Group::Keys));
     }
     let act = ActOnTheKeys::of(act).ok_or(Failure::NotAnActOnTheKeys)?;
@@ -760,7 +769,17 @@ fn act_of_vault_key(rest: &[OsString]) -> Result<Act, Failure> {
     }))
 }
 
+fn command_of_an_option_for_the_version(word: OsString) -> OsString {
+    if OPTIONS_FOR_THE_VERSION.iter().any(|option| word == *option) {
+        VERSION.into()
+    } else {
+        word
+    }
+}
+
 pub fn act_of(mut arguments: impl Iterator<Item = OsString>) -> Result<Act, Failure> {
+    let first = arguments.next().map(command_of_an_option_for_the_version);
+    let mut arguments = first.into_iter().chain(arguments);
     let written = Written::read_as_far_as_a_group_that_reads_its_own_words(&mut arguments);
     let rest: Vec<OsString> = arguments.collect();
     match written.group() {
@@ -778,10 +797,29 @@ pub fn act_of(mut arguments: impl Iterator<Item = OsString>) -> Result<Act, Fail
 mod tests {
     use super::{
         act_of, Act, CommandOfTheVault, Failure, Group, KeyToAdd, KeyToRemove, LoginToAdd,
+        LoginToRemove,
     };
 
     fn act(line: &[&str]) -> Result<Act, Failure> {
         act_of(line.iter().map(Into::into))
+    }
+
+    #[test]
+    fn the_word_help_after_an_act_is_a_name_or_a_path() {
+        assert_eq!(
+            act(&["login", "remove", "help"]),
+            Ok(Act::OnTheVault(CommandOfTheVault::RemoveALogin(
+                LoginToRemove {
+                    name: Some("help".to_owned()),
+                    option_of_a_key: None,
+                    environment: None,
+                }
+            )))
+        );
+        assert_eq!(
+            act(&["file", "use", "help"]),
+            Ok(Act::UseTheFile("help".to_owned()))
+        );
     }
 
     #[test]

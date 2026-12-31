@@ -85,7 +85,7 @@ const ofWhatIsHeld = (entry: Entry) =>
     Object.entries(ofTheRule(entry)).filter(([name]) => name in entry),
   );
 
-test("the edit screen of a key with both, and that of a key with neither, show six fields, the two lists and four buttons, and no control for the environment", async () => {
+test("the edit screen of a key with both, and that of a key with neither, show five fields, the two lists and four buttons, and no control for the environment", async () => {
   const both = keyWith({ environment: production, level: "asked" });
   const neither = keyWith({});
   await openThePopupWith([both, neither]);
@@ -98,8 +98,7 @@ test("the edit screen of a key with both, and that of a key with neither, show s
       "아이디",
       theType,
       theConfirmation,
-      "비밀번호",
-      "비밀번호 확인",
+      "새 비밀번호",
       "메모",
       "삭제",
       "다른 기기로 보내기",
@@ -380,7 +379,6 @@ test("a new entry that is saved after the edit screen of a key with both has no 
   press("+ 추가");
   type("이름", "wiki");
   type("비밀번호", "secret of wiki");
-  type("비밀번호 확인", "secret of wiki");
 
   const [kept, added] = await save();
 

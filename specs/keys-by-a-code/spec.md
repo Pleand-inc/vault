@@ -578,7 +578,7 @@ What `vault otp` starts has the controlling terminal, the standard input, the st
 
 ### Requirement: `vault otp` refuses words that no act takes
 
-`vault otp` ends with 64, starts nothing, writes nothing on the standard output and writes the three forms `vault otp enroll`, `vault otp open <6자리 코드>` and `vault otp forget` on the standard error when the word after `otp` is none of `enroll`, `open` and `forget`, when `open` is not followed by one word of six digits and nothing else, and when a word or an option follows `enroll` or `forget`. `--help` and `-h` are no such option: the spec `commands-of-the-vault` gives what they print.
+`vault otp` ends with 64, starts nothing, writes nothing on the standard output and writes the three forms `vault otp enroll`, `vault otp open <6자리 코드>` and `vault otp forget` on the standard error when the word after `otp` is none of `enroll`, `open` and `forget`, when `open` is not followed by one word of six digits and nothing else, and when a word or an option follows `enroll` or `forget`. `--help` and `-h` are no such option, and `help` as the word after `otp` is no such word: the spec `commands-of-the-vault` gives what they print.
 
 #### Scenario: An act that the group does not have
 
@@ -593,6 +593,11 @@ What `vault otp` starts has the controlling terminal, the standard input, the st
 #### Scenario: A word or an option after `enroll` or `forget`
 
 - **WHEN** `vault otp enroll /Volumes/safe/vault.json`, `vault otp enroll --yes`, `vault otp forget now` and `vault otp forget --yes` are run in a terminal
+- **THEN** each ends with 64, its message holds the three forms, and `sudo` is not started
+
+#### Scenario: The word `help` after an act
+
+- **WHEN** `vault otp enroll help`, `vault otp open help` and `vault otp forget help` are run
 - **THEN** each ends with 64, its message holds the three forms, and `sudo` is not started
 
 ### Requirement: `vault otp` is of macOS alone
@@ -794,12 +799,12 @@ After it wrote the link that the spec `install-of-the-vault` describes, `vault p
 #### Scenario: A code folder without `vault-key-code`
 
 - **WHEN** `vault part install` is run on a Mac that `vault otp enroll` of `/usr/local/bin/vault` enrolled and whose code folder holds no `vault-key-code`, and `vault otp open` is run with a right code
-- **THEN** `vault part install` ends with 0 and its output is empty, the rules name `/Library/Application Support/vault/bin/vault`, and the keys are open
+- **THEN** `vault part install` ends with 0 and its output holds no line on an enrollment, the rules name `/Library/Application Support/vault/bin/vault`, and the keys are open
 
 #### Scenario: An enrollment that cannot be carried over
 
 - **WHEN** `vault part install` is run where the code folder holds `vault-key-code` and an enrollment file that is no JSON, and `/etc/sudoers.d/vault-key-code` holds the rule of an earlier install, by which `vault-key-code open` runs as root
-- **THEN** it writes that line, ends with 0, the enrollment file has the bytes that it had, and neither `/etc/sudoers.d/vault-key-code` nor the `vault-key-code` of the code folder exists
+- **THEN** it writes that line on its standard output and nothing on its standard error, ends with 0, the enrollment file has the bytes that it had, and neither `/etc/sudoers.d/vault-key-code` nor the `vault-key-code` of the code folder exists
 
 #### Scenario: An install for the user alone
 
@@ -814,7 +819,7 @@ After it wrote the link that the spec `install-of-the-vault` describes, `vault p
 #### Scenario: A link in the place of the program
 
 - **WHEN** `vault part install` is run where `vault-key-code` in the code folder is a link to a file, `/etc/sudoers.d/vault-key-code` holds the rule of an earlier install, and the code folder holds an enrollment that root wrote, and in another run no enrollment
-- **THEN** each time it ends with 0, the `vault-key-code` of the code folder is gone and the file that it led to is as it was, in the first run the enrollment is that of the account of the codes with its two rules, and in the second there is no `/etc/sudoers.d/vault-key-code` and the output is empty
+- **THEN** each time it ends with 0, the `vault-key-code` of the code folder is gone and the file that it led to is as it was, in the first run the enrollment is that of the account of the codes with its two rules, and in the second there is no `/etc/sudoers.d/vault-key-code` and the output holds no line on an enrollment
 
 #### Scenario: Rules that cannot be deleted
 

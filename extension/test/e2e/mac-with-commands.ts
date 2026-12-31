@@ -10,12 +10,18 @@ import {
 } from "chrome-vault/test/e2e/home-of-a-host";
 import { programIn } from "chrome-vault/test/e2e/program-of-the-vault";
 
+const nameOfAConnectionFile = "vault-key-connection.json";
+
 const connectionOfTheCommands = z.looseObject({
   person: z.string(),
   device: z.string(),
+  account: z.string().optional(),
 });
 
 type ConnectionOfTheCommands = z.infer<typeof connectionOfTheCommands>;
+
+const connectionIn = (file: string) =>
+  connectionOfTheCommands.parse(JSON.parse(fs.readFileSync(file, "utf8")));
 
 const wordsGivenTo = (process: string) =>
   spawnSync("ps", ["-wwo", "command=", "-p", process], { encoding: "utf8" })
@@ -49,7 +55,7 @@ export class MacWithCommands {
   }
 
   private get connectionFile() {
-    return path.join(this.settings, "vault-key-connection.json");
+    return path.join(this.settings, nameOfAConnectionFile);
   }
 
   build() {
@@ -92,8 +98,17 @@ export class MacWithCommands {
   }
 
   connection() {
-    return connectionOfTheCommands.parse(
-      JSON.parse(fs.readFileSync(this.connectionFile, "utf8")),
+    return connectionIn(this.connectionFile);
+  }
+
+  connectionOfTheAccountIn(furtherVault: string) {
+    return connectionIn(
+      path.join(
+        this.settings,
+        "vault-key-accounts",
+        Buffer.from(furtherVault, "base64").toString("hex"),
+        nameOfAConnectionFile,
+      ),
     );
   }
 

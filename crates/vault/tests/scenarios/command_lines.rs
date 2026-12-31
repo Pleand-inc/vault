@@ -32,11 +32,12 @@ const PARTS_OF_NO_SYSTEM: [&[&str]; 3] = [
     &["part", "run", "records", "ADDRESS", "TOKEN", "--", "true"],
     &["part", "Agent"],
 ];
-const PARTS_OF_MACOS: [&[&str]; 4] = [
+const PARTS_OF_MACOS: [&[&str]; 5] = [
     &["part", "presence"],
     &["part", "presence", "make"],
     &["part", "code", "forget"],
     &["part", "install"],
+    &["part", "update"],
 ];
 const PARTS_OF_MACOS_AND_LINUX: [&[&str]; 5] = [
     &["part", "agent"],
@@ -137,7 +138,15 @@ fn help() -> String {
 #[test]
 fn each_way_to_the_help_prints_a_line_for_each_command() {
     let world = World::new();
-    for line in [&[][..], &["help"], &["show", "--help"], &["show", "-h"]] {
+    for line in [
+        &[][..],
+        &["help"],
+        &["help", "version"],
+        &["help", "show"],
+        &["help", "show", "key"],
+        &["show", "--help"],
+        &["show", "-h"],
+    ] {
         let said = said_by(&mut world.command(line));
 
         assert_eq!((said.status, said.error.as_str()), (0, ""), "{line:?}");
@@ -151,6 +160,55 @@ fn each_way_to_the_help_prints_a_line_for_each_command() {
         }
         assert_holds_the_forms_of_the_keys(&said.output);
     }
+}
+
+#[test]
+fn the_word_help_on_either_side_of_a_group_prints_what_the_option_prints() {
+    let world = World::new();
+    for (group, _acts) in ACTS_OF_THE_GROUPS {
+        let by_the_option = said_by(&mut world.command(&[group, "--help"]));
+
+        assert_eq!(by_the_option.status, 0, "{group}");
+        for line in [
+            &["help", group][..],
+            &["help", group, "run"],
+            &[group, "help"],
+            &[group, "help", "run"],
+        ] {
+            assert_eq!(said_by(&mut world.command(line)), by_the_option, "{line:?}");
+        }
+    }
+}
+
+#[test]
+fn the_whole_help_ends_with_the_way_to_the_help_of_a_group_and_that_of_a_group_does_not_hold_it() {
+    const WAY: &str = "한 묶음의 명령만 보려면 vault help key 처럼 묶음의 이름을 적습니다.";
+    let world = World::new();
+
+    assert_eq!(help().lines().last(), Some(WAY));
+    for (group, _acts) in ACTS_OF_THE_GROUPS {
+        let of_the_group = said_by(&mut world.command(&["help", group])).output;
+        assert!(!of_the_group.contains(WAY), "{group}");
+    }
+}
+
+#[test]
+fn an_option_that_is_refused_is_told_before_the_help_that_the_word_asks_for() {
+    let world = World::new();
+    for (line, sentence) in [
+        (&["help", "key", "--bogus"], "알 수 없는 옵션: --bogus"),
+        (&["login", "help", "--bogus"], "알 수 없는 옵션: --bogus"),
+        (
+            &["update", "help", "--check"],
+            "vault update --check 는 vault update check 로 바뀌었습니다",
+        ),
+    ] {
+        assert_eq!(said_by(&mut world.command(line)), refusal(64, sentence));
+    }
+    assert_eq!(
+        said_by(&mut world.command(&["key", "help", "--key", "bearer"])),
+        refusal(64, "--key 는 --scheme 으로 바뀌었습니다")
+    );
 }
 
 #[test]
@@ -330,6 +388,24 @@ fn a_command_and_an_option_that_are_not_known_are_named() {
 }
 
 #[test]
+fn an_option_for_the_version_is_known_as_the_first_word_alone_and_hides_no_unknown_option() {
+    let world = World::new();
+    for line in [
+        &["login", "--version"][..],
+        &["login", "list", "-V"],
+        &["--help", "--version"],
+        &["--version", "--bogus"],
+        &["-v"],
+    ] {
+        let last = line.last().unwrap();
+        assert_eq!(
+            said_by(&mut world.command(line)),
+            refusal(64, &format!("알 수 없는 옵션: {last}"))
+        );
+    }
+}
+
+#[test]
 fn an_option_without_its_value_is_named() {
     let world = World::new();
     for (command, option) in [
@@ -478,7 +554,14 @@ fn a_build_holds_the_version_and_the_source_that_it_was_given_and_no_token() {
             "업데이트 출처: 없음\n토큰: 없음 (출처가 막혀 있으면 vault update source --token)\n",
         ),
     ] {
-        for (command, output) in [(&["version"][..], version), (&["update", "source"], source)] {
+        for (command, output) in [
+            (&["version"][..], version),
+            (&["--version"], version),
+            (&["-V"], version),
+            (&["--version", "extra"], version),
+            (&["-V", "--url", "x"], version),
+            (&["update", "source"], source),
+        ] {
             let mut program = Command::new(program);
             world.surround(&mut program);
             assert_eq!(

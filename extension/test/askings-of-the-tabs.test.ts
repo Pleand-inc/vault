@@ -6,9 +6,11 @@ import {
   TabOfTheTests,
   closeEachTab,
   computer,
+  connected,
   connection,
   hostThatEnded,
   local,
+  notConnected,
   openTheVault,
   quiet,
   session,
@@ -38,6 +40,7 @@ beforeEach(async () => {
   await closeEachTab();
   session.data.clear();
   computer.popupsOpened = 0;
+  connection.startAgain();
 });
 
 async function tabThatWaitsForAnApproval(address = `${shop}/login`) {
@@ -48,25 +51,53 @@ async function tabThatWaitsForAnApproval(address = `${shop}/login`) {
   return { tab, port: computer.lastAsking() };
 }
 
+const ofALockedVault = (state: VaultInlineState) => ({
+  ok: true,
+  state,
+  candidates: [],
+});
+
 test("잠긴 금고의 아이콘은 명령이 연결된 Mac 에서만 다른 기기에 청한다고 하고, 그 밖에는 잠금 해제라고 한다", async () => {
   const tab = new TabOfTheTests(`${shop}/login`);
   const answers = [
-    [
-      { ok: true, installed: true, device: "the asking device" },
-      "asks-a-device",
-    ],
+    [connected, "asks-a-device"],
     [{ ok: true, installed: false, device: null }, "locked"],
-    [{ ok: true, installed: true, device: null }, "locked"],
+    [notConnected, "locked"],
     [hostThatEnded, "locked"],
   ] satisfies [HostResponse, VaultInlineState][];
   for (const [answer, state] of answers) {
     connection.answer = answer;
-    assert.deepEqual(await tab.sends({ type: "inline-status" }), {
-      ok: true,
-      state,
-      candidates: [],
-    });
+    assert.deepEqual(
+      await tab.sends({ type: "inline-status" }),
+      ofALockedVault(state),
+    );
   }
+});
+
+test("명령이 다른 계정에만 연결된 Mac 의 잠긴 금고도 아이콘이 다른 기기에 청한다고 하고, 누름은 한 번 묻는다", async () => {
+  const tab = new TabOfTheTests(`${shop}/login`);
+  const before = computer.askings.length;
+  connection.answer = notConnected;
+  connection.ofFurtherAccounts.set("집", notConnected);
+  connection.ofFurtherAccounts.set("가게", connected);
+
+  const shown = await tab.sends({ type: "inline-status" });
+  await tab.presses();
+
+  assert.deepEqual(shown, ofALockedVault("asks-a-device"));
+  assert.equal(computer.askings.length, before + 1);
+});
+
+test("명령이 어느 계정에도 연결되지 않았거나 호스트가 다른 계정의 파일을 모르면 아이콘은 잠금 해제라고 한다", async () => {
+  const tab = new TabOfTheTests(`${shop}/login`);
+  connection.answer = notConnected;
+  connection.ofFurtherAccounts.set("집", notConnected);
+  const withoutAConnection = await tab.sends({ type: "inline-status" });
+  connection.knowsFurtherFiles = false;
+  const atAnEarlierHost = await tab.sends({ type: "inline-status" });
+
+  assert.deepEqual(withoutAConnection, ofALockedVault("locked"));
+  assert.deepEqual(atAnEarlierHost, ofALockedVault("locked"));
 });
 
 test("누름은 메시지가 대는 출처가 아니라 Chrome 이 말하는 주소의 출처를 묻고, 서버에는 아무것도 보내지 않는다", async () => {
@@ -313,6 +344,22 @@ test("그 밖의 끝에서는 상자가 호스트의 글을 보이고 팝업은 
     assert.deepEqual(tab.filledWith, []);
   }
   assert.equal(computer.popupsOpened, 0);
+});
+
+test("명령이 다른 계정에만 연결된 Mac 에서 어느 기기에도 계정이 없으면, 아직 묻지 않은 이 Mac 의 금고를 열도록 팝업이 열린다", async () => {
+  const text = "답한 기기의 금고에 이 사이트의 계정이 없어요";
+  connection.answer = notConnected;
+  connection.ofFurtherAccounts.set("집", connected);
+  const { tab } = await tabThatWaitsForAnApproval();
+
+  await computer.says({
+    ok: false,
+    error: "device-cannot-give",
+    message: text,
+  });
+
+  assert.deepEqual(tab.box, ended(text));
+  assert.equal(computer.popupsOpened, 1);
 });
 
 test("호스트가 답 없이 끝나면 상자가 계정을 받지 못했다고 하고 팝업은 열리지 않는다", async () => {

@@ -118,6 +118,8 @@
         </div>
         <div id="approvals"></div>
         <div class="changed-settings" id="changed-settings" hidden></div>
+        <div class="msg" id="account-that-does-not-open"></div>
+        <div class="msg" id="moved-entry-that-is-left"></div>
         <div id="list"></div>
         <!-- 여러 항목 보내기: 항목을 고른 뒤 연결된 기기를 누르면 서비스 워커가 끝까지 보낸다 (src/share-agent.ts). -->
         <div class="send-bar" id="send-bar" hidden>
@@ -194,22 +196,26 @@
             </div>
           </div>
           <div id="edit-kept"></div>
-          <label class="field">
-            <span>비밀번호</span>
-            <input
-              type="password"
-              id="edit-password"
-              autocomplete="new-password"
-            />
-          </label>
-          <label class="field">
-            <span>비밀번호 확인</span>
-            <input
-              type="password"
-              id="edit-password2"
-              autocomplete="new-password"
-            />
-          </label>
+          <div class="field">
+            <label for="edit-password" id="edit-password-label"></label>
+            <div class="input-group">
+              <input
+                type="password"
+                id="edit-password"
+                autocomplete="new-password"
+                spellcheck="false"
+              />
+              <button
+                class="btn btn-sm"
+                type="button"
+                id="btn-look-at-the-typed-password"
+                aria-describedby="edit-password-label"
+              ></button>
+              <button class="btn btn-sm" type="button" id="btn-make-a-password">
+                만들기
+              </button>
+            </div>
+          </div>
           <div class="field" id="edit-change-field" hidden>
             <label for="edit-change" id="edit-change-label"></label>
             <select
@@ -231,7 +237,6 @@
             <span>메모</span>
             <textarea id="edit-notes" rows="2"></textarea>
           </label>
-          <div id="edit-msg" class="msg"></div>
           <div class="edit-actions">
             <button class="btn btn-danger" type="button" id="btn-delete" hidden>
               삭제
@@ -253,17 +258,18 @@
             >
               다른 기기로 보내기
             </button>
-            <span class="edit-ends">
-              <button class="btn" type="button" id="btn-cancel">취소</button>
-              <button class="btn btn-primary" type="submit" id="btn-save">
-                저장
-              </button>
-            </span>
           </div>
           <!-- 연결된 기기를 고르면 바로 보낸다. 코드 입력은 기기를 처음 연결할 때 한 번뿐이다 (설정 → 다른 기기). -->
           <div class="share-panel" id="share-panel" hidden>
             <span class="muted">보낼 기기:</span>
             <div class="send-devices" id="share-panel-devices"></div>
+          </div>
+          <div class="edit-ends">
+            <div id="edit-msg" class="msg"></div>
+            <button class="btn" type="button" id="btn-cancel">취소</button>
+            <button class="btn btn-primary" type="submit" id="btn-save">
+              저장
+            </button>
           </div>
         </form>
       </section>

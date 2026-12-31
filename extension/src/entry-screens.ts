@@ -1,3 +1,4 @@
+import type { ChangeOfEntries } from "chrome-vault/src/changed-entries";
 import { withTheChoiceForAKey } from "chrome-vault/src/choice-of-a-key-change";
 import type { ChoiceForAKey } from "chrome-vault/src/choice-of-a-key-change";
 import {
@@ -178,8 +179,13 @@ function movedEntry(entry: Entry, company: string | null) {
   } satisfies Entry;
 }
 
+export const entryForAnotherAccount = (
+  entry: Entry,
+  { company, ...form }: FormWithAPlace,
+) => movedEntry(editedEntry(entry, form, new Date().toISOString()), company);
+
 export const forTheEntryInUse =
-  (id: string, change: (entries: Entry[]) => Entry[]) => (entries: Entry[]) =>
+  (id: string, change: ChangeOfEntries) => (entries: Entry[]) =>
     entriesInUse(entries).some((entry) => entry.id === id)
       ? change(entries)
       : entries;

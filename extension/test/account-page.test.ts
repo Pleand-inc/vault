@@ -69,7 +69,7 @@ const nameOfTheWords = nameOfTheWordsOfTheShopsOf(device.file().id);
 const stepOfTheServer = [
   "회사 계정에 연결",
   "회사 서버 주소",
-  "회사에서 받은 주소를 넣어 주세요",
+  "회사 금고 사이트의 주소를 넣어 주세요",
   "서버 찾기",
 ];
 const stepOfTheServerOfAConnection = [
@@ -213,6 +213,10 @@ test("each form of an address is asked at its origin, and a text that is none as
     [" Vault.Company.example/ ", address],
     ["vault.company.example", address],
     [local.settings.address, local.settings.address],
+    [`${address}/install`, address],
+    ["vault.company.example/devices?settings=account", address],
+    [`${address}/#how-to-begin`, address],
+    [`${local.settings.address}/install`, local.settings.address],
   ] as const) {
     network.asked.length = 0;
     await openThePage();
@@ -226,10 +230,10 @@ test("each form of an address is asked at its origin, and a text that is none as
   for (const typed of [
     "",
     "http://vault.company.example",
-    "https://vault.company.example/api",
-    "https://vault.company.example/?a=1",
-    "https://vault.company.example/#a",
+    "http://vault.company.example/install",
     "https://name@vault.company.example",
+    "name@company.example",
+    "https://name@vault.company.example/install",
     "ftp://vault.company.example",
   ]) {
     await sendTheAddress(typed);

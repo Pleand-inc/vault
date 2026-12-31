@@ -1890,7 +1890,7 @@ try {
     assert.equal(await options.$("#btn-setup-passkey"), null);
     assert.deepEqual(await textsOf("#setup-with-a-passkey p:not(:empty)"), [
       "회사 서버 주소를 먼저 넣어 주세요. 회사 서버가 없으면 위에서 마스터 비밀번호로 금고를 만들어 주세요",
-      "회사에서 받은 주소를 넣어 주세요",
+      "회사 금고 사이트의 주소를 넣어 주세요",
     ]);
     await fitsANarrowWindow(options, "#card-setup", "setup-server");
     assert.equal(requestsOutside.length, before);

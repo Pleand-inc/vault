@@ -80,13 +80,14 @@ test("the press puts the sentence and the empty step of the server in the place 
 
   assert.deepEqual(linesShown(), [
     nameTheServerFirst,
-    "회사에서 받은 주소를 넣어 주세요",
+    "회사 금고 사이트의 주소를 넣어 주세요",
   ]);
   assert.deepEqual(buttonsShown(), ["서버 찾기"]);
   assert.equal(document.querySelector("label")?.textContent, "회사 서버 주소");
   assert.equal(field("server").value, "");
   assert.equal(field("server").getAttribute("type"), "url");
-  assert.equal(field("server").getAttribute("autocomplete"), "off");
+  for (const hint of ["autocomplete", "autocorrect", "autocapitalize"])
+    assert.equal(field("server").getAttribute(hint), "off", hint);
   assert.equal(document.activeElement, field("server"));
   assert.deepEqual(fake.asked, []);
   assert.deepEqual(made, []);
@@ -122,6 +123,22 @@ test("a server that was found is shown by its name and its address after one req
   assert.equal(
     document.querySelector("[role=status]")?.textContent,
     "패스키를 확인하지 못했어요",
+  );
+});
+
+test("the address of a page of the server finds the server, and the vault is made for the server alone", async () => {
+  const { fake, made } = setupAt();
+  buttonOf("패스키로 금고 만들기").click();
+
+  await send("https://vault.company.example/install?settings=account");
+  assert.deepEqual(linesOf(fake.asked), ["GET /api/settings"]);
+  assert.equal(linesShown()[1], settingsOfTheTests.address);
+
+  buttonOf("패스키 만들기").click();
+  await answered();
+  assert.deepEqual(
+    made.map((server) => server.address),
+    [settingsOfTheTests.address],
   );
 });
 
@@ -189,6 +206,7 @@ test("another server is asked for in an empty field, and the passkey is then cre
   buttonOf("서버 주소 바꾸기").click();
   assert.equal(field("server").value, "");
   assert.deepEqual(buttonsShown(), ["서버 찾기"]);
+  assert.equal(first.asked.length + second.asked.length, 1);
 
   await send(second.settings.address);
   buttonOf("패스키 만들기").click();

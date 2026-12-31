@@ -354,6 +354,7 @@ fn words_that_no_act_takes_are_answered_with_the_forms() {
         &["open", "12345a"],
         &["open", "1234567"],
         &["open", "123456", "7"],
+        &["open", "help"],
     ] {
         let said = mac.said(words);
 
@@ -371,8 +372,11 @@ fn a_word_or_an_option_after_enroll_or_forget_is_answered_with_the_forms() {
         &["enroll", "--yes"],
         &["enroll", "--unknown"],
         &["enroll", "--url"],
+        &["enroll", "--version"],
+        &["enroll", "help"],
         &["forget", "now"],
         &["forget", "--yes"],
+        &["forget", "help"],
     ] {
         let mut terminal = mac.runs(words);
         terminal.ends_with(64);

@@ -1,5 +1,9 @@
 import { FieldsOfThePage } from "chrome-vault/src/login-in-the-fields";
 import {
+  placeOfTheIconIn,
+  sizeOfTheIcon,
+} from "chrome-vault/src/place-in-a-field";
+import {
   isInSight,
   keepTheFocusInThePage,
   pressedByKeyboard,
@@ -132,7 +136,6 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
   let fieldsToFill = new Array<HTMLInputElement>();
   let endOfTheBox: ReturnType<typeof setTimeout> | undefined;
 
-  const ICON = 20;
   const icons = new Map<HTMLInputElement, Icon>();
   let menu: { host: HTMLElement; input: HTMLInputElement } | undefined;
   let box: ReturnType<typeof makeBox> | undefined;
@@ -215,10 +218,10 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
 
   function makeIcon(input: HTMLInputElement, kind: FieldKind) {
     const host = document.createElement("vault-inline-icon");
-    host.style.cssText = `all:initial;position:absolute;z-index:2147483646;width:${ICON}px;height:${ICON}px;`;
+    host.style.cssText = `all:initial;position:absolute;z-index:2147483646;width:${sizeOfTheIcon}px;height:${sizeOfTheIcon}px;`;
     const root = host.attachShadow({ mode: "closed" });
     root.innerHTML = `<style>
-      button{all:unset;box-sizing:border-box;width:${ICON}px;height:${ICON}px;border-radius:6px;display:grid;place-items:center;
+      button{all:unset;box-sizing:border-box;width:100%;height:100%;border-radius:6px;display:grid;place-items:center;
         cursor:pointer;background:#4f46e5;color:#fff;box-shadow:0 1px 2px rgb(0 0 0/.25)}
       button[data-state=locked],button[data-state=asks-a-device]{background:#8b8b99}
       button:focus-visible{outline:2px solid #4f46e5;outline-offset:2px}
@@ -255,9 +258,9 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
   }
 
   function place(input: HTMLInputElement, host: HTMLElement) {
-    const rect = input.getBoundingClientRect();
-    host.style.left = `${rect.right + window.scrollX - ICON - 8}px`;
-    host.style.top = `${rect.top + window.scrollY + (rect.height - ICON) / 2}px`;
+    const { left, top } = placeOfTheIconIn(input);
+    host.style.left = `${left + window.scrollX}px`;
+    host.style.top = `${top + window.scrollY}px`;
   }
 
   function placeAll() {
@@ -621,6 +624,13 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
     if (persisted) void send({ type: "inline-shown-again" }, isInlineResult);
   });
 
+  const eventsThatMoveAField = [
+    "scroll",
+    "resize",
+    "input",
+    "focusin",
+    "focusout",
+  ];
   let scheduled: ReturnType<typeof setTimeout> | undefined;
   function scheduleScan() {
     if (!alive()) {
@@ -633,8 +643,8 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
 
   function teardown() {
     observer.disconnect();
-    removeEventListener("scroll", placeAll, { capture: true });
-    removeEventListener("resize", placeAll);
+    for (const moved of eventsThatMoveAField)
+      removeEventListener(moved, placeAll, { capture: true });
     for (const icon of icons.values()) icon.host.remove();
     icons.clear();
     closeMenu();
@@ -648,8 +658,8 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
     attributes: true,
     attributeFilter: ["type", "style", "class", "hidden", "disabled"],
   });
-  addEventListener("scroll", placeAll, { capture: true, passive: true });
-  addEventListener("resize", placeAll, { passive: true });
+  for (const moved of eventsThatMoveAField)
+    addEventListener(moved, placeAll, { capture: true, passive: true });
   addEventListener("focus", () => {
     forgetStatus();
     scheduleScan();

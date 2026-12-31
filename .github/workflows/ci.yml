@@ -275,6 +275,9 @@ jobs:
       - name: Fail when the built extension does not make a password at a field for a new one
         run: npm run test:made-password
         working-directory: extension
+      - name: Fail when the icon stands on what a page holds at the end of a field
+        run: npm run test:icon-in-a-field
+        working-directory: extension
 
   installer:
     runs-on: windows-latest

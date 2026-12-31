@@ -576,6 +576,7 @@ npm run test:uses-of-keys # 사용 기록이 든 금고로 아이콘의 수, 목
 npm run test:screens-in-sight # 항목 폼의 취소·저장·메시지와 Tab 으로 오가는 칸이 팝업 안에 있는지, 설정 화면의 회사 계정 링크가 맨 위에 보이는지 잼. PR 의 검사에서도 돎
 npm run test:typed-login # 로그인 화면마다 저장할지 묻는지, 저장하고 바꾸고 닫는지, 물음이 언제 끝나는지 봄. PR 의 검사에서도 돎
 npm run test:made-password # 가입 화면의 새 비밀번호 칸에서 비밀번호를 만들고 저장하고 채우는지, 거절된 뒤와 저장하지 못했을 때를 봄. PR 의 검사에서도 돎
+npm run test:icon-in-a-field # 입력창 아이콘이 칸의 끝에 있는 사이트의 버튼을 가리지 않는지, 버튼이 생기고 없어질 때 따라 움직이는지 잼. PR 의 검사에서도 돎
 npm run test:service-passkeys # localhost 의 시험용 페이지에서 패스키를 만들고 로그인함. 뒤에 이름의 한 부분을 붙이면 그 시나리오만 돎
 npm run test:without-a-server # 연결하지 않은 기기가 서버를 부르지 않고 패스키 추가를 내놓지 않음. 서버의 주소를 준 빌드와 주지 않은 빌드에서
 npm run test:approvals # 이 컴퓨터에 띄운 시험용 서버에 승인을 놓고, 아이콘의 수와 팝업의 카드로 승인·거절하고, 자동 잠금이 그대로인지 봄 (8분쯤)
@@ -735,6 +736,7 @@ src/fields-for-a-new-password.ts 비밀번호 칸의 표시와 수로 새 비밀
 src/rules-of-a-made-password.ts 만드는 비밀번호의 길이와 기호, 칸이 받는 글자 수에 맞추기 (팝업과 입력창 아이콘이 함께 쓴다)
 src/made-logins.ts    누른 대로 비밀번호를 만들어 금고에 쓰고, 이번에 만든 로그인을 브라우저가 닫힐 때까지 기억하기 (서비스 워커)
 src/made-logins-of-a-page.ts 다시 누르거나 가입할 때 어느 로그인에 비밀번호와 아이디를 쓸지 정하기
+src/place-in-a-field.ts 입력창 아이콘의 자리: 칸의 끝, 거기에 사이트의 것이 있으면 그 왼쪽 (콘텐츠 스크립트에 합쳐진다)
 src/question-in-a-page.ts 페이지의 오른쪽 위에 뜨는 물음 그리기 (콘텐츠 스크립트에 합쳐진다)
 src/presses-in-a-page.ts 사람이 누른 것이고 가려지지 않았는지 (콘텐츠 스크립트에 합쳐진다)
 src/update.ts         새 버전 알아채기·스스로 다시 로드·열린 탭에 스크립트 다시 넣기

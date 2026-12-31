@@ -1,0 +1,72 @@
+# icon-in-a-field
+
+## Purpose
+
+Where the icon stands that the extension puts into a field of a page.
+
+In this spec:
+
+- The icon is a square of 20 CSS pixels. In which fields it stands and what a press on it does is what `logins-that-ask-another-device`, `logins-typed-at-a-site` and `passwords-made-at-a-site` say.
+- An element stands in a field when it is an element of the page that a pointer at half the height of the field reaches in place of the field, when it does not hold the field, and when it begins right of the middle of the field.
+
+## ADDED Requirements
+
+### Requirement: The icon stands at the end of its field and covers nothing that stands there
+
+An end is the right side of a field, or the left side of an element that stands in it. An end is free when no element stands in the field in the 28 pixels before it, which are the icon and a space of 8 pixels.
+
+The icon SHALL stand at half the height of its field, with 8 pixels between its right side and the rightmost free end.
+
+#### Scenario: What a field holds at its end
+
+- **WHEN** an open vault holds a login of the page, and a password field 300 pixels wide has each row of the first column, in a run of its own
+- **THEN** the middle of the icon is at half the height of the field, and the second column gives the pixels between the right side of the icon and the right side of the field
+
+| In the field | Pixels |
+| --- | --- |
+| Nothing | 8 |
+| A button from 38 to 8 pixels before the right side | 46 |
+| A button from 54 pixels before the right side to that side | 62 |
+| A button from 17 pixels before the right side to 41 pixels after it | 25 |
+| A button from 6 pixels before the right side to that side | 14 |
+| A button from 50 to 24 pixels before the right side | 58 |
+| A picture from 24 to 4 pixels before the right side | 32 |
+| Two buttons, from 30 to 6 and from 60 to 36 pixels before the right side | 68 |
+| Two buttons, from 30 to 6 and from 110 to 80 pixels before the right side | 38 |
+| A button from 90 to 60 pixels before the right side | 8 |
+| A button from 160 to 8 pixels before the right side | 8 |
+| A picture from 24 to 4 pixels before the right side that lets a pointer through | 8 |
+| A link that covers the whole field | 8 |
+| A label that holds the field | 8 |
+
+#### Scenario: The field for the user name, and a locked vault
+
+- **WHEN** the vault is locked, and both the field for the user name and the one for the password have a button from 38 to 8 pixels before their right side
+- **THEN** 46 pixels are between the right side of each icon and that of its field
+
+#### Scenario: The presses
+
+- **WHEN** a password field has a button from 38 to 8 pixels before its right side, and the person presses the middle of the button, and then the middle of the icon
+- **THEN** the page hears the press on its button, and the icon does what it does in a field without a button
+
+### Requirement: The icon follows what comes and goes in its field
+
+The icon SHALL stand as the requirement above says also after the page changed, after the person typed into a field, moved the focus into one or out of it or moved the page, and after the window got another size.
+
+#### Scenario: Before, during and after
+
+- **WHEN** the icon stands in a field with nothing at its end, and then each row of the first column happens, in a run of its own
+- **THEN** the middle of the icon is at half the height of the field, and the second column gives the pixels between the right side of the icon and that of the field after it
+
+| What happens | Pixels |
+| --- | --- |
+| The page adds a button from 38 to 8 pixels before the right side | 46 |
+| The page adds that button and takes it out again | 8 |
+| The page shows that button, which it held hidden | 46 |
+| The page makes the field 100 pixels narrower | 8 |
+| The person types, and the style of the page shows that button in a field with a text | 46 |
+| The person types and takes the text out again | 8 |
+| The person moves the focus into the field, and the style of the page shows that button in a field with the focus | 46 |
+| The person moves the focus into that field and out of it | 8 |
+| The field with that button was below the end of the window, and the person moves the page to it | 46 |
+| The window gets narrower, and the style of the page shows that button in a narrow window | 46 |

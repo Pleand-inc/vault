@@ -7,7 +7,7 @@ public struct ServerAddress: Codable, Equatable {
 
   public init?(typed: String) {
     let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-    let hasAScheme = trimmed.prefixMatch(of: /[A-Za-z][A-Za-z0-9+.\-]*:\/\//) != nil
+    let hasAScheme = trimmed.prefixMatch(of: /[A-Za-z][A-Za-z0-9+.\-]*:\/{2}/) != nil
     guard
       let parts = URLComponents(string: hasAScheme ? trimmed : "https://\(trimmed)"),
       parts.user == nil, parts.password == nil,

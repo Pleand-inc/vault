@@ -39,5 +39,5 @@ None.
 - `crates/vault-update`: the start through `sudo`, the files from the standard input, the lock and the look at the installed version. `crates/vault`: `part update`, the rule in `part install`, and the sentences of the terminal.
 - The sentence on the window on the page of the settings, `extension/README.md`, `README.md` with the steps of a removal, and `docs/decisions.md`.
 - `ci.yml`: the rule is looked at on a Mac of GitHub after the installer ran. `release.yml` does not change.
-- An update is applied by the version that is replaced. The first update from a version before this unit shows the window, and writes the rule.
+- An update is applied by the version that is replaced. The first update from 1.1.41 or a later version before this unit shows the window, and writes the rule. From a version up to 1.1.40, which starts no last step, the second one does.
 - After a rollback to an earlier version the file of the rule stays, and that version refuses the words `part update`.

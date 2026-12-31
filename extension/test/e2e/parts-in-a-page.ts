@@ -8,7 +8,7 @@ import {
 import { plain } from "code-checks/values/kind";
 import type { Page, Protocol } from "puppeteer-core";
 
-const pixels = z.unknown().refine(pixelsOfAPage.is);
+export const pixels = z.unknown().refine(pixelsOfAPage.is);
 
 const place = z.object({
   x: pixels,
@@ -55,9 +55,6 @@ function shownIn(root: ShadowRoot) {
   };
 }
 
-const whatIsShownInThis =
-  `function () { return (${shownIn.toString()})(this); }` as const;
-
 function rootsUnder(document: Protocol.DOM.Node, tag: string) {
   const roots = new Array<Protocol.DOM.Node>();
   const nodes = [document];
@@ -68,30 +65,38 @@ function rootsUnder(document: Protocol.DOM.Node, tag: string) {
   return roots;
 }
 
-async function partsNamed(page: Page, tag: string) {
+export async function readInTheRootsOf(
+  page: Page,
+  tag: string,
+  read: (root: ShadowRoot) => unknown,
+) {
   const session = await page.createCDPSession();
   try {
     const { root } = await session.send("DOM.getDocument", {
       depth: -1,
       pierce: true,
     });
-    const parts = new Array<PartShown>();
+    const found = new Array<unknown>();
     for (const { backendNodeId } of rootsUnder(root, tag)) {
       const { object } = await session.send("DOM.resolveNode", {
         backendNodeId,
       });
       const { result } = await session.send("Runtime.callFunctionOn", {
         objectId: object.objectId,
-        functionDeclaration: whatIsShownInThis,
+        functionDeclaration:
+          `function () { return (${read.toString()})(this); }` as const,
         returnByValue: true,
       });
-      parts.push(partShown.parse(result.value));
+      found.push(result.value);
     }
-    return parts;
+    return found;
   } finally {
     await session.detach();
   }
 }
+
+const partsNamed = async (page: Page, tag: string) =>
+  partShown.array().parse(await readInTheRootsOf(page, tag, shownIn));
 
 export const iconsOf = (page: Page) => partsNamed(page, "vault-inline-icon");
 

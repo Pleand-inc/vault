@@ -89,9 +89,10 @@ The site and the user name stand in the session storage, without the password.
 
 ### The script is a file of its own
 
-`content/typed-login.ts` stands beside `content/inline.ts` in the list of the manifest. What both need, the check of a press, goes into `content/presses.ts`, which hands it on through a global as `content/choose.ts` does.
+`content/typed-login.ts` stands beside `content/inline.ts` in the list of the manifest. What both need, the check of a press, stands in `src/presses-in-a-page.ts`, whose code the build joins into each of the two built files.
 
-- Reason: a content script is a classic script and cannot import, and the two change for different reasons.
+- Reason: the two change for different reasons, and a module that both import is read and checked once.
+- Dropped: a third content script that hands the check on through a global, as `content/choose.ts` does. The build joins imported modules into a content script since `content/passkey-calls.ts` came.
 
 ## Risks / Trade-offs
 
@@ -100,6 +101,8 @@ The site and the user name stand in the session storage, without the password.
 - A person who was refused gets the question for a wrong password where the site shows the error on a page without a password field, hides its form for longer than a second and shows it no more, or keeps its form while the person leaves by the address bar, a bookmark or the way back.
 - A sign-in at another site than the service, one that goes through another site on its way back, one in a window that closes itself, and one in a frame bring no question.
 - A site that asks for the user name on a page of its own, and does not name it on the next one, brings a login without a user name, and no question where the vault holds a login of that site.
+- A password field that a page keeps in a shadow root of its own is not seen, so such a sign-in brings no question.
+- An element of the page over the question that lets the press through (`pointer-events: none`) is not noticed, as at the icon. What a press can do there stays within the site: it keeps the typed login for that address, or changes the password of a login of that page.
 
 ## Scenario review
 
@@ -156,4 +159,4 @@ Dropped:
 - The script in the page hands the login over with a locked vault: the requirement says that the background script keeps nothing, and the proposal says so now.
 - A host that runs and does not answer: no write of the extension has a time after which it counts as failed.
 
-Not searched: the requirement "The question says whose login it is and what a press does", and the sentences and scenarios of the table.
+Not searched: the requirement "The question says whose login it is and what a press does", the sentences and scenarios of the table, and what came with the build: that a password field stands in no shadow root of the page, that an element which lets a press through does not count as one above the question, and the requirement of `checks-of-the-extension`, whose two scenarios name one more built file.

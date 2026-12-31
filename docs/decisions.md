@@ -6,11 +6,11 @@ Code of the extension, of the app and of the releases that has no entry here has
 
 ## Content scripts
 
-### `content/protocol.d.ts`, `content/choose.ts` The content scripts share their types through a global declaration file and their functions through globals
+### `content/protocol.d.ts`, `content/choose.ts` The content scripts share their types through a global declaration file, and their functions through modules that the build joins into each
 
-The message types that the content scripts and `src/background.ts` both read are global declarations in `content/protocol.d.ts`, which emits nothing; `src/background.ts` uses the same names. `content/choose.ts` assigns `globalThis.vaultChooseCandidate`, declared as a `var` in `content/protocol.d.ts`, and `content/inline.ts` calls it by that name; the manifest loads `content/choose.js` before `content/inline.js` in the same isolated world.
+The message types that the content scripts and `src/background.ts` both read are global declarations in `content/protocol.d.ts`, which emits nothing; `src/background.ts` uses the same names. A function that two content scripts need stands in a module of `src/`, as `src/presses-in-a-page.ts` does for `content/inline.ts` and `content/typed-login.ts`, and the build puts its code into each of the two files. `content/choose.ts` is older than that: it assigns `globalThis.vaultChooseCandidate`, declared as a `var` in `content/protocol.d.ts`, and `content/inline.ts` calls it by that name; the manifest loads `content/choose.js` before `content/inline.js` in the same isolated world.
 
-- Reason: a content script is a classic script and not a module, so it cannot import, and a name that it defines is a global of the isolated world. `content/choose.ts` assigns to `globalThis` instead of declaring a top-level function, because Oxlint reads a `.ts` file as a module and reported the top-level function as unused.
+- Reason: Chrome runs a content script as a classic script and not as a module, so the built file cannot import, and a name that it defines is a global of the isolated world. `content/choose.ts` assigns to `globalThis` instead of declaring a top-level function, because Oxlint reads a `.ts` file as a module and reported the top-level function as unused.
 
 ### `content/inline.ts` `makeIcon`, `openMenu` The icon and the list are drawn in a closed Shadow DOM
 
@@ -22,12 +22,12 @@ The service worker reads the address of the calling frame from `sender.url`, whi
 
 - Reason: not recorded.
 
-### `content/inline.ts` `trustworthyClick` A click on the icon or the list is taken only when it passes a check against clickjacking
+### `src/presses-in-a-page.ts` `trustworthyClick` A click on what the extension draws in a page is taken only when it passes a check against clickjacking
 
-The click must be made by a person (`isTrusted`), the product of the opacity of the icon and of its ancestors must be at least 0.9 (`opaque`), and, unless the press came from the keyboard, the topmost element at the point of the click must be the icon.
+The click must be made by a person (`isTrusted`), the product of the opacity of the drawn element and of its ancestors must be at least 0.9 (`isOpaque`), and, unless the press came from the keyboard, the topmost element at the point of the click must be the drawn element. `content/inline.ts` asks it for the icon, the list and the box, and `src/question-in-a-page.ts` for the question about a typed login.
 
 - Reason: against clickjacking.
-- Cost: a cover that lets the click through (`pointer-events:none`) is not caught by this check. The filled value is still only an entry that fits the address of the site, so the attacker who can use it is limited to one who put a script into the same site (XSS and the like).
+- Cost: a cover that lets the click through (`pointer-events:none`) is not caught by this check. The filled value is still only an entry that fits the address of the site, and a typed login is kept for that address alone, so the attacker who can use it is limited to one who put a script into the same site (XSS and the like).
 
 ### `content/inline.ts` `removeLeftoversOfEarlierInstance`, `teardown` A new instance removes what an earlier one left, and a disconnected instance stops by itself
 
@@ -54,6 +54,45 @@ A page of the origin that is loaded again, or another one with a sign-in form, g
 - Reason for the vault that opens: the person has the login then, and an approval that comes later would write over what they filled.
 - The origin is that of the address that Chrome gives of the sender, and what a message says of it is not read.
 - Cost: a page that draws its sign-in form after it loaded counts as one without a form, and the person presses once more.
+
+### `content/typed-login.ts`, `src/login-in-the-fields.ts` A typed login is taken at the press, and not from the request of the page
+
+The script reads the fields of the form of the press at the moment of the press, and hands their values to the service worker. A press counts on a button that is no way out, on a link that leads nowhere, on Enter in a field, and when it submits the form.
+
+- Reason: the values stand in the fields at that moment. `webRequest` would show the extension each request of each site.
+- Reason for the form of the press alone: a page can hold a form to sign in, one to sign up and a search, and the fields of another form are not what the person sends.
+- Cost: a page that empties its fields before the press reaches the document, one that keeps its password field in a shadow root, and one that signs in at a press on something that is none of these bring no question.
+
+### `content/typed-login.ts` The question waits until no password field was in sight for one second
+
+A field that is turned off counts as one in sight.
+
+- Reason: a browser is not told whether a site took a login. That the form is gone is the sign that other password managers use as well. A page that signs in without a load often shows a sign of waiting in place of its form, and then the form again, and many forms turn their fields off while they wait.
+- Cost: a page that leads to a second step, such as a code, gets the question before the sign-in is at its end, and a site that shows a refusal on a page without a password field gets the question for a wrong password.
+
+### `src/typed-logins-of-the-tabs.ts` A typed login stands in the memory of the browser for at most five minutes, and stays with its tab and its site
+
+It stands in `chrome.storage.session` under the number of the tab, and goes at the answer, at a lock, when the tab is closed or goes to another site, and five minutes after the press. An alarm of 30 seconds stands only while a login is held. The site is the name below the public suffix.
+
+- Reason for the storage: the service worker ends after 30 seconds without an event, and the storage is closed to web pages and to content scripts.
+- Reason for five minutes: a second step by mail or phone takes minutes.
+- Reason for the site and not the origin: a sign-in at one host of a site often leads to another host of it.
+- Reason for the alarm: a message of each page at its load would find the same, and would start the worker at every page that a person opens. `chrome.webNavigation` needs one more permission.
+
+### `src/typed-logins-of-the-tabs.ts` `닫기` holds until the browser is closed
+
+The site and the user name of a login that the person left stand in `chrome.storage.session`, without the password.
+
+- Reason: a list on the disk would tell in clear at which sites the person signs in.
+
+### `src/typed-login.ts` `whatToAsk` The user name counts before the present password, and two logins with one user name bring no question
+
+- Reason: a present password that the vault does not hold means that the one in the vault is old, and the user name still says which login it is. The present password finds the login only where the form names no user of the vault.
+- Reason for two logins: the question would have to say which of the two it means, and a wrong press would take a password that is still needed.
+
+### `src/question-in-a-page.ts` A press on the question counts after it stood for half a second at its place
+
+- Reason: the page decides when its form goes, and with it when the question comes. It could let the question come under a press that is on its way, or move and scale it under one, and a press on `바꾸기` takes the place of a password that the vault holds.
 
 ### `src/autofill.ts` `fillCredentials` The injected code compares the whole origin before it reads the page
 

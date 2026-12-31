@@ -23,8 +23,7 @@ import {
   passwordBeingSetIn,
   standOfThePassword,
 } from "chrome-vault/src/fields-of-a-change";
-import { furtherFilesOfThisDevice } from "chrome-vault/src/further-files";
-import { HostUnavailableError, callHost } from "chrome-vault/src/host";
+import { callHost } from "chrome-vault/src/host";
 import {
   KEY_CHANGE_ALARM,
   changeTheKeys,
@@ -32,6 +31,8 @@ import {
 } from "chrome-vault/src/key-changes";
 import { tab as tabKind } from "chrome-vault/src/kinds-of-numbers";
 import type { Tab } from "chrome-vault/src/kinds-of-numbers";
+import { loginsOfAPage } from "chrome-vault/src/logins-of-a-page";
+import type { LoginOfAPage } from "chrome-vault/src/logins-of-a-page";
 import { tellsThatTheMarksWereSeen } from "chrome-vault/src/marks-seen";
 import {
   MATCH_ALARM,
@@ -40,7 +41,6 @@ import {
   startAMatch,
 } from "chrome-vault/src/matches";
 import { isAMessageOfTheApprovals } from "chrome-vault/src/messages-of-the-approvals";
-import { entriesInUse } from "chrome-vault/src/moves";
 import {
   answerTheCallsOfThePages,
   canAnswerAt,
@@ -58,24 +58,30 @@ import {
   isShareMessage,
   stopListening,
 } from "chrome-vault/src/share-agent";
-import { entryFillability, pageSupport } from "chrome-vault/src/site";
+import { pageSupport } from "chrome-vault/src/site";
 import { startsAMatch } from "chrome-vault/src/state-of-the-match";
 import {
   LOCK_ALARM,
   MARK_OF_A_WRITE,
   getSessionDek,
-  loadVault,
   lock,
   onLockStateChange,
   touch,
 } from "chrome-vault/src/store";
+import {
+  TYPED_LOGINS_ALARM,
+  answerToATypedLogin,
+  forgetEachTypedLogin,
+  lookAtEachTypedLogin,
+  readAsAMessageOfATypedLogin,
+  showTheTypedLoginOf,
+} from "chrome-vault/src/typed-logins-of-the-tabs";
 import { checkForUpdate, injectIntoOpenTabs } from "chrome-vault/src/update";
 import {
   USES_ALARM,
   readTheUsesWhenAnHourPassed,
   seeTheMarksOfTheKeys,
 } from "chrome-vault/src/uses-of-this-device";
-import { InvalidVaultError, readEntries } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
 import { milliseconds } from "code-checks/values/time";
 
@@ -91,6 +97,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === KEY_CHANGE_ALARM) changeTheKeys();
   if (alarm.name === APPROVALS_ALARM) askForTheApprovals();
   if (alarm.name === USES_ALARM) readTheUsesWhenAnHourPassed();
+  if (alarm.name === TYPED_LOGINS_ALARM) lookAtEachTypedLogin();
 });
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
@@ -114,6 +121,7 @@ void chrome.alarms.create(KEY_CHANGE_ALARM, {
 closeTheTabsOfTheChanges();
 void ensureListening();
 answerTheCallsOfThePages();
+lookAtEachTypedLogin();
 onLockStateChange((isUnlocked) => {
   if (isUnlocked) {
     withdrawEachAsking();
@@ -125,6 +133,7 @@ onLockStateChange((isUnlocked) => {
     endToAskForTheApprovals();
     stopListening();
     closeTheTabsOfTheChanges();
+    void forgetEachTypedLogin();
   }
 });
 
@@ -204,6 +213,13 @@ chrome.runtime.onMessage.addListener(
       canAnswerAt(sender.origin).then(reply, () => reply(false));
       return true;
     }
+    const aboutATypedLogin = readAsAMessageOfATypedLogin(message);
+    if (aboutATypedLogin !== null) {
+      answerToATypedLogin(aboutATypedLogin, sender).then(reply, () =>
+        reply(null),
+      );
+      return true;
+    }
     if (!sender.tab || !isInlineMessage(message)) return false;
     handleInline(message, sender).then(reply, (err: unknown) =>
       reply(errorReply(err)),
@@ -212,52 +228,17 @@ chrome.runtime.onMessage.addListener(
   },
 );
 
-type EntriesFor =
-  | { state: "ready"; entries: Entry[] }
-  | { state: Exclude<VaultInlineState, "ready">; entries?: undefined };
-
-const fillableIn = (entries: Entry[], pageUrl: string) =>
-  entriesInUse(entries).filter((e) => entryFillability(e, pageUrl) === "ok");
-
-const namedWithItsFile = (entry: Entry, vault: string) =>
-  ({ ...entry, id: `${vault}/${entry.id}` as const }) satisfies Entry;
-
-async function fillableInTheFurtherFiles(pageUrl: string) {
-  const { files } = await furtherFilesOfThisDevice();
-  return files.flatMap(({ holder, entries }) =>
-    fillableIn(entries, pageUrl).map((entry) =>
-      namedWithItsFile(entry, holder.vault),
-    ),
-  );
-}
+const namedWithItsFile = ({ vault, entry }: LoginOfAPage) =>
+  vault === null
+    ? entry
+    : ({ ...entry, id: `${vault}/${entry.id}` as const } satisfies Entry);
 
 async function entriesFor(pageUrl: string) {
-  const dek = await getSessionDek();
-  if (!dek) return { state: "locked" } satisfies EntriesFor;
-  let vault;
-  try {
-    vault = await loadVault();
-  } catch (err) {
-    if (err instanceof HostUnavailableError)
-      return { state: "disconnected" } satisfies EntriesFor;
-    throw err;
-  }
-  if (!vault) return { state: "none" } satisfies EntriesFor;
-  let entries: Entry[];
-  try {
-    entries = await readEntries(vault, dek);
-  } catch (err) {
-    if (!(err instanceof InvalidVaultError)) throw err;
-    await lock();
-    return { state: "locked" } satisfies EntriesFor;
-  }
+  const read = await loginsOfAPage(pageUrl);
   return {
-    state: "ready",
-    entries: [
-      ...fillableIn(entries, pageUrl),
-      ...(await fillableInTheFurtherFiles(pageUrl)),
-    ],
-  } satisfies EntriesFor;
+    state: read.state,
+    entries: read.state === "ready" ? read.logins.map(namedWithItsFile) : [],
+  };
 }
 
 const candidatesFor = (entries: Entry[], now: Date) =>
@@ -302,6 +283,7 @@ async function answerAboutTheAskingOf(
       break;
     case "inline-shown-again":
       showTheAskingOf(tab);
+      showTheTypedLoginOf(tab);
       break;
   }
   return { ok: true } satisfies VaultInlineResult;
@@ -323,7 +305,7 @@ async function handleInline(
       ) {
         return { ok: false, state: "reloading" } satisfies VaultInlineStatus;
       }
-      const { state, entries = [] } = await entriesFor(pageUrl);
+      const { state, entries } = await entriesFor(pageUrl);
       const candidates = candidatesFor(entries, new Date());
       return {
         ok: true,
@@ -333,7 +315,7 @@ async function handleInline(
       } satisfies VaultInlineStatus;
     }
     case "inline-fill": {
-      const { state, entries = [] } = await entriesFor(pageUrl);
+      const { state, entries } = await entriesFor(pageUrl);
       if (state !== "ready")
         return { ok: false, state } satisfies VaultInlineResult;
       const entry = entries.find((e) => e.id === message.entryId);

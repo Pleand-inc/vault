@@ -6,8 +6,8 @@ What the extension takes from a sign-in or a sign-up that a person types at a si
 
 In this spec:
 
-- A password field is an `input` of the type `password`, also after the page turned its type to show what was typed. A field with `autocomplete` `one-time-code`, `cc-csc` or `cc-number` and a field whose `maxlength` is below 8 are none.
-- A button is a `button`, an `input` of the type `submit`, `button` or `image`, an element with the role `button`, and a link whose address is empty, starts with `#` or runs a script. Every other link leads to another page. A button is a way out when its text, its value or its label is `취소`, `닫기`, `cancel` or `close`.
+- A password field is an `input` of the type `password`, also after the page turned its type to show what was typed, that stands in the document and in no shadow root of the page. A field with `autocomplete` `one-time-code`, `cc-csc` or `cc-number` and a field whose `maxlength` is below 8 are none.
+- A button is a `button`, an `input` of the type `submit`, `button` or `image`, an element other than a link with the role `button`, and a link whose address is empty, starts with `#` or runs a script. Every other link leads to another page. A button is a way out when its text, its value or its label is `취소`, `닫기`, `cancel` or `close`.
 - The fields of a press are those of the form that it is in or belongs to, and those of the page where it is in no form.
 - A site is the name of a host below its public suffix, such as `example.co.kr` for `login.example.co.kr`, and the host itself where it has no such name.
 - The logins of a page are those of each file of the vault that can be filled on it.
@@ -346,7 +346,7 @@ Between the press and the answer the typed login SHALL stand in the session stor
 
 ### Requirement: The page can neither read the question nor press in it
 
-The question SHALL stand in a closed shadow root. A press SHALL count only when the browser marks it as made by a person, the question stood for half a second at its place in its size, it is not made transparent, and, for a press of the pointer, nothing else lies above it at that point.
+The question SHALL stand in a closed shadow root. A press SHALL count only when the browser marks it as made by a person, the question stood for half a second at its place in its size, it is not made transparent, and, for a press of the pointer, no element above it at that point takes a press.
 
 #### Scenario: What a script of the page gets
 

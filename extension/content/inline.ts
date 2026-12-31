@@ -1,3 +1,10 @@
+import {
+  isInSight,
+  keepTheFocusInThePage,
+  pressedByKeyboard,
+  trustworthyClick,
+} from "chrome-vault/src/presses-in-a-page";
+
 (() => {
   if (globalThis.vaultInlineStarted) return;
   globalThis.vaultInlineStarted = true;
@@ -132,11 +139,7 @@
   const textLike = new Set(["text", "email", "tel"]);
 
   function visible(el: HTMLInputElement) {
-    if (el.disabled || el.readOnly) return false;
-    const rect = el.getBoundingClientRect();
-    if (rect.width < 40 || rect.height < 16) return false;
-    const style = getComputedStyle(el);
-    return style.visibility !== "hidden" && style.display !== "none";
+    return !el.disabled && !el.readOnly && isInSight(el);
   }
 
   function follows(a: Node, b: Node) {
@@ -173,35 +176,6 @@
     return fields;
   }
 
-  function ownOpacity(el: HTMLElement) {
-    return Number(getComputedStyle(el).opacity || 1);
-  }
-
-  function opaque(host: HTMLElement) {
-    let opacity = ownOpacity(host);
-    for (let el = host.parentElement; el; el = el.parentElement)
-      opacity *= ownOpacity(el);
-    return opacity >= 0.9;
-  }
-
-  function pressedByKeyboard(event: MouseEvent) {
-    return event.detail === 0;
-  }
-
-  function trustworthyClick(host: HTMLElement, event: MouseEvent) {
-    if (!event.isTrusted || !opaque(host)) return false;
-    if (pressedByKeyboard(event)) return true;
-    const topmostAtClick = document.elementFromPoint(
-      event.clientX,
-      event.clientY,
-    );
-    return topmostAtClick === host;
-  }
-
-  function keepFocusInField(event: MouseEvent) {
-    event.preventDefault();
-  }
-
   const LOCK_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor"
     d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 1 1 6 0v3H9Zm3 4a1.6 1.6 0 0 1 .8 3v1.5h-1.6V17a1.6 1.6 0 0 1 .8-3Z"/></svg>`;
 
@@ -219,7 +193,7 @@
     button.type = "button";
     button.innerHTML = LOCK_SVG;
     root.append(button);
-    button.addEventListener("mousedown", keepFocusInField);
+    button.addEventListener("mousedown", keepTheFocusInThePage);
     button.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -393,7 +367,7 @@
       user.className = "user";
       user.textContent = c.username || "";
       item.append(title, user);
-      item.addEventListener("mousedown", keepFocusInField);
+      item.addEventListener("mousedown", keepTheFocusInThePage);
       item.addEventListener("click", (event) => {
         if (trustworthyClick(host, event)) void fill(c);
       });
@@ -459,7 +433,7 @@
     button.type = "button";
     whole.append(head, text, button);
     root.append(whole);
-    whole.addEventListener("mousedown", keepFocusInField);
+    whole.addEventListener("mousedown", keepTheFocusInThePage);
     button.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();

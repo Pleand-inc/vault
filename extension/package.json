@@ -34,6 +34,7 @@
     "test:change-of-a-key": "node test/e2e/change-of-a-key.ts",
     "test:uses-of-keys": "node test/e2e/uses-of-keys.ts",
     "test:screens-in-sight": "node test/e2e/screens-in-sight.ts",
+    "test:typed-login": "node test/e2e/typed-login.ts",
     "test:service-passkeys": "node test/e2e/service-passkeys.ts",
     "test:without-a-server": "node test/e2e/without-a-server.ts",
     "icons": "node scripts/make-icons.ts",

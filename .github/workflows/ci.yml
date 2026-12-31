@@ -269,6 +269,9 @@ jobs:
       - name: Fail when the ends of a form or the way to the account are out of sight
         run: npm run test:screens-in-sight
         working-directory: extension
+      - name: Fail when the built extension does not ask about a login that was typed at a site
+        run: npm run test:typed-login
+        working-directory: extension
 
   installer:
     runs-on: windows-latest

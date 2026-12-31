@@ -28,6 +28,10 @@ Not built:
 
 - `logins-typed-at-a-site`: what the extension takes from a sign-in that a person types, when it asks to keep it, and what a press does.
 
+### Modified Capabilities
+
+- `checks-of-the-extension`: the check of the built content scripts names one more of them.
+
 ## Impact
 
 - `extension/content/` with a new script beside `inline.ts`, `extension/src/` with the modules that hold and judge a typed login, `extension/src/background.ts`, `extension/manifest.json` (one more file in the list of the script; no further permission).

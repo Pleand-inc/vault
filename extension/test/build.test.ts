@@ -92,6 +92,7 @@ const namesThatAContentScriptSets = {
   "content/inline.js": ["vaultInlineStarted"],
   "content/passkey-calls.js": [],
   "content/passkey-page.js": [],
+  "content/typed-login.js": ["vaultTypedLoginStarted"],
 };
 
 const textOfBuilt = (fileName: string) =>
@@ -176,6 +177,7 @@ test("the build writes the scripts and the file for a page that the manifest nam
     "content/inline.js",
     "content/passkey-calls.js",
     "content/passkey-page.js",
+    "content/typed-login.js",
     "src/background.js",
   ]);
   assert.deepEqual(namedByThePages, [
@@ -304,7 +306,11 @@ test("a built content script whose source gives a number its kind holds the code
         isAContentScript(fileName) &&
         codeOfTheFrame.test(textOfBuilt(fileName)),
     ),
-    ["content/passkey-calls.js", "content/passkey-page.js"],
+    [
+      "content/passkey-calls.js",
+      "content/passkey-page.js",
+      "content/typed-login.js",
+    ],
   );
 });
 

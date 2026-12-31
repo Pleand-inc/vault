@@ -73,6 +73,8 @@ git pull && ./scripts/install.sh  # 새 소스로 업데이트
   `vault key stand` 는 그 설치 뒤에 다시 띄운다.
 - [인증 앱에 등록한](#mac-앞에-없을-때-키-열기-vault-otp-macos) 맥은 그 등록을 이어 쓰므로 다시 등록하지 않는다. 이어 쓰지 못하면 그렇게 말하고
   등록이 쓰던 sudo 규칙을 지운다. 그때는 `vault otp enroll` 로 다시 등록한다.
+- 관리자 계정이 [다음 업데이트부터 관리자 확인 창 없이 설치하게](#설치된-vault-가-하는-일) sudo 규칙 `/etc/sudoers.d/vault-update` 를 쓰고, 처음 쓸 때 그렇게
+  말한다.
 - 이 말들을 `install.sh` 는 터미널에 쓴다. 설치 파일은 화면에 보여 주지 못해 `/var/log/install.log` 에 남긴다.
 
 ### Windows
@@ -105,8 +107,8 @@ git pull; .\scripts\install.ps1   # 새 소스로 업데이트
 | Chrome 확장 | `/Library/Application Support/vault/extension` | `C:\Program Files\vault\extension` |
 | Chrome 이 호스트를 찾는 설정 | `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json` | `%AppData%\vault\com.pleand.vault.json` 과 레지스트리 `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.pleand.vault` |
 
-프로그램과 확장은 macOS 에서 root 소유로, Windows 에서 관리자만 쓸 수 있는 폴더에 둔다. 사용자 권한으로 도는 프로그램이 관리자 확인
-없이 바꿔치기하지 못하게 하기 위해서다. 확장을 git 체크아웃 폴더에서 로드하면 그 폴더를 쓸 수 있는 프로그램이 확장 코드를 고칠 수 있다.
+프로그램과 확장은 macOS 에서 root 소유로, Windows 에서 관리자만 쓸 수 있는 폴더에 둔다. 사용자 권한으로 도는 프로그램이
+바꿔치기하지 못하게 하기 위해서다. 확장을 git 체크아웃 폴더에서 로드하면 그 폴더를 쓸 수 있는 프로그램이 확장 코드를 고칠 수 있다.
 
 설치 스크립트는 버전(`1.1.<커밋 수>`)을 프로그램과 확장에 함께 매긴다. 다시 설치하면 확장은 다음에 쓰일 때, 곧 로그인 페이지나 팝업을 열 때
 버전이 다른 것을 보고 스스로 다시 로드한다. 이미 열려 있던 탭에도 새 스크립트를 넣으므로 새로고침하지 않아도 된다. 다시 로드되면
@@ -137,12 +139,13 @@ git pull; .\scripts\install.ps1   # 새 소스로 업데이트
 
 macOS 에서는 `vault otp forget` 부터 실행한다. [인증 앱에 등록할 때](#mac-앞에-없을-때-키-열기-vault-otp-macos) 만든 등록 파일, sudo 규칙,
 사용자 `_vaultotp` 를 지우는 명령이고, 등록하지 않은 맥에서는 지울 것이 없이 끝난다. `vault` 를 먼저 지우면 규칙과 사용자가 맥에 남는다. 그다음에
-나머지를 지운다.
+[업데이트의 sudo 규칙](#설치된-vault-가-하는-일)과 나머지를 지운다.
 
 ```zsh
 # macOS
 vault otp forget
 vault chrome disconnect
+sudo rm -f /etc/sudoers.d/vault-update
 sudo rm -rf /usr/local/bin/vault "/Library/Application Support/vault"
 sudo rm -f /Library/Google/Chrome/NativeMessagingHosts/com.pleand.vault.json   # 설치 파일로 설치한 맥
 sudo rm -f /usr/local/bin/vault-key /usr/local/bin/vault-key-presence          # 예전 버전이 설치한 파일이 남은 맥
@@ -192,7 +195,7 @@ vault file use ~/secure/vault.json              # 금고 위치를 설정 파일
 vault chrome connect                            # Chrome 확장이 이 금고 파일을 쓰도록 등록
 vault version                                   # 이 vault 의 버전
 vault update check                              # 새 버전이 있는지만
-vault update install                            # 받아서 서명 확인 → 관리자 확인 창 한 번 → 설치
+vault update install                            # 받아서 서명을 확인하고 설치. 관리자 확인이 필요하면 창이 한 번 뜬다
 vault update source                             # 업데이트 출처와 토큰이 있는지 (토큰의 값은 보여주지 않는다)
 ```
 
@@ -501,7 +504,7 @@ vault otp forget        # 등록을 지운다. 사람이 터미널에서
   않는다. 에이전트가 돌고 있지 않을 때 등록한다: QR 코드가 떠 있는 동안 터미널 화면을 읽는 프로그램은 비밀값을 얻는다. 화면은 등록이
   끝나면 지워진다.
 - `enroll` 이 `/etc/sudoers.d/vault-key-code` 에 쓰는 sudo 규칙은 둘이다. 등록한 사용자는 6자리 코드의 확인만 비밀번호 없이 `_vaultotp` 로
-  시작한다. `_vaultotp` 는 등록한 사용자로 열린 키를 닫는 일과 등록한 금고 파일의 키를 여는 일만 시작한다. root 로 시작하게 하는 규칙은 없다.
+  시작한다. `_vaultotp` 는 등록한 사용자로 열린 키를 닫는 일과 등록한 금고 파일의 키를 여는 일만 시작한다. 둘 다 root 로는 아무것도 시작하지 못한다.
 - `vault` 파일과 그 위의 폴더를 root 가 아닌 사용자가 바꿀 수 있으면 `enroll` 은 비밀번호를 묻기 전에 끝나고, 어느 파일이나 폴더인지 말한다.
   규칙은 등록할 때 실행한 `vault` 의 경로에 묶이므로, 다른 폴더의 `vault` 로는 코드로 키를 열지 못한다.
 - `open` 은 지금, 바로 앞, 바로 뒤 30초의 코드를 받는다. 한 번 받은 코드와 그보다 앞선 코드는 다시 받지 않는다. 맞으면 열려
@@ -527,7 +530,8 @@ AI 코딩 에이전트는 사용자와 **같은 OS 권한**으로 셸을 실행�
 - 확장은 저장된 비밀번호를 클립보드나 파일로 내보내지 않는다. 편집 화면에서 **보기**를 누르면 화면에 보여
   주고(선택되지 않는 글자), **숨기기**를 누르거나 화면을 떠나면 페이지에서 지운다. 그 밖에 값이 나가는 길은 로그인 폼 채우기, 켜 둔 비밀번호
   자동 변경과 키 자동 변경, 사람이 코드를 맞춰 연결해 둔 다른 기기로 보내기(받는 쪽 금고에 암호문으로 들어간다), 계정에 연결한 기기의 암호문 맞추기다.
-- 프로그램과 확장은 관리자만 쓸 수 있는 곳에 설치되어 관리자 확인 없이 바꿔치기할 수 없다.
+- 프로그램과 확장은 관리자만 쓸 수 있는 곳에 설치되어 관리자 확인 없이 바꿔치기할 수 없다. macOS 의 관리자 계정에서 확인 없이 되는 것은
+  서명된 새 버전의 설치 하나다.
 - 확장이 부르는 호스트는 금고를 암호문으로만 다룬다. 다른 프로세스가 호스트를 직접 실행해도 금고의 내용을 얻지 못한다. 다른 기기에서 승인받은
   로그인 하나의 아이디와 비밀번호는 호스트가 시작한 `vault` 에서 호스트로, 호스트에서 Chrome 으로 파이프로만 가고, 명령 인자, 로그, 파일에는
   없다.
@@ -545,6 +549,7 @@ AI 코딩 에이전트는 사용자와 **같은 OS 권한**으로 셸을 실행�
 
 **못 막는 것**
 
+- macOS 의 관리자 계정에서 같은 권한의 프로그램이 업데이트를 시작하는 것. 설치되는 것은 서명된 새 버전이고, 확장이 다시 로드되면서 금고가 잠긴다.
 - PATH 앞쪽에 가짜 `vault` 를 끼워 넣는 것. 가짜 `vault` 는 `vault key enroll` 에 치는 마스터 비밀번호나 복구 키를 받는다.
   `command -v vault` 가 `/usr/local/bin/vault` 이고 `readlink /usr/local/bin/vault` 가 `/Library/Application Support/vault/bin/vault` 인지
   확인한다(Windows: `Get-Command vault` 가 `C:\Program Files\vault\vault.exe` 인지). `/usr/local/bin` 이 사용자 소유인 맥(Intel 맥의
@@ -738,18 +743,21 @@ GitHub 에서 [릴리스](#릴리스)의 워크플로로 내려면 1번만 하�
 - **확인**: 팝업을 열 때와 `vault update check` 나 `vault update install` 을 실행할 때 확인한다. 타이머는 없다. 팝업의 확인 결과는 `config.json` 옆 `update-check.json` 에
   6시간 두고, 실패한 확인은 1분만 둔다. 새 버전이 있으면 팝업 위쪽에 **설치** 버튼이 있는 띠가 뜬다. 설정 페이지의 **앱 업데이트** 카드는
   지금 버전, 출처, 마지막 확인 시각, 확인하지 못한 이유를 보여 준다.
-- **설치**: 사용자 권한으로 받아 서명과 크기, SHA-256 을 확인한 뒤 관리자 확인 창(macOS 암호 창, Windows UAC)을 한 번 띄운다. 관리자
-  쪽의 `vault update --apply` 는 서명된 `latest.json` 과 프로그램에 든 공개키만 믿는다. 받은 인자는 파일 경로로만 쓰고, 관리자 전용
-  폴더에 복사한 사본으로 다시 확인한다.
+- **설치**: 사용자 권한으로 받아 서명과 크기, SHA-256 을 확인한 뒤 관리자 권한의 `vault` 에 넘긴다. 관리자 쪽은 서명된 `latest.json` 과
+  프로그램에 든 공개키만 믿고, 관리자 전용 폴더에 복사한 사본으로 다시 확인한다.
+- **관리자 확인**: macOS 의 관리자 계정에서는 묻지 않는다. 설치의 마지막 단계가 sudo 규칙 `/etc/sudoers.d/vault-update` 를 쓰고, 이 규칙은 `admin` 그룹의
+  사용자가 설치된 `vault` 의 업데이트 하나만 비밀번호 없이 root 로 시작하게 한다. 받은 파일은 표준 입력으로 넘기므로 규칙에 경로를 고르는 자리가 없다.
+  관리자가 아닌 계정, 이 규칙을 쓰지 않던 버전에서 올리는 첫 업데이트, sudo 가 답하지 않는 맥에서는 암호 창이 한 번 뜬다. Windows 에서는
+  업데이트마다 UAC 창이 한 번 뜬다.
 - **macOS** 는 묶음을 풀어 `vault` 를 바꾸고, 새 `vault` 가 [예전 설치를 정리](#macos)한 뒤에 확장을 바꾼다. 작업 폴더는
   `/private/tmp/vault-update-…` 다. **Windows** 는 설치 파일을 묻지 않는 방식으로 실행하고, 설치 프로그램이 `vault.exe` 호스트를 닫는다. 작업 폴더는
   `C:\Program Files\vault\update\…` 다. 두 폴더에 기록 `apply.log` 가 남는다.
 - macOS 의 업데이트는 설치되어 있던 버전이 한다. `vault` 를 `/usr/local/bin` 에 두던 버전(1.1.40 까지)은 새 버전도 거기에 두고 정리를 하지
   않는다. 그다음 업데이트가 `vault` 를 옮기고 정리한다. 곧바로 옮기려면 새 설치 파일이나 `scripts/install.sh` 로 설치한다.
-- 관리자 권한으로 실행할 `vault` 를 사용자가 바꿀 수 있으면 창을 띄우기 전에 거부한다. macOS 에서는 `vault` 와 그 위의 두 폴더가 root 소유이고
+- macOS 에서는 한 번에 업데이트 하나만 파일을 바꾸고, 바꾸기 바로 전에 설치된 버전을 다시 보아 그보다 옛 버전이면 거부한다.
+- 관리자 권한으로 실행할 `vault` 를 사용자가 바꿀 수 있으면 관리자 권한을 얻기 전에 거부한다. macOS 에서는 `vault` 와 그 위의 두 폴더가 root 소유이고
   다른 사용자가 쓸 수 없어야 하며, Windows 에서는 `vault` 가 `C:\Program Files\vault` 에 있어야 한다. macOS 에서 거부되면 새 설치 파일이나
-  `scripts/install.sh` 로 다시 설치한다.
-- 관리자 확인 없이 설치하는 길은 없다. 관리자 권한으로 늘 떠 있는 서비스가 있어야 하기 때문이다.
+  `scripts/install.sh` 로 다시 설치한다. 그런 맥에는 업데이트의 sudo 규칙도 쓰지 않고, 있던 규칙은 지운다.
 - `cargo build` 로 직접 만든 vault 는 버전이 `dev` 이고, 업데이트를 하지 않으며 확인하러 네트워크에도 가지 않는다.
 - 환경 변수 `VAULT_UPDATE_TOKEN` 은 설정 파일의 토큰보다 먼저 쓰인다. 빌드에는 토큰이 들어가지 않는다.
 
@@ -773,7 +781,7 @@ macOS 에서는 `vault` 를 빌드하는 데 Swift 도 있어야 한다. 크레�
 실행한다. 실제 Chrome 으로 하는 테스트는 [extension/README.md](extension/README.md#개발) 에 있다.
 
 GitHub Actions(`.github/workflows/ci.yml`)는 push 와 pull request 마다 macOS 와 Windows 에서 두 테스트를 돌리고, Linux 에서 `vault` 와 `vault-key` 의 테스트를 돌리고, 설치 스크립트와 설치
-파일을 만들어 실제로 설치해 본다. 설치 파일로 설치한 뒤에는 Chrome 이 호스트를 띄우는지도 본다. 비밀값은 쓰지 않는다. [릴리스](#릴리스)는 다른 워크플로가 한다. 관리자 확인 창에
+파일을 만들어 실제로 설치해 본다. 설치 파일로 설치한 뒤에는 Chrome 이 호스트를 띄우는지, macOS 의 sudo 규칙이 업데이트 하나만 시작하는지도 본다. 비밀값은 쓰지 않는다. [릴리스](#릴리스)는 다른 워크플로가 한다. 관리자 확인 창에
 답하는 일과 Windows 콘솔에 비밀번호를 치는 일은 자동 테스트가 없다.
 
 바꾸는 사람을 위한 문서는 셋이다. 프로그램이 지켜야 하는 것은 `specs/`, 결정과 그 이유는 [docs/decisions.md](docs/decisions.md), 확장이 기대는

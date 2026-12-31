@@ -3,6 +3,7 @@ use super::part_code::machine::Machine;
 use super::part_code::places::{places_in, NAME_OF_THE_LINK};
 use super::part_code::program::{self, own_file_of, NAME_OF_ROOT};
 use super::part_code::{enrollment, machine, machine_of_the_codes, rule, WORD_OF_THE_CODES};
+use super::rule_of_the_update::{self, let_the_administrators_update};
 use crate::own_file::{OwnFile, PART};
 use std::ffi::OsString;
 use std::fmt;
@@ -34,6 +35,7 @@ enum Failure {
     AdoptNotStarted(io::Error),
     Rules(rule::Failure),
     NotDeleted(PathBuf, io::Error),
+    RuleOfTheUpdate(rule_of_the_update::NotDeleted),
     NotTold(io::Error),
 }
 
@@ -64,6 +66,7 @@ impl fmt::Display for Failure {
                 "이전 설치의 {} 를 지우지 못했습니다: {cause}.",
                 program.display()
             ),
+            Self::RuleOfTheUpdate(cause) => write!(formatter, "{cause}."),
             Self::NotTold(cause) => write!(formatter, "표준 출력에 쓰지 못했습니다 ({cause})."),
         }
     }
@@ -81,6 +84,7 @@ impl From<Failure> for super::Failure {
             | Failure::AdoptNotStarted(_)
             | Failure::Rules(_)
             | Failure::NotDeleted(..)
+            | Failure::RuleOfTheUpdate(_)
             | Failure::NotTold(_) => STATUS_OF_A_FAILURE,
         };
         Self::OfAnAct {
@@ -170,7 +174,11 @@ fn finish_the_install(machine: &Machine) -> Result<(), Failure> {
     check_that_an_install_started_it(machine)?;
     link_the_command(machine)?;
     carry_the_enrollment_over(machine)?;
-    delete_the_programs_of_an_earlier_install(machine)
+    delete_the_programs_of_an_earlier_install(machine)?;
+    let_the_administrators_update(machine)
+        .map_err(Failure::RuleOfTheUpdate)?
+        .line()
+        .map_or(Ok(()), |line| tell(&line))
 }
 
 fn done(words: &[OsString]) -> Result<(), super::Failure> {

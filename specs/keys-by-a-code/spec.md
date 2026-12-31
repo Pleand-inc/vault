@@ -799,12 +799,12 @@ After it wrote the link that the spec `install-of-the-vault` describes, `vault p
 #### Scenario: A code folder without `vault-key-code`
 
 - **WHEN** `vault part install` is run on a Mac that `vault otp enroll` of `/usr/local/bin/vault` enrolled and whose code folder holds no `vault-key-code`, and `vault otp open` is run with a right code
-- **THEN** `vault part install` ends with 0 and its output is empty, the rules name `/Library/Application Support/vault/bin/vault`, and the keys are open
+- **THEN** `vault part install` ends with 0 and its output holds no line on an enrollment, the rules name `/Library/Application Support/vault/bin/vault`, and the keys are open
 
 #### Scenario: An enrollment that cannot be carried over
 
 - **WHEN** `vault part install` is run where the code folder holds `vault-key-code` and an enrollment file that is no JSON, and `/etc/sudoers.d/vault-key-code` holds the rule of an earlier install, by which `vault-key-code open` runs as root
-- **THEN** it writes that line, ends with 0, the enrollment file has the bytes that it had, and neither `/etc/sudoers.d/vault-key-code` nor the `vault-key-code` of the code folder exists
+- **THEN** it writes that line on its standard output and nothing on its standard error, ends with 0, the enrollment file has the bytes that it had, and neither `/etc/sudoers.d/vault-key-code` nor the `vault-key-code` of the code folder exists
 
 #### Scenario: An install for the user alone
 
@@ -819,7 +819,7 @@ After it wrote the link that the spec `install-of-the-vault` describes, `vault p
 #### Scenario: A link in the place of the program
 
 - **WHEN** `vault part install` is run where `vault-key-code` in the code folder is a link to a file, `/etc/sudoers.d/vault-key-code` holds the rule of an earlier install, and the code folder holds an enrollment that root wrote, and in another run no enrollment
-- **THEN** each time it ends with 0, the `vault-key-code` of the code folder is gone and the file that it led to is as it was, in the first run the enrollment is that of the account of the codes with its two rules, and in the second there is no `/etc/sudoers.d/vault-key-code` and the output is empty
+- **THEN** each time it ends with 0, the `vault-key-code` of the code folder is gone and the file that it led to is as it was, in the first run the enrollment is that of the account of the codes with its two rules, and in the second there is no `/etc/sudoers.d/vault-key-code` and the output holds no line on an enrollment
 
 #### Scenario: Rules that cannot be deleted
 

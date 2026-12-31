@@ -220,8 +220,12 @@ fn a_manifest_of_a_later_release_is_taken() {
     let latest_json = computer.signed(&format!(
         r#"{{"version":"1.1.9","publishedAt":"2026-12-24T00:00:00Z","channel":"later","assets":{{"{platform}":{asset},"windows-arm64":{asset}}}}}"#
     ));
+    let with_a_further_field =
+        String::from_utf8(latest_json)
+            .unwrap()
+            .replacen('{', r#"{"keyId":"later","#, 1);
     let release = Release {
-        latest_json,
+        latest_json: with_a_further_field.into_bytes(),
         ..release
     };
     server.now_answers(release.answers());

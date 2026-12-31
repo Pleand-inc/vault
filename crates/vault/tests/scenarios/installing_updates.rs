@@ -6,18 +6,19 @@ use crate::installation::{new_bundle, Installation, AGREES_LATER, DECLINES};
 use crate::servers::{Answer, Server};
 use crate::support::{names_in, said_by, wait_for, Said};
 use crate::terminal::Terminal;
+use crate::updates_by_a_rule::{ASKS_FOR_A_PASSWORD, LINE_ON_THE_QUESTION};
 use std::fs::{self, Permissions};
 use std::os::unix::fs::{symlink, PermissionsExt};
 use std::os::unix::process::CommandExt;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-const INSTALL: &[&str] = &["update", "install", "--yes"];
-const APPLY: &str = r#"{"type":"update-apply"}"#;
+pub const INSTALL: &[&str] = &["update", "install", "--yes"];
+pub const APPLY: &str = r#"{"type":"update-apply"}"#;
 const QUESTION: &str = "1.1.9 로 업데이트할까요? (y/N) ";
-const STARTED: &str = "설치를 시작했습니다. 끝나면 vault version 이 1.1.9 를 보여줍니다.\n";
+pub const STARTED: &str = "설치를 시작했습니다. 끝나면 vault version 이 1.1.9 를 보여줍니다.\n";
 
-fn installation_that_finds(file: &[u8]) -> (Server, Installation, Release) {
+pub fn installation_that_finds(file: &[u8]) -> (Server, Installation, Release) {
     let server = Server::that_answers(|_| Answer::of(404));
     let computer = Computer::with_the_source(&server);
     let release = computer.release_with("1.1.9", file);
@@ -25,11 +26,11 @@ fn installation_that_finds(file: &[u8]) -> (Server, Installation, Release) {
     (server, Installation::on(computer), release)
 }
 
-fn installation_that_finds_a_bundle() -> (Server, Installation, Release) {
+pub fn installation_that_finds_a_bundle() -> (Server, Installation, Release) {
     installation_that_finds(&new_bundle().bytes())
 }
 
-fn in_a_terminal(installation: &Installation, arguments: &[&str]) -> Terminal {
+pub fn in_a_terminal(installation: &Installation, arguments: &[&str]) -> Terminal {
     let computer = &installation.computer;
     let build = computer.world.folder.join("build.json");
     let variable = format!(
@@ -122,7 +123,7 @@ fn the_installed_program_is_started_as_an_administrator_with_the_two_files() {
         )
     );
     let [copies] = installation.copies().try_into().unwrap();
-    let (_, of_the_installation) = said.output.split_once("다시 로드됩니다.\n").unwrap();
+    let (_, of_the_installation) = said.output.split_once(LINE_ON_THE_QUESTION).unwrap();
     assert_eq!(
         of_the_installation,
         format!(
@@ -135,19 +136,27 @@ fn the_installed_program_is_started_as_an_administrator_with_the_two_files() {
 }
 
 #[test]
-fn a_link_in_a_folder_that_others_can_change_names_the_installed_program_in_the_question() {
+fn links_in_a_folder_that_others_can_change_name_the_installed_program_to_sudo_and_in_the_question()
+{
     let (_server, mut installation, _release) = installation_that_finds_a_bundle();
     let folder = installation.world().folder.join("of the user");
     fs::create_dir(&folder).unwrap();
     fs::set_permissions(&folder, Permissions::from_mode(0o777)).unwrap();
-    let link = folder.join("vault");
-    symlink(&installation.computer.program, &link).unwrap();
+    let [link, second_link] = ["vault", "second-link"].map(|name| folder.join(name));
+    symlink(&installation.computer.program, &second_link).unwrap();
+    symlink(second_link, &link).unwrap();
+    installation.has_the_sudo(ASKS_FOR_A_PASSWORD);
     let program = std::mem::replace(&mut installation.computer.program, link);
 
     let said = installation.computer.said(INSTALL);
 
     assert_eq!((said.status, said.error.as_str()), (0, ""), "{said:?}");
-    let started = format!("\"'{}' update --apply", program.display());
+    let program = program.display();
+    assert_eq!(
+        installation.starts_of_sudo(),
+        format!("-n {program} part update\n")
+    );
+    let started = format!("\"'{program}' update --apply");
     assert!(installation.questions().contains(&started));
     installation.assert_that_the_new_version_was_installed();
 }
@@ -222,6 +231,7 @@ fn a_declined_question_installs_nothing() {
 #[test]
 fn a_program_that_others_can_change_is_not_started_as_an_administrator() {
     let (_server, installation, _release) = installation_that_finds_a_bundle();
+    installation.has_the_sudo(ASKS_FOR_A_PASSWORD);
     let program = installation.computer.program.clone();
     let folder = program.parent().unwrap().to_owned();
     let folder_above = folder.parent().unwrap().to_owned();
@@ -237,6 +247,7 @@ fn a_program_that_others_can_change_is_not_started_as_an_administrator() {
         );
         fs::set_permissions(fault, Permissions::from_mode(0o755)).unwrap();
     }
+    assert_eq!(installation.starts_of_sudo(), "");
     assert_eq!(installation.questions(), "");
 }
 

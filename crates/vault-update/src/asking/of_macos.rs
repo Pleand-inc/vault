@@ -1,25 +1,28 @@
 use super::{Failure, Installation};
 use crate::administrator::Administrator;
 use crate::downloading::Downloaded;
-use std::ffi::OsString;
+use crate::handing_over::{both_in_one_file, LINE_OF_THE_BEGINNING, WORDS_THAT_TAKE_THE_FILES};
+use crate::waiting::{end_within, found_within};
 use std::fs;
 use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitStatus, Stdio};
-use std::thread;
+use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 use vault_file::access::{new_file, FOR_THE_USER_ALONE};
 
 const WRITABLE_BY_OTHERS: u32 = 0o022;
 const PLACES_WHOSE_OWNER_IS_READ: usize = 3;
-const TIME_BETWEEN_TWO_LOOKS: Duration = Duration::from_millis(50);
-const NAME_OF_THE_RECORD: &str = "osascript.log";
+const NAME_OF_THE_RECORD_OF_SUDO: &str = "sudo.log";
+const NAME_OF_THE_RECORD_OF_THE_QUESTION: &str = "osascript.log";
+const WITHOUT_ASKING_FOR_A_PASSWORD: &str = "-n";
 const DECLINED: &str = "(-128)";
 
 pub struct InstalledProgram {
     path: PathBuf,
+    sudo: PathBuf,
+    wait_for_sudo: Duration,
     program_that_asks: PathBuf,
 }
 
@@ -45,22 +48,47 @@ fn script_for(command: &str, version: &str) -> String {
     )
 }
 
-fn end_within(asked: &mut Child, wait: Duration) -> io::Result<Option<ExitStatus>> {
-    let end = Instant::now() + wait;
-    loop {
-        let ended = asked.try_wait()?;
-        if ended.is_some() || Instant::now() >= end {
-            return Ok(ended);
-        }
-        thread::sleep(TIME_BETWEEN_TWO_LOOKS);
-    }
+fn started_into(record: &Path, command: &mut Command) -> io::Result<Child> {
+    let output = new_file(record, FOR_THE_USER_ALONE)?;
+    command
+        .stdout(output.try_clone()?)
+        .stderr(output)
+        .process_group(0)
+        .spawn()
 }
 
 fn said_in(record: &Path) -> String {
     fs::read(record).map_or_else(
         |cause| cause.to_string(),
-        |said| String::from_utf8_lossy(&said).trim().replace('\r', "\n"),
+        |said| {
+            String::from_utf8_lossy(&said)
+                .trim()
+                .replace("\r\n", "\n")
+                .replace('\r', "\n")
+        },
     )
+}
+
+fn without_the_beginning(said: &str) -> String {
+    said.split_once(LINE_OF_THE_BEGINNING)
+        .map_or(said, |(_of_sudo, of_the_update)| of_the_update.trim())
+        .to_owned()
+}
+
+struct Update {
+    sudo: Child,
+    record: PathBuf,
+}
+
+impl Update {
+    fn begins_within(&mut self, wait: Duration) -> io::Result<bool> {
+        let begins = found_within(wait, || {
+            let has_ended = self.sudo.try_wait()?.is_some();
+            let has_begun = said_in(&self.record).contains(LINE_OF_THE_BEGINNING);
+            Ok((has_ended || has_begun).then_some(has_begun))
+        })?;
+        Ok(begins == Some(true))
+    }
 }
 
 impl InstalledProgram {
@@ -76,30 +104,70 @@ impl InstalledProgram {
         }
         Ok(Self {
             path,
+            sudo: administrator.sudo.clone(),
+            wait_for_sudo: administrator.wait_for_sudo,
             program_that_asks: administrator.program_that_asks.clone(),
         })
     }
 
-    fn ask(&self, script: String, record: &Path) -> io::Result<Child> {
-        let output = new_file(record, FOR_THE_USER_ALONE)?;
-        Command::new(&self.program_that_asks)
-            .args([OsString::from("-e"), OsString::from(script)])
-            .stdin(Stdio::null())
-            .stdout(output.try_clone()?)
-            .stderr(output)
-            .process_group(0)
-            .spawn()
+    fn update_by_a_rule(&self, downloaded: &Downloaded) -> Result<Option<Update>, Failure> {
+        let both = both_in_one_file(downloaded).map_err(Failure::NotHandedOver)?;
+        let record = downloaded.folder.join(NAME_OF_THE_RECORD_OF_SUDO);
+        let started = started_into(
+            &record,
+            Command::new(&self.sudo)
+                .arg(WITHOUT_ASKING_FOR_A_PASSWORD)
+                .arg(&self.path)
+                .args(WORDS_THAT_TAKE_THE_FILES)
+                .stdin(both),
+        );
+        Ok(started.ok().map(|sudo| Update { sudo, record }))
     }
 
-    pub fn install(
+    pub fn install_by_a_rule(
+        &self,
+        downloaded: &Downloaded,
+        wait: Duration,
+    ) -> Result<Option<Installation>, Failure> {
+        let start = Instant::now();
+        let not_watched = |cause| Failure::NotAsked(self.sudo.clone(), cause);
+        let Some(mut update) = self.update_by_a_rule(downloaded)? else {
+            return Ok(None);
+        };
+        if !update
+            .begins_within(wait.min(self.wait_for_sudo))
+            .map_err(not_watched)?
+        {
+            return Ok(None);
+        }
+        let left = wait.saturating_sub(start.elapsed());
+        let ended = end_within(&mut update.sudo, left).map_err(not_watched)?;
+        let said = without_the_beginning(&said_in(&update.record));
+        match ended {
+            None => Ok(Some(Installation::Started)),
+            Some(status) if status.success() => Ok(Some(Installation::Ended(said))),
+            Some(_failed) => Err(Failure::NotInstalled(said)),
+        }
+    }
+
+    fn ask(&self, script: &str, record: &Path) -> io::Result<Child> {
+        started_into(
+            record,
+            Command::new(&self.program_that_asks)
+                .args(["-e", script])
+                .stdin(Stdio::null()),
+        )
+    }
+
+    pub fn install_after_a_question(
         &self,
         downloaded: &Downloaded,
         wait: Duration,
     ) -> Result<Installation, Failure> {
-        let record = downloaded.folder.join(NAME_OF_THE_RECORD);
+        let record = downloaded.folder.join(NAME_OF_THE_RECORD_OF_THE_QUESTION);
         let command = command_for_the_administrator(&self.path, downloaded);
         let ended = self
-            .ask(script_for(&command, &downloaded.version), &record)
+            .ask(&script_for(&command, &downloaded.version), &record)
             .and_then(|mut asked| end_within(&mut asked, wait))
             .map_err(|cause| Failure::NotAsked(self.program_that_asks.clone(), cause))?;
         match ended {

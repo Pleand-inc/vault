@@ -280,7 +280,7 @@ impl Mac {
 const ASKED_BY_THE_EXTENSION: &str =
     r#"{"id":7,"type":"login-ask","page":"https://shop.example.com"}"#;
 const ANSWER_WITH_THE_LOGIN: &str =
-    r#"{"id":7,"ok":true,"username":"main@shop.example.com","password":"password of 본점 5ecret"}"#;
+    r#"{"id":7,"ok":true,"username":"main@shop.example.com","password":"opens 본점 5ecret"}"#;
 const STATUS_OF_THE_CONNECTION: &str = r#"{"type":"asking-device-status"}"#;
 
 fn messages_until_the_answer(host: &mut HostThatIsAsked) -> Vec<String> {

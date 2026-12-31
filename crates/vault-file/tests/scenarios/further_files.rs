@@ -4,7 +4,7 @@ use crate::changed_fields::{names_the_field, with, within, without};
 use crate::support::{fields_in, json_of, text_in, FieldsAsWritten};
 use std::path::Path;
 use vault_file::form;
-use vault_file::further::{self, Failure};
+use vault_file::further::{self, Failure, Identifier};
 
 const SHARED_EXAMPLE: &str = include_str!("../../../../test-vectors/further-file.json");
 
@@ -31,6 +31,30 @@ fn the_further_file_of_the_example_is_read_under_the_name_that_the_extension_giv
         vault.opened_by,
         text_in(&fields_in(fields["openedBy"].get())["vault"])
     );
+}
+
+#[test]
+fn an_identifier_is_read_from_the_32_lower_case_digits_that_it_is_written_as_and_from_no_other() {
+    let digits = "0a3f00000000000000000000000000d1";
+
+    let read = Identifier::read_hexadecimal(digits).unwrap();
+
+    assert_eq!(read.hexadecimal(), digits);
+    assert_eq!(read.text(), "Cj8AAAAAAAAAAAAAAAAA0Q==");
+    for no_identifier in [
+        "",
+        "0A3F00000000000000000000000000D1",
+        "a3f00000000000000000000000000d1",
+        "00a3f00000000000000000000000000d1",
+        "+a3f00000000000000000000000000d1",
+        "0g3f00000000000000000000000000d1",
+    ] {
+        assert_eq!(
+            Identifier::read_hexadecimal(no_identifier),
+            None,
+            "{no_identifier}"
+        );
+    }
 }
 
 #[test]

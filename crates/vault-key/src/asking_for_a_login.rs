@@ -1,14 +1,13 @@
 use crate::asking_a_device::{self, Asker, Ending, Fault, Progress, Reply};
 use crate::client::{self, Surroundings};
-use crate::connection::Connection;
-use crate::login_of_a_device::{
-    answer_to_a_page, AnswerWithALogin, HandedLogin, LoginOfADevice, LoginToFill,
-};
+use crate::connection::ConnectedAccount;
+use crate::givers::accounts_in_order;
+use crate::login_of_a_device::{answer_to_a_page, AnswerWithALogin, HandedLogin, LoginToFill};
 use crate::news::News;
 use crate::places::{self, minutes_in, Places};
 use crate::protocol::Why;
 use crate::question::LoginThatIsAsked;
-use crate::record::{self, By, LineOfALogin, Refusal};
+use crate::record::{self, AccountOfALine, By, LineOfALogin, Refusal};
 use crate::serving::new_id;
 use crate::signals::Heard;
 use serde::Serialize;
@@ -58,6 +57,11 @@ pub struct EndOfAnAsking {
 struct ProgressOfALogin {
     asking: Progress,
     is_recorded: bool,
+}
+
+enum EndToRecord {
+    GivenByADevice { account: Option<String> },
+    Refused(Refusal),
 }
 
 impl fmt::Display for Cause {
@@ -223,7 +227,7 @@ impl Asker {
         let not_recorded = if progress.is_recorded || matches!(failure, Failure::NotRecorded) {
             None
         } else {
-            self.write_the_line_of(page, (None, Some(Refusal::from(&failure))))
+            self.write_the_line_of(page, EndToRecord::Refused(Refusal::from(&failure)))
                 .err()
         };
         EndOfAnAsking {
@@ -242,16 +246,17 @@ impl Asker {
         }
     }
 
-    fn write_the_line_of(
-        &self,
-        page: &str,
-        (by, refused): (Option<By>, Option<Refusal>),
-    ) -> Result<(), Cause> {
+    fn write_the_line_of(&self, page: &str, end: EndToRecord) -> Result<(), Cause> {
+        let (by, account, refused) = match end {
+            EndToRecord::GivenByADevice { account } => (Some(By::Device), account, None),
+            EndToRecord::Refused(refusal) => (None, None, Some(refusal)),
+        };
         let line = LineOfALogin {
             id: new_id().map_err(Cause::IdOfTheLine)?,
             time: record::utc_of((self.clock)()).map_err(Cause::LineOfTheRecord)?,
             page: page.to_owned(),
             by,
+            account,
             refused,
         };
         record::write_a_login(&self.places.record_file, &line).map_err(Cause::LineOfTheRecord)
@@ -262,33 +267,54 @@ impl Asker {
         page: &str,
         (surroundings, progress): (&dyn Surroundings, &mut ProgressOfALogin),
     ) -> Result<LoginToFill, Failure> {
-        let (_connection, held) = self.connection_and_held_login(page, progress)?;
+        let (_accounts, held) = self.accounts_and_held_login(page, progress)?;
         if let Some(login) = held {
             return Ok(login);
         }
         self.what_is_asked_for(page)?;
         let tell_that_it_waits = || surroundings.tell(&News::LoginWaitsForItsTurn);
         let turn = self.turn_to_ask((surroundings, &tell_that_it_waits), &mut progress.asking)?;
-        let (connection, held) = self.connection_and_held_login(page, progress)?;
+        let (accounts, held) = self.accounts_and_held_login(page, progress)?;
         if let Some(login) = held {
             return Ok(login);
         }
-        let given = self.login_of_a_device((page, &connection), (surroundings, progress))?;
+        let gave_the_last_time = self.account_that_gave_the_login(page, &accounts)?;
+        for account in accounts_in_order(accounts, gave_the_last_time.as_ref()) {
+            let given = self.login_of_a_device((page, &account), (surroundings, progress))?;
+            if let Some(login) = given {
+                return Ok(login);
+            }
+        }
         drop(turn);
-        Ok(given)
+        Err(Failure::NoLogin)
     }
 
-    fn connection_and_held_login(
+    fn account_that_gave_the_login(
+        &self,
+        page: &str,
+        accounts: &[ConnectedAccount],
+    ) -> Result<Option<AccountOfALine>, Failure> {
+        if accounts.len() < 2 {
+            return Ok(None);
+        }
+        record::account_that_gave_the_login(&self.places.record_file, page)
+            .map_err(|cause| Failure::Failed(Cause::LineOfTheRecord(cause)))
+    }
+
+    fn accounts_and_held_login(
         &self,
         page: &str,
         progress: &mut ProgressOfALogin,
-    ) -> Result<(Connection, Option<LoginToFill>), Failure> {
-        let connection = self.connection()?.ok_or(Failure::NotConnected)?;
+    ) -> Result<(Vec<ConnectedAccount>, Option<LoginToFill>), Failure> {
+        let accounts = self.accounts()?;
+        if accounts.is_empty() {
+            return Err(Failure::NotConnected);
+        }
         let held = client::held_login(&self.places.socket, page, &|| progress.asking.goes_on())
             .map_err(|failure| progress.failure_of(failure))?;
         progress.is_recorded = held.is_some();
         progress.asking.check_that_it_goes_on()?;
-        Ok((connection, held))
+        Ok((accounts, held))
     }
 
     fn what_is_asked_for(&self, page: &str) -> Result<LoginThatIsAsked, Failure> {
@@ -306,18 +332,24 @@ impl Asker {
 
     fn login_of_a_device(
         &self,
-        (page, connection): (&str, &Connection),
+        (page, account): (&str, &ConnectedAccount),
         (surroundings, progress): (&dyn Surroundings, &mut ProgressOfALogin),
-    ) -> Result<LoginToFill, Failure> {
+    ) -> Result<Option<LoginToFill>, Failure> {
         let asked = self.what_is_asked_for(page)?;
         let tell_that_it_waits = || surroundings.tell(&News::LoginWaitsForAnApproval);
         let reply = self.reply_of_a_device(
-            (connection, &asked),
+            (account, &asked),
             ((surroundings, &tell_that_it_waits), &mut progress.asking),
         )?;
-        let login = login_in(reply, page)?;
+        let login = match answer_in(reply, page)? {
+            AnswerWithALogin::Login(login) => login,
+            AnswerWithALogin::NoLogin => return Ok(None),
+        };
         progress.asking.check_that_it_goes_on()?;
-        self.write_the_line_of(page, (Some(By::Device), None))
+        let given = EndToRecord::GivenByADevice {
+            account: account.connection.account.clone(),
+        };
+        self.write_the_line_of(page, given)
             .map_err(|_not_written| Failure::NotRecorded)?;
         progress.is_recorded = true;
         let to_fill = login.to_fill();
@@ -325,7 +357,7 @@ impl Asker {
             page: asked.page,
             login,
             minutes: asked.minutes.into(),
-            device: connection.device.clone(),
+            device: account.connection.device.clone(),
         };
         client::hand_over_a_login(
             &self.places.socket,
@@ -334,17 +366,15 @@ impl Asker {
         )
         .map_err(|failure| progress.failure_of(failure))?;
         progress.asking.check_that_it_goes_on()?;
-        Ok(to_fill)
+        Ok(Some(to_fill))
     }
 }
 
-fn login_in(reply: Reply, page: &str) -> Result<LoginOfADevice, Failure> {
+fn answer_in(reply: Reply, page: &str) -> Result<AnswerWithALogin, Failure> {
     match reply {
-        Reply::Opened(opened) => match opened.and_then(|opened| answer_to_a_page(&opened, page)) {
-            Some(AnswerWithALogin::Login(login)) => Ok(login),
-            Some(AnswerWithALogin::NoLogin) => Err(Failure::NoLogin),
-            None => Err(Failure::OfTheApproval(Ending::AnswerNotOpened)),
-        },
+        Reply::Opened(opened) => opened
+            .and_then(|opened| answer_to_a_page(&opened, page))
+            .ok_or(Failure::OfTheApproval(Ending::AnswerNotOpened)),
         Reply::ServerNotReached => Err(Failure::ServerNotReached),
         Reply::DeviceEnded => Err(Failure::NotConnected),
     }

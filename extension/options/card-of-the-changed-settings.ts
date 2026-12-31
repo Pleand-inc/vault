@@ -1,5 +1,4 @@
 import type { AccountWithSettings } from "chrome-vault/options/accounts-with-settings";
-import type { CommandsOfTheMac } from "chrome-vault/src/commands-of-the-mac";
 import { connectedDeviceOf } from "chrome-vault/src/connection";
 import type { OpenVault } from "chrome-vault/src/connection";
 import { bytesToB64 } from "chrome-vault/src/crypto";
@@ -49,7 +48,6 @@ export interface PageAroundTheChangedSettings extends Pick<
   "authenticator" | "vault"
 > {
   card: HTMLElement;
-  commands: CommandsOfTheMac;
   accounts: () => Promise<AccountWithSettings[]>;
   openingOfTheVault: () => PageThatConfirms["isStillOpen"];
   whileAsking: (
@@ -232,8 +230,7 @@ export class CardOfTheChangedSettings {
     const isConfirmed =
       owner !== undefined &&
       (await this.follow(owner.holder, shown.waiting, isStillOpen));
-    if (isConfirmed && owner.isTheFirst)
-      handTheSettingsOver(owner.holder, this.page.commands);
+    if (isConfirmed) handTheSettingsOver(owner.holder, owner.commands);
     if (!(await isStillOpen())) return;
     if (isConfirmed) this.owners.delete(placeOf(shown));
     else this.owners.clear();

@@ -80,7 +80,7 @@ fn given(file: &Path, opener: &str) -> Message {
 }
 
 pub fn read(first: &Path, request: &Request) -> Message {
-    let Some(id) = Identifier::read(&request.further_vault) else {
+    let Some(id) = request.further_vault.as_deref().and_then(Identifier::read) else {
         return Message::bad_request();
     };
     let file = file_beside(first, &id);

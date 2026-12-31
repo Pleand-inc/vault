@@ -20,6 +20,7 @@ pub mod enclave;
 pub mod enroll;
 pub mod escapes;
 pub mod gate;
+pub mod givers;
 pub mod hold;
 pub mod http;
 pub mod keys;

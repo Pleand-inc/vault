@@ -19,6 +19,7 @@ use std::os::unix::net::UnixStream;
 use std::process::Output;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
+use vault_key::keys_of_a_device::KeyForTheRun;
 use vault_key::news::News;
 use vault_key::parts::Parts;
 use vault_key::protocol::{Answer, Ask, Names};
@@ -161,7 +162,10 @@ fn a_hold_ends_a_process_with_a_key_of_a_device_alone_and_says_nothing_of_an_upd
 
 fn run_with_a_key_for_itself(home: &Home) -> (BufReader<UnixStream>, String) {
     let ask = Ask::WithKeysOfTheRun {
-        keys: vec![key_from_a_device("third", "https://localhost:1/")],
+        keys: vec![KeyForTheRun {
+            key: key_from_a_device("third", "https://localhost:1/"),
+            account: None,
+        }],
         wrapped: Box::new(Ask::RunWithoutAPerson {
             names: Names {
                 name: String::from("third"),

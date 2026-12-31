@@ -121,9 +121,8 @@ impl LoginsOfDevices {
         self.held.retain(|held| now < held.until);
     }
 
-    pub fn drop_those_of_others_than(&mut self, device: Option<&str>) {
-        self.held
-            .retain(|held| Some(held.device.as_str()) == device);
+    pub fn drop_those_of_others_than(&mut self, devices: &[String]) {
+        self.held.retain(|held| devices.contains(&held.device));
     }
 
     #[must_use]

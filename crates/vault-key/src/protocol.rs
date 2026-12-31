@@ -1,6 +1,6 @@
 use crate::added_keys::OpenedAddedKey;
 use crate::keys::label_of;
-use crate::keys_of_a_device::{HandedKey, KeyOfADevice};
+use crate::keys_of_a_device::{HandedKey, KeyForTheRun};
 use crate::login_of_a_device::{HandedLogin, LoginToFill};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -89,7 +89,7 @@ pub enum Ask {
         wrapped: Box<Ask>,
     },
     WithKeysOfTheRun {
-        keys: Vec<KeyOfADevice>,
+        keys: Vec<KeyForTheRun>,
         wrapped: Box<Ask>,
     },
 }

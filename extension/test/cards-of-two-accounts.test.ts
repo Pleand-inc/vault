@@ -10,6 +10,10 @@ import {
   icon,
   network,
 } from "chrome-vault/test/background-of-a-device";
+import {
+  connectionToAFurtherAccountOn,
+  copyOpened,
+} from "chrome-vault/test/copies-for-a-mac";
 import { settingsWith } from "chrome-vault/test/fake-settings-of-the-keys";
 import {
   confirmedOn,
@@ -71,6 +75,9 @@ const aMonthWaitsAtHome = () =>
       companies: [],
     }),
   );
+
+const accountsOf = (copies: ReturnType<MacOfTheTests["copies"]>) =>
+  copies.map(({ furtherVault }) => furtherVault ?? null);
 
 beforeEach(startAgain);
 
@@ -208,8 +215,7 @@ for (const { silent, mac, name } of [
 test("a card from before a lock is not shown after an unlock while its server is away", async () => {
   one.asksFor("first");
   other.asksFor("first");
-  const popup = await openThePopup();
-  assert.deepEqual(popup.macs(), [nameOfOne, nameOfOther]);
+  assert.equal((await openThePopup()).cards().length, 2);
   mock.timers.reset();
   await linesAfterALock();
   network.servers.length = 0;
@@ -304,15 +310,37 @@ test("the end of the connection of the first account leaves the card of the furt
   assert.deepEqual(card.buttons(), answersOfACard);
 });
 
-test("commands of the Mac that are connected for a further account get no settings of it when the popup is opened", async () => {
+test("an opening of the popup hands the settings of each account over that the commands of the Mac are connected to", async () => {
   const mac = new MacOfTheTests();
-  mac.holdsTheConnectionOf(serverAtHome.settings.address, other.person().id);
   computer.mac = mac;
-  other.personSets({ usual: [1, "hour"] });
+  connectionToAFurtherAccountOn(mac, home);
+  await openThePopup();
+  const besideTheFurtherAlone = await mac.copiesOnceThereAre(1);
+  mac.holdsTheConnectionOf(fake.settings.address, one.person().id);
+
+  await openThePopup();
+
+  const [, ...besideBoth] = await mac.copiesOnceThereAre(3);
+  assert.deepEqual(accountsOf(besideTheFurtherAlone), [home.id]);
+  assert.deepEqual(new Set(accountsOf(besideBoth)), new Set([null, home.id]));
+});
+
+test("a setting that changed on the server of a further account while its card stands is handed over once, for that account", async () => {
+  const mac = new MacOfTheTests();
+  computer.mac = mac;
+  mac.holdsTheConnectionOf(fake.settings.address, one.person().id);
+  connectionToAFurtherAccountOn(mac, home);
   other.asksFor("first");
+  await openThePopup();
+  await mac.copiesOnceThereAre(2);
 
-  const popup = await openThePopup();
+  other.personSets({ usual: [1, "hour"] });
+  await pass(seconds.of(15));
 
-  assert.ok(popup.cardOf(nameOfOther).texts().includes(oneHour));
-  await mac.copiesOnceThereAre(0);
+  const [, , copy] = await mac.copiesOnceThereAre(3);
+  assert.equal(copy?.furtherVault, home.id);
+  assert.deepEqual(copyOpened(home.holder(), copy), {
+    person: settingsWith({ usual: [1, "hour"] }),
+    companies: [],
+  });
 });

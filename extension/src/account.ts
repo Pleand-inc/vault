@@ -1353,6 +1353,7 @@ export class Account {
       commands: this.world.commands,
       keyOfTheAccount: keyOfTheAccountOf(held),
       server,
+      address: held.address,
       person,
       device,
       signed: (request) => this.signed(request),

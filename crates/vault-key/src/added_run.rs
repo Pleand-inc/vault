@@ -226,17 +226,8 @@ fn label_of_the_key(key: &AddedKey) -> String {
     label_of(&key.fields.name, key.fields.environment.as_deref())
 }
 
-fn name_that_misses_a_key_of_the_vault(failure: &asking::Failure) -> Option<String> {
-    match failure {
-        asking::Failure::Client(client::Failure::Refused(
-            Why::NoKey { name } | Why::NoKeyForTheEnvironment { name, .. },
-        )) => Some(name.clone()),
-        asking::Failure::Client(_) | asking::Failure::Ended(_) | asking::Failure::Fault(_) => None,
-    }
-}
-
 fn beside_the_added_keys(cause: asking::Failure, keys: &AddedKeys) -> Failure {
-    let Some(name) = name_that_misses_a_key_of_the_vault(&cause) else {
+    let Some(name) = cause.name_without_a_key_at_the_mac().map(str::to_owned) else {
         return Failure::Asking(cause);
     };
     let environments = keys.environments_of(&name);
@@ -278,6 +269,7 @@ fn line_of_an_added_key(name: &str, by: By) -> KeyOfALine {
         name: name.to_owned(),
         level: Some(Level::Open),
         by: Some(by),
+        account: None,
     }
 }
 

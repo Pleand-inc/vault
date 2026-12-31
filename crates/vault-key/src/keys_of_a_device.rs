@@ -47,6 +47,16 @@ pub struct GivenKey {
 pub struct HandedKey {
     pub key: KeyOfADevice,
     pub minutes: Number,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+pub struct KeyForTheRun {
+    #[serde(flatten)]
+    pub key: KeyOfADevice,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
 }
 
 fn time_of(minutes: &Number) -> Option<Duration> {
@@ -67,6 +77,12 @@ impl GivenKey {
 impl fmt::Debug for KeyOfADevice {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{} of a device", self.name)
+    }
+}
+
+impl fmt::Debug for KeyForTheRun {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} for one run", self.key.name)
     }
 }
 
@@ -97,6 +113,7 @@ impl HandedKey {
         Some(HeldKey {
             key: self.key.as_a_key()?,
             until: now + time_of(&self.minutes)?,
+            account: self.account.clone(),
         })
     }
 }
@@ -104,6 +121,22 @@ impl HandedKey {
 pub struct HeldKey {
     pub key: Key,
     pub until: SystemTime,
+    pub account: Option<String>,
+}
+
+pub struct KeyGivenForTheRun {
+    pub key: Key,
+    pub account: Option<String>,
+}
+
+impl KeyForTheRun {
+    #[must_use]
+    pub fn given(&self) -> Option<KeyGivenForTheRun> {
+        Some(KeyGivenForTheRun {
+            key: self.key.as_a_key()?,
+            account: self.account.clone(),
+        })
+    }
 }
 
 impl HeldKey {

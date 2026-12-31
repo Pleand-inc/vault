@@ -78,7 +78,7 @@ import { milliseconds } from "code-checks/values/time";
 
 export interface DeviceOfTheApprovals extends AsksOfADevice, DeviceWithAFile {
   local: StorageOfAConnection;
-  commands: CommandsOfTheMac | null;
+  commands: CommandsOfTheMac;
   number: NumberOfThoseThatWait;
 }
 

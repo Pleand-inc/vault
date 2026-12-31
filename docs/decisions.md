@@ -1,6 +1,6 @@
 # Decisions
 
-The entries below are about the code of the Chrome extension in `extension/`, in the section [Further accounts](#further-accounts) also about the crates that read and write a further file, in the section [Types of keys](#types-of-keys) also about the crates that decide and show whether a key is asked for, in the section [Changes of keys](#changes-of-keys) also about the command that adds a key, in the section [Programs of the keys](#programs-of-the-keys) about the programs that do the work of `vault key` and of `vault otp`, in the section [Commands of a Mac](#commands-of-a-mac) also about the code that keeps the connection of the commands, the ends of the open keys and the keys that a program adds, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
+The entries below are about the code of the Chrome extension in `extension/`, in the section [Further accounts](#further-accounts) also about the crates that read and write a further file, in the section [Types of keys](#types-of-keys) also about the crates that decide and show whether a key is asked for, in the section [Changes of keys](#changes-of-keys) also about the command that adds a key, in the section [Programs of the keys](#programs-of-the-keys) about the programs that do the work of `vault key` and of `vault otp`, in the section [Commands of a Mac](#commands-of-a-mac) also about the code that keeps the connections of the commands, the account that is asked, the ends of the open keys and the keys that a program adds, in the section [The app for iPhone](#the-app-for-iphone) about the app in `ios/`, and, in the section [Releases](#releases), about how the programs are released and updated. Paths in them are relative to `extension/`. Each section is one part, and each entry is headed by the file and the names it decides; find an entry by the file or by the name of the code.
 
 Code of the extension, of the app and of the releases that has no entry here has no recorded reason beyond what its names, its tests and the specs in `specs/` say.
 
@@ -394,9 +394,12 @@ A message names the account by the identifier of its further file, and by `null`
 
 - Reason: the vault has one way to open, and a further file has none of its own.
 
-### `src/settings-for-the-mac.ts` `handTheSettingsOver` The commands of the Mac get the settings of the first account alone
+### `src/settings-for-the-mac.ts` `handTheSettingsOver` The settings of each account go to the connection that the commands of the Mac have for it
 
-- Reason: the commands open the copy with the key of the first file. A copy that is sealed with another key would open to nothing, and they would follow the starting settings in the place of those that the person chose.
+The copy is sealed with the key of the file of its account and kept beside the connection of that account.
+
+- Reason: a key that a device gives follows the settings of its account by the answer of that device. The copy is for the keys that the Mac opens by itself.
+- Cost: the Mac opens the first file alone, so that nothing opens the copy of a further account yet.
 
 ### `../test-vectors/further-file.json` The extension and the crates read one further file
 
@@ -656,11 +659,26 @@ The Secure Enclave uses no key while the screen is locked, as [platform-facts.md
 - Rejected: a try of the Secure Enclave at each status. The page asks for the status whenever it is opened, and the press tells of a Mac that makes no key already.
 - Cost: on a Mac without a Secure Enclave the page offers the connection, and the press ends with the sentence for a Mac that makes no keys.
 
-### `../crates/vault-key/src/connection.rs` One connection for a Mac, in a file of its own that is replaced as a whole
+### `../crates/vault-key/src/connection.rs` One connection for each account, in a file of its own that is replaced as a whole
 
-The file stands beside `vault-key.json`. The handles of the keys that wait for a connection stand in a further file, and the connection in use stays until the new one was opened once.
+The file of the first account stands beside `vault-key.json`. The handles of the keys that wait for a connection stand in another file, and the connection in use stays until the new one was opened once.
 
 - Reason: a program that rewrote `vault-key.json` could lose what a person wrote there. A press that fails halfway leaves a Mac that worked as it was.
+
+### `../crates/vault-key/src/places.rs` The connection of a further account stands in a folder that is named by its further file
+
+The folder is `vault-key-accounts/<identifier in hexadecimal>/` beside `vault-key.json`, and its files have the names of those of the first account.
+
+- Reason: the extension and the host call the account by that identifier already. The person and the server can change behind one file, and the connection is then replaced in its place.
+- Rejected: one file with a list of connections. An earlier `vault` reads the one connection of that file, and a write for one account would touch the others.
+- Rejected: the folder beside the further file. It can stand in a folder that another program copies elsewhere, such as one that syncs, and a connection is of one Mac.
+
+### `../crates/vault/src/host/request.rs` The messages about the connection name a further account in a field
+
+`furtherVault` is missing or null for the first account.
+
+- Reason: the page of a further account opens only at a host that knows the further files, and each release that knows them knows this field.
+- `vault` started once more by the host checks the identifier, so that one place decides what names a folder. It reads the standard input for each act, and an empty input is the first account: a host of an earlier version that still runs beside a replaced file goes on.
 
 ### `src/settings-for-the-mac.ts` `handTheSettingsOver` The extension hands its Mac the settings that it follows, and the commands read none from the server
 
@@ -716,10 +734,32 @@ The file stands beside `vault-key.json`. The handles of the keys that wait for a
 - A first request without an answer is sent once more, with a new question. The server may have added the approval and only its answer was lost. The second then gets the id of that approval, and the run withdraws it.
 - After a 429 and after a 401 while it waits, the run ends and does not ask at the Mac: the person said no, or ended the connection, and a prompt would ask the same thing again.
 
+### `../crates/vault-key/src/givers.rs` `givers_in_order`, `AskedInVain::next` A run asks one account after another, and the next one only for a key that the last one does not have
+
+- Reason: a device answers for a key that its vault does not hold already, so that the server and the devices need nothing new, and a person sees a card of an account only when that account may hold the key.
+- Rejected: asking every account at once. Each run would bring a card on the devices of an account that has nothing to do with it, and the devices of a company would be asked for the names of personal keys each time.
+- Rejected: the names of the keys of each account handed to the commands. They would stand on the Mac in clear, also those that no command ever used.
+- The account that gave a key the last time is asked first. The record of the runs says which one it was, because it holds the names of the keys and how each was opened already. A record that is old, cut or gone costs a press and changes no result.
+- What an account did not have is asked for next. A run that cannot get all its keys starts nothing, and in this order it ends before a person approved keys that open and are not used.
+- Cost: the first use of a key of a further account takes two presses.
+
+### `../crates/vault-key/src/asking.rs` `AskerOfARun` A server that is not reached ends the asking, and a connection that ended does not
+
+- Reason: that an account does not have a key is known only from its answer. A further account asked in the place of one that is away would show a card for a name that may be of the other. An account whose connection ended has no answer left to wait for, and the run goes on as on a Mac that never had it.
+- Rejected: asking at the Mac when one of two connections ended. The Mac opens the first file alone, so that a key of a further account would end the run although a device can give it.
+- Cost: while the server of the first account is away, a key of a further account that no run used before is not reached.
+
+### `../crates/vault-key/src/givers.rs` `Giver::TheMac` A Mac whose first account is not connected asks the further accounts first and at the Mac last
+
+- Reason: a presence needs a person in front of the Mac and ends the asking. A device can answer from elsewhere, and its answer that it has no such key lets the run go on.
+- Rejected: asking at the Mac first. A presence for a key of a further account would open nothing, and the run would end without having asked for it.
+- A run hears its signals once. A presence that may be followed by a further account goes on hearing them, and the run then ends as a withdrawn one. During the last presence a signal ends the program at once.
+
 ### `../crates/vault-key/src/asking_a_device.rs` `turn_to_ask` The runs and the askings for a login of a Mac ask one after another, by a lock that the system frees
 
 - Reason: an agent starts commands side by side, and the server takes one waiting approval of a Mac. Runs of one key, and tabs of one site, then need one press. A run that is killed leaves no lock behind.
 - Rejected: one question that gathers the keys of several runs. The first one is sealed and may be on a screen when the second run starts.
+- The lock is one for all accounts, because the person sees one card of a Mac at a time. A run takes it anew for each question. An asking for a login keeps it through all its questions, because the person waits for it in front of the page.
 
 ### `../crates/vault-key/src/approvals.rs` `exchanged` The time of the server is taken as its difference to the clock of the Mac when the answer came
 
@@ -738,6 +778,7 @@ The file stands beside `vault-key.json`. The handles of the keys that wait for a
 - Rejected: an approval that opens the whole vault. It gives every entry for one press, and a copy of the key of the file would have to be left where the other devices can open it.
 - The Mac checks the address of the login against the page by the rule that fills (`../crates/vault-key/src/address.rs`), because a device of an earlier or a changed version could send another one. One table of addresses, `../crates/vault-key/tests/fixtures/addresses-of-logins-and-pages.json`, is read by the tests of both languages.
 - Only a Mac with connected commands asks. A locked extension holds nothing that signs, and a key that it could read while it is locked would be a key in a file.
+- The accounts are asked in the order in which a run asks them. When none of them has the login and the first one is not connected, the popup opens to unlock (`src/askings-of-the-tabs.ts` `opensThePopup`): the locked vault of the Mac may have it, and no device was asked for that one.
 
 ### `../crates/vault-key/src/login_of_a_device.rs` `LoginsOfDevices` The process that holds the keys holds a login for its minutes
 

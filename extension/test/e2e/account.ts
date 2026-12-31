@@ -1143,11 +1143,7 @@ async function connectsAFurtherAccount() {
   return { connected, further };
 }
 
-async function keyOfTheFurtherAccountOn({
-  device,
-  page,
-  dek,
-}: ConnectedDevice) {
+async function furtherFileOn({ device, dek }: ConnectedDevice) {
   const folder = `${device.vaultFile}.further` as const;
   const [file, ...others] = fs
     .readdirSync(folder)
@@ -1161,11 +1157,16 @@ async function keyOfTheFurtherAccountOn({
     dek,
   );
   assert.ok(opened);
+  return opened;
+}
+
+async function keyOfTheFurtherAccountOn(connected: ConnectedDevice) {
+  const { keyOfTheFile, vault } = await furtherFileOn(connected);
   const connection = await connectionOf({
     kind: "open",
-    keyOfTheFile: opened.keyOfTheFile,
-    vault: opened.vault,
-    storage: storageOn(page),
+    keyOfTheFile,
+    vault,
+    storage: storageOn(connected.page),
   });
   assert.ok(connection);
   return bytesStoredAs(connection.keyOfTheAccount);
@@ -1202,6 +1203,35 @@ async function approvesForTheFurtherAccount() {
   assert.equal(mac.loginGivenTo(approval)["password"], PASSWORD_OF_AN_ENTRY);
   log(
     "다른 계정의 Mac 이 물은 로그인: 카드의 맨 위에 그 계정의 이름이 나오고, 승인하면 그 계정의 항목이 그 Mac 에게 감",
+  );
+  return { connected, further };
+}
+
+type DeviceOfTwoAccounts = Awaited<
+  ReturnType<typeof approvesForTheFurtherAccount>
+>;
+
+async function connectsTheCommandsOfTheFurtherAccount(
+  mac: MacWithCommands,
+  { connected, further }: DeviceOfTwoAccounts,
+) {
+  const { device, page } = connected;
+  const ofTheFirst = mac.connection();
+  device.standsOn(mac);
+  await page.reload();
+  await settled(page);
+  await pressAndSettle(page, connectTheCommands, ".macs");
+  assert.ok((await textOf(page)).includes(theCommandsAreConnected));
+  const { vault } = await furtherFileOn(connected);
+  const { person, account } = mac.connectionOfTheAccountIn(vault);
+  assert.deepEqual(
+    { person, account },
+    { person: fake.personOf(further).id, account: further },
+  );
+  assert.deepEqual(mac.connection(), ofTheFirst);
+  await fitsANarrowWindow(page, "macs-of-a-further-account");
+  log(
+    "다른 계정의 페이지에서 연결한 명령: 그 계정의 연결이 따로 생기고, 첫 계정의 연결은 그대로임",
   );
 }
 
@@ -1290,6 +1320,7 @@ async function connectsTheCommandsOfAMac() {
   );
   assert.equal(mac.connection().person, fake.personOf(ADDRESS_WITH_A_MAC).id);
   log("다른 계정에 연결된 Mac: 물은 뒤에 이 계정에 연결함");
+  return mac;
 }
 
 async function visitOn({ browser }: Device) {
@@ -2986,9 +3017,12 @@ try {
     "회사 항목에 보관한 서비스의 패스키: 다른 구성원의 기기에서 로그인되고, 회사 항목이 지워진 뒤에는 브라우저가 답함",
   );
 
-  await approvesForTheFurtherAccount();
+  const deviceOfTwoAccounts = await approvesForTheFurtherAccount();
 
-  if (process.platform === "darwin") await connectsTheCommandsOfAMac();
+  if (process.platform === "darwin") {
+    const mac = await connectsTheCommandsOfAMac();
+    await connectsTheCommandsOfTheFurtherAccount(mac, deviceOfTwoAccounts);
+  }
 
   assert.deepEqual(pageErrors, []);
   console.log(`\n통과: 걸음 ${step}개`);

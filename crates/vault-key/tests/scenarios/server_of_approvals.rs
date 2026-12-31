@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use crate::asking_device::{asking_device, public_key_that_checks_signatures};
+use crate::asking_device::{asking_device, public_key_that_checks_signatures, AskingDevice};
 use crate::process_of_the_keys::when;
 use aws_lc_rs::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use aws_lc_rs::digest::{digest, SHA256};
@@ -67,7 +67,8 @@ pub struct Approval {
     pub state: StateOfAnApproval,
     pub is_withdrawn: bool,
     pub answered_with: Option<Vec<u8>>,
-    added_at: SystemTime,
+    pub added_at: SystemTime,
+    pub asked_by: AskingDevice,
 }
 
 #[derive(Debug)]
@@ -130,6 +131,7 @@ pub struct Kept {
     pub is_behind_by: Duration,
     clock: Box<dyn Fn() -> SystemTime + Send>,
     pub refused_at: Option<SystemTime>,
+    device: AskingDevice,
 }
 
 type Work = Box<dyn FnOnce(&mut Kept) + Send>;
@@ -161,42 +163,65 @@ fn bytes_opened(key: &[u8], sealed: &[u8], associated_data: &[u8]) -> Option<Vec
     Some(opened.to_vec())
 }
 
-fn bytes_sealed(key: &[u8], plaintext: &[u8]) -> Vec<u8> {
+pub fn bytes_sealed(key: &[u8], plaintext: &[u8], associated_data: &[u8]) -> Vec<u8> {
     let iv = random_bytes::<BYTES_OF_AN_IV>().unwrap();
     let mut bytes = plaintext.to_vec();
     LessSafeKey::new(UnboundKey::new(&AES_256_GCM, key).unwrap())
-        .seal_in_place_append_tag(Nonce::assume_unique_for_key(iv), Aad::from(b""), &mut bytes)
+        .seal_in_place_append_tag(
+            Nonce::assume_unique_for_key(iv),
+            Aad::from(associated_data),
+            &mut bytes,
+        )
         .unwrap();
     [iv.as_slice(), &bytes].concat()
 }
 
-fn key_of_the_questions() -> Vec<u8> {
-    URL_SAFE_NO_PAD
-        .decode(asking_device().key_of_the_questions)
-        .unwrap()
+pub fn new_pair() -> (SecretKey, Vec<u8>) {
+    let own = SecretKey::from_slice(&random_bytes::<32>().unwrap()).unwrap();
+    let public_key = own.public_key().to_sec1_bytes().to_vec();
+    (own, public_key)
 }
 
-pub fn opened_for_the_device(question: &[u8], device: &str) -> Option<Vec<u8>> {
-    let asked_by = [NAME_OF_A_QUESTION, &asking_device().person, device].join("\n");
-    bytes_opened(&key_of_the_questions(), &question[1..], asked_by.as_bytes())
+pub fn key_agreed_with(
+    public_key: &[u8],
+    own: &SecretKey,
+    (salt, name): (&[u8], &str),
+) -> [u8; 32] {
+    let agreed = own.diffie_hellman(&PublicKey::from_sec1_bytes(public_key).unwrap());
+    let mut key = [0_u8; 32];
+    Hkdf::<Sha256>::new(Some(salt), agreed.raw_secret_bytes().as_slice())
+        .expand(name.as_bytes(), &mut key)
+        .unwrap();
+    key
 }
 
-pub fn plaintext_in(bytes: &[u8]) -> Vec<u8> {
-    assert_eq!(bytes[0], 1);
-    opened_for_the_device(bytes, &asking_device().device).unwrap()
-}
+impl AskingDevice {
+    fn bytes_of_the_key_of_the_questions(&self) -> Vec<u8> {
+        URL_SAFE_NO_PAD.decode(&self.key_of_the_questions).unwrap()
+    }
 
-pub fn question_in(bytes: &[u8]) -> Question {
-    serde_json::from_slice(&plaintext_in(bytes)).unwrap()
+    pub fn opened(&self, question: &[u8]) -> Option<Vec<u8>> {
+        let asked_by = [NAME_OF_A_QUESTION, &self.person, &self.device].join("\n");
+        bytes_opened(
+            &self.bytes_of_the_key_of_the_questions(),
+            &question[1..],
+            asked_by.as_bytes(),
+        )
+    }
+
+    pub fn plaintext_in(&self, question: &[u8]) -> Vec<u8> {
+        assert_eq!(question[0], 1);
+        self.opened(question).unwrap()
+    }
 }
 
 impl Approval {
     pub fn question(&self) -> Question {
-        question_in(&self.question)
+        serde_json::from_slice(&self.plaintext()).unwrap()
     }
 
     pub fn plaintext(&self) -> Vec<u8> {
-        plaintext_in(&self.question)
+        self.asked_by.plaintext_in(&self.question)
     }
 
     pub fn names(&self) -> Vec<String> {
@@ -211,29 +236,22 @@ impl Approval {
     }
 
     pub fn answer_that_holds(&self, plaintext: &str) -> Vec<u8> {
-        let ephemeral = SecretKey::from_slice(&random_bytes::<32>().unwrap()).unwrap();
-        let own = STANDARD
-            .decode(asking_device().encryption_public_key)
+        let (ephemeral, peer) = new_pair();
+        let asking = STANDARD
+            .decode(&self.asked_by.encryption_public_key)
             .unwrap();
-        let agreed = ephemeral.diffie_hellman(&PublicKey::from_sec1_bytes(&own).unwrap());
         let name = [
             NAME_OF_AN_ANSWER,
             &self.id,
             &URL_SAFE_NO_PAD.encode(digest(&SHA256, &self.question)),
         ]
         .join("\n");
-        let mut key = [0_u8; 32];
-        Hkdf::<Sha256>::new(
-            Some(&key_of_the_questions()),
-            agreed.raw_secret_bytes().as_slice(),
-        )
-        .expand(name.as_bytes(), &mut key)
-        .unwrap();
-        let peer = ephemeral.public_key().to_sec1_bytes();
+        let salt = self.asked_by.bytes_of_the_key_of_the_questions();
+        let key = key_agreed_with(&asking, &ephemeral, (&salt, &name));
         [
             &[1],
-            peer.as_ref(),
-            &bytes_sealed(&key, plaintext.as_bytes()),
+            peer.as_slice(),
+            &bytes_sealed(&key, plaintext.as_bytes(), b""),
         ]
         .concat()
     }
@@ -278,7 +296,7 @@ pub fn answer_from_a_vault(question: &Question, vault: &[KeyOfADevice]) -> Strin
     format!(r#"{{"keys":{}}}"#, serde_json::to_string(&keys).unwrap())
 }
 
-fn is_signed_by_the_asking_device(request: &Recorded, address: &str) -> bool {
+fn is_signed_by(device: &AskingDevice, request: &Recorded, address: &str) -> bool {
     let text = [
         address,
         &request.method,
@@ -290,7 +308,6 @@ fn is_signed_by_the_asking_device(request: &Recorded, address: &str) -> bool {
     let signature = URL_SAFE_NO_PAD
         .decode(request.header("vault-signature"))
         .unwrap();
-    let device = asking_device();
     request.header("vault-person") == device.person
         && request.header("vault-device") == device.device
         && UnparsedPublicKey::new(
@@ -371,6 +388,7 @@ impl Kept {
             is_withdrawn: false,
             answered_with: None,
             added_at: now,
+            asked_by: self.device.clone(),
         });
         Reply::of(
             201,
@@ -413,7 +431,7 @@ impl Kept {
         let time: u64 = request.header("vault-time").parse().unwrap();
         if self.device_is_ended
             || time.abs_diff(now) > MOST_SECONDS_BETWEEN_TWO_CLOCKS
-            || !is_signed_by_the_asking_device(request, address)
+            || !is_signed_by(&self.device, request, address)
         {
             return Reply::of(
                 401,
@@ -522,6 +540,10 @@ fn serve(listener: &TcpListener, kept: &mut Kept, works: &mpsc::Receiver<Work>) 
 
 impl ServerOfTheTests {
     pub fn with_the_clock(clock: impl Fn() -> SystemTime + Send + 'static) -> Self {
+        Self::for_the(asking_device(), clock)
+    }
+
+    pub fn for_the(device: AskingDevice, clock: impl Fn() -> SystemTime + Send + 'static) -> Self {
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         listener.set_nonblocking(true).unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -535,6 +557,7 @@ impl ServerOfTheTests {
                 is_behind_by: Duration::ZERO,
                 clock: Box::new(clock),
                 refused_at: None,
+                device,
             };
             serve(&listener, &mut kept, &to_do);
         });

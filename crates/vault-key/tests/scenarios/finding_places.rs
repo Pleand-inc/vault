@@ -36,13 +36,22 @@ fn without_a_variable_and_without_a_config_everything_is_in_the_folder_of_vault(
     assert_eq!(found.presence_file, folder.join("vault.json.presence"));
     assert_eq!(found.settings_file, folder.join("vault-key.json"));
     assert_eq!(found.record_file, folder.join("vault-key-record.jsonl"));
+    let of_the_first = found.of_the_first_account;
     assert_eq!(
-        found.connection_file,
+        of_the_first.connection_file,
         folder.join("vault-key-connection.json")
     );
     assert_eq!(
-        found.waiting_keys_file,
+        of_the_first.waiting_keys_file,
         folder.join("vault-key-waiting-keys.json")
+    );
+    assert_eq!(
+        of_the_first.settings_of_the_owners_file,
+        folder.join("vault-key-settings-of-the-owners.json")
+    );
+    assert_eq!(
+        found.folder_of_the_further_accounts,
+        folder.join("vault-key-accounts")
     );
     assert_eq!(found.socket, folder.join("key/agent.sock"));
 }

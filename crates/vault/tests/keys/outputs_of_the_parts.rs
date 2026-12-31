@@ -70,7 +70,7 @@ fn let_the_keys_of_the_fixture_wait(home: &Home) {
         device.private_key, device.encryption_public_key
     );
     fs::write(
-        home.places().waiting_keys_file,
+        home.places().of_the_first_account.waiting_keys_file,
         format!(r#"{{"encryption":{key},"signature":{key}}}"#),
     )
     .unwrap();

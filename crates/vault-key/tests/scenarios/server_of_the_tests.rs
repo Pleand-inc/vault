@@ -1,13 +1,11 @@
 #![cfg(test)]
 
 pub use crate::server_of_approvals::{
-    answer_from_a_vault, opened_for_the_device, question_in, Approval, Kept, Question,
-    ServerOfTheTests, StateOfAnApproval,
+    answer_from_a_vault, Approval, Kept, Question, ServerOfTheTests, StateOfAnApproval,
 };
 
-use crate::server_of_approvals::{
-    plaintext_in, Asked, Done, QuestionOfALogin, Received, Recorded, Reply,
-};
+use crate::asking_device::asking_device;
+use crate::server_of_approvals::{Asked, Done, QuestionOfALogin, Received, Recorded, Reply};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use std::time::Duration;
@@ -85,7 +83,7 @@ impl Approval {
 impl Received {
     fn plaintext(&self) -> Vec<u8> {
         let asked: Asked = serde_json::from_slice(&self.request.body).unwrap();
-        plaintext_in(&URL_SAFE_NO_PAD.decode(asked.question).unwrap())
+        asking_device().plaintext_in(&URL_SAFE_NO_PAD.decode(asked.question).unwrap())
     }
 
     pub fn question(&self) -> Question {

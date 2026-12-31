@@ -105,11 +105,12 @@ fn vault_by_a_presence(reason: &str, parts: &Parts) -> Result<OpenedVault, Why> 
         .ok_or(Why::NotEnrolled)?;
     let key = presence::unwrap(&enrolled, parts.enclave.as_ref(), reason)
         .map_err(|failure| why_of_a_presence(&failure))?;
+    let of_the_first_account = &parts.places.of_the_first_account;
     Ok(OpenedVault {
         entries: vault
             .entries(&key)
             .map_err(|failure| why_of_a_vault(&failure))?,
-        owners: connection::settings_that_count(&parts.places, (vault.id(), &key)).map_err(
+        owners: connection::settings_that_count(of_the_first_account, (vault.id(), &key)).map_err(
             |failure| Why::Trouble {
                 message: failure.to_string(),
             },

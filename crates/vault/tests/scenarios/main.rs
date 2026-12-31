@@ -19,6 +19,8 @@ mod computer;
 #[path = "../keys/computer_with_keys.rs"]
 mod computer_with_keys;
 #[cfg(target_os = "macos")]
+mod connecting_a_further_account;
+#[cfg(target_os = "macos")]
 mod connecting_the_commands;
 #[cfg(windows)]
 mod console_of_windows;

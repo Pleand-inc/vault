@@ -8,7 +8,8 @@ pub struct Request {
     pub kind: String,
     pub vault: Option<Box<RawValue>>,
     pub base_revision: Option<String>,
-    pub further_vault: String,
+    pub further_vault: Option<String>,
+    pub account: Option<String>,
     pub address: String,
     pub port: i64,
     pub data: String,
@@ -51,7 +52,8 @@ impl Request {
             kind: value_or_default(fields, "type")?,
             vault: raw_or_none(fields, "vault"),
             base_revision: value_or_none(fields, "baseRevision")?,
-            further_vault: value_or_default(fields, "furtherVault")?,
+            further_vault: value_or_none(fields, "furtherVault")?,
+            account: value_or_none(fields, "account")?,
             address: value_or_default(fields, "addr")?,
             port: value_or_default(fields, "port")?,
             data: value_or_default(fields, "data")?,
@@ -81,19 +83,26 @@ mod tests {
     #[test]
     fn a_field_that_is_null_counts_as_one_that_is_not_there() {
         let request = read(
-            r#"{"type":null,"vault":null,"baseRevision":null,"furtherVault":null,"addr":null,"port":null,"data":null,"waitMs":null,"name":null,"deviceId":null,"refresh":null,"server":null,"person":null,"device":null,"questionKey":null,"settings":null,"page":null}"#,
+            r#"{"type":null,"vault":null,"baseRevision":null,"furtherVault":null,"account":null,"addr":null,"port":null,"data":null,"waitMs":null,"name":null,"deviceId":null,"refresh":null,"server":null,"person":null,"device":null,"questionKey":null,"settings":null,"page":null}"#,
         )
         .unwrap();
 
         assert!(request.vault.is_none());
         assert!(request.settings.is_none());
-        assert_eq!((request.base_revision, request.page), (None, None));
+        assert_eq!(
+            [
+                request.base_revision,
+                request.further_vault,
+                request.account,
+                request.page
+            ],
+            [const { None }; 4]
+        );
         assert_eq!((request.port, request.milliseconds_to_wait), (0, 0));
         assert!(!request.asks_again);
         assert_eq!(
             [
                 request.kind,
-                request.further_vault,
                 request.address,
                 request.data,
                 request.name,
@@ -103,7 +112,7 @@ mod tests {
                 request.asking_device,
                 request.question_key
             ],
-            [const { String::new() }; 10]
+            [const { String::new() }; 9]
         );
     }
 
@@ -113,6 +122,7 @@ mod tests {
             ("type", "5"),
             ("baseRevision", "true"),
             ("furtherVault", "[]"),
+            ("account", "7"),
             ("addr", "[]"),
             ("port", "1.5"),
             ("data", "{}"),

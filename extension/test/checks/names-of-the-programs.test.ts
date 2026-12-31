@@ -18,7 +18,7 @@ const nameOfTheFileOfTheRules =
   /(?<=const NAME_OF_THE_FILE\w*: &str = ")vault-key-code(?:\.new)?(?=")/gu;
 
 const otherFilesOfTheVault =
-  /vault-key-(?:record\.jsonl|connection\.json|waiting-keys\.json|settings-of-the-owners\.json|turn-to-ask\.lock)(?!\w)/gu;
+  /vault-key-(?:record\.jsonl|connection\.json|waiting-keys\.json|settings-of-the-owners\.json|turn-to-ask\.lock|accounts)(?!\w)/gu;
 
 const purposesOfTheCryptography =
   /vault-key\/(?:presence|added-key|settings-of-the-keys)\/v1|(?<=\bb|\bData\()"vault-key"/gu;

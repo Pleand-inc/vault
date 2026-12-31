@@ -78,7 +78,6 @@ export function cardOn(device: DeviceWithPasskeys) {
   const card = new CardOfTheChangedSettings({
     ...device.openPage(),
     card: $("#card"),
-    commands: device.pages.commands,
     accounts: accountsWithSettings,
     openingOfTheVault: () => device.openPage().isStillOpen,
     whileAsking: async (_, ask) => {

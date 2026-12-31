@@ -28,7 +28,7 @@ fn part(line: &str) -> Act {
 }
 
 #[test]
-fn each_act_that_starts_no_program_is_done_when_the_program_is_not_found() {
+fn each_act_that_starts_no_program_and_reads_no_input_is_done_when_the_program_is_not_found() {
     let home = folder_of_a_test::new_folder_in(&env::temp_dir(), "acts-");
     env::set_var("HOME", &home);
     env::set_var("VAULT_FILE", home.join("vault.json"));
@@ -36,10 +36,10 @@ fn each_act_that_starts_no_program_is_done_when_the_program_is_not_found() {
     let done = ["list", "record", "lock"].map(|line| status_of(act_of_vault_key(line)));
     let state = status_of(act_of_vault_key("state"));
     let removal = status_of(act_of_vault_key("remove records"));
-    let parts = ["asking-device status", "lock"].map(|line| status_of(part(line)));
+    let lock_of_the_part = status_of(part("lock"));
     folder_of_a_test::remove(&home);
 
-    for status in done.into_iter().chain(parts) {
+    for status in done.into_iter().chain([lock_of_the_part]) {
         assert_eq!(status.unwrap().unwrap(), 0);
     }
     assert_eq!(state.unwrap().unwrap(), 3);

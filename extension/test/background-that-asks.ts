@@ -224,23 +224,60 @@ export const hostThatEnded = {
   error: "none",
 } satisfies HostResponse;
 
-class AnswerOnTheConnection {
+export const connected = {
+  ok: true,
+  installed: true,
+  device: "the asking device",
+} satisfies HostResponse;
+
+export const notConnected = {
+  ok: true,
+  installed: true,
+  device: null,
+} satisfies HostResponse;
+
+class AnswersOnTheConnections {
   answer: HostResponse;
+  readonly ofFurtherAccounts = new Map<string, HostResponse>();
+  knowsFurtherFiles = true;
 
   constructor() {
-    this.answer = { ok: true, installed: true, device: "the asking device" };
+    this.answer = connected;
+  }
+
+  startAgain() {
+    this.answer = connected;
+    this.ofFurtherAccounts.clear();
+    this.knowsFurtherFiles = true;
+  }
+
+  to({ furtherVault }: { furtherVault?: string }) {
+    const answer =
+      furtherVault === undefined
+        ? this.answer
+        : this.ofFurtherAccounts.get(furtherVault);
+    if (answer === undefined || answer === hostThatEnded)
+      throw new Error("Native host has exited.");
+    return answer;
+  }
+
+  furtherFiles() {
+    return this.knowsFurtherFiles
+      ? ({
+          ok: true,
+          furtherVaults: [...this.ofFurtherAccounts.keys()],
+        } satisfies HostResponse)
+      : ({ ok: false, error: "unknown-type" } satisfies HostResponse);
   }
 }
 
-export const connection = new AnswerOnTheConnection();
+export const connection = new AnswersOnTheConnections();
 
 class FilesOfTheComputer {
-  answer: (message: HostRequest) => HostResponse = () => ({
-    ok: true,
-    vault: null,
-    revision: null,
-    location: "",
-  });
+  answer: (message: HostRequest) => HostResponse = ({ type }) =>
+    type === "further-list"
+      ? connection.furtherFiles()
+      : { ok: true, vault: null, revision: null, location: "" };
 }
 
 export const files = new FilesOfTheComputer();
@@ -343,11 +380,9 @@ Object.assign(globalThis, {
         addListener: messageListeners.push.bind(messageListeners),
       },
       async sendNativeMessage(_: string, message: HostRequest) {
-        if (message.type !== "asking-device-status")
-          return files.answer(message);
-        if (connection.answer === hostThatEnded)
-          throw new Error("Native host has exited.");
-        return connection.answer;
+        return message.type === "asking-device-status"
+          ? connection.to(message)
+          : files.answer(message);
       },
     },
   },

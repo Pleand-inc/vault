@@ -18,8 +18,12 @@ import {
   theChangedSettingsAreFollowed,
   thirtyDays,
 } from "chrome-vault/test/card-of-the-options-page";
+import {
+  connectionToAFurtherAccountOn,
+  copyOpened,
+  macWithTheCommandsOf,
+} from "chrome-vault/test/copies-for-a-mac";
 import { settingsWith } from "chrome-vault/test/fake-settings-of-the-keys";
-import { MacOfTheTests } from "chrome-vault/test/mac-of-the-tests";
 import { passwordOfTheTests } from "chrome-vault/test/passkey-pages";
 import {
   addressAtHome,
@@ -131,17 +135,20 @@ test("a passkey of the first file that is asked once confirms what waits for a f
   assert.deepEqual(await followedBy(home.holder()), settingsWith(thirtyDays));
 });
 
-test("a confirmation for a further account hands nothing over to the commands of the Mac that are connected for it", async () => {
+test("a confirmation for a further account hands its settings over once, to the connection that the commands of the Mac have for it and sealed for its file", async () => {
   const { device, home, card } = await whereThePersonAtHomeWaits();
-  const mac = new MacOfTheTests();
-  const { fake, address, addressOfTheServer } = home.pages;
-  mac.holdsTheConnectionOf(addressOfTheServer, fake.personOf(address).id);
-  device.pages.mac = mac;
+  const { mac } = macWithTheCommandsOf(device.pages);
+  const askingDevice = connectionToAFurtherAccountOn(mac, home);
   await card.draw();
 
   card.type(passwordOfTheTests);
   await card.pressFor(personAtHome);
 
   assert.deepEqual(card.saidAboveTheCards, [theChangedSettingsAreFollowed]);
-  await mac.copiesOnceThereAre(0);
+  const [copy] = await mac.copiesOnceThereAre(1);
+  assert.deepEqual([copy?.furtherVault, copy?.device], [home.id, askingDevice]);
+  assert.deepEqual(copyOpened(home.holder(), copy), {
+    person: settingsWith(thirtyDays),
+    companies: [{ company, ...settingsWith() }],
+  });
 });

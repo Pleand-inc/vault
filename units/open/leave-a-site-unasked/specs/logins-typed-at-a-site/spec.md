@@ -74,7 +74,7 @@ The extension SHALL keep these sites in its local storage, sealed under the key 
 #### Scenario: What the storages show
 
 - **WHEN** the person presses `이 사이트는 묻지 않기` at `login.example.co.kr`
-- **THEN** the local storage of the extension is the one that changed for it, no storage of the extension holds `example.co.kr` in clear text, neither a request to a server nor a message to the program of the vault came from the press, and no message to a page names the site
+- **THEN** the local storage of the extension is the one that changed for it, no storage of the extension holds `example.co.kr` in clear text, no request to a server came from the press, and no message to a page or to the program of the vault names the site
 
 #### Scenario: Another vault
 

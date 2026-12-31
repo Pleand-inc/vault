@@ -73,14 +73,24 @@ interface VaultQuestionOfALogin {
   whose: string;
 }
 
+type VaultAnswerToAQuestion = "yes" | "no" | "not-at-this-site";
+
 type VaultOutcomeOfAnAnswer =
-  | { kind: "kept" | "changed" | "held-already" | "failed" | "over" }
+  | {
+      kind:
+        | "kept"
+        | "changed"
+        | "held-already"
+        | "site-left"
+        | "failed"
+        | "over";
+    }
   | { kind: "asks"; question: VaultQuestionOfALogin };
 
 type VaultMessageOfATypedLogin =
   | { type: "typed-login-taken"; login: VaultLoginInTheFields }
   | { type: "typed-login-asks" }
-  | { type: "typed-login-answered"; isTaken: boolean }
+  | { type: "typed-login-answered"; answer: VaultAnswerToAQuestion }
   | { type: "typed-login-ended" };
 
 interface VaultAnswersToATypedLogin {

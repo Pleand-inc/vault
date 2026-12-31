@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
 
 import type { Entry } from "chrome-vault/src/vault";
@@ -47,6 +48,21 @@ const addressOfTheForm = `${siteOfTheLogin}/form` as const;
 const nameOfTheAlarm = "typed-logins";
 const oneMinute = 60_000;
 
+const leaveTheSite = "이 사이트는 묻지 않기";
+const nameOfTheSite = "example.co.kr";
+
+const sentences = {
+  keep: "이 로그인을 금고에 저장할까요?",
+  change: "금고에 있는 비밀번호를 이 비밀번호로 바꿀까요?",
+  "not-saved": "저장하지 못했어요. 다시 눌러 주세요",
+  "site-left": "이제 이 사이트에서는 묻지 않아요. 설정에서 바꿀 수 있어요",
+} as const;
+
+const buttonsOf = {
+  keep: [leaveTheSite, "닫기", "저장"],
+  change: ["닫기", "바꾸기"],
+} as const;
+
 const chromium = new ChangingBrowser();
 const sites = new SitesOfATab(chromium);
 
@@ -68,6 +84,9 @@ const gone = (page: Page) =>
 
 const says = (page: Page, sentence: string) =>
   untilTheQuestion(page, (question) => question?.sentence === sentence);
+
+const namesOfTheButtons = async (page: Page) =>
+  (await questionOn(page))?.buttons.map(({ name }) => name);
 
 const storages = async () => {
   const script = await chromium.script();
@@ -186,12 +205,8 @@ async function saysWhoseLoginItIs() {
       buttons.map(({ name }) => name),
     ]),
     [
-      ["이 로그인을 금고에 저장할까요?", `lee · ${site}`, ["닫기", "저장"]],
-      [
-        "금고에 있는 비밀번호를 이 비밀번호로 바꿀까요?",
-        "쇼핑몰 · kim",
-        ["닫기", "바꾸기"],
-      ],
+      [sentences.keep, `lee · ${site}`, buttonsOf.keep],
+      [sentences.change, "쇼핑몰 · kim", buttonsOf.change],
     ],
   );
   for (const { text, fromTheTop, fromTheRight } of [keep, change]) {
@@ -483,6 +498,93 @@ async function asksAgainInANewBrowser() {
   log("브라우저를 닫았다 열면 닫기를 누른 로그인도 다시 물음");
 }
 
+async function pressWhileTheHostIsGone(page: Page, button: string) {
+  const away = `${chromium.folderOfTheHosts}-away` as const;
+  fs.renameSync(chromium.folderOfTheHosts, away);
+  await pressInTheQuestion(page, button);
+  await says(page, sentences["not-saved"]);
+  fs.renameSync(away, chromium.folderOfTheHosts);
+}
+
+async function asksWhatHoldsAtThePress() {
+  await chromium.hold([]);
+  const page = await askedPage();
+  const turns = [
+    { press: "저장", held: [loginOfKim(passwordBefore)], next: "change" },
+    { press: "바꾸기", held: [], next: "keep" },
+  ] as const;
+  for (const { press, held, next } of turns) {
+    const before = await namesOfTheButtons(page);
+    await pressWhileTheHostIsGone(page, press);
+    assert.deepEqual(await namesOfTheButtons(page), before);
+    await chromium.hold([...held]);
+    await pressInTheQuestion(page, press);
+    await says(page, sentences[next]);
+    assert.deepEqual(await namesOfTheButtons(page), buttonsOf[next]);
+  }
+  await pressInTheQuestion(page, "저장");
+  await says(page, "저장했어요");
+  assert.equal((await chromium.entries()).length, 1);
+  await page.close();
+  log(
+    "저장하지 못하면 다시 누를 수 있고, 금고가 달라졌으면 맞는 물음으로 바뀜",
+  );
+}
+
+async function asksNothingAtASiteThatWasLeft() {
+  await chromium.hold([]);
+  const page = await askedPage("lee");
+  await pressInTheQuestion(page, leaveTheSite);
+  await says(page, sentences["site-left"]);
+  assert.deepEqual(await namesOfTheButtons(page), []);
+  await capture(page, "site-left");
+  await sleep(milliseconds.of(2_900));
+  assert.equal((await questionOn(page))?.sentence, sentences["site-left"]);
+  await sleep(milliseconds.of(1_600));
+  assert.equal(await questionOn(page), null);
+
+  for (const username of ["lee", "kim"])
+    assert.equal(await signInAgain(page, username), null, username);
+  assert.equal(await isHeldInTheMemory(), false);
+  const { session, local } = await storages();
+  assert.ok(!`${session}${local}`.includes(nameOfTheSite));
+  assert.deepEqual(await chromium.entries(), []);
+  await chromium.hold([loginOfKim(passwordBefore)]);
+  assert.equal(await signInAgain(page), "쇼핑몰 · kim");
+
+  await chromium.end();
+  await chromium.start();
+  await chromium.unlockWithoutAPage();
+  const later = await signIn("park");
+  assert.equal(await whoseLoginIsAsked(later), null);
+  await later.close();
+  log("묻지 않기로 한 사이트는 브라우저를 다시 열어도 저장할지 묻지 않음");
+}
+
+async function asksAgainAtTheSiteFromTheSettings() {
+  const settings = await chromium.pageAt(
+    chromium.address("options/options.html"),
+  );
+  const button = `[aria-label="${nameOfTheSite} 다시 묻기"]` as const;
+  await settings.waitForSelector(button, { visible: true });
+  await settings.$eval(button, (each) =>
+    each.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  await capture(settings, "sites-not-asked");
+  await settings.click(button);
+  await settings.waitForSelector("#card-sites-not-asked[hidden]");
+  await settings.waitForSelector(
+    `::-p-text(이제 ${nameOfTheSite}에서 다시 물어요)`,
+  );
+  await waitUntil("the focus is on the lock", () =>
+    settings.evaluate(() => document.activeElement?.id === "btn-lock-now"),
+  );
+  await settings.close();
+  const page = await askedPage("park");
+  await page.close();
+  log("설정에서 다시 묻기를 누르면 그 사이트에서 다시 물음");
+}
+
 chromium.prepare();
 try {
   await chromium.start();
@@ -503,6 +605,9 @@ try {
   await isAnsweredByTheKeyboard();
   await leavesALoginAlone();
   await asksAgainInANewBrowser();
+  await asksWhatHoldsAtThePress();
+  await asksNothingAtASiteThatWasLeft();
+  await asksAgainAtTheSiteFromTheSettings();
   assert.deepEqual(chromium.errors, []);
   console.log("typed login: ok");
 } finally {

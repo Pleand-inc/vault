@@ -237,7 +237,8 @@ input[type="file"] {
   margin: 0;
 }
 
-.passkeys {
+.passkeys,
+.sites {
   padding: 0;
   list-style: none;
 }

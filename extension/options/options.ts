@@ -1,5 +1,6 @@
 import { accountsWithSettings } from "chrome-vault/options/accounts-with-settings";
 import { CardOfTheChangedSettings } from "chrome-vault/options/card-of-the-changed-settings";
+import { CardOfTheSitesNotAsked } from "chrome-vault/options/card-of-the-sites-not-asked";
 import { titleOfThePage as titleOfTheAccount } from "chrome-vault/src/account-words";
 import {
   lastApply,
@@ -218,8 +219,9 @@ async function render() {
   $("#export-meta").textContent = lastReadVault
     ? `마지막 변경: ${formatTime(lastReadVault.updatedAt)}`
     : "";
-  if (state === "unlocked" && !pending) await changedSettings.draw();
-  else changedSettings.takeAway();
+  for (const card of [changedSettings, sitesLeft])
+    if (state === "unlocked" && !pending) await card.draw();
+    else card.takeAway();
   await renderPasskeys(state);
   showMessage($(state === "unlocked" ? "#unlock-msg" : "#passkeys-msg"), "");
   await renderLegacy(state);
@@ -562,6 +564,16 @@ const changedSettings = new CardOfTheChangedSettings({
   whileAsking,
   sayAboveTheCards: pageMessage,
   focusWhatIsLeft: () => focusUnlessHeld(button("#btn-lock-now")),
+});
+
+const sitesLeft = new CardOfTheSitesNotAsked({
+  card: $("#card-sites-not-asked"),
+  list: $("#sites-not-asked"),
+  openingOfTheVault,
+  whileAsking,
+  buttonWithoutASite: button("#btn-lock-now"),
+  readThePageAgain: render,
+  focusUnlessHeld,
 });
 
 async function tellOnTheCardOfThePasskeys(step: Step<string>) {

@@ -142,6 +142,9 @@ export const nameOfTheLeftCompaniesOf = (vault: string) =>
 export const nameOfTheLeftPasskeysOf = (vault: string) =>
   `account-passkeys/${vault}` as const;
 
+export const nameOfTheSitesNotAskedOf = (vault: string) =>
+  `sites-not-asked/${vault}` as const;
+
 export const namesOfEachAgreementOf = (vault: string) => [
   nameOfTheAgreementsOf(vault),
   nameOfTheAgreementsOfTheCompaniesOf(vault),

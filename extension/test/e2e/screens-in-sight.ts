@@ -19,7 +19,8 @@ import type { Page } from "puppeteer-core";
 const folderOfTheScreens = process.env.SHOTS_DIR;
 const widthOfThePopup = 360;
 const lowerThanTheForm = 420;
-const widthsOfTheSettings = [390, 1100];
+const widthsOfTheSettings = [390, 1100] as const;
+const narrowestWindow = 320;
 const heightOfTheSettings = 800;
 const addressThatCannotBeRead = "no address";
 const longestWayThroughTheForm = 40;
@@ -58,18 +59,71 @@ const isInsideTheWindow = (page: Page, selector: string) =>
     );
   });
 
+type WidthOfTheSettings =
+  | (typeof widthsOfTheSettings)[number]
+  | typeof narrowestWindow;
+
+async function settingsIn(state: string, width: WidthOfTheSettings) {
+  const page = chromium.watch(await chromium.browser.newPage());
+  await page.setViewport({ width, height: heightOfTheSettings });
+  await page.goto(chromium.address("options/options.html"));
+  await shows(
+    page,
+    (expected) =>
+      document.querySelector<HTMLElement>("#status")?.dataset.state ===
+      expected,
+    state,
+  );
+  return page;
+}
+
+const pixelsBesideTheWindow = (page: Page) =>
+  page.evaluate(
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
+  );
+
+const fileWithALongName = () => {
+  const file = path.join(chromium.folder, `${"backup".repeat(17)}.json`);
+  fs.writeFileSync(file, "{}");
+  return file;
+};
+
+const placeOfTheFieldOfTheFile = async (page: Page) => ({
+  isInsideTheCard: await page.$eval("#restore-file", (field) => {
+    const card = field.closest(".card")?.getBoundingClientRect();
+    const { left, right } = field.getBoundingClientRect();
+    return card !== undefined && left >= card.left && right <= card.right;
+  }),
+  besideTheWindow: await pixelsBesideTheWindow(page),
+});
+
+async function restoresInsideANarrowWindow(state: string) {
+  const page = await settingsIn(state, narrowestWindow);
+  const field = await page.waitForSelector("input#restore-file", {
+    visible: true,
+  });
+  assert.ok(field);
+  const seen = [await placeOfTheFieldOfTheFile(page)];
+  await field.uploadFile(fileWithALongName());
+  await shows(
+    page,
+    () => (document.querySelector("#restore-msg")?.textContent ?? "") !== "",
+  );
+  seen.push(await placeOfTheFieldOfTheFile(page));
+  await shot(page, `settings-${state}-${narrowestWindow}`);
+  await page.close();
+  const inside = { isInsideTheCard: true, besideTheWindow: 0 };
+  assert.deepEqual(seen, [inside, inside], state);
+  log(
+    `설정 화면(${state}): 백업에서 복원이 ${narrowestWindow}px 창 안에 있고, 이름이 긴 파일을 골라도 그대로임`,
+  );
+}
+
 async function showsTheWayToTheAccount(state: string) {
   for (const width of widthsOfTheSettings) {
-    const page = chromium.watch(await chromium.browser.newPage());
-    await page.setViewport({ width, height: heightOfTheSettings });
-    await page.goto(chromium.address("options/options.html"));
-    await shows(
-      page,
-      (expected) =>
-        document.querySelector<HTMLElement>("#status")?.dataset.state ===
-        expected,
-      state,
-    );
+    const page = await settingsIn(state, width);
     const way = ".page-head a";
     await shows(page, (at) => document.querySelector(at) !== null, way);
     assert.equal(await isInsideTheWindow(page, way), true, state);
@@ -77,18 +131,16 @@ async function showsTheWayToTheAccount(state: string) {
       await page.$eval(way, (link) => link.getAttribute("href")),
       pageOfTheAccount,
     );
-    assert.equal(
-      await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth >
-          document.documentElement.clientWidth,
-      ),
-      false,
-    );
+    assert.equal(await pixelsBesideTheWindow(page), 0);
     await shot(page, `settings-${state}-${width}`);
     await page.close();
   }
   log(`설정 화면(${state}): 회사 계정 링크가 390px 와 1100px 의 맨 위에 보임`);
+}
+
+async function looksAtTheSettings(state: string) {
+  await showsTheWayToTheAccount(state);
+  await restoresInsideANarrowWindow(state);
 }
 
 async function withoutTheRegistration(look: () => Promise<void>) {
@@ -258,11 +310,11 @@ try {
   site.begin();
   await chromium.start();
   await withoutTheRegistration(() => showsTheWayToTheAccount("disconnected"));
-  await showsTheWayToTheAccount("none");
+  await looksAtTheSettings("none");
   await chromium.hold([login]);
-  await showsTheWayToTheAccount("locked");
+  await looksAtTheSettings("locked");
   await chromium.unlockWithoutAPage();
-  await showsTheWayToTheAccount("unlocked");
+  await looksAtTheSettings("unlocked");
   const tab = await chromium.pageAt(`${siteOfTheTests}/elsewhere`);
   await looksAtTheForm(tab, "a new entry");
   await looksAtTheForm(tab, "a login that is there");

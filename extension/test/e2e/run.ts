@@ -280,7 +280,7 @@ try {
   const connectOut = execFileSync(
     VAULT_BIN,
     ["chrome", "connect", "--dir", HOST_DIR],
-    { env: ENV, encoding: "utf8" },
+    { cwd: tmp, env: ENV, encoding: "utf8" },
   );
   assert.match(connectOut, /Chrome 확장과 연결했습니다/);
   giveTheHostsAHome(HOST_DIR, VAULT_BIN, path.join(tmp, "home"));

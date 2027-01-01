@@ -196,7 +196,7 @@ export class ChangingBrowser {
     execFileSync(
       this.program,
       ["chrome", "connect", "--dir", this.folderOfTheHosts],
-      { env: this.env },
+      { cwd: this.folder, env: this.env },
     );
     giveTheHostsAHome(
       this.folderOfTheHosts,

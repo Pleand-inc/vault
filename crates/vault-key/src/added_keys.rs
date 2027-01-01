@@ -64,10 +64,13 @@ impl fmt::Display for Failure {
             Self::NotWritten(cause) => write!(formatter, "쓰지 못했습니다: {cause:?}"),
             Self::NotLocked(cause) => write!(formatter, "잠그지 못했습니다: {cause:?}"),
             Self::KeyOfTheMacNotBase64(cause) => {
-                write!(formatter, "이 Mac 의 공개 키가 base64 가 아닙니다: {cause}")
+                write!(
+                    formatter,
+                    "이 컴퓨터의 공개 키가 base64 가 아닙니다: {cause}"
+                )
             }
             Self::KeyOfTheMacNotRead(cause) => {
-                write!(formatter, "이 Mac 의 공개 키를 읽지 못했습니다: {cause}")
+                write!(formatter, "이 컴퓨터의 공개 키를 읽지 못했습니다: {cause}")
             }
             Self::NoKeyOfOneUse(cause) => {
                 write!(formatter, "한 번 쓰는 키를 만들지 못했습니다: {cause}")

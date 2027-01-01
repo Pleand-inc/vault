@@ -36,7 +36,7 @@ import {
 import { seconds } from "code-checks/values/time";
 
 const notConfirmed =
-  "확인할 수 없는 승인 요청이 있어요. 회사 계정 페이지에서 명령을 연결한 Mac을 확인해 주세요";
+  "확인할 수 없는 승인 요청이 있어요. 회사 계정 페이지에서 명령을 연결한 컴퓨터를 확인해 주세요";
 const pickALogin = "채울 계정을 골라 주세요";
 const noLogin = "이 기기의 금고에 이 사이트의 계정이 없어요";
 const reasonsEndIt =

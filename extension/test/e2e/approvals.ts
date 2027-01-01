@@ -387,7 +387,7 @@ async function sendsFromTheBackgroundAlone(
   );
   await popup.close();
   log(
-    "카드에서 Mac 의 연결을 끊음. 승인과 끊기의 요청은 모두 백그라운드에서 나가고 팝업은 서버를 부르지 않음",
+    "카드에서 컴퓨터의 연결을 끊음. 승인과 끊기의 요청은 모두 백그라운드에서 나가고 팝업은 서버를 부르지 않음",
   );
 }
 

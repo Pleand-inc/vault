@@ -27,8 +27,8 @@ import {
 } from "chrome-vault/test/page-of-the-account";
 
 const connectedItem = itemOfTheConnection();
-const heading = "명령을 연결한 Mac";
-const connect = "이 Mac의 명령 연결하기";
+const heading = "명령을 연결한 컴퓨터";
+const connect = "이 컴퓨터의 명령 연결하기";
 
 const partOfTheMacsShown = () => {
   const texts = shown();
@@ -66,12 +66,12 @@ test("a press at the button of the page connects the commands, and the row of th
   assert.deepEqual(partOfTheMacsShown().slice(0, 6), [
     heading,
     "Mac",
-    "이 Mac",
+    "이 컴퓨터",
     "방금",
     "키 허용",
     "연결 끊기",
   ]);
-  assert.equal(shown().includes("이 Mac의 명령을 연결했어요"), true);
+  assert.equal(shown().includes("이 컴퓨터의 명령을 연결했어요"), true);
   assert.equal(shown().includes(connect), false);
   assert.equal(
     heldOnTheMac().held?.device,
@@ -114,7 +114,7 @@ test("the question before another account has the buttons `연결하기` and `�
   await answerTheQuestion("cancel");
 
   assert.deepEqual(question, [
-    "이 Mac의 명령을 이 계정에 연결할까요? 지금 연결된 다른 계정에서는 끊겨요",
+    "이 컴퓨터의 명령을 이 계정에 연결할까요? 지금 연결된 다른 계정에서는 끊겨요",
     "연결하기",
     "취소",
   ]);
@@ -141,7 +141,7 @@ test("the question at a Mac has the buttons `연결 끊기` and `취소`, and on
   await answerTheQuestion("cancel");
 
   assert.deepEqual(question, [
-    "Mac의 명령 연결을 끊을까요? 다시 쓰려면 그 Mac에서 새로 연결해야 해요",
+    "Mac의 명령 연결을 끊을까요? 다시 쓰려면 그 컴퓨터에서 새로 연결해야 해요",
     "연결 끊기",
     "취소",
   ]);
@@ -165,7 +165,7 @@ test("the page keeps the button and shows the sentence when the commands were no
 
   assert.equal(
     shown().includes(
-      "이 Mac의 명령을 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요",
+      "이 컴퓨터의 명령을 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요",
     ),
     true,
   );

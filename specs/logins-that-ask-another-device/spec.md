@@ -72,7 +72,7 @@ From the press until the asking ends, but for the time in which a page loads in 
 | While | Text |
 | --- | --- |
 | no event came yet | `계정을 가져오고 있어요` |
-| the last event was `login-waits-for-its-turn` | `이 Mac의 다른 요청이 승인을 기다리고 있어요. 그 요청이 끝나면 이어서 청할게요` |
+| the last event was `login-waits-for-its-turn` | `이 컴퓨터의 다른 요청이 승인을 기다리고 있어요. 그 요청이 끝나면 이어서 청할게요` |
 | the last event was `login-waits-for-an-approval` | `승인을 기다리고 있어요. 금고가 열린 기기에서 10분 안에 승인해 주세요` |
 
 #### Scenario: The texts of one asking
@@ -208,7 +208,7 @@ When the host answers `login-ask` with `ok` false, the box SHALL show the `messa
 
 | The answer | Text |
 | --- | --- |
-| the `error` `unknown-type` or `bad-request` | `이 Mac에 설치된 vault가 이전 버전이에요. 새 버전을 설치하거나 금고를 잠금 해제해 주세요` |
+| the `error` `unknown-type` or `bad-request` | `이 컴퓨터에 설치된 vault가 이전 버전이에요. 새 버전을 설치하거나 금고를 잠금 해제해 주세요` |
 | none, because the port was disconnected | `계정을 받지 못했어요. 다시 눌러 주세요` |
 
 #### Scenario: A refusal
@@ -468,7 +468,7 @@ An asking SHALL hold the lock with which the runs of a Mac ask one after another
 #### Scenario: A turn that does not come
 
 - **WHEN** other requests hold the lock for longer than 10 minutes after an asking began to wait for it
-- **THEN** the asking ended 10 minutes after it began to wait with `device-not-asked` and `이 Mac의 다른 요청이 아직 승인을 기다리고 있어요. 그 요청이 끝난 뒤 다시 눌러 주세요`, and sent no request
+- **THEN** the asking ended 10 minutes after it began to wait with `device-not-asked` and `이 컴퓨터의 다른 요청이 아직 승인을 기다리고 있어요. 그 요청이 끝난 뒤 다시 눌러 주세요`, and sent no request
 
 ### Requirement: An asking looks at what is held before it asks
 
@@ -519,16 +519,16 @@ An asking that ends without a login SHALL give this `error` and this `message`, 
 
 | The asking ended because | `error` | `message` |
 | --- | --- | --- |
-| the Mac holds no connection, or the server does not recognize the asking device at `POST /api/approvals` | `not-connected` | `이 Mac의 명령 연결이 끊겼어요. 금고를 잠금 해제해 채워 주세요` |
+| the Mac holds no connection, or the server does not recognize the asking device at `POST /api/approvals` | `not-connected` | `이 컴퓨터의 명령 연결이 끊겼어요. 금고를 잠금 해제해 채워 주세요` |
 | a run would ask at the Mac because it cannot ask its server | `server-not-reached` | `승인을 청할 서버에 연결하지 못했어요. 금고를 잠금 해제해 채워 주세요` |
 | the person refused | `device-refused` | `승인이 거절됐어요` |
 | the approval ended without an answer | `device-did-not-answer` | `10분 안에 승인을 받지 못했어요. 확장을 열어 둔 뒤 다시 눌러 주세요` |
 | the answer holds `notGiven` with `no-login` | `device-cannot-give` | `답한 기기의 금고에 이 사이트의 계정이 없어요` |
 | the answer was not taken | `answer-not-opened` | `받은 승인을 열 수 없어요. 다시 눌러 승인을 청해 주세요` |
 | the server answered `POST /api/approvals` with 429 | `device-not-asked` | `승인은 한 시간에 30번까지, 거절된 뒤에는 10분이 지나야 청할 수 있어요` |
-| it waited for the lock for 10 minutes | `device-not-asked` | `이 Mac의 다른 요청이 아직 승인을 기다리고 있어요. 그 요청이 끝난 뒤 다시 눌러 주세요` |
-| the server does not recognize the asking device while the asking waits | `connection-ended` | `이 Mac의 명령 연결이 끊겼어요. 다시 연결하려면 확장의 회사 계정 페이지를 열어 주세요` |
-| the screen of the Mac is locked | `screen-locked` | `이 Mac의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못했어요. 화면 잠금을 풀고 다시 눌러 주세요` |
+| it waited for the lock for 10 minutes | `device-not-asked` | `이 컴퓨터의 다른 요청이 아직 승인을 기다리고 있어요. 그 요청이 끝난 뒤 다시 눌러 주세요` |
+| the server does not recognize the asking device while the asking waits | `connection-ended` | `이 컴퓨터의 명령 연결이 끊겼어요. 다시 연결하려면 확장의 회사 계정 페이지를 열어 주세요` |
+| the screen of the Mac is locked | `screen-locked` | `이 컴퓨터의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못했어요. 화면 잠금을 풀고 다시 눌러 주세요` |
 | `loginMinutes` is out of range | `minutes-out-of-range` | `설정 파일의 loginMinutes에 1에서 480 사이의 정수를 적어 주세요: <the path of the settings file>` |
 | a process from before this spec holds an open key, serves a run or goes on | `older-process` | `업데이트하기 전의 vault가 아직 키를 열어 두고 있어요. 터미널에서 vault key lock을 실행해 키를 닫은 뒤 다시 눌러 주세요` |
 | the record file could not be written | `not-recorded` | `기록 파일에 쓰지 못해 계정을 받지 않았어요: <the path of the record file>` |

@@ -396,7 +396,7 @@ fn a_run_whose_asking_device_ends_while_it_waits_ends() {
 
     mac.server.with(|kept| kept.device_is_ended = true);
 
-    run.ended().failed_with("키를 열지 못했습니다. 이 Mac의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.");
+    run.ended().failed_with("키를 열지 못했습니다. 이 컴퓨터의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.");
     assert_eq!(mac.world.prompts(), Vec::<String>::new());
     assert!(!mac.is_connected());
 }

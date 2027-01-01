@@ -175,7 +175,7 @@ test("a press that saves brings the field of the master password with the boxes 
     shown().includes("저장했어요. 집 맥에 허용한 키가 1개예요"),
     true,
   );
-  assert.equal(shown().includes("명령을 연결한 Mac"), true);
+  assert.equal(shown().includes("명령을 연결한 컴퓨터"), true);
   assert.deepEqual(namesAllowedOn({ mac }, [first, second, third]), ["first"]);
 });
 
@@ -208,7 +208,7 @@ test("leaving the step shows the list of the devices", async () => {
 
   await press("취소");
 
-  assert.equal(shown().includes("명령을 연결한 Mac"), true);
+  assert.equal(shown().includes("명령을 연결한 컴퓨터"), true);
   assert.equal(boxes().length, 0);
 });
 
@@ -225,7 +225,7 @@ test("a step without a key to offer says so and can be closed alone", async () =
 
   await press("닫기");
 
-  assert.equal(shown().includes("명령을 연결한 Mac"), true);
+  assert.equal(shown().includes("명령을 연결한 컴퓨터"), true);
 });
 
 test("a Mac that is not confirmed has the button that ends its connection alone", async () => {
@@ -239,7 +239,7 @@ test("a Mac that is not confirmed has the button that ends its connection alone"
   await openThePage();
 
   const shownAtTheMacs = shown();
-  assert.equal(shownAtTheMacs.includes("확인되지 않은 Mac"), true);
+  assert.equal(shownAtTheMacs.includes("확인되지 않은 컴퓨터"), true);
   assert.equal(buttonsShown().includes(allow), false);
   assert.equal(buttonsShown().includes("연결 끊기"), true);
 });

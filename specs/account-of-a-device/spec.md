@@ -723,7 +723,7 @@ Each row of the list SHALL have the button `연결 끊기`. Pressing it at anoth
 #### Scenario: A device that a company needs and that connected a Mac
 
 - **WHEN** D1, which the list names `사무실 PC`, is the only device of a company `플리앤드` and connected the commands of a Mac, and the person presses `연결 끊기` at it on D2, which is not enrolled for the company
-- **THEN** the question holds the two sentences on `플리앤드` and then, as its last sentence, `사무실 PC에서 연결한 Mac의 명령도 함께 끊겨요`
+- **THEN** the question holds the two sentences on `플리앤드` and then, as its last sentence, `사무실 PC에서 연결한 컴퓨터의 명령도 함께 끊겨요`
 
 ### Requirement: A device that ends itself forgets the account
 
@@ -747,7 +747,7 @@ Each row of the list SHALL have the button `연결 끊기`. Pressing it at anoth
 #### Scenario: This device in a company, with a Mac that it connected
 
 - **WHEN** D1 is the only device of a company `플리앤드` and connected the commands of a Mac, and the person presses `연결 끊기` at D1
-- **THEN** the question holds the two sentences on `플리앤드` and then, as its last sentence, `이 기기에서 연결한 Mac의 명령도 함께 끊겨요`
+- **THEN** the question holds the two sentences on `플리앤드` and then, as its last sentence, `이 기기에서 연결한 컴퓨터의 명령도 함께 끊겨요`
 
 #### Scenario: An end that the server did not take
 
@@ -1275,7 +1275,7 @@ A refusal of the server SHALL have the same effect in the extension when its bod
 #### Scenario: Ten Macs and keys that are taken
 
 - **WHEN** `POST /api/asking-devices` is answered 409 with `another-state`, and in another run with `keys-are-taken`, each in each of the three forms
-- **THEN** each time with `another-state` the page shows `명령을 연결한 Mac이 이미 10대예요. 쓰지 않는 Mac의 연결을 끊고 다시 시도해 주세요`, and each time with `keys-are-taken` `이 Mac의 명령을 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요`
+- **THEN** each time with `another-state` the page shows `명령을 연결한 컴퓨터가 이미 10대예요. 쓰지 않는 컴퓨터의 연결을 끊고 다시 시도해 주세요`, and each time with `keys-are-taken` `이 컴퓨터의 명령을 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요`
 
 #### Scenario: The time of the server
 

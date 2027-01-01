@@ -1207,7 +1207,7 @@ async function approvesForTheFurtherAccount() {
   await popup.close();
   assert.equal(mac.loginGivenTo(approval)["password"], PASSWORD_OF_AN_ENTRY);
   log(
-    "다른 계정의 Mac 이 물은 로그인: 카드의 맨 위에 그 계정의 이름이 나오고, 승인하면 그 계정의 항목이 그 Mac 에게 감",
+    "다른 계정의 컴퓨터가 물은 로그인: 카드의 맨 위에 그 계정의 이름이 나오고, 승인하면 그 계정의 항목이 그 컴퓨터에게 감",
   );
   return { connected, further };
 }
@@ -1274,7 +1274,7 @@ async function connectsTheCommandsOfAMac() {
   await pressAndSettle(page, connectTheCommands, ".macs");
   assert.ok((await textOf(page)).includes(messagesOfTheMacs.tooManyMacs));
   await fitsANarrowWindow(page, "macs-too-many");
-  log("키를 만들지 못한 Mac 과 11대째 Mac: 문장과 버튼, 좁은 창에 맞음");
+  log("키를 만들지 못한 컴퓨터와 11대째 컴퓨터: 문장과 버튼, 좁은 창에 맞음");
 
   await pressAndSettle(page, connectTheCommands, ".macs");
   assert.ok((await textOf(page)).includes(theCommandsAreConnected));
@@ -1297,7 +1297,7 @@ async function connectsTheCommandsOfAMac() {
     [],
   );
   log(
-    "명령을 연결한 Mac: 64자 이름의 한 줄. 질문의 키는 확장의 저장소에도 Mac 의 파일에도 없음",
+    "명령을 연결한 컴퓨터: 64자 이름의 한 줄. 질문의 키는 확장의 저장소에도 컴퓨터의 파일에도 없음",
   );
 
   const end = await askedAt(page, "연결 끊기");
@@ -1324,7 +1324,7 @@ async function connectsTheCommandsOfAMac() {
     theCommandsAreConnected,
   );
   assert.equal(mac.connection().person, fake.personOf(ADDRESS_WITH_A_MAC).id);
-  log("다른 계정에 연결된 Mac: 물은 뒤에 이 계정에 연결함");
+  log("다른 계정에 연결된 컴퓨터: 물은 뒤에 이 계정에 연결함");
   return mac;
 }
 

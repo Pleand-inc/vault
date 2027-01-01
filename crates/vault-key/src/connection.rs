@@ -89,13 +89,13 @@ impl fmt::Display for Failure {
             }
             Self::NoKeysWait => formatter.write_str("연결을 기다리는 키가 없습니다"),
             Self::NotAKeyForThisMac => {
-                formatter.write_str("questionKey 가 이 Mac 의 키로 열리지 않습니다")
+                formatter.write_str("questionKey 가 이 컴퓨터의 키로 열리지 않습니다")
             }
             Self::NotACopyOfTheSettings => {
                 formatter.write_str("settings 가 암호로 바꾼 설정이 아닙니다")
             }
             Self::NotTheAskingDevice => {
-                formatter.write_str("device 가 이 Mac 의 명령을 연결한 기기가 아닙니다")
+                formatter.write_str("device 가 이 컴퓨터의 명령을 연결한 기기가 아닙니다")
             }
             Self::Helper(cause) => write!(formatter, "{cause}"),
             Self::PublicKeyNotBase64(cause) => {

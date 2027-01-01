@@ -81,7 +81,7 @@ For each approval that waits the app SHALL show what these requirements of the s
 #### Scenario: An asking device of the server
 
 - **WHEN** the server gives an approval of an asking device whose seal does not hold
-- **THEN** the app shows `확인할 수 없는 승인 요청이 있어요. 회사 계정 페이지에서 명령을 연결한 Mac을 확인해 주세요`, nothing of the question, and no button to answer it
+- **THEN** the app shows `확인할 수 없는 승인 요청이 있어요. 회사 계정 페이지에서 명령을 연결한 컴퓨터를 확인해 주세요`, nothing of the question, and no button to answer it
 
 #### Scenario: The scenarios of the extension
 

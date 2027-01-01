@@ -393,17 +393,17 @@ A run SHALL use a kept copy only when its time lies less than 24 hours before th
 
 ### Requirement: A run says that it uses a kept copy
 
-When a run uses kept copies of an account, it SHALL write one line to its standard error before its command is started: `서버에 연결하지 못해 이 Mac에 보관한 키를 씁니다: <the labels of the keys, in the order of the run>`. The line of a further account SHALL begin as the spec `runs-that-ask-another-device` says of each line about one account. The line of the record SHALL be that of a run of an allowed key.
+When a run uses kept copies of an account, it SHALL write one line to its standard error before its command is started: `서버에 연결하지 못해 이 컴퓨터에 보관한 키를 씁니다: <the labels of the keys, in the order of the run>`. The line of a further account SHALL begin as the spec `runs-that-ask-another-device` says of each line about one account. The line of the record SHALL be that of a run of an allowed key.
 
 #### Scenario: A kept key of the first account
 
 - **WHEN** a run of `first` ended, and the server gives no answer to the next one
-- **THEN** the standard error of that run holds `서버에 연결하지 못해 이 Mac에 보관한 키를 씁니다: first` and no other line, and its line of the record holds `open` and `allowed` for `first`
+- **THEN** the standard error of that run holds `서버에 연결하지 못해 이 컴퓨터에 보관한 키를 씁니다: first` and no other line, and its line of the record holds `open` and `allowed` for `first`
 
 #### Scenario: Two kept keys
 
 - **WHEN** a run of `first --then second`, which are both allowed to A, ended, the server gives no answer to a run of `second --then first`
-- **THEN** the standard error of that run holds `서버에 연결하지 못해 이 Mac에 보관한 키를 씁니다: second, first` and no other line
+- **THEN** the standard error of that run holds `서버에 연결하지 못해 이 컴퓨터에 보관한 키를 씁니다: second, first` and no other line
 
 #### Scenario: A kept key of a further account
 
@@ -497,7 +497,7 @@ In the scenarios `database` is a key of the scheme `variable` in the vault of th
 #### Scenario: A kept copy
 
 - **WHEN** a run of `database` ended, and the server gives no answer to the next one
-- **THEN** the command sees `the-address`, and the standard error of the run holds `서버에 연결하지 못해 이 Mac에 보관한 키를 씁니다: database` and no other line
+- **THEN** the command sees `the-address`, and the standard error of the run holds `서버에 연결하지 못해 이 컴퓨터에 보관한 키를 씁니다: database` and no other line
 
 #### Scenario: A copy that is kept and cannot be fetched
 
@@ -572,7 +572,7 @@ A run with one variable that looks for an allowed key while the screen of the Ma
 
 ### Requirement: A run with one variable takes the connection away that its account ended
 
-When the server of an account answers the look of a run with one variable that it does not know the asking device, the run SHALL take the connection of that account away, as a run with two variables does, and go on as when that account allows no key. It SHALL write to its standard error `이 Mac의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.`, whether or not M holds the connection of another account, because this run does not ask at the Mac. The line of a further account SHALL begin as the spec `runs-that-ask-another-device` says of each line about one account.
+When the server of an account answers the look of a run with one variable that it does not know the asking device, the run SHALL take the connection of that account away, as a run with two variables does, and go on as when that account allows no key. It SHALL write to its standard error `이 컴퓨터의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.`, whether or not M holds the connection of another account, because this run does not ask at the Mac. The line of a further account SHALL begin as the spec `runs-that-ask-another-device` says of each line about one account.
 
 #### Scenario: A connection that the account ended
 
@@ -639,7 +639,7 @@ On a connected Mac `vault key list` SHALL print, after the lines of the added ke
 
 ### Requirement: A list names the kept keys while the server is away
 
-When the server of an account is away for the request for the permissions, `vault key list` SHALL name the keys of its kept copies that still serve a run in place of the permissions, and SHALL write one line to its standard error: `서버에 연결하지 못해, 금고에서 허용한 키는 이 Mac에 보관한 것만 보입니다.` The line of a further account SHALL begin as the spec `runs-that-ask-another-device` says of each line about one account. The command SHALL end with 0.
+When the server of an account is away for the request for the permissions, `vault key list` SHALL name the keys of its kept copies that still serve a run in place of the permissions, and SHALL write one line to its standard error: `서버에 연결하지 못해, 금고에서 허용한 키는 이 컴퓨터에 보관한 것만 보입니다.` The line of a further account SHALL begin as the spec `runs-that-ask-another-device` says of each line about one account. The command SHALL end with 0.
 
 #### Scenario: A kept key
 
@@ -663,7 +663,7 @@ When an account answers that it does not know the Mac, `vault key list` SHALL ta
 #### Scenario: A connection that the person ended
 
 - **WHEN** `plain` was added on M with `--only-here`, `first` is allowed to it, the person ends the connection on another device, and `vault key list` is started twice
-- **THEN** each of them ends with 0 and prints the line of `plain` and no other line, the standard error of the first is `이 Mac의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.`, and that of the second is empty
+- **THEN** each of them ends with 0 and prints the line of `plain` and no other line, the standard error of the first is `이 컴퓨터의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.`, and that of the second is empty
 
 #### Scenario: A further account that the person ended
 

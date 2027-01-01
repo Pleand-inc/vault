@@ -27,7 +27,7 @@ impl fmt::Display for Failure {
             Self::ClockBeforeTheEpoch(cause) => {
                 write!(
                     formatter,
-                    "이 Mac 의 시계가 1970년보다 앞에 있습니다: {cause}"
+                    "이 컴퓨터의 시계가 1970년보다 앞에 있습니다: {cause}"
                 )
             }
         }

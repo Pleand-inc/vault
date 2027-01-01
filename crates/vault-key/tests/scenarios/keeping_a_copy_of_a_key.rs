@@ -21,7 +21,7 @@ use vault_key::places::PlacesOfAConnection;
 use vault_key::protocol::Names;
 use vault_key::record::By;
 
-const LINE_OF_THE_KEPT_FIRST: &str = "서버에 연결하지 못해 이 Mac에 보관한 키를 씁니다: first";
+const LINE_OF_THE_KEPT_FIRST: &str = "서버에 연결하지 못해 이 컴퓨터에 보관한 키를 씁니다: first";
 pub const MINUTES_OF_AN_HOUR: u64 = 60;
 pub const MINUTES_OF_A_DAY: u64 = 24 * MINUTES_OF_AN_HOUR;
 
@@ -362,7 +362,7 @@ fn a_run_uses_the_kept_copies_of_each_account() {
         [
             LINE_OF_THE_KEPT_FIRST.to_owned(),
             format!(
-                "{ADDRESS_OF_THE_PERSON} 계정: 서버에 연결하지 못해 이 Mac에 보관한 키를 씁니다: private"
+                "{ADDRESS_OF_THE_PERSON} 계정: 서버에 연결하지 못해 이 컴퓨터에 보관한 키를 씁니다: private"
             ),
         ]
     );
@@ -473,7 +473,7 @@ fn a_run_names_its_kept_keys_in_its_own_order_and_is_recorded_as_one_of_allowed_
     ended.succeeded();
     assert_eq!(
         ended.lines,
-        ["서버에 연결하지 못해 이 Mac에 보관한 키를 씁니다: second, first"]
+        ["서버에 연결하지 못해 이 컴퓨터에 보관한 키를 씁니다: second, first"]
     );
     assert_eq!(
         mac.keys_of_the_last_line(),

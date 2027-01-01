@@ -107,7 +107,7 @@ const ENDS_WITHOUT_A_LOGIN: [EndWithoutALogin; 9] = [
     EndWithoutALogin {
         ends: ends_by_a_lock_of_the_screen,
         error: "screen-locked",
-        message: "이 Mac의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못했어요. 화면 잠금을 풀고 다시 눌러 주세요",
+        message: "이 컴퓨터의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못했어요. 화면 잠금을 풀고 다시 눌러 주세요",
         refused: Refusal::ScreenLocked,
     },
     EndWithoutALogin {
@@ -119,7 +119,7 @@ const ENDS_WITHOUT_A_LOGIN: [EndWithoutALogin; 9] = [
     EndWithoutALogin {
         ends: |mac| ends_by(mac, |kept| kept.device_is_ended = true),
         error: "connection-ended",
-        message: "이 Mac의 명령 연결이 끊겼어요. 다시 연결하려면 확장의 회사 계정 페이지를 열어 주세요",
+        message: "이 컴퓨터의 명령 연결이 끊겼어요. 다시 연결하려면 확장의 회사 계정 페이지를 열어 주세요",
         refused: Refusal::ConnectionEnded,
     },
 ];
@@ -127,7 +127,7 @@ const ENDS_WITHOUT_A_LOGIN: [EndWithoutALogin; 9] = [
 const END_AFTER_THE_CONNECTION: EndWithoutALogin = EndWithoutALogin {
     ends: ends_after_the_connection,
     error: "not-connected",
-    message: "이 Mac의 명령 연결이 끊겼어요. 금고를 잠금 해제해 채워 주세요",
+    message: "이 컴퓨터의 명령 연결이 끊겼어요. 금고를 잠금 해제해 채워 주세요",
     refused: Refusal::NotConnected,
 };
 

@@ -55,9 +55,9 @@ const theApprovalIsRefused = "승인이 거절됐어요";
 const theServerIsAway =
   "승인을 청할 서버에 연결하지 못했어요. 금고를 잠금 해제해 채워 주세요";
 const theScreenIsLocked =
-  "이 Mac의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못했어요. 화면 잠금을 풀고 다시 눌러 주세요";
+  "이 컴퓨터의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못했어요. 화면 잠금을 풀고 다시 눌러 주세요";
 const theConnectionEnded =
-  "이 Mac의 명령 연결이 끊겼어요. 다시 연결하려면 확장의 회사 계정 페이지를 열어 주세요";
+  "이 컴퓨터의 명령 연결이 끊겼어요. 다시 연결하려면 확장의 회사 계정 페이지를 열어 주세요";
 const given = { username: "main of D2", password: "password of 본점" };
 const own = { username: "own of M", password: "password of M" };
 
@@ -209,7 +209,7 @@ async function connectsTheCommands() {
   await account.close();
   await lockTheVault();
   log(
-    "명령을 연결하기 전의 아이콘은 잠금 해제를 말하고, 계정 페이지에서 이 Mac 의 명령을 연결함",
+    "명령을 연결하기 전의 아이콘은 잠금 해제를 말하고, 계정 페이지에서 이 컴퓨터의 명령을 연결함",
   );
 }
 
@@ -354,7 +354,7 @@ async function fillsAfterAnApproval(device: Asked) {
     Object.values(given),
   );
   log(
-    `승인 뒤 ${timeOfTheFill} ms 만에 두 입력란이 차고 금고는 잠긴 채. 계정은 확장의 저장소, 백그라운드의 메모리와 콘솔, Mac 의 파일에 없음`,
+    `승인 뒤 ${timeOfTheFill} ms 만에 두 입력란이 차고 금고는 잠긴 채. 계정은 확장의 저장소, 백그라운드의 메모리와 콘솔, 컴퓨터의 파일에 없음`,
   );
   const second = await openedLogin();
   await pressTheIcon(second);
@@ -700,7 +700,7 @@ async function endsWithTheConnection(device: Asked) {
   await waitUntil("the popup is open", popupIsOpen);
   await page.close();
   log(
-    "Mac 의 연결을 끊으면 상자가 그렇다고 하고, 다시 읽은 페이지의 아이콘은 잠금 해제로 돌아감",
+    "컴퓨터의 연결을 끊으면 상자가 그렇다고 하고, 다시 읽은 페이지의 아이콘은 잠금 해제로 돌아감",
   );
 }
 

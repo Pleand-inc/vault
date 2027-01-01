@@ -125,13 +125,13 @@ const fn message_of_an_ending(ending: Ending) -> Option<&'static str> {
             Some("승인은 한 시간에 30번까지, 거절된 뒤에는 10분이 지나야 청할 수 있어요")
         }
         Ending::AnotherRequestAsks => Some(
-            "이 Mac의 다른 요청이 아직 승인을 기다리고 있어요. 그 요청이 끝난 뒤 다시 눌러 주세요",
+            "이 컴퓨터의 다른 요청이 아직 승인을 기다리고 있어요. 그 요청이 끝난 뒤 다시 눌러 주세요",
         ),
         Ending::ConnectionEnded => Some(
-            "이 Mac의 명령 연결이 끊겼어요. 다시 연결하려면 확장의 회사 계정 페이지를 열어 주세요",
+            "이 컴퓨터의 명령 연결이 끊겼어요. 다시 연결하려면 확장의 회사 계정 페이지를 열어 주세요",
         ),
         Ending::ScreenLocked => Some(
-            "이 Mac의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못했어요. 화면 잠금을 풀고 다시 눌러 주세요",
+            "이 컴퓨터의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못했어요. 화면 잠금을 풀고 다시 눌러 주세요",
         ),
         Ending::Withdrawn => None,
     }
@@ -141,7 +141,7 @@ impl Failure {
     fn message(&self, places: &Places) -> Option<String> {
         let sentence = match self {
             Self::NotConnected => {
-                "이 Mac의 명령 연결이 끊겼어요. 금고를 잠금 해제해 채워 주세요"
+                "이 컴퓨터의 명령 연결이 끊겼어요. 금고를 잠금 해제해 채워 주세요"
             }
             Self::ServerNotReached => {
                 "승인을 청할 서버에 연결하지 못했어요. 금고를 잠금 해제해 채워 주세요"

@@ -133,13 +133,15 @@ fn a_run_takes_an_answer_that_its_last_request_brings() {
     let folder = mac.world.folder.clone();
     let end = SystemTime::UNIX_EPOCH + Duration::from_secs(SECONDS_AT_THE_START + 600);
     mac.server.does(move |request| {
-        if is_for_the_state(request) && time_in(&folder) >= end {
+        if !is_for_the_state(request) {
+            Doing::AsAlways
+        } else if time_in(&folder) >= end {
             Doing::Instead(Reply::of(
                 200,
                 &format!(r#"{{"state":"given","answer":"{given}"}}"#),
             ))
         } else {
-            Doing::AsAlways
+            Doing::Instead(Reply::of(200, r#"{"state":"waits","answer":null}"#))
         }
     });
 

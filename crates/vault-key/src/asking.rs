@@ -401,12 +401,19 @@ impl AskerOfARun {
                 .map_err(|failure| Failure::while_the_account_was_asked(failure, address))?;
             match look {
                 allowed_keys::Look::Found(found) => {
+                    if !found.of_kept_copies.is_empty() {
+                        surroundings.tell(&News::KeptKeysUsed {
+                            account: address.cloned(),
+                            keys: labels_of(&found.of_kept_copies),
+                        });
+                    }
                     asked.retain(|key| {
                         !found
+                            .keys
                             .iter()
                             .any(|found| found.is_named(&key.name, key.environment.as_deref()))
                     });
-                    allowed.extend(found);
+                    allowed.extend(found.keys);
                 }
                 allowed_keys::Look::DeviceEnded => {
                     surroundings.tell(&News::ConnectionEnded {

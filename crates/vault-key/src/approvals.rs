@@ -2,7 +2,7 @@ use crate::connection::Connection;
 use crate::enclave::{self, HelperProgram};
 use crate::open::unix_time_of;
 use crate::policy::Outgoing;
-use crate::sender::{addresses_of, send_in_the_clear, Sender, PORT_OF_HTTPS};
+use crate::sender::{addresses_of, send_in_the_clear, Length, Sender, PORT_OF_HTTPS};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use serde::de::DeserializeOwned;
@@ -26,6 +26,7 @@ const ADDED: u16 = 201;
 const NOT_RECOGNIZED: u16 = 401;
 const NOT_AS_IT_STANDS: u16 = 409;
 const TOO_OFTEN: u16 = 429;
+const FIRST_OF_THE_FAULTS_OF_A_SERVER: u16 = 500;
 const REASON_OF_AN_APPROVAL_THAT_WAITS: &str = "another-state";
 
 pub enum AnswerToAQuestion {
@@ -51,6 +52,12 @@ pub enum AnswerToAWithdrawal {
     Something,
     ScreenLocked,
     Nothing,
+}
+
+pub enum AnswerToALook<Found> {
+    Found(Found),
+    OfNoUse,
+    ServerAway,
 }
 
 pub enum EndOfALook {
@@ -164,6 +171,14 @@ fn read_as<Kind: DeserializeOwned>(answered: &Answered) -> Option<Kind> {
     serde_json::from_slice(&answered.body).ok()
 }
 
+fn answer_to_a_look<Found: DeserializeOwned>(answered: &Answered) -> AnswerToALook<Found> {
+    match answered.status {
+        FOUND => read_as(answered).map_or(AnswerToALook::OfNoUse, AnswerToALook::Found),
+        TOO_OFTEN | FIRST_OF_THE_FAULTS_OF_A_SERVER.. => AnswerToALook::ServerAway,
+        _another_status => AnswerToALook::OfNoUse,
+    }
+}
+
 fn left_until(until: Instant) -> Option<Duration> {
     until
         .checked_duration_since(Instant::now())
@@ -177,6 +192,15 @@ fn connected(host: (&str, u16), until: Instant) -> Option<TcpStream> {
         connection.set_write_timeout(left_until(until)).ok()?;
         Some(connection)
     })
+}
+
+fn breaks_off(body: &[u8], length: &Length) -> bool {
+    match length {
+        Length::Known(length) => {
+            u64::try_from(body.len()).is_ok_and(|read| read < MOST_BYTES_OF_AN_ANSWER.min(*length))
+        }
+        Length::UntilTheEnd | Length::NoBody => false,
+    }
 }
 
 impl SigningDevice {
@@ -248,11 +272,15 @@ impl SigningDevice {
         }
         .ok()?;
         let mut body = Vec::new();
+        let length = answer.length;
         answer
             .body
             .take(MOST_BYTES_OF_AN_ANSWER)
             .read_to_end(&mut body)
             .ok()?;
+        if breaks_off(&body, &length) {
+            return None;
+        }
         Some(Answered {
             status: answer.status,
             body,
@@ -429,15 +457,15 @@ impl Approvals {
         &mut self,
         target: String,
         around: (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
-    ) -> Result<Option<Found>, EndOfALook> {
+    ) -> Result<AnswerToALook<Found>, EndOfALook> {
         let request = Request {
             method: "GET",
             target,
             body: Vec::new(),
         };
         match self.exchanged((&request, None), around) {
-            Ok(Exchanged::Answered(answered)) if answered.status == FOUND => Ok(read_as(&answered)),
-            Ok(Exchanged::Answered(_)) | Err(NotExchanged::Nothing) => Ok(None),
+            Ok(Exchanged::Answered(answered)) => Ok(answer_to_a_look(&answered)),
+            Err(NotExchanged::Nothing) => Ok(AnswerToALook::ServerAway),
             Ok(Exchanged::DeviceNotRecognized) => Err(EndOfALook::DeviceNotRecognized),
             Err(NotExchanged::ScreenLocked) => Err(EndOfALook::ScreenLocked),
         }
@@ -453,7 +481,7 @@ impl Approvals {
     pub fn allowed_keys<Found: DeserializeOwned>(
         &mut self,
         around: (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
-    ) -> Result<Option<Found>, EndOfALook> {
+    ) -> Result<AnswerToALook<Found>, EndOfALook> {
         self.looked_at(self.path_of_the_allowed_keys(), around)
     }
 
@@ -461,9 +489,9 @@ impl Approvals {
         &mut self,
         id: &str,
         around: (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
-    ) -> Result<Option<Found>, EndOfALook> {
+    ) -> Result<AnswerToALook<Found>, EndOfALook> {
         if !is_an_id(id) {
-            return Ok(None);
+            return Ok(AnswerToALook::OfNoUse);
         }
         self.looked_at(format!("{}/{id}", self.path_of_the_allowed_keys()), around)
     }

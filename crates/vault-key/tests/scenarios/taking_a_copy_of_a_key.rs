@@ -196,7 +196,7 @@ fn waits_with_its_line_alone(
     assert_eq!(ended.lines, [LINE_OF_A_RUN_THAT_WAITS]);
 }
 
-const IS_OF_A_REQUEST_OF_THE_LOOK: [fn(&str) -> bool; 2] = [
+pub const IS_OF_A_REQUEST_OF_THE_LOOK: [fn(&str) -> bool; 2] = [
     |target| target.ends_with("/allowed-keys"),
     |target| target.contains("/allowed-keys/"),
 ];

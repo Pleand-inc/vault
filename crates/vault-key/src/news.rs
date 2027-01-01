@@ -19,6 +19,10 @@ pub enum News {
     ServerNotReached {
         account: Option<String>,
     },
+    KeptKeysUsed {
+        account: Option<String>,
+        keys: String,
+    },
     ConnectionEnded {
         account: Option<String>,
         another_is_left: bool,
@@ -80,6 +84,11 @@ impl fmt::Display for News {
             Self::ServerNotReached { account } => write!(
                 formatter,
                 "{}승인을 청할 서버에 연결하지 못했습니다. 이 Mac의 인증으로 키를 엽니다.",
+                start_of_a_line_about(account.as_deref())
+            ),
+            Self::KeptKeysUsed { account, keys } => write!(
+                formatter,
+                "{}서버에 연결하지 못해 이 Mac에 보관한 키를 씁니다: {keys}",
                 start_of_a_line_about(account.as_deref())
             ),
             Self::ConnectionEnded {

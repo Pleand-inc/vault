@@ -86,6 +86,7 @@ impl Recorded {
     }
 }
 
+#[derive(Clone)]
 pub struct Reply {
     pub status: u16,
     pub headers: Vec<(String, String)>,
@@ -494,7 +495,9 @@ fn write_the_reply(connection: &mut TcpStream, reply: &Reply) {
     let length = reply.parts.iter().map(Vec::len).sum::<usize>();
     let mut headers = reply.headers.clone();
     headers.push((String::from("connection"), String::from("close")));
-    headers.push((String::from("content-length"), length.to_string()));
+    if length_in(&headers).unwrap().is_none() {
+        headers.push((String::from("content-length"), length.to_string()));
+    }
     let first_line = format!("HTTP/1.1 {} OK", reply.status);
     if write_head(connection, &first_line, &headers).is_ok() {
         for part in &reply.parts {

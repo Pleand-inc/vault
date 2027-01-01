@@ -98,6 +98,10 @@ impl World {
         self.folder.join("home")
     }
 
+    pub fn local_folder_of_windows(&self) -> PathBuf {
+        self.home().join("AppData").join("Local")
+    }
+
     pub fn folders(&self) -> Folders {
         folders_from(|name| match name {
             "AppData" => Some(self.home().join("AppData").into()),
@@ -162,6 +166,7 @@ impl World {
             .env("HOME", self.home())
             .env("USERPROFILE", self.home())
             .env("AppData", self.home().join("AppData"))
+            .env("LOCALAPPDATA", self.local_folder_of_windows())
             .env("VAULT_FILE", self.vault_file())
             .current_dir(&self.folder);
     }

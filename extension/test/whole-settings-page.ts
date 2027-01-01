@@ -4,7 +4,7 @@ import path from "node:path";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 
-import type { ShareState } from "chrome-vault/src/share-agent";
+import type { ShareMessage, ShareState } from "chrome-vault/src/share-agent";
 import { withoutTheMasterPassword } from "chrome-vault/src/vault";
 import {
   codeGivenOn,
@@ -47,6 +47,19 @@ export const notReceivingYet = {
   outbound: null,
 } satisfies ShareState;
 
+export const backgroundOfThePage = {
+  connectionsAskedFor: new Array<ShareMessage>(),
+  refusalOfAConnection: "",
+};
+
+function answerOfTheBackground(message: ShareMessage) {
+  if (message.type === "share-state")
+    return { ok: true, state: notReceivingYet };
+  if (message.type !== "share-pair-begin") return undefined;
+  backgroundOfThePage.connectionsAskedFor.push(message);
+  return { ok: false, error: backgroundOfThePage.refusalOfAConnection };
+}
+
 Object.assign(globalThis, {
   window: Object.assign(window, { scrollTo() {} }),
   location: { href: "", hash: "", pathname: "" },
@@ -57,8 +70,7 @@ Object.assign(chrome.storage, {
 Object.assign(chrome.runtime, {
   getPlatformInfo: async () => ({ os: "mac" }),
   getURL: (name: string) => `chrome-extension://an-extension/${name}` as const,
-  sendMessage: async ({ type }: { type: string }) =>
-    type === "share-state" ? { ok: true, state: notReceivingYet } : undefined,
+  sendMessage: async (message: ShareMessage) => answerOfTheBackground(message),
 });
 
 openAPage(

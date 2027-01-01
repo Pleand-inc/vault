@@ -96,7 +96,7 @@ fn keys_that_stay_on_the_mac_are_never_offered() {
     let acts = [
         mac.adds_only_here(&mac.records(), THE_VALUE),
         mac.adds_for_the_vault(&dated, THE_VALUE),
-        mac.adds_for_the_vault(&a_value("database"), THE_VALUE),
+        mac.adds_only_here(&a_value("database"), THE_VALUE),
     ];
     mac.is_ten_minutes_later();
     mac.runs("records");
@@ -112,6 +112,18 @@ fn keys_that_stay_on_the_mac_are_never_offered() {
 }
 
 #[test]
+fn a_value_waits_for_the_vault_and_serves_runs_meanwhile() {
+    let mac = ConnectedMac::new();
+
+    let ended = mac.adds_for_the_vault(&a_value("database"), THE_VALUE);
+
+    assert!(ended.line.contains("금고로 보냈습니다"), "{ended:?}");
+    mac.got_the_offers_of(&["database"]);
+    mac.gives(names_of(&["database"])).gave(THE_VALUE);
+    mac.asked_nobody();
+}
+
+#[test]
 fn a_key_that_was_added_before_the_connection_is_not_offered_after_it() {
     let mac = ConnectedMac::new();
     mac.forgets_the_first_account();
@@ -123,6 +135,18 @@ fn a_key_that_was_added_before_the_connection_is_not_offered_after_it() {
 
     assert!(!ended.line.contains("금고"), "{ended:?}");
     assert_eq!(mac.server.requests_for_offers(), Vec::<String>::new());
+}
+
+#[test]
+fn a_value_that_an_earlier_vault_added_is_not_offered() {
+    let mac = ConnectedMac::new();
+    mac.adds_the_key(&a_value("database"), THE_VALUE);
+
+    mac.gives(names_of(&["database"])).gave(THE_VALUE);
+    mac.is_ten_minutes_later();
+    mac.offers("records");
+
+    mac.got_the_offers_of(&["records"]);
 }
 
 #[test]
@@ -158,6 +182,20 @@ fn an_offer_opens_for_the_devices_of_the_person_as_the_key_that_was_added() {
         [
             r#"{"name":"records","environment":"staging","scheme":"bearer","url":"https://api.example.com/","username":null,"password":"the-value"}"#,
             r#"{"name":"store","environment":null,"scheme":"sigv4","url":"https://api.example.com/","username":"AKIDEXAMPLE","password":"another-value"}"#,
+        ]
+    );
+}
+
+#[test]
+fn an_offer_of_a_value_opens_with_its_lines_and_without_an_address() {
+    let mac = ConnectedMac::new();
+
+    mac.adds_for_the_vault(&a_value("database"), "first line\nsecond line");
+
+    assert_eq!(
+        mac.server.offered_keys(),
+        [
+            r#"{"name":"database","environment":null,"scheme":"variable","url":"","username":null,"password":"first line\nsecond line"}"#,
         ]
     );
 }
@@ -430,7 +468,7 @@ fn the_list_of_the_added_keys_marks_a_key_that_waits() {
     mac.offers("first");
     mac.adds_only_here(&bearer("second", &mac.address_of_the_keys), THE_VALUE);
 
-    let lines = vault_key::adding::lines_of_the_added_keys(&mac.added_keys(), mac.world.now());
+    let lines = mac.asker().listing_of_the_keys().lines;
 
     let marked: Vec<bool> = lines
         .iter()

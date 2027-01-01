@@ -39,7 +39,7 @@ impl fmt::Display for Failure {
     }
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord)]
 pub struct NamedKey {
     pub name: String,
     pub environment: Option<String>,

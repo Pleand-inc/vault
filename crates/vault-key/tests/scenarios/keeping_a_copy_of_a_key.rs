@@ -22,13 +22,13 @@ use vault_key::protocol::Names;
 use vault_key::record::By;
 
 const LINE_OF_THE_KEPT_FIRST: &str = "서버에 연결하지 못해 이 Mac에 보관한 키를 씁니다: first";
-const MINUTES_OF_AN_HOUR: u64 = 60;
-const MINUTES_OF_A_DAY: u64 = 24 * MINUTES_OF_AN_HOUR;
+pub const MINUTES_OF_AN_HOUR: u64 = 60;
+pub const MINUTES_OF_A_DAY: u64 = 24 * MINUTES_OF_AN_HOUR;
 
 type Change = fn(&mut Kept);
 
 impl ServerOfTheTests {
-    fn is_away(&self) {
+    pub fn is_away(&self) {
         self.does(|_request| Doing::NotReached);
     }
 
@@ -52,17 +52,17 @@ impl ConnectedMac {
         self.world.places().of_the_first_account
     }
 
-    fn file_of_the_kept_copies(&self) -> PathBuf {
+    pub fn file_of_the_kept_copies(&self) -> PathBuf {
         self.places_of_its_account().kept_copies_file
     }
 
-    fn ran(&self, names: &[&str]) {
+    pub fn ran(&self, names: &[&str]) {
         let prompts = self.world.prompts().len();
         self.starts(names).ended().succeeded();
         assert_eq!(self.world.prompts().len(), prompts, "{names:?}");
     }
 
-    fn with_a_kept_first() -> Self {
+    pub fn with_a_kept_first() -> Self {
         let mac = Self::new();
         mac.may_use("first");
         mac.ran(&["first"]);

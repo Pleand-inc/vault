@@ -915,7 +915,7 @@ The sealing of a copy holds the permission, the entry and its version. The descr
 ### `../crates/vault-key/src/offers.rs` A key that a program adds goes to the vault unless the program says otherwise
 
 - Reason: the program that adds a key does not know which computers need it. A key that stays on one computer is added again on each other one, and a change of it in the vault does not reach it.
-- A key with an end day and one of the scheme `variable` stay on the computer, because the extension has no place for either.
+- A key with an end day stays on the computer, because an entry of the vault has no place for the day.
 - The offer goes to the account that a run asks first. A command cannot ask the program which account it means, and the first account has no name that an option could take.
 - Cost: a key that is meant for one computer and is added without `--only-here` gets into the vault of the person.
 
@@ -937,6 +937,14 @@ The sealing of a copy holds the permission, the entry and its version. The descr
 - Reason: otherwise the vault takes the old value, and the offer of the new one waits for ever because its name is taken.
 - The server answers in the same way whether the offer stood or a device had taken it. So the line of a removal says that a key that the vault took stays there.
 - An earlier `vault` drops this list when it writes the file, and the vault then takes the key.
+
+### `../crates/vault-key/src/listing.rs` The list names what a run takes without a person, and reads no copy for it
+
+- Reason: a program asks the list whether a run has a key. After an added key went over to the vault, that question has to get the same answer.
+- A line of an allowed key holds neither its scheme nor its host. Both stand in the copy alone, which holds the value too.
+- An allowed key that an added one stands before is not named, because a run takes the added one.
+- What kept the allowed keys from the list is said on the standard error, and the command ends with 0. The added keys are known in each case.
+- Cost: the list asks each account for its permissions, and waits for a server that gives no answer until the time of that request is over.
 
 ### `../crates/vault-key/src/keys_of_a_device.rs` A key that a device gave is open for its own minutes, stands behind the key of the vault file, and does not make the keys open
 

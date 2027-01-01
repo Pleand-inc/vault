@@ -374,7 +374,7 @@ After the day of `--until` in UTC, a run and a standing address that name the ke
 
 ### Requirement: `vault key list` names the added keys
 
-`vault key list` SHALL print one line for each added key, in the order of the names and then of the environments: its name, its environment, its scheme, the host of its address, the day on which it was added and the day of its end, with a word that says so when that day has passed, and words that say so when the key waits for the vault as the spec `added-keys-for-the-vault` says. It SHALL send no request. It SHALL print no value, ask no person and open no key, and SHALL say that the Mac has no added key when it has none.
+`vault key list` SHALL print one line for each added key, in the order of the names and then of the environments: its name, its environment, its scheme, the host of its address, the day on which it was added and the day of its end, with a word that says so when that day has passed, and words that say so when the key waits for the vault as the spec `added-keys-for-the-vault` says. It SHALL send no request but the one for the allowed keys, which the spec `keys-allowed-to-a-computer` gives. It SHALL print no value, ask no person and open no added key, and SHALL say that the Mac has no added key when it has none and names no allowed one.
 
 #### Scenario: A list
 

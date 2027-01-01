@@ -2,12 +2,12 @@
 
 use crate::file_of_the_added_keys::{labels_in, value_that_opens_in};
 use crate::mac_of_two_accounts::given;
-use crate::mac_with_added_keys::{bearer, of_the};
+use crate::mac_with_added_keys::{a_value, bearer, of_the};
 use crate::offers_of_a_mac::THE_VALUE;
 use crate::run_that_asks::ConnectedMac;
 use crate::running_an_allowed_key::ok;
 use crate::server_of_the_tests::{Doing, Kept};
-use crate::support::{names_in, Recorded, Reply, Service};
+use crate::support::{names_in, names_of, Recorded, Reply, Service};
 use std::fs::{self, Permissions};
 use std::mem;
 use std::os::unix::fs::PermissionsExt;
@@ -128,6 +128,29 @@ fn a_run_takes_the_value_that_was_changed_in_the_vault() {
 }
 
 #[test]
+fn a_run_with_one_variable_takes_away_the_value_that_the_vault_took() {
+    let mac = ConnectedMac::new();
+    mac.adds_for_the_vault(&a_value("database"), THE_VALUE);
+    mac.server.with(|kept| {
+        kept.allow_the_last_offer_as(|key| KeyOfADevice {
+            password: String::from("changed-value").into(),
+            ..key
+        });
+    });
+    mac.is_ten_minutes_later();
+
+    let ended = mac.gives(names_of(&["database"]));
+
+    assert_eq!(
+        ended.lines,
+        ["database 키는 이제 금고에 있습니다. 이 Mac 에 넣어 둔 것은 뺐습니다."]
+    );
+    ended.gave("changed-value");
+    mac.holds_no_added_key();
+    mac.asked_nobody();
+}
+
+#[test]
 fn a_run_takes_away_a_key_that_the_vault_held_and_allowed_before() {
     let service = ok();
     let mac = mac_with_records(&service);
@@ -139,6 +162,18 @@ fn a_run_takes_away_a_key_that_the_vault_held_and_allowed_before() {
     mac.server.with(Kept::end_each_offer);
 
     mac.serves("records", (THE_VALUE, &service));
+
+    mac.holds_no_added_key();
+}
+
+#[test]
+fn a_run_with_one_variable_takes_away_a_value_that_the_vault_held_and_allowed_before() {
+    let mac = ConnectedMac::with_the_database();
+    mac.adds_for_the_vault(&a_value("database"), "the-address");
+    mac.server.with(Kept::end_each_offer);
+    mac.is_ten_minutes_later();
+
+    mac.gives(names_of(&["database"])).gave("the-address");
 
     mac.holds_no_added_key();
 }

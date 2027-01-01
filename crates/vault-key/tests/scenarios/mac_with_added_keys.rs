@@ -19,7 +19,7 @@ use vault_key::added_keys::{
     self, day_in_utc_of, day_of, text_of_a_day, Fields, SchemeOfAnAddedKey,
 };
 use vault_key::added_run::{self, OrderOfAValue, Runner};
-use vault_key::adding::{self, lines_of_the_added_keys, AddedKeysHere, Adder, Named};
+use vault_key::adding::{self, lines_of_the_keys, AddedKeysHere, Adder, Named};
 use vault_key::asking::AskerOfARun;
 use vault_key::asking_a_device::Asker;
 use vault_key::client::{Order, Stand, Surroundings};
@@ -330,7 +330,7 @@ impl Mac {
     }
 
     pub fn lines_of_the_added_keys(&self, now: SystemTime) -> Vec<String> {
-        lines_of_the_added_keys(&added_keys::of_the_form_in(&self.file()), now)
+        lines_of_the_keys(&added_keys::of_the_form_in(&self.file()), Vec::new(), now)
     }
 
     fn surroundings(&self) -> (SurroundingsOfAMac, Receiver<String>) {

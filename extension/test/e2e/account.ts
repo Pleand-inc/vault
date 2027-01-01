@@ -9,6 +9,7 @@ import path from "node:path";
 import type { Row } from "chrome-vault/src/account";
 import {
   accept,
+  allowKeys,
   connectAFurtherAccount,
   connectAfterTheQuestion,
   connectTheCommands,
@@ -844,7 +845,7 @@ const partsOfThePage = (page: Page) =>
   page.evaluate(() => {
     const parts = [
       ...document.querySelectorAll(
-        "main :is(.actions, .company, #entries):not(.company *)",
+        "main :is(.actions, .company, #entries):not(.company *, .devices *, .rows *)",
       ),
     ];
     const edges = parts.map((part) => part.getBoundingClientRect());
@@ -1278,7 +1279,7 @@ async function connectsTheCommandsOfAMac() {
     {
       heading: headingOfTheMacs,
       names: [`${NAME_OF_64_CHARACTERS}${thisMac}`],
-      buttons: ["연결 끊기"],
+      buttons: [allowKeys, "연결 끊기"],
     },
   ]);
   await fitsANarrowWindow(page, "macs");

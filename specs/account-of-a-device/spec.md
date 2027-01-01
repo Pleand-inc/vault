@@ -18,7 +18,7 @@ In the scenarios the server stands at `https://vault.company.example`, has the n
 
 ### Requirement: The extension asks the server from the page of the account, from the options page for a passkey, and for a match of the entries and the approvals alone
 
-The extension SHALL send a request to the server from the page of the account, from the options page for the settings of the server that a person names at `패스키로 금고 만들기` and for a passkey that a connected device adds, opens the vault with or takes out, as the spec `passkey-of-a-vault` gives the two, and from its background script for a match of the entries as the spec `entries-of-an-account` gives it, for the company matches that follow it as the spec `entries-of-a-company` gives them, for the words of the shops as the spec `passwords-that-the-vault-changes` gives them, for the approvals and the asking devices as the spec `approvals-in-the-extension` gives them, for the settings of the keys as the spec `settings-of-the-keys` gives them, for the keys that are allowed to a Mac as the spec `permissions-of-the-extension` gives them, for the keys that a computer offers as the spec `keys-offered-by-a-computer` gives them, and for the server of a connection without one, and from no other part of it. On a device that is not connected, no part but the page of the account SHALL send one, except the request for the settings at `패스키로 금고 만들기` and the one for the server of a connection without one.
+The extension SHALL send a request to the server from the page of the account, from the options page for the settings of the server that a person names at `패스키로 금고 만들기` and for a passkey that a connected device adds, opens the vault with or takes out, as the spec `passkey-of-a-vault` gives the two, and from its background script for a match of the entries as the spec `entries-of-an-account` gives it, for the company matches that follow it as the spec `entries-of-a-company` gives them, for the words of the shops as the spec `passwords-that-the-vault-changes` gives them, for the approvals and the asking devices as the spec `approvals-in-the-extension` gives them, for the settings of the keys as the spec `settings-of-the-keys` gives them, for the keys that are allowed to a Mac as the spec `permissions-of-the-extension` gives them, for the keys that a computer offers as the spec `keys-offered-by-a-computer` gives them, for the uses at the computers as the spec `uses-of-keys` gives them, and for the server of a connection without one, and from no other part of it. On a device that is not connected, no part but the page of the account SHALL send one, except the request for the settings at `패스키로 금고 만들기` and the one for the server of a connection without one.
 
 #### Scenario: A vault that a passkey makes
 
@@ -27,7 +27,7 @@ The extension SHALL send a request to the server from the page of the account, f
 
 #### Scenario: A vault that is not connected
 
-- **WHEN** a vault is made with a master password, unlocked, filled into a form, changed, shared with a paired device and locked, and the options page and the popup are opened, on a device that holds no connection, and a passkey is added, opens the vault and is taken out on one whose connection waits
+- **WHEN** a vault is made with a master password, unlocked, filled into a form, changed, shared with a paired device and locked, and the options page, the popup and the record of the uses of a key that the vault holds are opened, on a device that holds no connection, and a passkey is added, opens the vault and is taken out on one whose connection waits
 - **THEN** no request went to the address of the server
 
 #### Scenario: A connected device away from the page
@@ -64,6 +64,11 @@ The extension SHALL send a request to the server from the page of the account, f
 
 - **WHEN** a key of the person is changed and matched, on a connected device whose page of the account is closed and whose person is in no company, and the key is allowed to a Mac
 - **THEN** the requests to `/api/allowed-keys`, to a path below it, to `/api/key-confirmation` and to `/api/asking-devices` came from the background script, and none came from the popup or from the options page
+
+#### Scenario: The uses of the keys, away from the page
+
+- **WHEN** a person opens the popup and presses `사용 기록`, on a connected device whose page of the account is closed and whose vault holds a key that a computer used
+- **THEN** the requests to `/api/allowed-key-uses` and to `/api/asking-devices` came from the background script, and none came from the popup
 
 #### Scenario: An offered key, away from the page
 

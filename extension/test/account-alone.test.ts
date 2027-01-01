@@ -17,6 +17,7 @@ const moduleWithTheFetchOfTheBuild = "src/this-device";
 const moduleThatAsksAnIssuer = "src/requests-to-an-issuer";
 const startOfAMatch = "src/matches";
 const approvalsOfThisDevice = "src/approvals-of-this-device";
+const usesAtTheComputers = "src/computers-with-uses";
 const passkeysOfTheAccount = "src/passkeys-of-the-account";
 const pageOfTheAccount = "account/account";
 const optionsPage = "options/options";
@@ -71,6 +72,7 @@ const reachedWithoutAskingTheServer = () =>
         ...reachedFrom(serviceWorker, [
           startOfAMatch,
           approvalsOfThisDevice,
+          usesAtTheComputers,
           moduleWithTheFetchOfTheBuild,
         ]),
       ]),
@@ -84,13 +86,14 @@ function reachedToAskTheServerAlone() {
         pageOfTheAccount,
         startOfAMatch,
         approvalsOfThisDevice,
+        usesAtTheComputers,
         passkeysOfTheAccount,
       ].flatMap((start) => [...reachedFrom(start)]),
     ),
   ].filter((module) => !elsewhere.has(module));
 }
 
-test("of the files that the extension starts from, the page of the account, the options page and the background script alone reach the module that asks the server, the options page through the step of the server and the passkeys of the account and the background script through the start of a match and the approvals alone", () => {
+test("of the files that the extension starts from, the page of the account, the options page and the background script alone reach the module that asks the server, the options page through the step of the server and the passkeys of the account and the background script through the start of a match, the approvals and the uses at the computers alone", () => {
   const starts = [
     serviceWorker,
     ...modules.filter((module) => !module.startsWith("src/")),
@@ -101,13 +104,13 @@ test("of the files that the extension starts from, the page of the account, the 
     [serviceWorker, optionsPage, pageOfTheAccount],
   );
   for (const [start, ways] of [
-    [serviceWorker, [startOfAMatch, approvalsOfThisDevice]],
+    [serviceWorker, [startOfAMatch, approvalsOfThisDevice, usesAtTheComputers]],
     [optionsPage, [passkeysOfTheAccount, stepOfTheServer]],
   ] satisfies [string, string[]][])
     assert.equal(reachedFrom(start, ways).has(moduleThatAsksTheServer), false);
 });
 
-test("neither the page of the account, nor the match, nor the approvals, nor the passkeys of the account, nor a module that they alone reach records a use of the vault", () => {
+test("neither the page of the account, nor the match, nor the approvals, nor the uses at the computers, nor the passkeys of the account, nor a module that they alone reach records a use of the vault", () => {
   const alone = reachedToAskTheServerAlone();
 
   for (const module of [
@@ -118,6 +121,7 @@ test("neither the page of the account, nor the match, nor the approvals, nor the
     startOfAMatch,
     "src/match",
     approvalsOfThisDevice,
+    usesAtTheComputers,
     "src/approvals",
   ])
     assert.equal(alone.includes(module), true, module);

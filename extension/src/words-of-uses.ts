@@ -1,6 +1,8 @@
 import { dateOf, timeOfDayOf } from "chrome-vault/src/account-words";
+import type { CountOfUses } from "chrome-vault/src/kinds-of-numbers";
 import type { TimeAKeyWasMade } from "chrome-vault/src/marks-of-uses";
 import type { Use } from "chrome-vault/src/uses-of-a-key";
+import { plain } from "code-checks/values/kind";
 
 type KindOfTheTime = TimeAKeyWasMade["kind"];
 
@@ -45,6 +47,13 @@ export const howToAddAMakerOf = (service: string) =>
 export const whatTheRecordHolds = (service: string) =>
   `${service}에서 1시간마다 마지막으로 쓴 곳을 읽어요. 그 사이에 다른 곳에서 쓴 것은 남지 않아요` as const;
 
+export const whatTheComputersTell =
+  "컴퓨터에 허용한 키는 그 컴퓨터가 금고에서 받을 때마다 남아요. 서버에 연결하지 못한 동안 쓴 것은 남지 않아요";
+export const readingTheUsesAtTheComputers =
+  "컴퓨터에서 쓴 기록을 불러오는 중이에요";
+export const theUsesAtTheComputersWereNotRead =
+  "컴퓨터에서 쓴 기록을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요";
+
 export const labelOfTheNameAt = (service: string) =>
   `${service}의 키 이름` as const;
 
@@ -65,9 +74,12 @@ export function dayOfAUse(used: Date, now: Date) {
   return start === dayBefore.getTime() ? yesterday : dateOf(used, now);
 }
 
-export function timesOfALine({ first, last }: Use) {
+export function timesOfALine({ first, last }: Pick<Use, "first" | "last">) {
   const until = timeOfDayOf(new Date(last));
   return first === last
     ? until
     : (`${timeOfDayOf(new Date(first))}부터 ${until}까지` as const);
 }
+
+export const withHowOften = (times: string, count: CountOfUses) =>
+  plain(count) === 1 ? times : (`${times} ${plain(count)}번` as const);

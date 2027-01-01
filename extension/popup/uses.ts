@@ -1,12 +1,19 @@
 import { whenAdded } from "chrome-vault/src/account-words";
 import { nameInTheList } from "chrome-vault/src/entry-screens";
 import type { IssuersOfADevice } from "chrome-vault/src/keys-to-change";
+import { countOfUses } from "chrome-vault/src/kinds-of-numbers";
+import type { CountOfUses } from "chrome-vault/src/kinds-of-numbers";
 import { marksOfUses, timeAReadingTells } from "chrome-vault/src/marks-of-uses";
 import type {
   KeyBeforeWithItsUse,
   KeyWithItsUses,
   MarksOfUses,
 } from "chrome-vault/src/marks-of-uses";
+import { noComputers } from "chrome-vault/src/messages-of-the-uses";
+import type {
+  UseAtAComputer,
+  UsesAtTheComputers,
+} from "chrome-vault/src/messages-of-the-uses";
 import {
   makersOfTheUsesOf,
   nameOfTheServiceOfUsesFor,
@@ -32,25 +39,39 @@ import {
   noLineYet,
   noUseYet,
   notReadYetAt,
+  readingTheUsesAtTheComputers,
   replaceTheKeyWhereItIsUsed,
   theKeyBeforeIsStillUsed,
   theKeyBeforeNamed,
+  theUsesAtTheComputersWereNotRead,
   timesOfALine,
+  whatTheComputersTell,
   whatTheRecordHolds,
   whenItWasReadAt,
+  withHowOften,
 } from "chrome-vault/src/words-of-uses";
 
 type Row = [label: string, value: string];
+
+type LastUse = Pick<Use, "from" | "last">;
 
 interface KeyOnAScreen extends KeyWithItsUses {
   hasAMaker: boolean;
 }
 
+interface KeyWithItsComputers extends KeyOnAScreen {
+  atTheComputers: UseAtAComputer[];
+  computersAreKnown: boolean;
+}
+
 interface LineOnTheRecord {
-  line: Use;
+  line: Pick<Use, "from" | "first" | "last">;
+  times: CountOfUses;
   nameOfTheEntry: string;
   keyBefore: string | null;
 }
+
+type StandOfTheComputers = UsesAtTheComputers | { kind: "reading" };
 
 export interface DeviceOfThePopup {
   held: () => IssuersOfADevice | null;
@@ -69,10 +90,10 @@ const sentenceOf = (text: string) => h("p", { class: "hint" }, text);
 const rowOfTheNameOf = ({ service, name = "" }: KeySeen) =>
   [labelOfTheNameAt(shownNameOfTheService(service)), name] satisfies Row;
 
-const rowOfTheTimeOf = ({ last }: Use, now: Date) =>
+const rowOfTheTimeOf = ({ last }: LastUse, now: Date) =>
   [labelOfTheLastUse, whenAdded(new Date(last), now)] satisfies Row;
 
-const rowsOfTheUse = (use: Use, now: Date) => [
+const rowsOfTheUse = (use: LastUse, now: Date) => [
   rowOfTheTimeOf(use, now),
   [labelOfThePlaceOfAUse, use.from] satisfies Row,
 ];
@@ -113,16 +134,36 @@ function asksOf({ made, isOld, stillUsed, toDelete }: MarksOfUses, now: Date) {
   ].filter((ask) => ask !== false);
 }
 
-function sentencesOf({ entry, uses, hasAMaker }: KeyOnAScreen, now: Date) {
+const newestOf = (uses: LastUse[]) =>
+  uses
+    .toSorted((one, other) => Date.parse(other.last) - Date.parse(one.last))
+    .at(0) ?? null;
+
+function newestLineAtTheServiceOf({ entry, uses }: KeyOnAScreen) {
+  const id = uses.present?.id;
+  return nameOfTheServiceOfUsesFor(entry) === null || id === undefined
+    ? null
+    : newestLineOf(uses.lines, id);
+}
+
+function newestUseOf(key: KeyWithItsComputers) {
+  const atTheService = newestLineAtTheServiceOf(key);
+  return newestOf([
+    ...key.atTheComputers,
+    ...(atTheService === null ? [] : [atTheService]),
+  ]);
+}
+
+function sentencesOf(key: KeyWithItsComputers, now: Date) {
+  const { entry, uses, hasAMaker, computersAreKnown } = key;
   const name = nameOfTheServiceOfUsesFor(entry);
   if (name === null) return [];
   const service = shownNameOfTheService(name);
   const { present } = uses;
-  const hasALine =
-    present?.id !== undefined && newestLineOf(uses.lines, present.id) !== null;
+  const hasALine = newestUseOf(key) !== null;
   const read = present?.readAt === undefined ? null : new Date(present.readAt);
   return [
-    !hasALine && present?.id !== undefined && noUseYet,
+    !hasALine && computersAreKnown && present?.id !== undefined && noUseYet,
     !hasALine &&
       present?.id === undefined &&
       hasAMaker &&
@@ -134,12 +175,11 @@ function sentencesOf({ entry, uses, hasAMaker }: KeyOnAScreen, now: Date) {
   ].flatMap((text) => (text === false ? [] : [sentenceOf(text)]));
 }
 
-function factsOf({ entry, uses }: KeyOnAScreen, marks: MarksOfUses, now: Date) {
-  const { made } = marks;
-  const newest =
-    nameOfTheServiceOfUsesFor(entry) === null || uses.present?.id === undefined
-      ? null
-      : newestLineOf(uses.lines, uses.present.id);
+function factsOf(
+  newest: LastUse | null,
+  { made }: Pick<MarksOfUses, "made">,
+  now: Date,
+) {
   const rows = [
     ...(made === null
       ? []
@@ -154,17 +194,33 @@ function factsOf({ entry, uses }: KeyOnAScreen, marks: MarksOfUses, now: Date) {
   return rows.length === 0 ? [] : [rowsOf(rows)];
 }
 
-const linesOf = ({ entry, uses }: KeyOnAScreen) =>
-  uses.lines.map(
+const linesOf = ({ entry, uses, atTheComputers }: KeyWithItsComputers) => [
+  ...uses.lines.map(
     (line) =>
       ({
         line,
+        times: countOfUses.of(1),
         nameOfTheEntry: nameInTheList(entry),
         keyBefore: line.key === uses.present?.id ? null : line.name,
       }) satisfies LineOnTheRecord,
-  );
+  ),
+  ...atTheComputers.map(
+    (line) =>
+      ({
+        line,
+        times: line.times,
+        nameOfTheEntry: nameInTheList(entry),
+        keyBefore: null,
+      }) satisfies LineOnTheRecord,
+  ),
+];
 
-const shownLine = ({ line, nameOfTheEntry, keyBefore }: LineOnTheRecord) =>
+const shownLine = ({
+  line,
+  times,
+  nameOfTheEntry,
+  keyBefore,
+}: LineOnTheRecord) =>
   h(
     "div",
     { class: "use" },
@@ -174,7 +230,7 @@ const shownLine = ({ line, nameOfTheEntry, keyBefore }: LineOnTheRecord) =>
       h("strong", {}, nameOfTheEntry),
       h("span", {}, line.from),
     ),
-    h("small", {}, timesOfALine(line)),
+    h("small", {}, withHowOften(timesOfALine(line), times)),
     keyBefore !== null && h("small", {}, theKeyBeforeNamed(keyBefore)),
   );
 
@@ -195,9 +251,25 @@ function newestReadingOf(keys: KeyOnAScreen[]) {
   return times.length === 0 ? null : new Date(Math.max(...times));
 }
 
+const sentencesOfAStand = {
+  none: [],
+  read: [whatTheComputersTell],
+  reading: [whatTheComputersTell, readingTheUsesAtTheComputers],
+  unread: [whatTheComputersTell, theUsesAtTheComputersWereNotRead],
+} satisfies Record<StandOfTheComputers["kind"], string[]>;
+
+const isSettled = ({ kind }: StandOfTheComputers) =>
+  kind === "none" || kind === "read";
+
+const isTold = ({ uses }: KeyOnAScreen) => uses.lines.length > 0;
+
+const isOfAServiceAlone = ({ entry, atTheComputers }: KeyWithItsComputers) =>
+  nameOfTheServiceOfUsesFor(entry) !== null && atTheComputers.length === 0;
+
 export class UsesInThePopup {
   private readonly device: DeviceOfThePopup;
   private keys = new Array<KeyOnAScreen>();
+  private computers: StandOfTheComputers[] = [noComputers];
 
   constructor(device: DeviceOfThePopup) {
     this.device = device;
@@ -216,9 +288,14 @@ export class UsesInThePopup {
     );
   }
 
+  takeTheComputers(stand: StandOfTheComputers) {
+    this.computers = [stand];
+  }
+
   with(others: UsesInThePopup[]) {
     const all = new UsesInThePopup(this.device);
     all.keys = [this, ...others].flatMap(({ keys }) => keys);
+    all.computers = [this, ...others].flatMap(({ computers }) => computers);
     return all;
   }
 
@@ -228,7 +305,8 @@ export class UsesInThePopup {
 
   hasALineOf({ id }: Entry) {
     return this.keys.some(
-      ({ entry, uses }) => entry.id === id && uses.lines.length > 0,
+      (key) =>
+        key.entry.id === id && linesOf(this.withItsComputers(key)).length > 0,
     );
   }
 
@@ -256,18 +334,22 @@ export class UsesInThePopup {
     const key = this.keys.find(({ entry }) => entry.id === id);
     if (key === undefined) return [];
     const now = this.device.now();
+    const atTheComputers = this.withItsComputers(key);
     const marks = this.marksOf(key);
     return [
       ...asksOf(marks, now),
-      ...factsOf(key, marks, now),
-      ...sentencesOf(key, now),
+      ...factsOf(newestUseOf(atTheComputers), marks, now),
+      ...sentencesOf(atTheComputers, now),
+      ...(this.computers.some(({ kind }) => kind === "unread")
+        ? [sentenceOf(theUsesAtTheComputersWereNotRead)]
+        : []),
     ];
   }
 
   onTheRecordOf(shown: Entry | null) {
-    const keys = this.keys.filter(
-      ({ entry }) => shown === null || entry.id === shown.id,
-    );
+    const keys = this.keys
+      .filter(({ entry }) => shown === null || entry.id === shown.id)
+      .map((key) => this.withItsComputers(key));
     const now = this.device.now();
     const read = newestReadingOf(keys);
     const lines = keys
@@ -275,19 +357,46 @@ export class UsesInThePopup {
       .toSorted(
         (one, other) => Date.parse(other.line.last) - Date.parse(one.line.last),
       );
+    const ofTheComputers = this.sentencesOnTheComputers(
+      shown !== null && keys.every(isOfAServiceAlone),
+    );
     return [
-      sentenceOf(whatTheRecordHolds(shownNamesOfTheServices)),
+      ...ofTheComputers.map(sentenceOf),
+      (!ofTheComputers.includes(whatTheComputersTell) || keys.some(isTold)) &&
+        sentenceOf(whatTheRecordHolds(shownNamesOfTheServices)),
       read !== null &&
         now.getTime() - read.getTime() >= timeAReadingTells &&
         sentenceOf(
           whenItWasReadAt(shownNamesOfTheServices, whenAdded(read, now)),
         ),
-      lines.length === 0 && h("p", { class: "empty" }, noLineYet),
+      lines.length === 0 &&
+        this.computers.every(isSettled) &&
+        h("p", { class: "empty" }, noLineYet),
       ...byTheirDays(lines, now).flatMap(([day, ofTheDay]) => [
         h("div", { class: "group-label" }, day),
         ...ofTheDay.map(shownLine),
       ]),
     ].filter((part) => part !== false);
+  }
+
+  private withItsComputers(key: KeyOnAScreen) {
+    const atTheComputers = this.computers
+      .flatMap((stand) => (stand.kind === "read" ? stand.lines : []))
+      .filter(({ entry }) => entry === key.entry.id);
+    return {
+      ...key,
+      atTheComputers,
+      computersAreKnown: this.computers.every(isSettled),
+    } satisfies KeyWithItsComputers;
+  }
+
+  private sentencesOnTheComputers(isOfAService: boolean) {
+    const sentences = [
+      ...new Set(this.computers.flatMap(({ kind }) => sentencesOfAStand[kind])),
+    ];
+    return isOfAService
+      ? sentences.filter((sentence) => sentence !== whatTheComputersTell)
+      : sentences;
   }
 
   private marksOf(key: KeyOnAScreen) {

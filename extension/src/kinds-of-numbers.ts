@@ -164,6 +164,10 @@ export const countOfKeysWithAMark = kindOf(
 
 export type CountOfKeysWithAMark = Kind<typeof countOfKeysWithAMark>;
 
+export const countOfUses = kindOf(["countOfUses"], heldExactlyFromOne);
+
+export type CountOfUses = Kind<typeof countOfUses>;
+
 export const numberOfANeonKey = kindOf(
   ["numberOfANeonKey"],
   heldExactlyFromZero,

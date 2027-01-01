@@ -15,7 +15,7 @@ struct Build {
     script: PathBuf,
 }
 
-fn compile(source: &Path, program: &Path) {
+pub fn compile(source: &Path, program: &Path) {
     let compiler = Path::new(env!("CARGO")).with_file_name(format!("rustc{EXE_SUFFIX}"));
     let said = said_by(
         Command::new(compiler)

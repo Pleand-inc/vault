@@ -23,7 +23,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 use time::OffsetDateTime;
 use vault_key::agent;
-use vault_key::asking::{self, AskerOfARun};
+use vault_key::asking::{self, AskerOfARun, WayOfARun};
 use vault_key::asking_a_device::Asker;
 use vault_key::client::{self, Failure, Look, Order, Surroundings};
 use vault_key::enclave::HelperProgram;
@@ -124,6 +124,13 @@ impl<Start: Fn() -> io::Result<()> + Sync> Surroundings for SurroundingsOfARun<S
 
     fn is_told_to_end(&self) -> bool {
         false
+    }
+}
+
+fn status_of_a_run_of_open_keys(way: &WayOfARun) -> u8 {
+    match way {
+        WayOfARun::Ended(status) => *status,
+        WayOfARun::ServesItself(_) => panic!("a run of no added key served itself"),
     }
 }
 
@@ -229,6 +236,7 @@ impl World {
         };
         let status = asker
             .run(order, &SurroundingsOfARun { start, told })
+            .map(|way| status_of_a_run_of_open_keys(&way))
             .map_err(|failure| match failure {
                 asking::Failure::Client(failure) => failure,
                 asking::Failure::Ended(_) | asking::Failure::Fault(_) => {

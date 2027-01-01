@@ -94,7 +94,7 @@ fn a_run_waits_on_through_answers_that_say_nothing_of_its_approval() {
 fn a_run_whose_server_stays_away_ends_after_10_minutes() {
     let mac = ConnectedMac::new();
     let run = mac.starts(&["first"]);
-    when(|| mac.server.count_of("GET") > 0);
+    when(|| mac.server.requests_about_approvals().len() > 1);
     mac.server.does(|_request| Doing::NotReached);
     mac.world.set_seconds_after_the_start(599);
     thread::sleep(TIME_IN_WHICH_NOTHING_HAPPENS);

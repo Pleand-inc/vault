@@ -31,6 +31,8 @@ mod old_options;
 mod older_process;
 mod outputs_of_the_parts;
 mod parts_of_an_ordinary_user;
+#[path = "../../../vault-key/tests/scenarios/permissions_that_are_kept.rs"]
+mod permissions_that_are_kept;
 #[path = "../../../vault-key/tests/scenarios/ports.rs"]
 mod ports;
 mod presence_of_the_helper;

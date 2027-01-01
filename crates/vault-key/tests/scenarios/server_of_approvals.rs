@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 use crate::asking_device::{asking_device, public_key_that_checks_signatures, AskingDevice};
+use crate::permissions_that_are_kept::Permission;
 use crate::process_of_the_keys::when;
 use aws_lc_rs::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use aws_lc_rs::digest::{digest, SHA256};
@@ -131,7 +132,8 @@ pub struct Kept {
     pub is_behind_by: Duration,
     clock: Box<dyn Fn() -> SystemTime + Send>,
     pub refused_at: Option<SystemTime>,
-    device: AskingDevice,
+    pub device: AskingDevice,
+    pub allowed: Vec<Permission>,
 }
 
 type Work = Box<dyn FnOnce(&mut Kept) + Send>;
@@ -196,7 +198,7 @@ pub fn key_agreed_with(
 }
 
 impl AskingDevice {
-    fn bytes_of_the_key_of_the_questions(&self) -> Vec<u8> {
+    pub fn bytes_of_the_key_of_the_questions(&self) -> Vec<u8> {
         URL_SAFE_NO_PAD.decode(&self.key_of_the_questions).unwrap()
     }
 
@@ -438,6 +440,9 @@ impl Kept {
                 &format!(r#"{{"reason":"not-recognized","time":{now}}}"#),
             );
         }
+        if let Some(reply) = self.reply_about_the_permissions(request) {
+            return reply;
+        }
         let id = request.target.strip_prefix("/api/approvals/");
         match (request.method.as_str(), id) {
             ("POST", None) if request.target == "/api/approvals" => self.asked(&request.body),
@@ -558,6 +563,7 @@ impl ServerOfTheTests {
                 clock: Box::new(clock),
                 refused_at: None,
                 device,
+                allowed: Vec::new(),
             };
             serve(&listener, &mut kept, &to_do);
         });

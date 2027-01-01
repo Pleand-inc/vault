@@ -63,6 +63,7 @@ pub enum By {
     Held,
     Added,
     AddedAsAValue,
+    Allowed,
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -402,7 +403,7 @@ fn each_that_is_read<Line: DeserializeOwned>(text: &[u8]) -> impl Iterator<Item 
 const fn tells_an_account(by: By) -> bool {
     match by {
         By::Code | By::Presence | By::Window | By::Device => true,
-        By::Held | By::Added | By::AddedAsAValue => false,
+        By::Held | By::Added | By::AddedAsAValue | By::Allowed => false,
     }
 }
 

@@ -839,6 +839,27 @@ The folder is `vault-key-accounts/<identifier in hexadecimal>/` beside `vault-ke
 
 - Reason: a Mac that slept between the signature and the sending gets a 401 although its clock is right. A difference to the time of the signature would put a right clock off by the length of the sleep.
 
+### `../crates/vault-key/src/asking.rs` `AskerOfARun` A run looks for allowed keys where it would ask a person, and once
+
+- Reason: a run that needs nobody sends no request, and keeps starting without a network. Each run reads the permissions anew, so that the end of one counts from the next run on.
+- Rejected: to look first. Each run would wait for the server, also during the minutes that a person already gave.
+- Cost: a run that asks a person sends one more request for each account. Where a server takes requests and answers none, it asks at the Mac up to 10 seconds later for each account.
+- Cost: an open key keeps the value that it was opened with for its minutes, also when the permission has a newer one.
+
+### `../crates/vault-key/src/allowed_keys.rs` `the_one_permission_for`, `key_in_the_copy` A copy counts only when it is the key that its description names
+
+The sealing of a copy holds the permission, the entry and its version. The description is sealed for the asking device with these three.
+
+- Reason: a server could otherwise give the copy of one permission for another, and a command would send a value to the address of another key.
+- Two permissions of one name give none, because the run cannot know which one the person means. A device that is asked names both.
+- A copy that holds an asked key gives none. An asked key opens by a person.
+- Cost: a server that gives the permission, the description and the copy of an earlier version together is not found out. It can only give back what was allowed to this Mac.
+
+### `../crates/vault-key/src/added_keys.rs` `Allowed` An allowed key travels as an added key does
+
+- Reason: both are keys that a run brings along. A run of them alone serves itself, so that `vault key lock` and an update do not end a command that no person is there to start again.
+- Rejected: to hand it to the process that holds the keys, as a key for each use of a device. The end of that process would end the run.
+
 ### `../crates/vault-key/src/keys_of_a_device.rs` A key that a device gave is open for its own minutes, stands behind the key of the vault file, and does not make the keys open
 
 - Reason: a question for each run would teach the person to press without reading. The minutes are those that the card showed: the ones of the answer, or those of the question for an answer without a time. They count on the clock of the day, so that a Mac that slept does not hold the key for longer.

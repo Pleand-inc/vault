@@ -1,6 +1,6 @@
 use crate::added_keys::{self, text_of_a_day, AddedKey, AddedKeys, OpenedAddedKey};
 use crate::added_keys::{SchemeOfAnAddedKey, NAME_OF_THE_SCHEME_OF_A_VALUE};
-use crate::asking::{self, AskerOfARun};
+use crate::asking::{self, AskerOfARun, WayOfARun};
 use crate::client::{self, GrantedRun, Order, Stand, Surroundings};
 use crate::enclave;
 use crate::keys::{label_of, Key, Level};
@@ -15,7 +15,6 @@ use crate::serving::{
 };
 use std::fmt;
 use std::io::BufReader;
-use std::iter;
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::Command;
@@ -199,10 +198,6 @@ fn why_it_is_not_recorded(failure: &record::Failure) -> Why {
     }
 }
 
-fn names_of_each(names: &Names) -> impl Iterator<Item = &String> {
-    iter::once(&names.name).chain(&names.then)
-}
-
 fn refusal_of_a_value_among(found: &[Option<AddedKey>]) -> Option<Refused> {
     found
         .iter()
@@ -217,7 +212,8 @@ fn refusal_of_a_value_among(found: &[Option<AddedKey>]) -> Option<Refused> {
 }
 
 fn found_among(keys: &AddedKeys, names: &Names) -> Vec<Option<AddedKey>> {
-    names_of_each(names)
+    names
+        .each()
         .map(|name| keys.named(name, names.environment.as_deref()))
         .collect()
 }
@@ -243,11 +239,8 @@ fn beside_the_added_keys(cause: asking::Failure, keys: &AddedKeys) -> Failure {
 
 fn keys_in_their_order(opened: &[OpenedAddedKey], names: &Names) -> Result<Vec<Key>, Why> {
     let mut keys: Vec<Key> = Vec::new();
-    for (place, (name, opened)) in names_of_each(names).zip(opened).enumerate() {
-        if names_of_each(names)
-            .take(place)
-            .any(|before| before == name)
-        {
+    for (place, (name, opened)) in names.each().zip(opened).enumerate() {
+        if names.each().take(place).any(|before| before == name) {
             return Err(Why::NamedTwice { name: name.clone() });
         }
         let key = opened
@@ -264,12 +257,12 @@ fn keys_in_their_order(opened: &[OpenedAddedKey], names: &Names) -> Result<Vec<K
     Ok(keys)
 }
 
-fn line_of_an_added_key(name: &str, by: By) -> KeyOfALine {
+fn line_of_a_key_that_is_brought(name: &str, (by, account): (By, Option<String>)) -> KeyOfALine {
     KeyOfALine {
         name: name.to_owned(),
         level: Some(Level::Open),
         by: Some(by),
-        account: None,
+        account,
     }
 }
 
@@ -375,9 +368,9 @@ impl Runner {
         record::check_that_it_can_be_written(record_file)
             .map_err(|failure| why_it_is_not_recorded(&failure))?;
         let keys = keys_in_their_order(opened, &run.names)?;
-        let lines = keys
+        let lines = opened
             .iter()
-            .map(|key| line_of_an_added_key(&key.name, By::Added))
+            .map(|key| line_of_a_key_that_is_brought(&key.name, key.by_what_it_is_used()))
             .collect();
         let mut each = keys.into_iter();
         let keys_of_the_run = KeysOfARun {
@@ -439,14 +432,26 @@ impl Runner {
         })
     }
 
+    fn run_that_may_ask(
+        &self,
+        (order, keys): (&Order, &AddedKeys),
+        surroundings: &dyn Surroundings,
+    ) -> Result<u8, Failure> {
+        let way = self
+            .asker
+            .run(order, surroundings)
+            .map_err(|cause| beside_the_added_keys(cause, keys))?;
+        match way {
+            WayOfARun::Ended(status) => Ok(status),
+            WayOfARun::ServesItself(order) => self.run_in_this_process(&order, surroundings),
+        }
+    }
+
     pub fn run(&self, mut order: Order, surroundings: &dyn Surroundings) -> Result<u8, Failure> {
         let keys = self.keys_of_this_mac();
         let found = found_among(&keys, &order.names);
         if found.iter().all(Option::is_none) {
-            return self
-                .asker
-                .run(&order, surroundings)
-                .map_err(|cause| beside_the_added_keys(cause, &keys));
+            return self.run_that_may_ask((&order, &keys), surroundings);
         }
         let run = RunToRecord {
             act: Act::Run,
@@ -461,9 +466,7 @@ impl Runner {
         if each_is_added {
             return self.run_in_this_process(&order, surroundings);
         }
-        self.asker
-            .run(&order, surroundings)
-            .map_err(|cause| beside_the_added_keys(cause, &keys))
+        self.run_that_may_ask((&order, &keys), surroundings)
     }
 
     fn value_for(
@@ -502,7 +505,10 @@ impl Runner {
             .map_err(|failure| why_it_is_not_recorded(&failure))?;
         let id = new_id()?;
         let line = FirstLine {
-            keys: vec![line_of_an_added_key(&run.names.name, By::AddedAsAValue)],
+            keys: vec![line_of_a_key_that_is_brought(
+                &run.names.name,
+                (By::AddedAsAValue, None),
+            )],
             ..run
                 .line(id.clone(), (self.parts.clock)())
                 .map_err(|failure| why_it_is_not_recorded(&failure))?

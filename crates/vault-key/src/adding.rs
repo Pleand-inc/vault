@@ -4,6 +4,7 @@ use crate::added_keys::{
 };
 use crate::enclave::{self, HelperProgram};
 use crate::keys::label_of;
+use crate::question::NamedKey;
 use crate::record::{self, file_name_of, ActOnAnAddedKey, LineOfAnAddedKey};
 use crate::serving::new_id;
 use ::vault_file::keys::host_and_path_of;
@@ -19,6 +20,7 @@ const END_OF_A_LINE: u8 = b'\n';
 const WORDS_OF_NO_ADDED_KEY: &str = "이 Mac 에 넣은 키가 없습니다.";
 const WORDS_OF_NO_ENVIRONMENT: &str = "(환경 없음)";
 const WORDS_OF_A_WAITING_KEY: &str = "금고가 받기를 기다림";
+const WORDS_OF_AN_ALLOWED_KEY: &str = "금고에서 허용함";
 
 #[derive(Debug)]
 pub enum Failure {
@@ -371,6 +373,11 @@ impl Adder {
     }
 }
 
+fn line_of_an_allowed(key: &NamedKey) -> String {
+    let label = label_of(&key.name, key.environment.as_deref());
+    format!("{label}  {WORDS_OF_AN_ALLOWED_KEY}")
+}
+
 fn line_of(key: &AddedKey, now: SystemTime) -> String {
     let fields = &key.fields;
     let host = fields
@@ -402,14 +409,30 @@ fn line_of(key: &AddedKey, now: SystemTime) -> String {
 }
 
 #[must_use]
-pub fn lines_of_the_added_keys(keys: &AddedKeys, now: SystemTime) -> Vec<String> {
-    let mut each = keys.each_of_the_form();
-    if each.is_empty() {
-        return vec![String::from(WORDS_OF_NO_ADDED_KEY)];
-    }
+pub fn lines_of_the_keys(
+    added: &AddedKeys,
+    mut allowed: Vec<NamedKey>,
+    now: SystemTime,
+) -> Vec<String> {
+    let mut each = added.each_of_the_form();
     each.sort_by(|one, other| {
         (&one.fields.name, &one.fields.environment)
             .cmp(&(&other.fields.name, &other.fields.environment))
     });
-    each.iter().map(|key| line_of(key, now)).collect()
+    allowed.retain(|key| {
+        !each
+            .iter()
+            .any(|one| one.fields.is_named(&key.name, key.environment.as_deref()))
+    });
+    allowed.sort();
+    allowed.dedup();
+    let lines: Vec<String> = each
+        .iter()
+        .map(|key| line_of(key, now))
+        .chain(allowed.iter().map(line_of_an_allowed))
+        .collect();
+    if lines.is_empty() {
+        return vec![String::from(WORDS_OF_NO_ADDED_KEY)];
+    }
+    lines
 }

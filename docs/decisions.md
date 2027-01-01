@@ -919,6 +919,14 @@ The sealing of a copy holds the permission, the entry and its version. The descr
 - The server answers in the same way whether the offer stood or a device had taken it. So the line of a removal says that a key that the vault took stays there.
 - An earlier `vault` drops this list when it writes the file, and the vault then takes the key.
 
+### `../crates/vault-key/src/listing.rs` The list names what a run takes without a person, and reads no copy for it
+
+- Reason: a program asks the list whether a run has a key. After an added key went over to the vault, that question has to get the same answer.
+- A line of an allowed key holds neither its scheme nor its host. Both stand in the copy alone, which holds the value too.
+- An allowed key that an added one stands before is not named, because a run takes the added one.
+- What kept the allowed keys from the list is said on the standard error, and the command ends with 0. The added keys are known in each case.
+- Cost: the list asks each account for its permissions, and waits for a server that gives no answer until the time of that request is over.
+
 ### `../crates/vault-key/src/keys_of_a_device.rs` A key that a device gave is open for its own minutes, stands behind the key of the vault file, and does not make the keys open
 
 - Reason: a question for each run would teach the person to press without reading. The minutes are those that the card showed: the ones of the answer, or those of the question for an answer without a time. They count on the clock of the day, so that a Mac that slept does not hold the key for longer.

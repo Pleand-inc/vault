@@ -430,7 +430,7 @@ fn the_list_of_the_added_keys_marks_a_key_that_waits() {
     mac.offers("first");
     mac.adds_only_here(&bearer("second", &mac.address_of_the_keys), THE_VALUE);
 
-    let lines = vault_key::adding::lines_of_the_added_keys(&mac.added_keys(), mac.world.now());
+    let lines = mac.asker().listing_of_the_keys().lines;
 
     let marked: Vec<bool> = lines
         .iter()

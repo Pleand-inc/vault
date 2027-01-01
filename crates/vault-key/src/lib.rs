@@ -27,6 +27,7 @@ pub mod http;
 pub mod kept_copies;
 pub mod keys;
 pub mod keys_of_a_device;
+pub mod listing;
 pub mod login_of_a_device;
 pub mod news;
 pub mod offers;

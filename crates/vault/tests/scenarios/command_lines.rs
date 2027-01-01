@@ -385,7 +385,7 @@ fn the_help_says_where_an_added_key_goes() {
         let of_an_add = text_at("key add", &help);
         for sentence in [
             "명령이 계정에 연결되어 있으면 금고로도 보냅니다.",
-            "--only-here 를 적은 키, --until 을 적은 키, 방식이 variable 인 키는 이 Mac 에만 둡니다.",
+            "--only-here 를 적은 키와 --until 을 적은 키는 이 Mac 에만 둡니다.",
         ] {
             assert!(of_an_add.contains(sentence), "{line:?}: {of_an_add}");
         }

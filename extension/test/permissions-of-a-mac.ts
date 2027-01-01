@@ -28,6 +28,9 @@ export const lineOfThePutOfThePermission = (id: string) =>
 export const lineOfTheEndOfThePermission = (id: string) =>
   `DELETE /api/allowed-keys/${id}` as const;
 
+export const isOfAChange = (line: string) =>
+  /^(?:PUT|DELETE) \/api\/allowed-keys\//u.test(line);
+
 export const placeOf = (
   mac: AskingMac,
   { id, askingDevice, entry, version }: PermissionOfTheFake,

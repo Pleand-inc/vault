@@ -38,6 +38,10 @@
 | `DELETE /api/allowed-keys/<id>` | 기기 | 허용을 끝내고 잠근 글 둘을 지운다. 204 |
 | `GET /api/asking-devices/<id>/allowed-keys` | 그 묻는 기기 | 그 묻는 기기에 허용한 키의 목록. `{ value: [{ id, entry, version, allowedAt, description }] }`. 이 요청을 모르는 서버는 404 로 답하고, 그 서버의 묻는 기기는 승인을 청한다 |
 | `GET /api/asking-devices/<id>/allowed-keys/<키>` | 그 묻는 기기 | 허용한 키 하나. `{ id, entry, version, allowedAt, description, sealedKey }` |
+| `PUT /api/asking-devices/<id>/offered-keys/<맡긴 키>` `{ sealedKey }` | 그 묻는 기기 | 키 하나를 그 사람의 금고에 [맡긴다](#맡긴-키). 처음이면 201, 이미 맡긴 `<맡긴 키>` 면 아무것도 바꾸지 않고 200. 답은 `{ id, offeredAt }` |
+| `DELETE /api/asking-devices/<id>/offered-keys/<맡긴 키>` | 그 묻는 기기 | 맡긴 키를 거두고 잠근 글을 지운다. 204 |
+| `GET /api/offered-keys` | 기기 | 그 사람의 묻는 기기들이 맡긴 키의 목록. `{ value: [{ id, askingDevice, offeredAt, sealedKey }] }`. 먼저 맡긴 것부터. 이 요청을 모르는 서버는 404 로 답하고, 기기는 더 묻지 않는다 |
+| `DELETE /api/offered-keys/<맡긴 키>` | 기기 | 맡긴 키를 끝내고 잠근 글을 지운다. 204 |
 
 서버의 설정은 넷이고, 그 가운데 `mailDomain` 은 없을 수 있다. 기기는 있는 값이 모두 맞는 200 만 받고, 다른 주소로 넘기는 답은 따라가지 않는다.
 
@@ -128,6 +132,26 @@
 | 409 | `another-state` | 그 `<id>` 의 허용이 끝났거나, 다른 묻는 기기나 항목의 것이거나, 그 묻는 기기에 그 항목을 이미 다른 `<id>` 로 허용했을 때 |
 
 묻는 기기가 다른 묻는 기기의 주소로 물으면 404 다.
+
+## 맡긴 키
+
+맡긴 키는 묻는 기기가 그 사람의 금고에 넣어 달라고 서버에 둔 키 하나다. 그 사람의 기기가 맞출 때 풀어서 금고의 항목으로 넣고, 그 묻는 기기에 [허용](#허용한-키)한 뒤 끝낸다. 서버는 글을 풀지 못한다.
+
+`<맡긴 키>` 는 묻는 기기가 만든 UUID 이고, 한 번만 쓴다. 기기는 그 id 를 항목과 허용의 id 로 쓴다. 맡긴 키는 시간이 지나도 끝나지 않고, 그 묻는 기기가 끝나면 함께 끝난다.
+
+| 바이트 | 자리 |
+| --- | --- |
+| `sealedKey` | `1 ‖ 벡터 12 ‖ 암호문과 태그`. 1~16,384바이트 |
+
+`sealedKey` 는 그 묻는 기기의 질문의 키로 잠근 AES-256-GCM 이다. 추가 인증 데이터는 `pleand-vault/offered-key/v1`, 사람, 묻는 기기, `<맡긴 키>` 를 줄바꿈으로 이은 글이다. 연 글은 `{ name, environment, scheme, url, username, password }` 이고, `environment` 와 `username` 은 `null` 일 수 있다.
+
+`PUT` 이 거부되는 것은 셋이다.
+
+| 상태 | 이유 | 언제 |
+| --- | --- | --- |
+| 409 | `another-state` | 그 `<맡긴 키>` 가 끝났거나, 다른 묻는 기기의 것일 때 |
+| 409 | `too-many-offers` | 그 묻는 기기가 맡긴 키 16개가 아직 남아 있을 때 |
+| 429 | `asked-too-often` | 그 묻는 기기가 한 시간 안에 60개를 맡겼을 때 |
 
 ## 회사의 요청
 

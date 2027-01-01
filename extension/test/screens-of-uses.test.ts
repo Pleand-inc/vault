@@ -265,6 +265,27 @@ test("the record lists the lines of all keys by their day, the newest first, wit
   assert.equal(popup.hasALineOf(n), true);
 });
 
+const keyReadAt = (time: string) =>
+  keyOfNeon({
+    keysSeen: [keySeenOf("key-1", { readAt: timeOf(time) })],
+  });
+
+test("the screens say from when their content is from two days after the last reading on", async () => {
+  const sentence = "2일 전에 Neon에서 읽은 내용이에요";
+  const said = new Array<boolean>();
+
+  for (const time of ["2026-12-24T15:00", "2026-12-24T15:01"]) {
+    const n = keyReadAt(time);
+    const popup = await popupAt(now, [n, makerOfNeon()]);
+    said.push(
+      textsOfTheEditScreen(popup, n).includes(sentence),
+      textsOfTheRecord(popup, null).includes(sentence),
+    );
+  }
+
+  assert.deepEqual(said, [true, true, false, false]);
+});
+
 for (const [name, readAtOfTheOther, sentences] of [
   ["each key was last read 12 days ago", "2026-12-14T15:00", 1],
   ["one of two keys was read today", "2026-12-26T14:00", 0],

@@ -1,8 +1,13 @@
 import { base64UrlOf, bytesOfTheServer } from "chrome-vault/src/base64url";
 import type { CopyForAnAskingDevice } from "chrome-vault/src/copy-for-an-asking-device";
-import { version } from "chrome-vault/src/kinds-of-numbers";
+import { countOfUses, version } from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
-import { answeredTo, readAs, refusalForAReason } from "chrome-vault/src/server";
+import {
+  answeredTo,
+  momentOfTheServer,
+  readAs,
+  refusalForAReason,
+} from "chrome-vault/src/server";
 import type { Server, SigningDevice } from "chrome-vault/src/server";
 
 const identifier = z.uuid().lowercase();
@@ -22,11 +27,23 @@ const permissionsOfTheServer = z.object({
   value: z.array(listedPermission),
 });
 
+const dayOfUses = z.object({
+  entry: identifier,
+  askingDevice: identifier,
+  firstAt: momentOfTheServer,
+  lastAt: momentOfTheServer,
+  times: z.unknown().refine(countOfUses.is),
+});
+
+const daysOfUses = z.object({ value: z.array(dayOfUses) });
+
 const answeredCopy = z.union([permissionOfTheServer, refusalForAReason]);
 
 export type Permission = z.infer<typeof permissionOfTheServer>;
 
 export type ListedPermission = z.infer<typeof listedPermission>;
+
+export type DayOfUses = z.infer<typeof dayOfUses>;
 
 const placeOfThePermission = (id: string) =>
   `/api/allowed-keys/${encodeURIComponent(id)}` as const;
@@ -38,6 +55,20 @@ export async function permissionsOf(server: Server, device: SigningDevice) {
       path: "/api/allowed-keys",
     }),
     { form: permissionsOfTheServer, taken: [200], refused: [401, 404] },
+  );
+}
+
+export async function usesOfTheAllowedKeys(
+  server: Server,
+  device: SigningDevice,
+  timeZone: string,
+) {
+  return readAs(
+    await answeredTo(server, device, {
+      method: "GET",
+      path: `/api/allowed-key-uses?timeZone=${encodeURIComponent(timeZone)}` as const,
+    }),
+    { form: daysOfUses, taken: [200], refused: [401, 404] },
   );
 }
 

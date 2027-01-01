@@ -329,6 +329,11 @@ async function enter(dek: Bytes) {
   chrome.runtime
     .sendMessage(messageThatTheMarksWereSeen)
     .catch(() => undefined);
+  for (const file of state.files)
+    file
+      .readTheComputers()
+      .then(showWhatTheComputersTold)
+      .catch(() => undefined);
   state.connectedDevices = await shareDevices().catch(() => []);
   renderList();
   show("list");
@@ -929,14 +934,24 @@ showAtAPress({
   whenShown: touch,
 });
 
-function openTheRecordOf(shown: EntryInAFile | null) {
-  state.shownInTheRecord = shown;
-  show("record");
+function renderTheRecord() {
+  const shown = state.shownInTheRecord;
   const uses = shown?.file.uses ?? usesOfEveryFile();
   $("#record").replaceChildren(
     ...(uses?.onTheRecordOf(shown?.entry ?? null) ?? []),
   );
+}
+
+function openTheRecordOf(shown: EntryInAFile | null) {
+  state.shownInTheRecord = shown;
+  show("record");
+  renderTheRecord();
   window.scrollTo(0, 0);
+}
+
+function showWhatTheComputersTold() {
+  if (!$("#screen-record").hidden) renderTheRecord();
+  if (!$("#screen-edit").hidden) renderTheUsesOf(state.edited);
 }
 
 $("#btn-record").textContent = theRecordOfUses;

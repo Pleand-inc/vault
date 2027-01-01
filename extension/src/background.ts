@@ -17,6 +17,7 @@ import {
   withdrawTheAskingOf,
 } from "chrome-vault/src/askings-of-the-tabs";
 import { fillCredentials, fillTheNewPassword } from "chrome-vault/src/autofill";
+import { answerWithTheUses } from "chrome-vault/src/computers-with-uses";
 import { isAnAccountConnected } from "chrome-vault/src/connected-accounts-of-the-mac";
 import { isTheNameOfAConnection } from "chrome-vault/src/connection";
 import {
@@ -45,6 +46,7 @@ import {
   startAMatch,
 } from "chrome-vault/src/matches";
 import { isAMessageOfTheApprovals } from "chrome-vault/src/messages-of-the-approvals";
+import { asksForTheUses } from "chrome-vault/src/messages-of-the-uses";
 import {
   answerTheCallsOfThePages,
   canAnswerAt,
@@ -196,6 +198,12 @@ chrome.runtime.onMessage.addListener(
     }
     if (isAMessageOfTheApprovals(message) && fromExtensionPage(sender)) {
       answerToAMessageOfTheApprovals(message).then(reply, (err: unknown) =>
+        reply(errorReply(err)),
+      );
+      return true;
+    }
+    if (asksForTheUses(message) && fromExtensionPage(sender)) {
+      answerWithTheUses(message).then(reply, (err: unknown) =>
         reply(errorReply(err)),
       );
       return true;

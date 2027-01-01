@@ -36,6 +36,7 @@
 | `GET /api/allowed-keys` | 기기 | 그 사람의 묻는 기기들에 [허용한 키](#허용한-키)의 목록. `{ value: [{ id, askingDevice, entry, version, allowedAt, description }] }` |
 | `PUT /api/allowed-keys/<id>` `{ askingDevice, entry, version, description, sealedKey }` | 기기 | 키를 허용하거나, 허용한 키를 항목의 지금 버전으로 다시 잠근다. 처음이면 201, 이미 있으면 200. 답은 `{ id, askingDevice, entry, version, allowedAt }` |
 | `DELETE /api/allowed-keys/<id>` | 기기 | 허용을 끝내고 잠근 글 둘을 지운다. 204 |
+| `GET /api/allowed-key-uses?timeZone=<시간대>` | 기기 | 묻는 기기가 허용한 키의 값을 받은 날의 목록. `{ value: [{ entry, askingDevice, firstAt, lastAt, times }] }`. 항목, 묻는 기기, 날마다 한 줄이고, 그날의 처음과 마지막 시각과 받은 수를 적는다. 날은 `<시간대>` 의 날이고, `Asia/Seoul` 처럼 IANA 이름으로 적는다. 마지막으로 받은 것이 늦은 줄부터, 지난 90일의 것을 많아도 300줄까지 준다. 이 요청을 모르는 서버는 404 로 답하고, 그 서버의 기기는 컴퓨터에서 쓴 기록을 보이지 않는다 |
 | `GET /api/asking-devices/<id>/allowed-keys` | 그 묻는 기기 | 그 묻는 기기에 허용한 키의 목록. `{ value: [{ id, entry, version, allowedAt, description }] }`. 이 요청을 모르는 서버는 404 로 답하고, 그 서버의 묻는 기기는 승인을 청한다 |
 | `GET /api/asking-devices/<id>/allowed-keys/<키>` | 그 묻는 기기 | 허용한 키 하나. `{ id, entry, version, allowedAt, description, sealedKey }` |
 | `PUT /api/asking-devices/<id>/offered-keys/<맡긴 키>` `{ sealedKey }` | 그 묻는 기기 | 키 하나를 그 사람의 금고에 [맡긴다](#맡긴-키). 처음이면 201, 이미 맡긴 `<맡긴 키>` 면 아무것도 바꾸지 않고 200. 답은 `{ id, offeredAt }` |

@@ -33,6 +33,14 @@ export interface PermissionOfTheFake extends PermissionAsked {
   hasEnded: boolean;
 }
 
+export interface DayOfUsesOfTheFake {
+  entry: string;
+  askingDevice: string;
+  firstAt: Date;
+  lastAt: Date;
+  times: unknown;
+}
+
 export interface AskedOfThePermissions {
   person: PersonOfTheFake;
   line: string;
@@ -133,6 +141,11 @@ export function permissionsOfTheTests(now: () => Date) {
               description: each.description,
             })),
           },
+        };
+      if (asked.line.startsWith("GET /api/allowed-key-uses?timeZone="))
+        return {
+          status: 200 as const,
+          body: { value: asked.person.usesAtTheComputers },
         };
       const named = /^(PUT|DELETE) \/api\/allowed-keys\/([^/]+)$/u.exec(
         asked.line,

@@ -8,6 +8,8 @@ import type {
   ContentsOfACard,
   ReplyToAList,
 } from "chrome-vault/src/messages-of-the-approvals";
+import { noComputers } from "chrome-vault/src/messages-of-the-uses";
+import type { UsesAtTheComputers } from "chrome-vault/src/messages-of-the-uses";
 import { readEntries, writeEntries } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
 import {
@@ -42,6 +44,8 @@ export const popupOfTheTests = {
   looks: new Array<MessageOfThePopup>(),
   backgroundIsSilent: false,
   furtherVaultsWithACard: new Set<string>(),
+  usesAskedFor: new Array<string | null>(),
+  usesAtTheComputers: new Map<string | null, Promise<UsesAtTheComputers>>(),
 };
 
 interface MessageOfThePopup {
@@ -55,7 +59,13 @@ const aCard = {
   approval: "an approval",
 } satisfies ContentsOfACard;
 
+function usesToldTo({ furtherVault = null }: MessageOfThePopup) {
+  popupOfTheTests.usesAskedFor.push(furtherVault);
+  return popupOfTheTests.usesAtTheComputers.get(furtherVault) ?? noComputers;
+}
+
 function answerOfTheBackground(message: MessageOfThePopup) {
+  if (message.type === "uses-at-the-computers") return usesToldTo(message);
   if (message.type !== "approvals-list") return undefined;
   popupOfTheTests.looks.push(message);
   if (popupOfTheTests.backgroundIsSilent)
@@ -192,6 +202,14 @@ export async function openThePopupWithoutAHost(said: string) {
   await untilItShows("connect");
   Object.assign(chrome.runtime, { sendNativeMessage: host });
   return textsShownWithin(elementOf("#screen-connect"));
+}
+
+export async function openTheVaultInThePopup(password: string) {
+  const field = document.querySelector<HTMLInputElement>("#unlock-password");
+  assert.ok(field, "the popup has no field for the master password");
+  field.value = password;
+  press("잠금 해제");
+  await untilItShows("list");
 }
 
 export async function lockThePopup() {

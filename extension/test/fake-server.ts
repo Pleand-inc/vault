@@ -16,7 +16,10 @@ import type {
 import { z } from "chrome-vault/src/schemas";
 import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
 import { permissionsOfTheTests } from "chrome-vault/test/fake-allowed-keys";
-import type { PermissionOfTheFake } from "chrome-vault/test/fake-allowed-keys";
+import type {
+  DayOfUsesOfTheFake,
+  PermissionOfTheFake,
+} from "chrome-vault/test/fake-allowed-keys";
 import { approvalsOfTheTests } from "chrome-vault/test/fake-approvals";
 import type { ApprovalOfTheFake } from "chrome-vault/test/fake-approvals";
 import { askingDevicesOfTheTests } from "chrome-vault/test/fake-asking-devices";
@@ -78,6 +81,7 @@ export interface PersonOfTheFake {
   approvals: ApprovalOfTheFake[];
   permissions: PermissionOfTheFake[];
   offers: OfferOfTheFake[];
+  usesAtTheComputers: DayOfUsesOfTheFake[];
   wrappings: WrappingOfTheFake[];
   oneTimeWrappings: Map<DeviceOfTheFake["id"], OneTimeWrappingOfTheFake>;
   entries: Map<string, EntryOfTheFake>;
@@ -278,6 +282,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
       approvals: [],
       permissions: [],
       offers: [],
+      usesAtTheComputers: [],
       wrappings: [],
       oneTimeWrappings: new Map<
         DeviceOfTheFake["id"],

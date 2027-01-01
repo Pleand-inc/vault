@@ -47,6 +47,18 @@ pub enum Look {
     DeviceEnded,
 }
 
+#[derive(Default)]
+pub struct NamesOfAnAccount {
+    pub keys: Vec<NamedKey>,
+    pub server_was_away: bool,
+}
+
+pub enum LookForNames {
+    Found(NamesOfAnAccount),
+    DeviceEnded,
+    ScreenLocked,
+}
+
 struct Told {
     permissions: Vec<Described>,
     taken: Vec<SealedCopy>,
@@ -180,6 +192,72 @@ impl FoundKeys {
 }
 
 impl Asker {
+    fn names_in(
+        &self,
+        account: &ConnectedAccount,
+        (key, unix_time): (&KeyOfTheQuestions, u64),
+    ) -> Result<NamesOfAnAccount, EndOfALook> {
+        let device = SigningDevice::of(
+            &account.connection,
+            self.helper.clone(),
+            self.sender.clone(),
+        );
+        let answer: AnswerToALook<Permissions> =
+            Approvals::of(device).allowed_keys((self.clock.as_ref(), &|| true))?;
+        let (permissions, server_was_away) = match answer {
+            AnswerToALook::Found(permissions) => (permissions.value, false),
+            AnswerToALook::OfNoUse => (Vec::new(), false),
+            AnswerToALook::ServerAway => {
+                let places = self.places.of_the_account(account.further.as_ref());
+                let serving = kept_copies::of_the_account(&places, key)
+                    .into_iter()
+                    .filter(|kept| kept.serves_at(unix_time))
+                    .map(|kept| kept.copy.permission)
+                    .collect();
+                (serving, true)
+            }
+        };
+        let described: Vec<Described> = permissions
+            .iter()
+            .filter_map(|permission| permission.described_with(key))
+            .collect();
+        Ok(NamesOfAnAccount {
+            keys: described
+                .iter()
+                .filter(|one| the_one_permission_for(&one.key, &described).is_some())
+                .map(|one| one.key.clone())
+                .collect(),
+            server_was_away,
+        })
+    }
+
+    pub fn names_allowed_by(
+        &self,
+        account: &ConnectedAccount,
+    ) -> Result<LookForNames, connection::Failure> {
+        let Ok(unix_time) = unix_time_of((self.clock)()) else {
+            return Ok(LookForNames::Found(NamesOfAnAccount::default()));
+        };
+        let key = match key_of_the_questions(&account.connection, &self.helper) {
+            Ok(key) => key,
+            Err(connection::Failure::Helper(enclave::Failure::ScreenLocked(_))) => {
+                return Ok(LookForNames::ScreenLocked);
+            }
+            Err(_another_failure) => {
+                return Ok(LookForNames::Found(NamesOfAnAccount::default()));
+            }
+        };
+        match self.names_in(account, (&key, unix_time)) {
+            Ok(names) => Ok(LookForNames::Found(names)),
+            Err(EndOfALook::ScreenLocked) => Ok(LookForNames::ScreenLocked),
+            Err(EndOfALook::DeviceNotRecognized) => {
+                let places = self.places.of_the_account(account.further.as_ref());
+                connection::take_away_that_of(&account.connection.device, &places)?;
+                Ok(LookForNames::DeviceEnded)
+            }
+        }
+    }
+
     fn key_in(
         &self,
         copy: &SealedCopy,

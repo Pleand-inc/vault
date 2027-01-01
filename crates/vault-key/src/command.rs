@@ -33,7 +33,7 @@ vault key: 명령이 금고의 키를 값을 받지 않고 쓰게 합니다
       variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.
       --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.
   vault key list
-      이 Mac 에 넣은 키를 값 없이 보여 줍니다.
+      이 Mac 에 넣은 키와 금고에서 이 Mac 에 허용한 키를 값 없이 보여 줍니다.
   vault key remove <이름> [--environment <환경>]
       이 Mac 에 넣은 키를 뺍니다.
   vault key run <이름> [--environment <환경>] [--then <이름> …] <주소 변수> <토큰 변수> -- <명령>

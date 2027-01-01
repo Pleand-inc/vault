@@ -403,7 +403,7 @@ printf '%s' "$VALUE" | vault key add records --scheme bearer --url https://api.e
 vault key run records --environment staging RECORDS_URL RECORDS_TOKEN -- ./report.sh
 printf '%s' "$VALUE" | vault key add database --scheme variable
 vault key run database DATABASE_URL -- ./migrate.sh
-vault key list                           # 넣은 키의 이름, 환경, 방식, 호스트, 넣은 날, 끝나는 날, 금고를 기다리는지
+vault key list                           # 넣은 키와 금고에서 이 컴퓨터에 허용한 키
 vault key remove records --environment staging
 ```
 
@@ -429,6 +429,9 @@ vault key remove records --environment staging
   `vault key stand` 는 이 컴퓨터에 허용한 키를 쓰지 않으므로, 고정 주소에 쓸 키는 `--only-here` 로 넣는다.
 - 서버에 닿지 못해도 `add` 는 0 으로 끝나고 키는 바로 쓸 수 있다. 맡기는 일은 나중의 `run` 과 `add` 가 5분에 한 번까지 다시 한다. 금고를
   기다리는 키는 `vault key list` 에 `금고가 받기를 기다림` 으로 나온다.
+- `vault key list` 는 승인 없이 쓸 수 있는 키를 보여 준다. 넣은 키에는 이름, 환경, 방식, 호스트, 넣은 날, 끝나는 날이 나오고, 금고에서 이 컴퓨터에
+  허용한 키에는 이름, 환경과 `금고에서 허용함` 이 나온다. 이름과 환경이 같으면 `run` 이 쓰는 넣은 키만 나온다. 허용한 키의 이름은 서버에서 읽는다.
+  서버에 닿지 못하면 하루 안에 받아 둔 키만 나오고, 그렇다고 표준 오류에 한 줄로 말한다.
 - 금고가 받기 전에 다시 넣거나 `remove` 하면 맡긴 것을 거둔다. 금고가 이미 받은 키는 금고에 남고, 지우는 일은 확장에서 한다.
 - 넣은 키는 넣은 Mac 에서만 열린다. 파일을 다른 Mac 으로 옮기거나 파일에서 키의 이름, 환경, 방식, 주소, 액세스 키 ID, 끝나는 날을 고치면
   열리지 않는다.

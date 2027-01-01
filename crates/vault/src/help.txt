@@ -38,7 +38,7 @@ vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니�
   vault key list --vault
       금고 파일의 키를 값 없이 보여 줍니다.
   vault key list
-      이 Mac 에 넣은 키를 값 없이 보여 줍니다.
+      이 Mac 에 넣은 키와 금고에서 이 Mac 에 허용한 키를 값 없이 보여 줍니다.
   vault key remove <이름> --vault [--environment <환경>]
       금고 파일의 키를 지웁니다.
   vault key remove <이름> [--environment <환경>]

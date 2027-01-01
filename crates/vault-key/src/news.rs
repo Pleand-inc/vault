@@ -30,6 +30,10 @@ pub enum News {
     KeyHandedOver {
         key: String,
     },
+    KeptKeysNamed {
+        account: Option<String>,
+    },
+    AllowedKeysNotSeen,
     RunNotRecorded {
         message: String,
     },
@@ -107,6 +111,13 @@ impl fmt::Display for News {
                 formatter,
                 "{key} 키는 이제 금고에 있습니다. 이 Mac 에 넣어 둔 것은 뺐습니다."
             ),
+            Self::KeptKeysNamed { account } => write!(
+                formatter,
+                "{}서버에 연결하지 못해, 금고에서 허용한 키는 이 Mac에 보관한 것만 보입니다.",
+                start_of_a_line_about(account.as_deref())
+            ),
+            Self::AllowedKeysNotSeen => formatter
+                .write_str("화면이 잠겨 있어 금고에서 허용한 키를 확인하지 못했습니다."),
             Self::RunNotRecorded { message } => {
                 write!(formatter, "실행을 기록하지 못했습니다. {message}.")
             }

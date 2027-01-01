@@ -1,6 +1,6 @@
 use crate::added_keys::{self, Fields};
 use crate::added_run::{self, Runner};
-use crate::adding::{self, lines_of_the_added_keys, AddedKeysHere, Adder, Named};
+use crate::adding::{self, lines_of_the_keys, AddedKeysHere, Adder, Named};
 use crate::agent;
 use crate::asking::{self, AskerOfARun};
 use crate::asking_a_device::{Asker, Fault};
@@ -11,6 +11,7 @@ use crate::connection;
 use crate::enclave::HelperProgram;
 use crate::enroll;
 use crate::hold;
+use crate::listing::Listing;
 use crate::news::News;
 use crate::offers::{Moment, Sent};
 use crate::open_files;
@@ -246,6 +247,8 @@ impl Surroundings for SurroundingsOfThisMac {
             | News::AskingAgain { .. }
             | News::KeptKeysUsed { .. }
             | News::KeyHandedOver { .. }
+            | News::KeptKeysNamed { .. }
+            | News::AllowedKeysNotSeen
             | News::NotPassed { .. } => Line::OfTheErrors(text),
         };
         if let Err(SendError(Line::OfTheOutput(text) | Line::OfTheErrors(text))) =
@@ -629,9 +632,35 @@ fn remove_a_key<NotFound>(
     Ok(0)
 }
 
-fn print_the_added_keys() -> Result<u8, Failure> {
-    let keys = added_keys::of_the_form_in(&places_of_this_user()?.added_keys_file);
-    for line in lines_of_the_added_keys(&keys, SystemTime::now()) {
+fn listing_of_this_mac<NotFound>(
+    places: &Places,
+    find: impl FnOnce() -> Result<Program, NotFound>,
+) -> Listing {
+    let may_be_connected =
+        connection::of_each_account(places).map_or(true, |accounts| !accounts.is_empty());
+    let program = may_be_connected.then(find).and_then(Result::ok);
+    let asker = program.and_then(|program| asker_of_this_mac(&program).ok());
+    asker.map_or_else(
+        || Listing {
+            lines: lines_of_the_keys(
+                &added_keys::of_the_form_in(&places.added_keys_file),
+                Vec::new(),
+                SystemTime::now(),
+            ),
+            beside_the_lines: Vec::new(),
+        },
+        |asker| asker.listing_of_the_keys(),
+    )
+}
+
+fn print_the_keys<NotFound>(
+    find: impl FnOnce() -> Result<Program, NotFound>,
+) -> Result<u8, Failure> {
+    let listing = listing_of_this_mac(&places_of_this_user()?, find);
+    for line in listing.beside_the_lines {
+        eprintln!("{line}");
+    }
+    for line in listing.lines {
         writeln!(io::stdout(), "{line}").map_err(Failure::LinesNotPrinted)?;
     }
     Ok(0)
@@ -697,7 +726,7 @@ pub fn status_when_a_needed_program_is_found<NotFound>(
     find: impl FnOnce() -> Result<Program, NotFound>,
 ) -> Result<Result<u8, Failure>, NotFound> {
     Ok(match act {
-        Act::List => print_the_added_keys(),
+        Act::List => print_the_keys(find),
         Act::Remove(named) => remove_a_key(&named, find),
         Act::Record { count } => {
             places_of_this_user().and_then(|places| print_the_record(count, &places.record_file))

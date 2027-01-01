@@ -2107,7 +2107,7 @@ try {
   assert.deepEqual(
     (await rowsOf(page)).map((row) => [row.name, row.isThisDevice]),
     [
-      ["컴퓨터", "이 기기"],
+      ["Mac", "이 기기"],
       [NAME_OF_64_CHARACTERS, ""],
     ],
   );

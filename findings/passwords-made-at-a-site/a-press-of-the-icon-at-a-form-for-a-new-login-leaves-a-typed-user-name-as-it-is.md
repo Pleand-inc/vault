@@ -1,0 +1,3 @@
+# A press of the icon at a form for a new login leaves a typed user name as it is
+
+- waiting 2027-01-02: Seen in the built extension by a look after the build of the unit the-parts-in-a-page-follow-the-look-of-the-device: at a site of which the vault holds one login, a person typed another user name into a form for a new login and pressed the icon in the field of the password. No menu and no sentence came, the typed user name was replaced by the one of the vault, its password went into the first field of the password, and the field that repeats it stayed empty. The text of the extension for its user names the missing offer among its limits, and the page says nothing. The spec does not hold the requirement yet.

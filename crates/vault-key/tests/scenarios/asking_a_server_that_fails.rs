@@ -95,7 +95,7 @@ fn a_run_withdraws_the_approval_that_a_refusal_names_in_each_of_its_forms() {
 
         mac.is_given(&["first"]);
 
-        let requests = mac.server.requests();
+        let requests = mac.server.requests_about_approvals();
         assert_eq!(
             requests[..3],
             [
@@ -119,7 +119,11 @@ fn a_run_withdraws_nothing_after_a_refusal_for_another_reason_in_each_of_its_for
         let ended = mac.starts(&["first"]).ended();
 
         assert_it_asked_at_the_mac(&mac, &ended);
-        assert_eq!(mac.server.requests(), ["POST /api/approvals"], "{refusal}");
+        assert_eq!(
+            mac.server.requests_about_approvals(),
+            ["POST /api/approvals"],
+            "{refusal}"
+        );
     }
 }
 
@@ -139,7 +143,7 @@ fn a_run_signs_once_more_with_the_time_that_a_refusal_gives_in_each_of_its_forms
 
         mac.is_given(&["first"]);
 
-        let requests = times_of_the_requests(&mac);
+        let requests = times_of_the_requests(&mac, |request| !is_of_a_look(request));
         assert_eq!(requests[1].0, time.to_string(), "{refusal}");
         assert_eq!(mac.server.count_of("POST"), 2);
     }

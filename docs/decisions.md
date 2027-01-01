@@ -841,7 +841,7 @@ The folder is `vault-key-accounts/<identifier in hexadecimal>/` beside `vault-ke
 
 ### `../crates/vault-key/src/asking.rs` `AskerOfARun` A run looks for allowed keys where it would ask a person, and once
 
-- Reason: a run that needs nobody sends no request, and keeps starting without a network. Each run reads the permissions anew, so that the end of one counts from the next run on.
+- Reason: a run that needs nobody sends no request, and keeps starting without a network. Each run reads the permissions anew, so that the end of one counts from the next run on that reaches the server.
 - Rejected: to look first. Each run would wait for the server, also during the minutes that a person already gave.
 - Cost: a run that asks a person sends one more request for each account. Where a server takes requests and answers none, it asks at the Mac up to 10 seconds later for each account.
 - Cost: an open key keeps the value that it was opened with for its minutes, also when the permission has a newer one.
@@ -854,6 +854,15 @@ The sealing of a copy holds the permission, the entry and its version. The descr
 - Two permissions of one name give none, because the run cannot know which one the person means. A device that is asked names both.
 - A copy that holds an asked key gives none. An asked key opens by a person.
 - Cost: a server that gives the permission, the description and the copy of an earlier version together is not found out. It can only give back what was allowed to this Mac.
+
+### `../crates/vault-key/src/kept_copies.rs` A run keeps the copy of an allowed key for less than a day
+
+- Reason: a command that works without a person would otherwise stop at each fault of the server or of the network, although nothing about its permission changed.
+- The day counts from the last list of the server that names the permission in that version, whichever key the run asked for. A use without the server does not make it longer.
+- Only no answer, 429, and 500 or above let the kept copy serve. Each other answer says something of the permission.
+- The Mac keeps what a run took and nothing else. To fetch every allowed key would put keys on the Mac that no command uses.
+- The file is sealed under the key of the questions, so that a changed file, or one of another Mac, counts as none. It holds nothing back from a program that runs as the user of the Mac.
+- Cost: a permission that the person ended, or an earlier value, is used for up to a day on a Mac that does not reach the server. A key that has to stop at once is ended at its service.
 
 ### `../crates/vault-key/src/added_keys.rs` `Allowed` An allowed key travels as an added key does
 

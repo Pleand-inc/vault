@@ -27,12 +27,12 @@ use vault_key::record::{By, KeyOfALine};
 const MINUTES_OF_25_HOURS: u64 = 25 * 60;
 const KEYS_OF_MORE_THAN_ONE_QUESTION: usize = 60;
 
-fn ok() -> Service {
+pub fn ok() -> Service {
     service(|_request: &Recorded| Reply::of(200, ""))
 }
 
 impl AddressOfARun {
-    fn sends_with(&self, value: &str, service: &Service) {
+    pub fn sends_with(&self, value: &str, service: &Service) {
         assert_eq!(self.sends().unwrap().status, 200);
         assert_eq!(
             service.received().header("authorization"),
@@ -42,7 +42,7 @@ impl AddressOfARun {
 }
 
 impl ConnectedMac {
-    fn goes_on_with(&self, names: &[&str]) -> Command {
+    pub fn goes_on_with(&self, names: &[&str]) -> Command {
         Command::started_after(|_mac| {}, (self, names_of(names)))
     }
 
@@ -72,7 +72,7 @@ impl ConnectedMac {
         self.world.take(vec![handed_for(480, key)]);
     }
 
-    fn keys_of_the_last_line(&self) -> Vec<KeyOfALine> {
+    pub fn keys_of_the_last_line(&self) -> Vec<KeyOfALine> {
         self.world.first_lines().pop().unwrap().keys
     }
 }

@@ -109,6 +109,7 @@ impl<Start: Fn() -> io::Result<()> + Sync> Surroundings for SurroundingsOfARun<S
             | News::LoginWaitsForAnApproval
             | News::ServerNotReached { .. }
             | News::ConnectionEnded { .. }
+            | News::KeptKeysUsed { .. }
             | News::RunNotRecorded { .. } => ToldOfARun::OfAnotherDevice(news.to_string()),
             News::Stands { .. }
             | News::KeysClosed { .. }

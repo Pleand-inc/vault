@@ -242,6 +242,7 @@ impl Surroundings for SurroundingsOfThisMac {
             | News::RunNotRecorded { .. }
             | News::KeysClosed { .. }
             | News::AskingAgain { .. }
+            | News::KeptKeysUsed { .. }
             | News::NotPassed { .. } => Line::OfTheErrors(text),
         };
         if let Err(SendError(Line::OfTheOutput(text) | Line::OfTheErrors(text))) =

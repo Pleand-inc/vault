@@ -227,6 +227,11 @@ impl Mac {
             .join("vault-key-settings-of-the-owners.json")
     }
 
+    pub fn kept_copies_file(&self) -> PathBuf {
+        self.folder_of_the_settings()
+            .join("vault-key-allowed-keys.json")
+    }
+
     pub fn bytes_of_the_connection(&self) -> Vec<u8> {
         fs::read(self.connection_file()).unwrap()
     }

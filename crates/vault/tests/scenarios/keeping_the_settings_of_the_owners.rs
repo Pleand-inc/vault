@@ -110,8 +110,9 @@ fn the_copy_goes_with_the_connection_that_it_came_for() {
 }
 
 #[test]
-fn the_copy_goes_when_another_connection_takes_the_place_of_its_own() {
+fn the_copies_go_when_another_connection_takes_the_place_of_their_own() {
     let (mac, mut host, before) = connected_mac_that_keeps_a_copy();
+    fs::write(mac.kept_copies_file(), "{}").unwrap();
     let keys = answered_to(&mut host, KEYS);
     let while_the_keys_wait = kept_on(&mac);
     let another = Offer {
@@ -129,4 +130,5 @@ fn the_copy_goes_when_another_connection_takes_the_place_of_its_own() {
     assert_eq!(while_the_keys_wait, Some(before));
     assert_eq!(answered, success());
     assert_eq!(kept_on(&mac), None);
+    assert!(!mac.kept_copies_file().exists());
 }

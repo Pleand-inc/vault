@@ -35,6 +35,7 @@ mod helper_that_notes_its_acts;
 mod holding;
 mod holding_a_login;
 mod installing_in_wsl;
+mod keeping_a_copy_of_a_key;
 mod keeping_the_record;
 mod key_of_a_device;
 mod keys_for_each_use;

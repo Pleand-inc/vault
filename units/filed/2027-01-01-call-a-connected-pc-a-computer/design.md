@@ -79,7 +79,7 @@ Returned, and not changed by this unit. Each is a finding, or has the record tha
 - `vault login add` saves a login that the extension can fill nowhere without a word, and `vault login remove` asks for the master password before it says that a name is missing. Findings of `commands-of-the-vault`.
 - `vault file use` does not say that the vault stays at the place before. A finding of `file-of-the-vault`.
 - `vault key enroll` without a vault ends with the words of the system, and `vault key state` names no next step. Findings of `keys-for-commands`.
-- `vault key list` gives an agent no way to learn the name of a key of the vault. A finding of `keys-that-a-program-adds`.
+- With no added and no allowed key, `vault key list` gives an agent no way to learn the name of a key of the vault. A finding of `keys-that-a-program-adds`.
 - The help of `vault key run` does not say that a run waits for an approval. A finding of `runs-that-ask-another-device`.
 - Each command on the file of the vault asks for the master password again. A finding of `commands-of-the-vault`.
 - The app for the iPhone is in no store, the files of an install are not signed, a computer whose screen is locked asks no device, and the account needs a server. `README.md` tells each of them as it is.

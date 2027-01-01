@@ -15,7 +15,7 @@ The commands of a Linux under WSL can be connected to an account, and the page o
 What this unit does not build:
 
 - Other names in the code, in the names of its files and in the English text of the specs. `Mac` there is the word of the code for a connected computer.
-- The line of the record on the web of the vault, `<time>에 명령을 연결한 Mac`, which another repository holds.
+- The line of the record on the web of the vault, `<time>에 명령을 연결한 컴퓨터`. Another repository holds it, and it has the word already.
 
 ## Capabilities
 

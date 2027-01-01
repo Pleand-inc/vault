@@ -105,14 +105,7 @@ async function xcodebuild(action: string, ...given: string[]) {
   assert.equal(await statusOf(command, build), 0, `${command} failed`);
 }
 
-async function filesWith(text: string, limit: AbortSignal) {
-  const folder = await simctl(
-    limit,
-    "get_app_container",
-    phone,
-    nameOfTheApp,
-    "data",
-  );
+async function isInAFileOf(folder: string, text: string, limit: AbortSignal) {
   const status = await statusOf(
     "grep in the folder of the app",
     spawn("grep", ["-rqF", "-e", text, folder], { signal: limit }),
@@ -123,21 +116,27 @@ async function filesWith(text: string, limit: AbortSignal) {
 
 async function keepsNone(secrets: string[], person: string) {
   const endOfTheAct = AbortSignal.timeout(longestAct);
-  const log = await inThePhone(
-    endOfTheAct,
-    "log",
-    "show",
-    "--last",
-    "15m",
-    "--info",
-    "--debug",
-    "--predicate",
-    'process == "Vault" AND subsystem != "com.apple.dt.xctest"',
+  const [log, folder] = await Promise.all([
+    inThePhone(
+      endOfTheAct,
+      "log",
+      "show",
+      "--last",
+      "15m",
+      "--info",
+      "--debug",
+      "--predicate",
+      'process == "Vault" AND subsystem != "com.apple.dt.xctest"',
+    ),
+    simctl(endOfTheAct, "get_app_container", phone, nameOfTheApp, "data"),
+  ]);
+  assert.ok(
+    await isInAFileOf(folder, person, endOfTheAct),
+    "the app kept no connection",
   );
-  assert.ok(await filesWith(person, endOfTheAct), "the app kept no connection");
   for (const secret of secrets) {
     assert.ok(
-      !(await filesWith(secret, endOfTheAct)),
+      !(await isInAFileOf(folder, secret, endOfTheAct)),
       "a file of the app has a secret",
     );
     assert.ok(!log.includes(secret), "the log of the app has a secret");

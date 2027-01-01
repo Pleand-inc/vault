@@ -6,6 +6,7 @@ import type { Tab } from "chrome-vault/src/kinds-of-numbers";
 import { MARK_OF_A_WRITE } from "chrome-vault/src/store";
 import { linesOf } from "chrome-vault/test/account-pages";
 import { nameOfTheConnectionByNode } from "chrome-vault/test/connections-of-an-earlier-version";
+import { isEncryptionUnderWay } from "chrome-vault/test/encryption-under-way";
 import { serverAtThisTime } from "chrome-vault/test/fake-server";
 import type { ServerOfTheTests } from "chrome-vault/test/fake-server";
 import { NativePort } from "chrome-vault/test/fakes";
@@ -186,7 +187,7 @@ export async function linesAfter(start: () => void) {
   for (let quiet = 0; quiet < 20; quiet += 1) {
     const asked = network.asked.length;
     await moment();
-    if (network.asked.length > asked) quiet = 0;
+    if (network.asked.length > asked || isEncryptionUnderWay()) quiet = 0;
   }
   return network.servers.flatMap((server) =>
     linesOf(server.asked.slice(before.get(server))),

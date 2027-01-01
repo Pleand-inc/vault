@@ -148,6 +148,7 @@ export class MacWithCommands {
 
   closesItsKeys() {
     execFileSync(programIn(this.folder), ["key", "lock"], {
+      cwd: this.folder,
       env: { ...process.env, HOME: this.home },
       stdio: "ignore",
     });

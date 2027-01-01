@@ -18,6 +18,7 @@ import { textsShownWithin } from "chrome-vault/test/document-of-the-tests";
 import { confirmedOn } from "chrome-vault/test/followed-settings";
 import {
   assertTheCardsAre,
+  backgroundOfThePage,
   elementOfThePage,
   holderOfTheSettingsPage,
   keepAPasskeyAlone,
@@ -231,6 +232,24 @@ test("the card for other devices tells the start of the receiving, the name of t
     "항목을 받을 준비를 하고 있어요",
     '다른 기기에는 "사무실 PC" 이름으로 보여요 · 연결된 기기가 보내는 항목을 받는 중',
     "받기를 시작하지 못했어요: 포트를 열지 못했어요",
+  ]);
+});
+
+test("an address with a port that no computer has is handed on as it was typed, and the page shows why the connection was refused", async () => {
+  const refusal = "상대 기기의 주소와 포트가 요청에 없어요";
+  backgroundOfThePage.refusalOfAConnection = refusal;
+  await openWithAnOpenVault();
+  elementOfThePage("#btn-pair-open").click();
+
+  const address = elementOfThePage("#pair-manual");
+  assert.ok(address instanceof HTMLInputElement);
+  address.value = "10.0.0.7:99999";
+  elementOfThePage("#btn-pair-manual").click();
+  await untilThePageHolds("a reason", () => textOf("#devices-msg") !== "");
+
+  assert.equal(textOf("#devices-msg"), refusal);
+  assert.deepEqual(backgroundOfThePage.connectionsAskedFor, [
+    { type: "share-pair-begin", addr: "10.0.0.7", port: 99_999 },
   ]);
 });
 

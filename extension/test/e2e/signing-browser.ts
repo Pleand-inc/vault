@@ -558,7 +558,10 @@ export class SigningBrowser {
   }
 
   run(...args: string[]) {
-    return execFileSync(this.program, args, { env: this.env });
+    return execFileSync(this.program, args, {
+      cwd: this.folder,
+      env: this.env,
+    });
   }
 
   async pageAt(address: string, parts: PartsOfAPage = {}) {

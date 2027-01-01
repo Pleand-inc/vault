@@ -16,6 +16,7 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
   if (globalThis.vaultInlineStarted) return;
   globalThis.vaultInlineStarted = true;
   globalThis.vaultFillTheNewPassword = fillTheNewPassword;
+  globalThis.vaultCloseTheBoxOfAMadePassword = closeTheBoxOfAMadePassword;
 
   function removeLeftoversOfEarlierInstance() {
     for (const el of document.querySelectorAll(
@@ -125,6 +126,9 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
   interface Offer {
     fields: HTMLInputElement[];
     form: VaultFormForANewPassword;
+  }
+  interface BoxOnThePage extends VaultBox {
+    isOfAMadePassword?: boolean;
   }
   interface Choices {
     candidates: VaultCandidate[];
@@ -400,6 +404,7 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
         ? "새 비밀번호를 만들어 금고에 저장했어요"
         : "비밀번호를 만들지 못했어요. 다시 눌러 주세요",
       isWaiting: false,
+      isOfAMadePassword: ok,
     });
     if (ok) endOfTheBox = setTimeout(closeBox, timeOfTheBoxAfterAPassword);
     else fieldToPressAgain = input;
@@ -408,6 +413,10 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
 
   function closeTheBoxThatWaitsForNothing() {
     if (box?.isWaiting === false) closeBox();
+  }
+
+  function closeTheBoxOfAMadePassword() {
+    if (box?.isOfAMadePassword === true) closeBox();
   }
 
   async function fill({ id, fillsTheNewPassword }: VaultCandidate) {
@@ -422,6 +431,15 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
       isInlineResult,
     );
     if (!result.ok) forgetStatus();
+  }
+
+  function hasMoved({ movementX, movementY }: MouseEvent) {
+    return movementX !== 0 || movementY !== 0;
+  }
+
+  function bringTheFocusToTheRowUnder(event: MouseEvent) {
+    if (!hasMoved(event) || !(event.target instanceof Element)) return;
+    event.target.closest("button")?.focus({ preventScroll: true });
   }
 
   function openMenu(
@@ -439,7 +457,7 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
       .head{font-size:11px;color:var(--muted);padding:6px 8px 4px}
       button{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 8px;border-radius:6px;cursor:pointer}
       button[aria-checked=true]{background:var(--surface-2)}
-      button:hover,button:focus-visible{background:var(--accent-soft);outline:none}
+      button:focus{background:var(--accent-soft);outline:none}
       button[aria-checked=true] .title::after{content:" ✓ 현재";color:var(--accent);font-weight:500;font-size:11px}
       .title{font-weight:600}.user{color:var(--muted);font-size:12px}
       .make{color:var(--accent);font-weight:500}
@@ -494,6 +512,7 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
       else return;
       event.preventDefault();
     });
+    list.addEventListener("mousemove", bringTheFocusToTheRowUnder);
     document.documentElement.append(host);
     menu = { host, input };
     placeMenu();
@@ -560,14 +579,20 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
       text,
       button,
       isWaiting: true,
+      isOfAMadePassword: false,
       hasTheFocus: () => root.activeElement === button,
     };
   }
 
-  function showBox({ text, isWaiting }: VaultBox) {
+  function showBox({
+    text,
+    isWaiting,
+    isOfAMadePassword = false,
+  }: BoxOnThePage) {
     clearTimeout(endOfTheBox);
     box ??= makeBox();
     box.isWaiting = isWaiting;
+    box.isOfAMadePassword = isOfAMadePassword;
     if (box.text.textContent !== text) box.text.textContent = text;
     box.button.textContent = isWaiting ? "취소" : "닫기";
     placeBox();
@@ -578,7 +603,9 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
   function placeBox() {
     if (!box) return;
     const { style, offsetWidth } = box.host;
-    const field = fieldOfTheBox?.getBoundingClientRect();
+    const field = box.isOfAMadePassword
+      ? undefined
+      : fieldOfTheBox?.getBoundingClientRect();
     if (!field?.width) {
       style.position = "fixed";
       style.left = "auto";

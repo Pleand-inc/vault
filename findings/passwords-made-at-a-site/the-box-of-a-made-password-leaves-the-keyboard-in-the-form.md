@@ -1,0 +1,3 @@
+# The box of a made password leaves the keyboard in the form
+
+- waiting 2027-01-02: Seen in the built extension by a look after the build of the unit a-part-in-a-page-takes-only-the-press-aimed-at-it: after Enter on 새 비밀번호 만들기 the focus stood on 닫기 of the box at the upper right. Letters typed in the next four seconds were lost, Tab did not go to the next field of the form, and Escape did not close the box. After Enter on 닫기 or after the four seconds the focus was back in the password field, and after a press with the pointer it was there at once. The requirement The box is worked with the keyboard of the spec logins-that-ask-another-device gives the box its focus.

@@ -5,6 +5,11 @@ import {
   pressInTheList,
 } from "chrome-vault/test/e2e/list-at-a-field";
 import {
+  isNotMade,
+  loginsMadeFor,
+  offer,
+} from "chrome-vault/test/e2e/making-a-password";
+import {
   formOfALogin,
   typeAndPress,
 } from "chrome-vault/test/e2e/pages-that-sign-in";
@@ -24,10 +29,6 @@ export type PartOverAPage =
   | "question-that-keeps"
   | "question-that-changes";
 
-const offer = "새 비밀번호 만들기";
-const isMade = "새 비밀번호를 만들어 금고에 저장했어요";
-const isNotMade = "비밀번호를 만들지 못했어요. 다시 눌러 주세요";
-
 const loginBefore = {
   ...entryOf("쇼핑몰", "held before"),
   url: siteOfTheLogin,
@@ -45,16 +46,11 @@ export class PartsOverAPage {
   }
 
   async makeTheLoginsOfTheMenu() {
-    await this.chromium.hold([]);
-    for (const username of ["kim", "lee"]) {
-      const page = await this.pageWith(signUp);
-      await page.type("#user", username);
-      await openTheListIn(page, "#password");
-      await pressInTheList(page, offer);
-      await untilTheBoxSays(page, isMade);
-      await page.close();
-    }
-    this.loginsOfTheMenu = await this.chromium.entries();
+    this.loginsOfTheMenu = await loginsMadeFor(
+      ["kim", "lee"],
+      this.chromium,
+      this.sites,
+    );
   }
 
   private pageWith(body: string) {

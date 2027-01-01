@@ -1,3 +1,0 @@
-# The menu of a field lights one row, and Enter takes that row
-
-- waiting 2027-01-02: Seen in the built extension by a look after the build of the unit the-parts-in-a-page-follow-the-look-of-the-device: with three logins in the menu and the pointer over the third row, the first row, which has the focus of the keyboard, and the third had the same background, and Enter filled the first. A click and the arrow keys with Enter filled the row that they were on. The rule that gives the pointer and the focus one background stood before the unit for each row but the one of the login in the fields. The spec does not hold the requirement yet.

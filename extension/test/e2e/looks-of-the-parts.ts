@@ -314,7 +314,10 @@ export class LooksOfTheParts {
           await page.mouse.move(plain(x), plain(y));
           const things = await this.thingsOf(page, part);
           this.haveTheColors(things, only(thing, underThePointer), look);
-          if (part === "menu") showsItsMark(things);
+          if (part === "menu") {
+            assert.equal(thingNamed(things, thing).hasTheFocus, true);
+            showsItsMark(things);
+          }
           isReadOnWhatItStandsOn(things);
         }
         await page.mouse.move(1, 1);

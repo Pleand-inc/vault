@@ -104,6 +104,7 @@ class TypedLoginOfThePage {
     });
     this.question.ask(asked);
     this.stand = "asked";
+    globalThis.vaultCloseTheBoxOfAMadePassword?.();
   }
 
   private async answer(answer: VaultAnswerToAQuestion) {

@@ -42,8 +42,8 @@ const heldOnTheMac = () => {
 };
 
 async function pressAtTheMac() {
-  document
-    .querySelector<HTMLButtonElement>("[aria-describedby=mac-0]")
+  [...document.querySelectorAll<HTMLButtonElement>("[aria-describedby=mac-0]")]
+    .find(({ textContent }) => textContent === "연결 끊기")
     ?.click();
   await settled();
 }
@@ -63,11 +63,12 @@ test("a press at the button of the page connects the commands, and the row of th
   await press(connect);
 
   assert.deepEqual(before.slice(0, 2), [heading, connect]);
-  assert.deepEqual(partOfTheMacsShown().slice(0, 5), [
+  assert.deepEqual(partOfTheMacsShown().slice(0, 6), [
     heading,
     "Mac",
     "이 Mac",
     "방금",
+    "키 허용",
     "연결 끊기",
   ]);
   assert.equal(shown().includes("이 Mac의 명령을 연결했어요"), true);

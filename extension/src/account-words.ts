@@ -1,4 +1,7 @@
-import type { CountOfEntries } from "chrome-vault/src/kinds-of-numbers";
+import type {
+  CountOfEntries,
+  CountOfKeys,
+} from "chrome-vault/src/kinds-of-numbers";
 import { plain } from "code-checks/values/kind";
 
 export const titleOfThePage = "회사 계정";
@@ -85,6 +88,28 @@ export const messagesOfTheMacs = {
   tooManyMacs:
     "명령을 연결한 Mac이 이미 10대예요. 쓰지 않는 Mac의 연결을 끊고 다시 시도해 주세요",
 } as const;
+
+export const allowKeys = "키 허용";
+export const save = "저장";
+export const headingOfTheKeysOfAMac = (name: string) =>
+  `${name}에 키 허용` as const;
+export const sentenceOfTheKeysOfAMac = (name: string) =>
+  `고른 키는 ${name}의 명령이 승인 없이 바로 써요` as const;
+export const headingOfTheValues = "주소 없는 값";
+export const sentenceOfTheKeysThatAreAsked =
+  "쓸 때마다 묻는 중요한 키는 여기에 없어요";
+export const thereIsNoKeyToAllow =
+  "허용할 수 있는 키가 없어요. 금고에 보통 키를 넣으면 여기에서 고를 수 있어요";
+export const passwordForAnAddition = "새 키를 허용하려면 넣어 주세요";
+export const messagesOfTheKeysOfAMac = {
+  notOffered: "이 서버에서는 아직 키를 허용할 수 없어요",
+  noPasskey: "패스키를 확인하지 못해서 저장하지 않았어요",
+  notWhole: "일부 키를 저장하지 못했어요. 잠시 뒤에 다시 시도해 주세요",
+} as const;
+export const sentenceOfTheAllowedKeys = (name: string, count: CountOfKeys) =>
+  plain(count) === 0
+    ? (`저장했어요. ${name}에 허용한 키가 없어요` as const)
+    : (`저장했어요. ${name}에 허용한 키가 ${plain(count)}개예요` as const);
 
 export const questionOfTheEndOfAMac = (name: string) =>
   `${name}의 명령 연결을 끊을까요? 다시 쓰려면 그 Mac에서 새로 연결해야 해요` as const;

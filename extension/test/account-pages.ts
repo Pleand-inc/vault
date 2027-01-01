@@ -20,7 +20,11 @@ import { countOfBytes, moment } from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
 import type { WayToAServer } from "chrome-vault/src/server";
 import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
-import { VAULT_FORMAT, VAULT_VERSION } from "chrome-vault/src/vault";
+import {
+  VAULT_FORMAT,
+  VAULT_VERSION,
+  validateVault,
+} from "chrome-vault/src/vault";
 import type { Vault } from "chrome-vault/src/vault";
 import { AuthenticatorOfTheTests } from "chrome-vault/test/authenticators";
 import { bytesAskedAs, fitsTheLine } from "chrome-vault/test/fake-server";
@@ -108,6 +112,12 @@ export class DeviceOfTheTests {
     return this.mac.call(message);
   });
   holder: Holder;
+  holderOfTheFirstFile: Holder | null = null;
+  vaultOfTheFirstFile: () => Promise<Vault> = async () => {
+    const { vault } = await this.disk.file();
+    assert.ok(vault);
+    return validateVault(vault);
+  };
   disk: FileOfADevice = {
     file: async () => {
       const { holder } = this;
@@ -174,6 +184,10 @@ export class DeviceOfTheTests {
         write: (...written) => this.disk.write(...written),
         commands: this.commands,
         accounts: noOtherAccount,
+        firstFile: {
+          holder: async () => this.holderOfTheFirstFile ?? this.holder,
+          vault: () => this.vaultOfTheFirstFile(),
+        },
       },
       settings,
     );

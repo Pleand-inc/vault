@@ -222,6 +222,11 @@ class ElementOfTheTests extends EventTarget {
 class InputOfTheTests extends ElementOfTheTests {
   checked = false;
 
+  override setAttribute(name: string, value: string) {
+    super.setAttribute(name, value);
+    if (name === "checked") this.checked = true;
+  }
+
   override click() {
     if (this.getAttribute("type") !== "radio") {
       super.click();

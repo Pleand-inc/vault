@@ -37,6 +37,7 @@ import { plain } from "code-checks/values/kind";
 export interface RowOfAMac {
   id: string;
   name: string;
+  isConfirmed: boolean;
   isThisMac: boolean;
   added: string;
   addedBy: string;
@@ -96,6 +97,7 @@ async function rowsOf(
       return {
         id: mac.id,
         name: name ?? macThatIsNotConfirmed,
+        isConfirmed: name !== null,
         isThisMac: mac.id === held?.device,
         added: whenAdded(mac.addedAt, now),
         addedBy: mac.addedBy,
@@ -230,6 +232,11 @@ export function sentencesOfTheMacsOf(
     ? [sentenceOfTheMacsOf(name)]
     : [];
 }
+
+export const mayStillBeConfirmed = (macs: Macs, id: string) =>
+  macs.kind === "unread" ||
+  (macs.kind === "listed" &&
+    macs.rows.some((mac) => mac.id === id && mac.isConfirmed));
 
 export const mayStillList = (macs: Macs, id: string) =>
   macs.kind === "unread" ||

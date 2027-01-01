@@ -250,7 +250,7 @@ When `vault` or the extension writes the vault file for a change of another entr
 
 ### Requirement: The extension gives no value of a key
 
-No screen of the extension has a control that shows the value of a key or that copies it. The edit screen of a key changes neither its address nor its username: the address is saved as it was written, with its path, and the username, which is the access key id of a key that signs, is shown and not changed. The value of a key leaves the extension only inside the ciphertexts of an entry that is matched or sent to another device, and inside the answer of `승인` to an approval, which is sealed for an asking device whose seal holds and for no other.
+No screen of the extension has a control that shows the value of a key or that copies it. The edit screen of a key changes neither its address nor its username: the address is saved as it was written, with its path, and the username, which is the access key id of a key that signs, is shown and not changed. The value of a key leaves the extension only inside the ciphertexts of an entry that is matched or sent to another device, inside the answer of `승인` to an approval, and inside the copy of a key that a person allowed to a Mac. The last two are sealed for an asking device whose seal holds and for no other.
 
 #### Scenario: The answer to an approval
 
@@ -286,6 +286,16 @@ No screen of the extension has a control that shows the value of a key or that c
 
 - **WHEN** a person saves the edit screen of a key with the scheme `sigv4`, the address `https://example.r2.cloudflarestorage.com/records/` and an access key id, after typing another username
 - **THEN** the saved entry has that address with its path, and the access key id that it had
+
+#### Scenario: The copy for a Mac
+
+- **WHEN** a person allows a key to a Mac on the page of the account, and each request and each message to the host that the extension sends for it is read
+- **THEN** the value of the key is in none of them in clear, in base64 or in base64url, and the copy opens with the private key of that asking device alone
+
+#### Scenario: A Mac whose seal does not hold
+
+- **WHEN** a person ticks a key in the step of a Mac, the server lists that Mac with another encryption key from then on, and the person presses `저장` and confirms
+- **THEN** no request and no message to the host of the extension holds a copy of the key
 
 ### Requirement: The extension fills no form with a key
 

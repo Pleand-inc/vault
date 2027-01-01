@@ -72,6 +72,10 @@ export const countOfEntries = kindOf(["countOfEntries"], heldExactlyFromZero);
 
 export type CountOfEntries = Kind<typeof countOfEntries>;
 
+export const countOfKeys = kindOf(["countOfKeys"], heldExactlyFromZero);
+
+export type CountOfKeys = Kind<typeof countOfKeys>;
+
 export const countOfEntriesNotSeen = kindOf(["countOfEntriesNotSeen"], finite);
 
 export const countOfTries = kindOf(["countOfTries"], heldExactlyFromOne);

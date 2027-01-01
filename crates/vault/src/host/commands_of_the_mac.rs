@@ -1,7 +1,6 @@
 use super::messages::Message;
 use super::request::Request;
-use crate::key;
-use crate::own_file::OwnFile;
+use super::vault_of_the_commands::VaultOfTheCommands;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use std::io::{self, Write};
@@ -73,7 +72,7 @@ struct Ended {
 }
 
 pub struct CommandsHere {
-    pub own_file: OwnFile,
+    pub vault: VaultOfTheCommands,
 }
 
 fn answered_with(commands: CommandsOfTheMac) -> Message {
@@ -116,7 +115,7 @@ impl CommandsHere {
     fn output_of(&self, word: &str, given: &impl Serialize) -> io::Result<Output> {
         let input = serde_json::to_vec(given).map_err(io::Error::other)?;
         let mut started = self
-            .own_file
+            .vault
             .as_the_part(&[PART_OF_THE_CONNECTION, word])?
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -132,8 +131,9 @@ impl CommandsHere {
         let about = AboutAnAccount {
             further_vault: request.further_vault,
         };
-        let output = key::is_installed(&self.own_file)
-            .is_ok_and(|installed| installed)
+        let output = self
+            .vault
+            .may_hold_a_connection()
             .then(|| self.output_of("status", &about))
             .and_then(Result::ok);
         if output.as_ref().is_some_and(refuses_the_request) {

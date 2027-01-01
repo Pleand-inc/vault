@@ -1,6 +1,4 @@
-use crate::added_keys::{
-    self, AddedKey, Fields, Offer, OfferToTakeBack, OpenedAddedKey, SchemeOfAnAddedKey,
-};
+use crate::added_keys::{self, AddedKey, Fields, Offer, OfferToTakeBack, OpenedAddedKey};
 use crate::adding::{Added, AddedKeysHere, Removed};
 use crate::allowed_keys::{FoundKeys, Look};
 use crate::approvals::{
@@ -122,11 +120,7 @@ impl Sent {
 }
 
 fn may_be_offered(fields: &Fields) -> bool {
-    let is_of_a_service = match fields.scheme {
-        SchemeOfAnAddedKey::OfAService(_) => true,
-        SchemeOfAnAddedKey::Variable => false,
-    };
-    is_of_a_service && fields.until.is_none()
+    fields.until.is_none()
 }
 
 fn sealed_offer(

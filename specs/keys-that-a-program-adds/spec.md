@@ -8,7 +8,7 @@ A program adds a key on a Mac and uses it there with no person: how `vault key a
 
 ### Requirement: `vault key add` takes a key from its standard input
 
-`vault key add <name> --scheme <scheme>` SHALL take the value of the key from its standard input and write the key into the file of the added keys, `added-keys.json` in the folder of the settings file, which its owner alone reads and writes. It SHALL take `--scheme <scheme>`, `--url <address>`, `--environment <environment>`, `--until <day>` and `--access-key-id <id>` in any order after the name. It SHALL ask nothing, need no terminal, ask for no presence, no code and no other device, and read no file of a vault. It SHALL take one line feed off the end of the value, and no second one. After the write its output SHALL be one line that holds the name, and the environment when the key has one, and it SHALL end with 0. Commands that write the file at one time SHALL each leave their change.
+`vault key add <name> --scheme <scheme>` SHALL take the value of the key from its standard input and write the key into the file of the added keys, `added-keys.json` in the folder of the settings file, which its owner alone reads and writes. It SHALL take `--scheme <scheme>`, `--url <address>`, `--environment <environment>`, `--until <day>`, `--access-key-id <id>` and the word `--only-here` in any order after the name. The spec `added-keys-for-the-vault` says which keys it also offers to the vault of the person, and what `--only-here` keeps from it. It SHALL ask nothing, need no terminal, ask for no presence, no code and no other device, and read no file of a vault. It SHALL take one line feed off the end of the value, and no second one. After the write its output SHALL be one line that holds the name, and the environment when the key has one, and it SHALL end with 0. Commands that write the file at one time SHALL each leave their change.
 
 #### Scenario: A key that is added
 
@@ -39,6 +39,11 @@ A program adds a key on a Mac and uses it there with no person: how `vault key a
 
 - **WHEN** a key was added
 - **THEN** the file of the added keys gives no other user a right to read or to write it
+
+#### Scenario: The word that keeps a key on the Mac
+
+- **WHEN** `vault key add records --only-here --scheme bearer --url https://api.example.com` is started with a value, `vault key add other --scheme bearer --url https://api.example.com --only-here` too, and in another run with `--only-here` twice
+- **THEN** the first two add their keys, and the last ends with 2, names `--only-here` and adds nothing
 
 ### Requirement: The command refuses an addition that is not of the form of an added key
 
@@ -369,7 +374,7 @@ After the day of `--until` in UTC, a run and a standing address that name the ke
 
 ### Requirement: `vault key list` names the added keys
 
-`vault key list` SHALL print one line for each added key, in the order of the names and then of the environments: its name, its environment, its scheme, the host of its address, the day on which it was added and the day of its end, with a word that says so when that day has passed. It SHALL print no value, ask no person and open no key, and SHALL say that the Mac has no added key when it has none.
+`vault key list` SHALL print one line for each added key, in the order of the names and then of the environments: its name, its environment, its scheme, the host of its address, the day on which it was added and the day of its end, with a word that says so when that day has passed, and words that say so when the key waits for the vault as the spec `added-keys-for-the-vault` says. It SHALL send no request. It SHALL print no value, ask no person and open no key, and SHALL say that the Mac has no added key when it has none.
 
 #### Scenario: A list
 
@@ -380,6 +385,11 @@ After the day of `--until` in UTC, a run and a standing address that name the ke
 
 - **WHEN** `vault key list` is run on a Mac that has no file of the added keys, and in another run on one from whose file the only key was removed
 - **THEN** each time it ends with 0 and says that there is none
+
+#### Scenario: A key that waits for the vault
+
+- **WHEN** `records` was added on a Mac whose commands are connected, `plain` with `--only-here`, and `vault key list` is started while the server of the account gives no answer
+- **THEN** the line of `records` says that it waits for the vault, and that of `plain` does not
 
 ### Requirement: `vault key remove` takes an added key out
 

@@ -17,6 +17,7 @@ const VERSION: &str = "version";
 const OPTIONS_FOR_THE_VERSION: [&str; 2] = ["--version", "-V"];
 const OPTIONS_OF_THE_ACTS_ON_THE_KEYS_ALONE: [&str; 4] =
     ["--until", "--access-key-id", "--then", "--last"];
+const WORD_OF_AN_ADD_ALONE: &str = "--only-here";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Group {
@@ -348,6 +349,7 @@ impl ActOnTheKeys {
                 "--environment",
                 "--until",
                 "--access-key-id",
+                WORD_OF_AN_ADD_ALONE,
             ],
             Self::Remove => &["--environment"],
             Self::Run | Self::Stand => &["--environment", "--then"],
@@ -461,7 +463,8 @@ impl WrittenOption {
 
 fn is_refused_at_other_commands_alone(refusal: &Failure) -> bool {
     matches!(refusal, Failure::UnknownOption(option)
-        if OPTIONS_OF_THE_ACTS_ON_THE_KEYS_ALONE.contains(&option.as_str()))
+        if option == WORD_OF_AN_ADD_ALONE
+            || OPTIONS_OF_THE_ACTS_ON_THE_KEYS_ALONE.contains(&option.as_str()))
 }
 
 #[derive(Default)]
@@ -542,6 +545,12 @@ impl Written {
                 Some(Err(value)) => self.refuse(Failure::NotUnicode(value)),
                 None => {}
             }
+        } else if self.command.is_empty() && argument == WORD_OF_AN_ADD_ALONE {
+            self.refuse(Failure::UnknownOption(argument.clone()));
+            self.options_in_their_order.push(WrittenOption {
+                name: argument,
+                value: None,
+            });
         } else if argument.starts_with('-') {
             self.refuse(Failure::UnknownOption(argument));
         } else if self.command.is_empty() {

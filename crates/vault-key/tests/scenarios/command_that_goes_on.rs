@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use crate::run_that_asks::{ConnectedMac, RunThatGoesOn};
+use crate::run_that_asks::{ConnectedMac, EndedRun, RunThatGoesOn};
 use crate::support::{request, send, when, Got};
 use std::fs;
 use std::path::PathBuf;
@@ -55,8 +55,12 @@ while [ -e '{told}' ] && [ ! -e '{end}' ]; do sleep 0.02; done"#,
         }
     }
 
-    pub fn ends(self) {
+    pub fn ended(self) -> EndedRun {
         fs::write(self.end, "").unwrap();
-        self.run.ended().succeeded();
+        self.run.ended()
+    }
+
+    pub fn ends(self) {
+        self.ended().succeeded();
     }
 }

@@ -5,6 +5,7 @@ use crate::client::{self, GrantedRun, Order, Stand, Surroundings};
 use crate::enclave;
 use crate::keys::{label_of, Key, Level};
 use crate::news::News;
+use crate::offers::Moment;
 use crate::opening::is_of_the_address_and_the_scheme_of;
 use crate::parts::Parts;
 use crate::protocol::{Act, Names, Why};
@@ -491,7 +492,14 @@ impl Runner {
         }
     }
 
+    fn send_the_offers(&self, surroundings: &dyn Surroundings) {
+        for news in &self.asker.asker.send_the_offers(&Moment::OfARun).news {
+            surroundings.tell(news);
+        }
+    }
+
     pub fn run(&self, mut order: Order, surroundings: &dyn Surroundings) -> Result<u8, Failure> {
+        self.send_the_offers(surroundings);
         let keys = self.keys_of_this_mac();
         let found = found_among(&keys, &order.names);
         if found.iter().all(Option::is_none) {
@@ -616,6 +624,7 @@ impl Runner {
         let Some((program, arguments)) = order.command.split_first() else {
             return Err(Failure::from(client::Failure::NoCommand));
         };
+        self.send_the_offers(surroundings);
         let run = RunToRecord {
             act: Act::Run,
             names: order.names.clone(),

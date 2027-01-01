@@ -110,7 +110,7 @@ impl From<Box<RawValue>> for Held {
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Entry(BTreeMap<String, Held>);
 
-fn new_id() -> Result<String, sealed::Failure> {
+pub fn new_id() -> Result<String, sealed::Failure> {
     let random = u128::from_be_bytes(random_bytes()?);
     let id = random & !BITS_OF_THE_VERSION & !BITS_OF_THE_VARIANT | VERSION_4 | VARIANT_OF_A_UUID;
     Ok(format!(

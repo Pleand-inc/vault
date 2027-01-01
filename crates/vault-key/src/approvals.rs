@@ -16,6 +16,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 const PATH_OF_THE_APPROVALS: &str = "/api/approvals";
 const PATH_OF_THE_ASKING_DEVICES: &str = "/api/asking-devices";
+const ALLOWED_KEYS: &str = "allowed-keys";
+const OFFERED_KEYS: &str = "offered-keys";
 const TIME_FOR_AN_ANSWER: Duration = Duration::from_secs(10);
 const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(20);
 const MOST_BYTES_OF_AN_ANSWER: u64 = 128 * 1024;
@@ -23,11 +25,12 @@ const MOST_SECONDS_BETWEEN_TWO_CLOCKS: u64 = 60;
 const PORT_OF_HTTP: u16 = 80;
 const FOUND: u16 = 200;
 const ADDED: u16 = 201;
+const TAKEN_BACK: u16 = 204;
 const NOT_RECOGNIZED: u16 = 401;
 const NOT_AS_IT_STANDS: u16 = 409;
 const TOO_OFTEN: u16 = 429;
 const FIRST_OF_THE_FAULTS_OF_A_SERVER: u16 = 500;
-const REASON_OF_AN_APPROVAL_THAT_WAITS: &str = "another-state";
+const REASON_OF_ANOTHER_STATE: &str = "another-state";
 
 pub enum AnswerToAQuestion {
     Added { id: String },
@@ -56,6 +59,19 @@ pub enum AnswerToAWithdrawal {
 
 pub enum AnswerToALook<Found> {
     Found(Found),
+    OfNoUse,
+    ServerAway,
+}
+
+pub enum AnswerToAnOffer {
+    Stands,
+    Ended,
+    OfNoUse,
+    ServerAway,
+}
+
+pub enum AnswerToATakingBack {
+    TakenBack,
     OfNoUse,
     ServerAway,
 }
@@ -105,6 +121,12 @@ enum NotExchanged {
 #[derive(Serialize)]
 struct Asked {
     question: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Offered {
+    sealed_key: String,
 }
 
 #[derive(Deserialize)]
@@ -171,11 +193,29 @@ fn read_as<Kind: DeserializeOwned>(answered: &Answered) -> Option<Kind> {
     serde_json::from_slice(&answered.body).ok()
 }
 
+fn is_of_a_server_that_is_away(answered: &Answered) -> bool {
+    matches!(
+        answered.status,
+        TOO_OFTEN | FIRST_OF_THE_FAULTS_OF_A_SERVER..
+    )
+}
+
 fn answer_to_a_look<Found: DeserializeOwned>(answered: &Answered) -> AnswerToALook<Found> {
+    if answered.status != FOUND {
+        return AnswerToALook::OfNoUse;
+    }
+    read_as(answered).map_or(AnswerToALook::OfNoUse, AnswerToALook::Found)
+}
+
+fn answer_to_an_offer(answered: &Answered) -> AnswerToAnOffer {
+    let has_ended = || {
+        read_as(answered)
+            .is_some_and(|reason: ReasonOfARefusal| reason.word() == REASON_OF_ANOTHER_STATE)
+    };
     match answered.status {
-        FOUND => read_as(answered).map_or(AnswerToALook::OfNoUse, AnswerToALook::Found),
-        TOO_OFTEN | FIRST_OF_THE_FAULTS_OF_A_SERVER.. => AnswerToALook::ServerAway,
-        _another_status => AnswerToALook::OfNoUse,
+        FOUND | ADDED => AnswerToAnOffer::Stands,
+        NOT_AS_IT_STANDS if has_ended() => AnswerToAnOffer::Ended,
+        _another_status => AnswerToAnOffer::OfNoUse,
     }
 }
 
@@ -404,7 +444,7 @@ impl Approvals {
                 }),
             NOT_AS_IT_STANDS => read_as(&answered)
                 .filter(|RefusedForAReason { reason, id }| {
-                    reason.word() == REASON_OF_AN_APPROVAL_THAT_WAITS && is_an_id(id)
+                    reason.word() == REASON_OF_ANOTHER_STATE && is_an_id(id)
                 })
                 .map_or(
                     AnswerToAQuestion::OfNoUse,
@@ -453,6 +493,21 @@ impl Approvals {
         }
     }
 
+    fn answered_while_it_is_there(
+        &mut self,
+        request: &Request,
+        around: (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
+    ) -> Result<Option<Answered>, EndOfALook> {
+        match self.exchanged((request, None), around) {
+            Ok(Exchanged::Answered(answered)) => {
+                Ok(Some(answered).filter(|answered| !is_of_a_server_that_is_away(answered)))
+            }
+            Err(NotExchanged::Nothing) => Ok(None),
+            Ok(Exchanged::DeviceNotRecognized) => Err(EndOfALook::DeviceNotRecognized),
+            Err(NotExchanged::ScreenLocked) => Err(EndOfALook::ScreenLocked),
+        }
+    }
+
     fn looked_at<Found: DeserializeOwned>(
         &mut self,
         target: String,
@@ -463,18 +518,57 @@ impl Approvals {
             target,
             body: Vec::new(),
         };
-        match self.exchanged((&request, None), around) {
-            Ok(Exchanged::Answered(answered)) => Ok(answer_to_a_look(&answered)),
-            Err(NotExchanged::Nothing) => Ok(AnswerToALook::ServerAway),
-            Ok(Exchanged::DeviceNotRecognized) => Err(EndOfALook::DeviceNotRecognized),
-            Err(NotExchanged::ScreenLocked) => Err(EndOfALook::ScreenLocked),
-        }
+        let answered = self.answered_while_it_is_there(&request, around)?;
+        Ok(answered.map_or(AnswerToALook::ServerAway, |answered| {
+            answer_to_a_look(&answered)
+        }))
     }
 
-    fn path_of_the_allowed_keys(&self) -> String {
-        format!(
-            "{PATH_OF_THE_ASKING_DEVICES}/{}/allowed-keys",
-            self.device.device
+    fn path_of_the(&self, kind: &str) -> String {
+        format!("{PATH_OF_THE_ASKING_DEVICES}/{}/{kind}", self.device.device)
+    }
+
+    pub fn offer(
+        &mut self,
+        (id, sealed_key): (&str, &[u8]),
+        around: (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
+    ) -> Result<AnswerToAnOffer, EndOfALook> {
+        let offered = Offered {
+            sealed_key: URL_SAFE_NO_PAD.encode(sealed_key),
+        };
+        let Ok(body) = serde_json::to_vec(&offered) else {
+            return Ok(AnswerToAnOffer::OfNoUse);
+        };
+        let request = Request {
+            method: "PUT",
+            target: format!("{}/{id}", self.path_of_the(OFFERED_KEYS)),
+            body,
+        };
+        let answered = self.answered_while_it_is_there(&request, around)?;
+        Ok(answered.map_or(AnswerToAnOffer::ServerAway, |answered| {
+            answer_to_an_offer(&answered)
+        }))
+    }
+
+    pub fn take_back_the_offer(
+        &mut self,
+        id: &str,
+        around: (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
+    ) -> Result<AnswerToATakingBack, EndOfALook> {
+        let request = Request {
+            method: "DELETE",
+            target: format!("{}/{id}", self.path_of_the(OFFERED_KEYS)),
+            body: Vec::new(),
+        };
+        let answered = self.answered_while_it_is_there(&request, around)?;
+        Ok(
+            answered.map_or(AnswerToATakingBack::ServerAway, |answered| {
+                if answered.status == TAKEN_BACK {
+                    AnswerToATakingBack::TakenBack
+                } else {
+                    AnswerToATakingBack::OfNoUse
+                }
+            }),
         )
     }
 
@@ -482,7 +576,7 @@ impl Approvals {
         &mut self,
         around: (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
     ) -> Result<AnswerToALook<Found>, EndOfALook> {
-        self.looked_at(self.path_of_the_allowed_keys(), around)
+        self.looked_at(self.path_of_the(ALLOWED_KEYS), around)
     }
 
     pub fn allowed_key<Found: DeserializeOwned>(
@@ -493,7 +587,7 @@ impl Approvals {
         if !is_an_id(id) {
             return Ok(AnswerToALook::OfNoUse);
         }
-        self.looked_at(format!("{}/{id}", self.path_of_the_allowed_keys()), around)
+        self.looked_at(format!("{}/{id}", self.path_of_the(ALLOWED_KEYS)), around)
     }
 
     pub fn remove_within(&mut self, time: Duration, (id, clock): (&str, &dyn Fn() -> SystemTime)) {

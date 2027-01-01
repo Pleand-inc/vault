@@ -57,14 +57,14 @@ export interface PlaceOfAnAnswer extends SecretsOfAMac {
   question: string;
 }
 
-export function questionSealedByNode(
+export function sealedUnderTheQuestions(
   keyOfTheQuestions: Bytes,
-  { person, device }: PlaceOfAQuestion,
+  boundTo: string,
   plaintext: string,
 ) {
   const vector = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", keyOfTheQuestions, vector);
-  cipher.setAAD(Buffer.from([nameOfAQuestion, person, device].join("\n")));
+  cipher.setAAD(Buffer.from(boundTo));
   return textOf(
     Buffer.concat([
       versionOfALayout,
@@ -75,6 +75,17 @@ export function questionSealedByNode(
     ]),
   );
 }
+
+export const questionSealedByNode = (
+  keyOfTheQuestions: Bytes,
+  { person, device }: PlaceOfAQuestion,
+  plaintext: string,
+) =>
+  sealedUnderTheQuestions(
+    keyOfTheQuestions,
+    [nameOfAQuestion, person, device].join("\n"),
+    plaintext,
+  );
 
 export function openedByTheMac(
   sealed: string,

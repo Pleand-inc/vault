@@ -1,5 +1,6 @@
 import { agreementsOf, keepTheAgreements } from "chrome-vault/src/agreements";
 import type { Agreements } from "chrome-vault/src/agreements";
+import { AnswersAboutKeys } from "chrome-vault/src/answers-about-keys";
 import { AsksOfAMatch } from "chrome-vault/src/asks-of-a-match";
 import type { AsksOfADevice } from "chrome-vault/src/asks-of-a-match";
 import {
@@ -42,6 +43,7 @@ import type {
   PlaceOfEntries,
   ReadEntry,
 } from "chrome-vault/src/match-of-a-place";
+import { MatchOfTheOffers } from "chrome-vault/src/match-of-the-offers";
 import { MatchOfThePermissions } from "chrome-vault/src/match-of-the-permissions";
 import type { ListedEntry, Send } from "chrome-vault/src/match-plan";
 import { askForTheWordsOfTheShops } from "chrome-vault/src/request-for-the-words-of-the-shops";
@@ -164,6 +166,8 @@ class EntriesOfThePerson implements PlaceOfEntries {
   }
 }
 
+type PartOfARun = Pick<MatchOfThePermissions, "run">;
+
 class MatchOfADevice {
   private readonly device: DeviceOfAMatch;
   private readonly by: CompaniesToMatch;
@@ -203,9 +207,12 @@ class MatchOfADevice {
       } satisfies WhatAMatchReached;
     }
     const companies = await this.companiesMatched();
-    await this.permissionsMatched();
+    const isToRunAgain = ofThePerson.isToRunAgain || companies.again;
+    const isAnOfferTaken = await this.keysMatched(
+      companies.isWhole && !isToRunAgain,
+    );
     return {
-      again: ofThePerson.isToRunAgain || companies.again,
+      again: isToRunAgain || isAnOfferTaken,
       companies: companies.shared,
       notTaken: [...ofThePerson.notTaken, ...companies.notTaken],
       wordsOfTheShops: await this.wordsAnswered(),
@@ -221,10 +228,18 @@ class MatchOfADevice {
     }
   }
 
-  private async permissionsMatched() {
+  private async keysMatched(mayTakeAnOffer: boolean) {
+    const answers = new AnswersAboutKeys(this.by);
+    await this.whileConnected(new MatchOfThePermissions(this.by, answers));
+    const offers = new MatchOfTheOffers(this.by, answers, mayTakeAnOffer);
+    await this.whileConnected(offers);
+    return offers.isToRunAgain;
+  }
+
+  private async whileConnected(part: PartOfARun) {
     if ((await connectedDeviceOf(this.by.holder)) === null) return;
     try {
-      await new MatchOfThePermissions(this.by).run();
+      await part.run();
     } catch (error) {
       await this.endIfItIsNotRecognized(error);
     }

@@ -574,7 +574,7 @@ npm run test:passkey # 가상 인증기로 패스키를 추가하고, 패스키�
 npm run test:change # 이 컴퓨터에 띄운 시험용 사이트(포트 47318)의 비밀번호를 바꾸고, 바꾸다 멈춘 로그인을 정함
 npm run test:change-of-a-key # 이 컴퓨터에 띄운 시험용 서비스(포트 47319)의 키를 바꾸고, 전의 키를 끝냄. PR 의 검사에서도 돎
 npm run test:uses-of-keys # 사용 기록이 든 금고로 아이콘의 수, 목록과 편집 화면의 표시, 사용 기록 화면을 360px 와 280px 에서 봄. PR 의 검사에서도 돎
-npm run test:screens-in-sight # 항목 폼의 취소·저장·메시지와 Tab 으로 오가는 칸이 팝업 안에 있는지, 설정 화면의 회사 계정 링크가 맨 위에 보이는지 잼. PR 의 검사에서도 돎
+npm run test:screens-in-sight # 항목 폼의 취소·저장·메시지와 Tab 으로 오가는 칸이 팝업 안에 있는지, 설정 화면의 회사 계정 링크가 맨 위에 보이고 백업 파일 칸이 320px 창 안에 있는지 잼. PR 의 검사에서도 돎
 npm run test:typed-login # 로그인 화면마다 저장할지 묻는지, 저장하고 바꾸고 닫는지, 물음이 언제 끝나는지 봄. PR 의 검사에서도 돎
 npm run test:made-password # 가입 화면의 새 비밀번호 칸에서 비밀번호를 만들고 저장하고 채우는지, 거절된 뒤와 저장하지 못했을 때를 봄. PR 의 검사에서도 돎
 npm run test:icon-in-a-field # 입력창 아이콘이 칸의 끝에 있는 사이트의 버튼을 가리지 않는지, 버튼이 생기고 없어질 때 따라 움직이는지 잼. PR 의 검사에서도 돎

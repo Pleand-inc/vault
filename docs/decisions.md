@@ -915,7 +915,7 @@ The sealing of a copy holds the permission, the entry and its version. The descr
 ### `../crates/vault-key/src/offers.rs` A key that a program adds goes to the vault unless the program says otherwise
 
 - Reason: the program that adds a key does not know which computers need it. A key that stays on one computer is added again on each other one, and a change of it in the vault does not reach it.
-- A key with an end day and one of the scheme `variable` stay on the computer, because the extension has no place for either.
+- A key with an end day stays on the computer, because an entry of the vault has no place for the day.
 - The offer goes to the account that a run asks first. A command cannot ask the program which account it means, and the first account has no name that an option could take.
 - Cost: a key that is meant for one computer and is added without `--only-here` gets into the vault of the person.
 

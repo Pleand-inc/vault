@@ -31,7 +31,7 @@ vault — 이메일·비밀번호를 로컬 파일에 암호화해 보관합니�
   vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>] [--until <날>] [--access-key-id <ID>] [--only-here]
       표준 입력으로 받은 값을 이 Mac 에 넣은 키로 둡니다. 인증을 묻지 않습니다.
       명령이 계정에 연결되어 있으면 금고로도 보냅니다. 금고가 받은 키는 다른 기기에서도 쓸 수 있습니다.
-      --only-here 를 적은 키, --until 을 적은 키, 방식이 variable 인 키는 이 Mac 에만 둡니다.
+      --only-here 를 적은 키와 --until 을 적은 키는 이 Mac 에만 둡니다.
       방식은 x-api-key, apikey-and-bearer, sigv4, bearer, variable 중 하나입니다.
       variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.
       --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.

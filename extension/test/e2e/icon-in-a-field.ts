@@ -10,6 +10,7 @@ import {
 } from "chrome-vault/test/e2e/changing-browser";
 import type { PixelsOfAPage } from "chrome-vault/test/e2e/changing-browser";
 import { pressTheIconIn } from "chrome-vault/test/e2e/list-at-a-field";
+import { theIconHasOneLook } from "chrome-vault/test/e2e/look-of-the-icon";
 import { iconsOf } from "chrome-vault/test/e2e/parts-in-a-page";
 import {
   SitesOfATab,
@@ -286,6 +287,21 @@ async function standsBesideTheButtonsWhileLocked() {
   log("잠긴 금고에서도 아이디 칸과 비밀번호 칸 모두 비켜 섬");
 }
 
+const wordsOfTheStates = {
+  fills: "채울 수 있는 칸",
+  "is locked": "잠긴 금고",
+} as const;
+
+async function keepsItsColors(state: keyof typeof wordsOfTheStates) {
+  const page = await tabWith(fieldWith(""));
+  await untilTheIconsStandAt(page, atTheSide);
+  await theIconHasOneLook(page, state);
+  await page.close();
+  log(
+    `${wordsOfTheStates[state]}: 아이콘의 색은 기기가 어두운 화면을 쓸 때도 같음`,
+  );
+}
+
 chromium.prepare();
 try {
   await chromium.start();
@@ -294,7 +310,9 @@ try {
   await standsBesideWhatAFieldHolds();
   await leavesThePressesApart();
   await followsWhatHappens();
+  await keepsItsColors("fills");
   await standsBesideTheButtonsWhileLocked();
+  await keepsItsColors("is locked");
   assert.deepEqual(chromium.errors, []);
   console.log("icon in a field: ok");
 } finally {

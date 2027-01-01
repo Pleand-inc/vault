@@ -16,6 +16,8 @@ import {
   sleep,
   waitUntil,
 } from "chrome-vault/test/e2e/changing-browser";
+import { contrastOf } from "chrome-vault/test/e2e/contrast";
+import { theIconHasOneLook } from "chrome-vault/test/e2e/look-of-the-icon";
 import { MacWithCommands } from "chrome-vault/test/e2e/mac-with-commands";
 import {
   boxOf,
@@ -319,6 +321,13 @@ async function asksNothingAfterAPressOfAScript() {
   log("페이지의 스크립트가 누른 아이콘은 아무것도 묻지 않음");
 }
 
+async function keepsTheColorsOfTheIcon() {
+  const page = await openedLogin();
+  await theIconHasOneLook(page, "asks a device");
+  await page.close();
+  log("다른 기기에 묻는 아이콘의 색은 기기가 어두운 화면을 쓸 때도 같음");
+}
+
 async function fillsAfterAnApproval(device: Asked) {
   const { page, approval } = await device.pageThatWaits("/login?next=/orders");
   const question = await device.questionOf(approval);
@@ -523,24 +532,6 @@ async function worksWithTheKeyboard(device: Asked) {
   );
 }
 
-const partsOf = (color: string) =>
-  (color.match(/[\d.]+/gu) ?? []).slice(0, 3).map(Number);
-
-function luminanceOf(color: string) {
-  const [red = 0, green = 0, blue = 0] = partsOf(color).map((part) => {
-    const share = part / 255;
-    return share <= 0.040_45 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-}
-
-function contrastOf(...colors: [string, string]) {
-  const [dark = 0, light = 0] = colors
-    .map(luminanceOf)
-    .toSorted((one, other) => one - other);
-  return (light + 0.05) / (dark + 0.05);
-}
-
 async function fitsANarrowPage(device: Asked) {
   const { page } = await device.pageThatWaits();
   await page.setViewport({ width: 320, height: 480 });
@@ -729,6 +720,7 @@ try {
     new DeviceThatApproves(await chromium.server.accountOfTheDevice()),
   );
   await asksNothingAfterAPressOfAScript();
+  await keepsTheColorsOfTheIcon();
   await fillsAfterAnApproval(device);
   await leavesTheNameThatWasTyped(device);
   await goesOnOverThePagesOfItsOrigin(device);

@@ -12,6 +12,7 @@ import {
   addressOfTheTests,
   answeredWith,
 } from "chrome-vault/test/account-pages";
+import { askingMacOf } from "chrome-vault/test/asking-mac";
 import {
   MATCH_ALARM,
   device,
@@ -30,6 +31,12 @@ import {
   entryOf,
   identifiersOf,
 } from "chrome-vault/test/match-devices";
+import {
+  allowedTo,
+  keyInTheCopyOf,
+  lineOfThePutOfThePermission,
+} from "chrome-vault/test/permissions-of-a-mac";
+import { keyOf } from "chrome-vault/test/popup-of-a-device";
 import {
   FurtherAccountOfADevice,
   addressAtHome,
@@ -60,8 +67,8 @@ const peopleWhoAsked = () =>
     .filter(({ path }) => path !== "/api/approvals")
     .map(({ headers }) => headers.get("vault-person"));
 
-async function accountAtAnotherServer() {
-  const server = serverAtThisTime({ address: "https://vault.home.example" });
+async function accountAtAnotherServer(address: string) {
+  const server = serverAtThisTime({ address });
   takeAnyAddressOn(server);
   network.servers.push(server);
   const account = new FurtherAccountOfADevice(device, further, {
@@ -131,7 +138,7 @@ test("an account whose server is away holds the next one back in nothing, and ea
 });
 
 test("a further account whose match breaks holds the next one back in nothing", async () => {
-  const another = await accountAtAnotherServer();
+  const another = await accountAtAnotherServer("https://vault.home.example");
   const holder = home.holder();
   const kept = await connectionOf(holder);
   await changeTheConnection(
@@ -179,4 +186,28 @@ test("a match of a locked vault asks nothing for a further account", async () =>
   await requestsAfter(startAMatch);
 
   assert.deepEqual(peopleWhoAsked(), []);
+});
+
+test("a match seals a changed key of a further account for a Mac of that account, at the server of that account", async () => {
+  const own = keyOf("private", "old value");
+  const account = await accountAtAnotherServer("https://vault.second.example");
+  await account.hold([own]);
+  await requestsAfter(startAMatch);
+  const { fake: server, address } = account.pages;
+  const keyOfTheAccount = await account.pages.keyOfTheAccount();
+  const mac = await askingMacOf(
+    { fake: server, address, keyOfTheAccount },
+    "작업실 맥",
+  );
+  const permission = allowedTo(mac, own.id, keyOfTheAccount);
+  await account.hold([{ ...own, password: "new value" }]);
+  fake.asked.length = 0;
+
+  await requestsAfter(startAMatch);
+
+  assert.equal(keyInTheCopyOf(mac, permission).password, "new value");
+  assert.deepEqual(
+    fake.askedOf(lineOfThePutOfThePermission(permission.id)),
+    [],
+  );
 });

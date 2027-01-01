@@ -249,6 +249,7 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 | 설정 페이지 | **패스키로 금고 만들기** 의 **서버 찾기** 를 누를 때 | `/api/settings` |
 | 설정 페이지 | 연결된 기기에서 패스키를 계정에 놓고 지울 때 | `/api/keys` 와 그 아래 경로 |
 | 백그라운드 | 연결된 기기가 맞출 때 | `/api/entries`, `/api/companies`, 그 아래 경로, `/api/devices`, 끝까지 맞춘 뒤 `/api/words-of-the-shops` |
+| 백그라운드 | 자기 항목을 맞춘 뒤, 금고에 그 사람의 키 항목이 있을 때 | `/api/allowed-keys` 와 그 아래 경로, 허용한 키가 있으면 `/api/key-confirmation`, 다시 잠글 키가 있으면 `/api/asking-devices` |
 | 백그라운드 | 연결된 기기의 금고를 열 때와 열려 있는 동안 30초마다, 팝업이 열려 있으면 5초마다, 카드의 버튼을 누를 때. 연결된 계정마다 그 계정의 서버에 | `/api/approvals` 와 그 아래 경로, 기다리는 승인이 있거나 Mac 의 연결을 끊을 때 `/api/asking-devices` 와 그 아래 경로, 팝업에 키를 묻는 카드가 있을 때와 그 카드의 **승인** 을 누를 때, 명령을 연결한 Mac 에서는 열린 금고의 팝업이 나올 때도 한 번 `/api/key-confirmation` |
 | 백그라운드 | [`VAULT_SERVER_ADDRESS` 를 준 빌드](../README.md#빌드가-받는-값)에서 예전 버전의 연결에 서버의 주소가 없을 때 | `/api/settings` |
 
@@ -631,6 +632,7 @@ src/passkey-domain.ts 새 패스키가 묶일 도메인 (이 기기의 연결에
 src/passkeys-of-the-account.ts 연결된 기기의 패스키를 계정에 놓고 지우기
 src/left-passkeys.ts  이 기기가 계정에 놓은 패스키의 목록
 src/connection-by-a-passkey.ts 회사 계정 페이지의 패스키로 연결
+src/match-of-the-permissions.ts Mac 에 허용한 키 맞추기: 바뀐 키를 다시 잠그고, 매번 묻는 키가 된 것의 허용을 끝내기
 src/company-match.ts  회사마다 한 번의 맞추기: 상태 읽기, 첫 기기 되기, 기다리기, 서명, 권한, 감싼 키, 새 키
 src/match-of-a-place.ts 한 곳(계정이나 한 회사)의 항목을 금고 파일과 맞추기
 src/company-entries.ts 회사의 항목을 맞추는 곳: 암호문, 세대, 바꿔야 한다는 표시
@@ -687,6 +689,8 @@ src/connected-accounts-of-the-mac.ts 이 Mac 의 명령이 첫 계정에, 또는
 src/asking-device-keys.ts 묻는 기기의 질문의 키를 끌어내고 그 Mac 에게 감싸기
 src/wrapping-for-a-public-key.ts 공개 키 하나에게 키를 감싸고 여는 연산 (회사의 키와 질문의 키가 함께 쓴다)
 src/server-of-asking-devices.ts /api/asking-devices 와 그 아래 요청
+src/server-of-allowed-keys.ts /api/allowed-keys 와 그 아래 요청
+src/copy-for-an-asking-device.ts 허용한 키와 그 설명을 한 Mac 만 열 수 있게 잠그기 (seal-of-a-permission.ts 는 계정의 기기가 한 허용인지 보이는 봉인)
 src/approvals-of-this-device.ts 알람과 잠금에 맞춰 계정마다 승인을 묻고, 팝업의 메시지에 그 계정으로 답하기 (서비스 워커)
 src/approvals.ts      한 계정의 승인을 한 번 묻기, 카드의 내용 만들기, 누른 것을 서버에 보내기
 src/number-of-those-that-wait.ts 한 계정에서 기다리는 승인의 수: 늦게 온 답이 새 수를 덮지 않게 하기

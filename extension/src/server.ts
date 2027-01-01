@@ -59,7 +59,16 @@ export interface Letter {
   text: string | undefined;
 }
 
-export type StatusOfAnAnswer = 200 | 201 | 202 | 401 | 403 | 404 | 409 | 429;
+export type StatusOfAnAnswer =
+  | 200
+  | 201
+  | 202
+  | 204
+  | 401
+  | 403
+  | 404
+  | 409
+  | 429;
 
 interface Forms<
   Form extends z.ZodType,

@@ -47,11 +47,14 @@ export interface PlaceOfAQuestion {
   device: string;
 }
 
-export interface PlaceOfAnAnswer {
-  approval: string;
-  question: string;
+export interface SecretsOfAMac {
   keyOfTheQuestions: Bytes;
   reader: StoredKeyPair;
+}
+
+export interface PlaceOfAnAnswer extends SecretsOfAMac {
+  approval: string;
+  question: string;
 }
 
 export function questionSealedByNode(
@@ -73,14 +76,12 @@ export function questionSealedByNode(
   );
 }
 
-export function answerOpenedByNode(
-  answer: string,
-  { approval, question, keyOfTheQuestions, reader }: PlaceOfAnAnswer,
+export function openedByTheMac(
+  sealed: string,
+  { keyOfTheQuestions, reader }: SecretsOfAMac,
+  name: string,
 ) {
-  const bytes = bytesAskedAs(answer);
-  const digest = createHash("sha256")
-    .update(bytesAskedAs(question))
-    .digest("base64url");
+  const bytes = bytesAskedAs(sealed);
   const key = hkdfSync(
     "sha256",
     diffieHellman({
@@ -92,7 +93,7 @@ export function answerOpenedByNode(
       publicKey: publicKeyAt(bytes.slice(1, 1 + bytesOfAPoint)),
     }),
     keyOfTheQuestions,
-    [nameOfAnAnswer, approval, digest].join("\n"),
+    name,
     32,
   );
   return new TextDecoder().decode(
@@ -103,6 +104,20 @@ export function answerOpenedByNode(
       ),
       new Uint8Array(0),
     ),
+  );
+}
+
+export function answerOpenedByNode(
+  answer: string,
+  { approval, question, ...secrets }: PlaceOfAnAnswer,
+) {
+  const digest = createHash("sha256")
+    .update(bytesAskedAs(question))
+    .digest("base64url");
+  return openedByTheMac(
+    answer,
+    secrets,
+    [nameOfAnAnswer, approval, digest].join("\n"),
   );
 }
 
@@ -227,8 +242,7 @@ export class AskingMac {
     return {
       approval: id,
       question,
-      keyOfTheQuestions: this.keyOfTheQuestions,
-      reader: this.mac.reader,
+      ...this.secrets(),
     } satisfies PlaceOfAnAnswer;
   }
 
@@ -251,6 +265,13 @@ export class AskingMac {
 
   keysGivenTo(approval: ApprovalOfTheFake) {
     return onlyOneOf(Object.values(this.opened(approval)));
+  }
+
+  secrets() {
+    return {
+      keyOfTheQuestions: this.keyOfTheQuestions,
+      reader: this.mac.reader,
+    } satisfies SecretsOfAMac;
   }
 
   end() {

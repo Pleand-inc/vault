@@ -42,6 +42,7 @@ import type {
   PlaceOfEntries,
   ReadEntry,
 } from "chrome-vault/src/match-of-a-place";
+import { MatchOfThePermissions } from "chrome-vault/src/match-of-the-permissions";
 import type { ListedEntry, Send } from "chrome-vault/src/match-plan";
 import { askForTheWordsOfTheShops } from "chrome-vault/src/request-for-the-words-of-the-shops";
 import { ciphertextsOf, entriesOf, putAnEntry } from "chrome-vault/src/server";
@@ -202,6 +203,7 @@ class MatchOfADevice {
       } satisfies WhatAMatchReached;
     }
     const companies = await this.companiesMatched();
+    await this.permissionsMatched();
     return {
       again: ofThePerson.isToRunAgain || companies.again,
       companies: companies.shared,
@@ -216,6 +218,15 @@ class MatchOfADevice {
     } catch (error) {
       await this.endIfItIsNotRecognized(error);
       return noCompanyIsMatched;
+    }
+  }
+
+  private async permissionsMatched() {
+    if ((await connectedDeviceOf(this.by.holder)) === null) return;
+    try {
+      await new MatchOfThePermissions(this.by).run();
+    } catch (error) {
+      await this.endIfItIsNotRecognized(error);
     }
   }
 

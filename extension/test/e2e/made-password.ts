@@ -4,6 +4,11 @@ import path from "node:path";
 
 import type { Entry } from "chrome-vault/src/vault";
 import {
+  BoxOfAMadePassword,
+  isAtTheUpperRight,
+  stoodForFourSecondsAfterTheFill,
+} from "chrome-vault/test/e2e/box-of-a-made-password";
+import {
   ChangingBrowser,
   sleep,
   waitUntil,
@@ -17,6 +22,12 @@ import {
   rowsOn,
 } from "chrome-vault/test/e2e/list-at-a-field";
 import { LooksOfTheParts } from "chrome-vault/test/e2e/looks-of-the-parts";
+import {
+  isMade,
+  isNotMade,
+  makeAPasswordIn,
+  offer,
+} from "chrome-vault/test/e2e/making-a-password";
 import { site } from "chrome-vault/test/e2e/pages-that-sign-in";
 import {
   changeOfAPassword,
@@ -34,7 +45,9 @@ import {
   untilTheBoxIsGone,
   untilTheBoxSays,
 } from "chrome-vault/test/e2e/parts-in-a-page";
+import { recordTheParts } from "chrome-vault/test/e2e/parts-that-come-and-go";
 import { whoseLoginIsAsked } from "chrome-vault/test/e2e/question-of-a-login";
+import { RowsOfTheMenu } from "chrome-vault/test/e2e/rows-of-the-menu";
 import {
   SitesOfATab,
   anotherSite,
@@ -46,15 +59,11 @@ import { milliseconds } from "code-checks/values/time";
 import type { Page } from "puppeteer-core";
 
 const folderOfTheScreens = process.env.SHOTS_DIR;
-const offer = "새 비밀번호 만들기";
 const nameOfTheOffer = "vault: 눌러서 새 비밀번호 만들기";
-const isMade = "새 비밀번호를 만들어 금고에 저장했어요";
-const isNotMade = "비밀번호를 만들지 못했어요. 다시 눌러 주세요";
 const typed = "typed by hand 1!";
 const addressOfTheCase = `${siteOfTheLogin}/case` as const;
 const home = `${siteOfTheLogin}/home` as const;
 const aMoment = milliseconds.of(400);
-const mostOfTheTimeOfTheBox = milliseconds.of(3_000);
 
 const chromium = new ChangingBrowser();
 const sites = new SitesOfATab(chromium);
@@ -86,12 +95,6 @@ async function capture(page: Page, name: string) {
   if (folderOfTheScreens === undefined) return;
   const file = path.join(folderOfTheScreens, `${name}.png`);
   await page.screenshot({ path: file });
-}
-
-async function makeAPasswordIn(page: Page, field: string) {
-  await openTheListIn(page, field);
-  await pressInTheList(page, offer);
-  await untilTheBoxSays(page, isMade);
 }
 
 async function onlyLogin() {
@@ -148,13 +151,12 @@ async function keepsThePasswordAndFillsIt() {
   await page.type("#user", "kim");
   await openTheListIn(page, "#again");
   await capture(page, "offer");
+  await recordTheParts(page);
   await pressInTheList(page, offer);
   await untilTheBoxSays(page, isMade);
   await capture(page, "made");
-  const box = await boxOf(page);
-  assert.ok(box);
-  assert.equal(box.button, "닫기");
-  assert.equal(await isUnderTheField(page, box, "#again"), true);
+  assert.equal((await boxOf(page))?.button, "닫기");
+  await isAtTheUpperRight(page);
 
   const { password } = await onlyLogin();
   const { title, url, username, company } = await onlyLogin();
@@ -169,9 +171,8 @@ async function keepsThePasswordAndFillsIt() {
     again: password,
   });
 
-  await sleep(mostOfTheTimeOfTheBox);
-  assert.notEqual(await boxOf(page), null);
   await untilTheBoxIsGone(page);
+  await stoodForFourSecondsAfterTheFill(page, password);
 
   await page.click("#send");
   await waitUntil("the next page", () => page.url() === home);
@@ -375,6 +376,31 @@ async function countsThePressesOfAPersonAlone() {
   log("페이지가 대신 누르거나 가리고 누르게 하지 못함");
 }
 
+async function standsAwayFromTheForm() {
+  const box = new BoxOfAMadePassword(chromium, sites);
+  await box.leavesTheButtonUnderTheFieldFree();
+  log("알림이 떠 있는 동안 누른 칸 바로 아래의 가입 버튼을 누를 수 있음");
+  await box.staysInItsCornerOfTheWindow();
+  log("페이지를 스크롤하고 창의 크기를 바꿔도 알림은 창의 오른쪽 위에 있음");
+  await box.goesWhenAQuestionComes();
+  log("입력한 로그인을 저장할지 물으면 알림이 사라짐");
+}
+
+async function lightsOneRowOfTheMenu() {
+  const rows = new RowsOfTheMenu(chromium, sites);
+  await rows.prepare();
+  await rows.takeTheFocusFromAPointerThatMoves();
+  log("포인터가 지나간 줄만 강조되고, Enter 는 그 줄을 누름");
+  await rows.followTheArrowKeysAndThePointerInTurn();
+  log(
+    "화살표 키로 옮기면 그 줄만, 포인터를 다시 움직이면 다시 그 아래 줄만 강조됨",
+  );
+  await rows.stayWhereTheyAreUnderAPointerThatRests();
+  log("가만히 있는 포인터 아래로 줄이 와도 강조된 줄은 그대로임");
+  await rows.keepTheFocusWhenThePointerLeaves();
+  log("포인터가 목록을 벗어나면 마지막 줄이 강조된 채로 있음");
+}
+
 async function drawsThePartsInTheLookOfTheDevice() {
   const colors = new LooksOfTheParts(chromium, sites);
   await colors.prepare();
@@ -453,6 +479,8 @@ try {
   await takesTheUserNameThatIsSent();
   await saysThatNothingWasMade();
   await countsThePressesOfAPersonAlone();
+  await standsAwayFromTheForm();
+  await lightsOneRowOfTheMenu();
   await drawsThePartsInTheLookOfTheDevice();
   await isPressedByTheKeyboard();
   await offersNothingAfterTheBrowserWasClosed();

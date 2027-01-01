@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { z } from "chrome-vault/src/schemas";
 import { sleep, waitUntil } from "chrome-vault/test/e2e/changing-browser";
+import { pressUntil } from "chrome-vault/test/e2e/colors-of-a-part";
 import {
   iconsOf,
   pixels,
@@ -81,12 +82,23 @@ export async function pressTheIconIn(page: Page, field: string) {
   );
 }
 
+const untilTheListIn = (page: Page, field: string) =>
+  waitUntil(`the list in ${field}`, async () => (await listOn(page)) !== null);
+
 export async function openTheListIn(page: Page, field: string) {
   await pressTheIconIn(page, field);
-  await waitUntil(
-    `the list in ${field}`,
-    async () => (await listOn(page)) !== null,
+  await untilTheListIn(page, field);
+}
+
+export async function openTheListWithTheKeyboard(page: Page, field: string) {
+  await page.focus(field);
+  await pressUntil(
+    page,
+    "Tab",
+    async () => (await iconIn(page, field))?.hasTheFocus === true,
   );
+  await page.keyboard.press("Enter");
+  await untilTheListIn(page, field);
 }
 
 export async function pressInTheList(page: Page, name: string) {

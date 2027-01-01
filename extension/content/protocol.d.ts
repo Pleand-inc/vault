@@ -222,6 +222,8 @@ declare var vaultFillTheNewPassword:
   | ((password: string) => boolean)
   | undefined;
 
+declare var vaultCloseTheBoxOfAMadePassword: (() => void) | undefined;
+
 declare var vaultInlineStarted: boolean | undefined;
 
 declare var vaultTypedLoginStarted: boolean | undefined;

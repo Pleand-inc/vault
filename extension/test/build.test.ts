@@ -89,7 +89,11 @@ const codeOfTheFrame = /function kindOf\(/u;
 
 const namesThatAContentScriptSets = {
   "content/choose.js": ["vaultChooseCandidate"],
-  "content/inline.js": ["vaultInlineStarted", "vaultFillTheNewPassword"],
+  "content/inline.js": [
+    "vaultInlineStarted",
+    "vaultFillTheNewPassword",
+    "vaultCloseTheBoxOfAMadePassword",
+  ],
   "content/passkey-calls.js": [],
   "content/passkey-page.js": [],
   "content/typed-login.js": ["vaultTypedLoginStarted"],

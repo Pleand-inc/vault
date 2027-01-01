@@ -60,7 +60,7 @@ Who the person is and how often they open the popup is not recorded in the docum
 - `다음에 로그인할 때` holds for a person who is signed in already.
 - At a site that the person chose not to be asked about the sentence would be false. There the list says that the site is not asked about and where that is changed, so that a person who forgot the choice reads why no question comes.
 - Whether a page is of such a site is asked as the question in a page asks it, by the name of the host below its public suffix, so that the list promises no question that does not come.
-- Cost: the sentence says `물어요` also where the extension does not ask, on a form that it does not take as a sign-in and after a sign-up. The sentence of the settings page has the same limit.
+- Cost: the sentence says `물어요` also where the extension does not ask, on a form that it does not take as a sign-in, after a sign-up, and for a login whose question was closed with `닫기`. The sentence of the settings page has the same limit.
 
 ### A login of the host with another scheme or port leaves the list as it is
 
@@ -189,3 +189,26 @@ The run was handed the user as the text of the extension gives it, a person who 
 | On a page that cannot be filled, the title `전체` gives no reason | Not of what this unit changes. The line above the search field says `이 페이지에서는 자동 채우기를 쓸 수 없어요` or that a page over HTTP is not filled, which the brief did not hold |
 
 What the run could not try: every act, as there is no product before the build; a comparison with the tools of today, which are not recorded; the question about a typed login while the vault is closed; how the group looks.
+
+### After the build
+
+The run used two copies of the built extension in folders of its own, one with a vault that held nothing and one with a vault with six logins of other sites, in a headless Chrome for Testing, with pages that it wrote on `localhost` and `127.0.0.1`, and the text of the extension for its user. It opened the real popup of the toolbar icon over the active tab, and in a private window it opened it with `chrome.action.openPopup`, after it had allowed the extension there in its own profile.
+
+| What the run returned | What was done |
+| --- | --- |
+| After `닫기` at the question for a login, the popup says `다음에 로그인할 때 저장할지 물어요`, and a second sign-in with the same user name brings no question | Left, and settled without a question to a person: the popup does not know with which user name the person signs in next, and another user name at the site is asked about. The proposal names it as accepted now. The finding `The list of the popup says that a login whose question was closed is not asked about again` |
+| A search in a vault that holds nothing still shows the sentence, and no sign of the search | Left: the decision "A vault without an entry says the same at a site" |
+| While the question stands on the page, the popup speaks of the next sign-in and has no word on the question that waits | Left. The sentence is not false there. The finding `The list of the popup says that the page asks about the login that was just typed` |
+| The sentence of a site that is not asked about names `설정` and not the card `묻지 않는 사이트`, which begins below the edge of the window, and it does not name `+ 추가` | Left: the question says the settings in the same words after that choice, and the two sentences are to change together. The finding `The sentence on a site that is not asked about names the card of the settings` |
+| On the settings page, `+ 추가` keeps a login without an address and says nothing of it | Not of what this unit changes. A sighting was added to the finding `A login that is kept without the address of a site says that it fills nowhere` |
+| After `취소` in the form, letters that are typed go nowhere | Not of what this unit changes. The finding `The search field has the focus after the form of an entry is left` |
+| The login that the question keeps is named by its address, and the one that `+ 추가` adds by its host | Not of what this unit changes. The finding `A login that the question keeps has the name that a login added by hand gets` |
+| The text of the search stays after a save and hides the other logins | Not of what this unit changes. The finding `The list shows every entry after an entry is kept` |
+| The text for a user says that the entries are in the file of the vault on this computer, and the description of the extension that they are kept in this browser | Not of what this unit changes. The finding `The texts of the extension say in one way where the entries are kept` |
+| The steps of the install are not in the copy | The copy held the text of the extension alone, which points to the text of the repository for the install. Nothing of the product |
+
+The run went through without a place: `+ 추가` with the name and the address of the site filled in; keeping a login by the question; `채우기`; a search that leaves rows, one that leaves none in a vault with logins, and spaces alone; the popup on the settings page and on the page of extensions of Chrome; the popup in a private window, which said `시크릿 창에서는 저장할지 묻지 않아요. + 추가로 직접 넣을 수 있어요`, and no question came after a sign-in there; several logins added in a row; `다시 묻기` on the settings page, after which the question came again.
+
+What the run could not try: another host of the same site after `이 사이트는 묻지 않기`, as its browser reaches `localhost` and `127.0.0.1` alone; an update from a version before; what a person loses when the popup closes over a form that is half filled; a sign-in with a locked vault; a further account whose file does not open.
+
+Ended: 2027-01-01T23:42:20Z

@@ -16,7 +16,7 @@ A search that leaves rows of other sites shows them under the same title `전체
 
 Accepted:
 
-- The second sentence says `물어요` also where the extension does not ask: on a page whose form the extension does not take as a sign-in, and after a sign-up.
+- The second sentence says `물어요` also where the extension does not ask: on a page whose form the extension does not take as a sign-in, after a sign-up, and for a login whose question the person closed with `닫기`, until the browser is closed.
 - For the first sentence a site is a host. At `mail.shop.example` the list says that the site has no login while a login of `login.shop.example` stands among the other entries.
 - Where the vault holds a login of the host with another scheme or port, the list says nothing of the site and stays as it is today, with the title `전체` and no `채우기`.
 - The sentence stands each time the popup opens at such a site, also where the person does not want to keep a login of it.

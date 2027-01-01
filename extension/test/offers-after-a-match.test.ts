@@ -68,6 +68,14 @@ const offersLeftWith = (mac: AskingMac) =>
 const titlesAndValues = (entries: Entry[]) =>
   entries.map(({ title, password }) => [title, password]);
 
+const offeredValue = {
+  name: "database",
+  environment: "production",
+  scheme: "variable",
+  url: "",
+  password: "first line\nsecond line",
+};
+
 const theOfferedKey = [offeredKey.name, offeredKey.password];
 
 test("a vault without a key and without an offer asks for the offers once, after the companies", async () => {
@@ -168,6 +176,69 @@ test("an offer of each further scheme and one with a name of 64 letters are take
   );
 });
 
+test("an offered value of two lines stands in the vault, and the computer that offered it opens it", async () => {
+  const { one, mac, offer } = await macWithAnOffer([], offeredValue);
+
+  await matchToTheEnd(one);
+
+  const time = offer.offeredAt.toISOString();
+  assert.deepEqual(await one.entryOf(offer.id), {
+    id: offer.id,
+    kind: "key",
+    title: "database",
+    environment: "production",
+    url: "",
+    scheme: "variable",
+    password: "first line\nsecond line",
+    createdAt: time,
+    updatedAt: time,
+  });
+  assert.deepEqual(valuesAllowedTo(mac), ["first line\nsecond line"]);
+  assert.deepEqual(offersLeftWith(mac), []);
+});
+
+test("the same value from a second computer is allowed to it, and another value under that name waits", async () => {
+  for (const [given, allowed, isLeft] of [
+    [offeredValue, ["first line\nsecond line"], false],
+    [{ ...offeredValue, password: "another" }, [], true],
+  ] as const) {
+    const { one, offer } = await macWithAnOffer([], offeredValue);
+    await matchToTheEnd(one);
+    const second = await macBeside(one);
+    const offered = offeredBy(second, given);
+
+    await matchToTheEnd(one);
+
+    assert.deepEqual(identifiersOf(await one.entries()), [offer.id]);
+    assert.deepEqual(valuesAllowedTo(second), allowed);
+    assert.deepEqual(offersLeftWith(second), isLeft ? [offered.id] : []);
+  }
+});
+
+test("an offer of a value that the person made important ends without a permission, and one waits beside an entry of its name that is no value", async () => {
+  for (const [changed, isLeft] of [
+    [{ confirmation: "important" }, false],
+    [{ url: "https://db.example.com/" }, true],
+  ] satisfies [Partial<Entry>, boolean][]) {
+    const { name, ...fields } = offeredValue;
+    const held = {
+      ...entryOf(name, offeredValue.password),
+      ...fields,
+      username: "",
+      kind: "key",
+      scheme: "variable",
+      ...changed,
+    } satisfies Entry;
+    const { one, mac } = await macWithAnOffer([held], offeredValue);
+
+    await matchToTheEnd(one);
+
+    assert.deepEqual(permissionsOfTheMac(mac), []);
+    assert.equal(offersLeftWith(mac).length > 0, isLeft);
+    assert.deepEqual(await one.entries(), [held]);
+  }
+});
+
 const withoutEachField = Object.keys(offeredKey).map((name) => [
   `without the field ${name}`,
   JSON.stringify({ ...offeredKey, [name]: undefined }),
@@ -183,7 +254,20 @@ const withAnotherField = Object.entries({
   "with capital letters and a space in the name": { name: "First Key" },
   "with a name of 65 letters": { name: "a".repeat(65) },
   "with a space in the environment": { environment: "Pro duction" },
-  "of the scheme variable": { scheme: "variable" },
+  "of a scheme that no key has": { scheme: "basic" },
+  "of a value with an address": { scheme: "variable" },
+  "of a value with a user name": {
+    scheme: "variable",
+    url: "",
+    username: "name",
+  },
+  "of a value with an empty user name": {
+    scheme: "variable",
+    url: "",
+    username: "",
+  },
+  "of a value with null as its address": { scheme: "variable", url: null },
+  "of a key of a service without an address": { url: "" },
   "with an address without TLS": { url: "http://api.example.com" },
   "with an empty value": { password: "" },
 }).map(([name, changed]) => [

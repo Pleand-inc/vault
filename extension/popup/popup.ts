@@ -102,6 +102,7 @@ import {
 import {
   hasMasterPassword,
   isKey,
+  isValue,
   isMaker,
   readEntries,
   unlockWithPassword,
@@ -851,7 +852,8 @@ function renderThePasskey(entry: Entry | null, now: Date) {
 
 function fieldToStartAt(entry: Entry | null) {
   const name = input("#edit-name");
-  return entry === null && name.value === "" ? name : input("#edit-username");
+  const startsAtTheName = entry === null ? name.value === "" : isValue(entry);
+  return startsAtTheName ? name : input("#edit-username");
 }
 
 function focusTheEditScreen(entry: Entry | null) {
@@ -895,6 +897,8 @@ function openEdit(edited: EntryInAFile | null) {
   input("#edit-username").readOnly = entry
     ? !editControls(entry).includes("edit-username")
     : false;
+  for (const field of ["#edit-url-field", "#edit-username-field"])
+    $(field).hidden = entry !== null && isValue(entry);
   typeOfTheKey.show(entry);
   renderTheUnsurePassword(entry, now);
   renderTheUsesOf(edited);

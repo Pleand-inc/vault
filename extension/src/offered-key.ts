@@ -8,20 +8,33 @@ import {
 } from "chrome-vault/src/keys-for-an-approval";
 import { z } from "chrome-vault/src/schemas";
 import type { Offer } from "chrome-vault/src/server-of-offered-keys";
-import { KEY_SCHEMES } from "chrome-vault/src/vault";
+import {
+  SCHEME_OF_A_VALUE,
+  SCHEMES_OF_A_SERVICE,
+} from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
 
 const nameOfAnOffer = "pleand-vault/offered-key/v1";
 const nameOfAnOfferedKey = /^[a-z0-9-]{1,64}$/u;
 
-const offeredKey = z.object({
+const fieldsOfEachOffer = z.object({
   name: z.string().regex(nameOfAnOfferedKey),
   environment: z.string().regex(environmentOfAKey).nullable(),
-  scheme: z.enum(KEY_SCHEMES),
-  url: z.string().regex(addressOfAKey),
-  username: z.string().nullable(),
   password: z.string().min(1),
 });
+
+const offeredKey = z.discriminatedUnion("scheme", [
+  fieldsOfEachOffer.extend({
+    scheme: z.enum(SCHEMES_OF_A_SERVICE),
+    url: z.string().regex(addressOfAKey),
+    username: z.string().nullable(),
+  }),
+  fieldsOfEachOffer.extend({
+    scheme: z.literal(SCHEME_OF_A_VALUE),
+    url: z.literal(""),
+    username: z.null(),
+  }),
+]);
 
 type OfferedKey = z.infer<typeof offeredKey>;
 
@@ -80,6 +93,6 @@ export const hasTheNameOf = (one: Entry, other: Entry) =>
 export const isTheSameKeyAs = (one: Entry, other: Entry) =>
   hasTheNameOf(one, other) &&
   one.scheme === other.scheme &&
-  one.url === other.url &&
+  (one.url ?? "") === (other.url ?? "") &&
   (one.username ?? "") === (other.username ?? "") &&
   one.password === other.password;

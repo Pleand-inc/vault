@@ -201,12 +201,14 @@ test("the answer of `승인` gives a key with a type and a choice the level that
   ]);
 });
 
-test("an entry that `vault-key` reads as no key stands for none", () => {
+test("an entry that `vault-key` reads as no key, and a value, stand for none", () => {
   const { kind: _, ...login } = keyOf("first", "value");
   const { scheme: __, ...withoutAScheme } = keyOf("first", "value");
   for (const entry of [
     login,
     withoutAScheme,
+    { ...login, url: "", scheme: "variable" } satisfies Entry,
+    keyOf("first", "value", { url: "", scheme: "variable" }),
     keyOf("first", "value", { url: "http://api.example.com" }),
     keyOf("first", "value", { url: "https://api.example.com/v1?query" }),
     keyOf("first", "value", { environment: "Production" }),

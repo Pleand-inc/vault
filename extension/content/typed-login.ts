@@ -1,4 +1,5 @@
 import { FieldsOfThePage, pressOf } from "chrome-vault/src/login-in-the-fields";
+import { hearThePressesFirst } from "chrome-vault/src/presses-in-a-page";
 import {
   QuestionInAPage,
   elementOfTheQuestion,
@@ -164,6 +165,7 @@ class TypedLoginOfThePage {
 (() => {
   if (globalThis.vaultTypedLoginStarted) return;
   globalThis.vaultTypedLoginStarted = true;
+  hearThePressesFirst();
   for (const left of document.querySelectorAll(elementOfTheQuestion))
     left.remove();
 

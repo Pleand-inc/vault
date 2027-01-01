@@ -1,0 +1,3 @@
+# A key that is pressed again right after it pressed a button of a part does not press a button of the site
+
+- waiting 2027-01-02: Seen in the built extension by a look after the build of the unit a-part-that-closes-takes-the-second-press-and-gives-the-keyboard-back: the return key pressed twice, 150 ms apart, on `닫기` of the question about a typed login closed the question and then pressed `로그아웃` of the site, which had the focus again. Twice on a row of the menu, 120 ms apart, it filled the form and sent it, and on `새 비밀번호 만들기` it sent a sign-up form whose other field was empty. The unit keeps the repeats of a held key and lets a key that is pressed anew through. The spec does not hold the requirement yet.

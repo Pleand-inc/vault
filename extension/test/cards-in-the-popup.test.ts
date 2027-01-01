@@ -268,6 +268,12 @@ for (const [name, entries, asked, sentence] of [
     "이 기기의 금고에 records (staging) 키가 없어요",
   ],
   [
+    "a value",
+    [keyOf("database", "value", { url: "", scheme: "variable" })],
+    ["database"],
+    "이 기기의 금고에 database 키가 없어요",
+  ],
+  [
     "two keys of one name",
     [...keysOfTheVault(), keyOf("first", "another")],
     ["first"],

@@ -1021,6 +1021,18 @@ A process of a version from before the logins cannot hold one. The asking waits 
 - The rows are kept and the one with the focus is not moved when the card is drawn again, because an element that is put in anew loses the focus of the keyboard.
 - The pick stands still from the press until the server answered, and once the server took an answer. An answer that may have arrived is sent again as it was, and beside `승인했어요` the picked login is read as the one that was given.
 
+### `src/vault.ts` `SCHEME_OF_A_VALUE` A secret that goes into no request is a key with a scheme of its own
+
+- Reason: its name, its environment, its type and its permissions are those of a key, and the commands have the scheme `variable` for an added value already.
+- Rejected: a new kind of entry. Each place that tells a key from a login would need the third kind.
+- An entry with this scheme and an address counts as a key that no command can use. The address would say that the value goes to that host alone, and nothing keeps it to that.
+- Cost: an extension that does not know the scheme cannot read the entry, and takes no offer while one stands.
+
+### `src/keys-for-an-approval.ts` `keysNamedIn` An approval gives no value
+
+- Reason: a run that asks for an approval takes keys that go into a request. With a value in the answer it would refuse its command after the person had approved.
+- Cost: the card and the command say that the vault has no such key, while the list of the popup shows the value.
+
 ### `src/keys-for-an-approval.ts` `answerAboutKeys`, `src/logins-for-an-approval.ts` `answerAboutALogin` A vault that cannot give what is asked for sends the reason, and not a refusal
 
 - Reason: a refusal keeps that Mac from asking for 10 minutes, for its commands and its Chrome, and the Mac would not learn why.

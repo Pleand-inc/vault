@@ -236,6 +236,7 @@ for (const scheme of [
   "apikey-and-bearer",
   "sigv4",
   "bearer",
+  "variable",
 ] satisfies KeyScheme[]) {
   test(`${scheme} 키를 보내면 받는 쪽이 저장한 항목에 kind 와 scheme 이 그대로 있다`, async () => {
     const key = {
@@ -426,7 +427,7 @@ test("보내는 쪽의 id·시각은 가지 않고, 받는 쪽이 id·시각을 
   );
 });
 
-test("받은 항목의 kind 가 key 가 아니거나 scheme 이 네 방식이 아니면 그 필드는 저장하지 않는다", async () => {
+test("받은 항목의 kind 가 key 가 아니거나 scheme 이 아는 방식이 아니면 그 필드는 저장하지 않는다", async () => {
   const { a, b, sender, receiver } = await greeted(() => "ok");
   const odd = { ...ENTRY, kind: "login", scheme: "basic" };
   const box = await seal(

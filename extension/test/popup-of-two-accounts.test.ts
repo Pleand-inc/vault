@@ -54,7 +54,8 @@ import {
 const { fake, further } = hostOfThePopup;
 const placeAtWork = `개인 (${addressOfTheTests})` as const;
 const placeAtHome = `개인 (${addressAtHome})` as const;
-const companyAtHome = `보기 회사 (${addressAtHome})` as const;
+const companyAtWork = "보기 회사";
+const companyAtHome = `${companyAtWork} (${addressAtHome})` as const;
 const placeOfTheEntry = "보관할 곳";
 const lineUnderATitle = "name · example.com";
 const company = "11111111-1111-4111-8111-111111111111";
@@ -86,7 +87,7 @@ async function shareTheCompanyWithBoth(account: FurtherAccountOfADevice) {
   for (const holder of [holderOfThePopup(), account.holder()])
     await keepTheCompanies(holder, {
       [company]: {
-        ...companyNotKeptYet("보기 회사"),
+        ...companyNotKeptYet(companyAtWork),
         keys: { "1": "key of the first generation" },
         newestGeneration: generationOrNone.of(1),
       },
@@ -138,9 +139,18 @@ const sentencesAboveTheList = () =>
     .map(messageIn)
     .filter((sentence) => sentence !== "");
 
+const untilAReasonIsShown = () =>
+  untilItHolds("a reason", () => messageIn("#edit-msg") !== "");
+
 async function saveWithoutLeavingTheScreen() {
   press("저장");
-  await untilItHolds("a reason", () => messageIn("#edit-msg") !== "");
+  await untilAReasonIsShown();
+}
+
+async function deleteWithoutLeavingTheScreen() {
+  press("삭제");
+  press("한 번 더 누르면 삭제");
+  await untilAReasonIsShown();
 }
 
 test("the list holds the entries of both files, and only the row of the further account shows a name, also after that account ended", async () => {
@@ -210,7 +220,7 @@ test("the places name each account, a new entry starts at the first person, and 
   const shared = inTheCompany("Shared at home");
   await account.hold([home, shared]);
   await shareTheCompanyWithBoth(account);
-  const places = [placeAtWork, "보기 회사", placeAtHome, companyAtHome];
+  const places = [placeAtWork, companyAtWork, placeAtHome, companyAtHome];
 
   press("+ 추가");
   assert.deepEqual(choicesOf(placeOfTheEntry), places);
@@ -224,7 +234,7 @@ test("the places name each account, a new entry starts at the first person, and 
   assert.deepEqual(rowOf("Shared at home"), [
     "Shared at home",
     lineUnderATitle,
-    "보기 회사",
+    companyAtWork,
   ]);
 });
 
@@ -377,6 +387,24 @@ test("an entry that another program deleted before its move is added nowhere", a
   assert.deepEqual(await account.entries(), []);
   assert.deepEqual(titlesOf(await entriesOfTheFile()), ["Another"]);
 });
+
+for (const [act, chosen, doIt] of [
+  ["a save at a company", companyAtWork, saveWithoutLeavingTheScreen],
+  ["a save at another account", placeAtHome, saveWithoutLeavingTheScreen],
+  ["a deletion", placeAtHome, deleteWithoutLeavingTheScreen],
+] as const)
+  test(`${act} that is not written because its entry left the file leaves the chosen place on the screen`, async () => {
+    const leaving = entryOf("Work", "a");
+    const account = await openWith([leaving], []);
+    await shareTheCompanyWithBoth(account);
+    openTheEditScreenOf(leaving);
+    pick(placeOfTheEntry, chosen);
+    await changeTheFileOutsideThePopup([entryOf("Another", "z")]);
+
+    await doIt();
+
+    assert.equal(standOf(placeOfTheEntry), chosen);
+  });
 
 test("a further file that does not open, and one that is not read, are told above the entries of the others", async () => {
   await openWith([entryOf("Work", "a")], [entryOf("Home", "b")]);

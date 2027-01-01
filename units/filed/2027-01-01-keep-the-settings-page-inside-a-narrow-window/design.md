@@ -69,3 +69,23 @@ Dropped:
 - Lengths of a name beside 107 characters: the field has the width of the card whatever it holds, and the scenario names one length that is longer than the card.
 
 Not searched: the sentence of the requirement and the words on the two sides of the card, which the table above names.
+
+## Use as the user
+
+No look was made before the build. One run looked at the built extension with its program, in a headless Chrome for Testing in a window 320 CSS pixels wide.
+
+It was handed the built extension, the program, a script that starts both, and `extension/README.md`. What a person uses for the same today was not recorded.
+
+The run made a vault, took a backup and restored it in a fresh copy, and then restored five times over a vault that was there, three of them from a file with a name of 110 characters. The page was 320 pixels wide in each state, and the field stood between the two sides of the card.
+
+Returned:
+
+- The middle of the name of a file is cut, so that the day in the name that the product gives is not read whole. Left as it was met: the browser cuts a name that is longer than the field, and the line under the field gives the time of the backup.
+- A file that is no backup is told as a file that was not chosen after `복원` is pressed. This unit does not change it: a finding.
+- The sentence that a backup was taken goes away in less than two seconds. This unit does not change it: a finding.
+- A backup that is older than the vault replaces it without a word that it is older. This unit does not change it: a finding.
+- The password that restored a backup is asked for again to open the vault. This unit does not change it: a finding.
+
+The run could not try the install, an update from the version before, the file window of the system, a file that is dropped on the field, a screen reader, Chrome on Windows, and a backup without a master password.
+
+Ended: 2027-01-01T11:43:01Z

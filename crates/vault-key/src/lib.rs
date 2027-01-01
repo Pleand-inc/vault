@@ -5,6 +5,7 @@ pub mod added_run;
 pub mod adding;
 pub mod address;
 pub mod agent;
+pub mod allowed_keys;
 pub mod answer_of_a_device;
 pub mod approvals;
 pub mod asking;

@@ -227,7 +227,7 @@ impl Asker {
         }
     }
 
-    fn take_away(&self, account: &ConnectedAccount) -> Result<(), Failure> {
+    pub fn take_away(&self, account: &ConnectedAccount) -> Result<(), Failure> {
         let places = self.places.of_the_account(account.further.as_ref());
         connection::take_away_that_of(&account.connection.device, &places)
             .map_err(|cause| Fault::Connection(cause).into())

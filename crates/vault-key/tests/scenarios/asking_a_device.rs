@@ -400,7 +400,8 @@ fn a_run_of_60_long_names_ends_and_sends_nothing() {
     let ended = mac.starts(&names).ended();
 
     ended.failed_with(message_of_too_many_keys());
-    assert_eq!(mac.server.requests(), Vec::<String>::new());
+    assert!(mac.was_asked_for_no_approval());
+    assert_eq!(mac.server.looks_for_permissions(), 1);
 }
 
 #[test]
@@ -408,14 +409,14 @@ fn a_question_of_4096_bytes_is_sent_and_one_of_4097_is_not() {
     let mac = ConnectedMac::new();
     mac.ask_and_withdraw(names_of(&["a"]));
     let bytes_around_the_name = mac.server.with(|kept| kept.approvals[0].question.len()) - 1;
-    let requests = mac.server.requests();
+    let requests = mac.server.requests_about_approvals();
 
     let longest = "a".repeat(4096 - bytes_around_the_name);
     let too_long = format!("{longest}a");
     mac.starts(&[&too_long])
         .ended()
         .failed_with(message_of_too_many_keys());
-    assert_eq!(mac.server.requests(), requests);
+    assert_eq!(mac.server.requests_about_approvals(), requests);
     mac.ask_and_withdraw(names_of(&[&longest]));
 
     let bytes = mac.server.with(|kept| kept.approvals[1].question.len());

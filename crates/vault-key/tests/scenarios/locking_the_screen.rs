@@ -1,5 +1,6 @@
 #![cfg(test)]
 
+use crate::permissions_that_are_kept::is_of_a_look;
 use crate::run_that_asks::{ConnectedMac, EndedRun};
 use crate::server_of_the_tests::{answer_from_a_vault, Doing, StateOfAnApproval};
 use crate::support::names_of;
@@ -11,7 +12,7 @@ const MESSAGE_OF_A_LOCKED_SCREEN: &str = "키를 열지 못했습니다. 이 Mac
 fn lock_the_screen_at_the_next(method: &'static str, mac: &ConnectedMac) {
     let screen = mac.screen.clone();
     mac.server.does(move |request| {
-        if request.method == method {
+        if request.method == method && !is_of_a_look(request) {
             screen.locks();
         }
         Doing::AsAlways
@@ -94,7 +95,9 @@ fn a_run_that_waits_ends_at_a_lock_and_leaves_its_approval_waiting() {
     let ended = mac.starts(&["first"]).ended();
 
     assert_it_ended_for_the_lock_alone(&mac, &ended);
-    assert_eq!(mac.server.count_of("GET"), 1);
+    let states = mac.server.requests_about_approvals();
+    let states = states.iter().filter(|line| line.starts_with("GET"));
+    assert_eq!(states.count(), 1);
     assert_eq!(mac.server.count_of("DELETE"), 0);
     assert_eq!(mac.names_that_wait(), ["first"]);
 }

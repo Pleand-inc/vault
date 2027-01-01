@@ -15,6 +15,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 const PATH_OF_THE_APPROVALS: &str = "/api/approvals";
+const PATH_OF_THE_ASKING_DEVICES: &str = "/api/asking-devices";
 const TIME_FOR_AN_ANSWER: Duration = Duration::from_secs(10);
 const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(20);
 const MOST_BYTES_OF_AN_ANSWER: u64 = 128 * 1024;
@@ -50,6 +51,11 @@ pub enum AnswerToAWithdrawal {
     Something,
     ScreenLocked,
     Nothing,
+}
+
+pub enum EndOfALook {
+    DeviceNotRecognized,
+    ScreenLocked,
 }
 
 #[derive(Clone)]
@@ -395,6 +401,49 @@ impl Approvals {
             Err(NotExchanged::ScreenLocked) => AnswerToAWithdrawal::ScreenLocked,
             Err(NotExchanged::Nothing) => AnswerToAWithdrawal::Nothing,
         }
+    }
+
+    fn looked_at<Found: DeserializeOwned>(
+        &mut self,
+        target: String,
+        around: (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
+    ) -> Result<Option<Found>, EndOfALook> {
+        let request = Request {
+            method: "GET",
+            target,
+            body: Vec::new(),
+        };
+        match self.exchanged((&request, None), around) {
+            Ok(Exchanged::Answered(answered)) if answered.status == FOUND => Ok(read_as(&answered)),
+            Ok(Exchanged::Answered(_)) | Err(NotExchanged::Nothing) => Ok(None),
+            Ok(Exchanged::DeviceNotRecognized) => Err(EndOfALook::DeviceNotRecognized),
+            Err(NotExchanged::ScreenLocked) => Err(EndOfALook::ScreenLocked),
+        }
+    }
+
+    fn path_of_the_allowed_keys(&self) -> String {
+        format!(
+            "{PATH_OF_THE_ASKING_DEVICES}/{}/allowed-keys",
+            self.device.device
+        )
+    }
+
+    pub fn allowed_keys<Found: DeserializeOwned>(
+        &mut self,
+        around: (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
+    ) -> Result<Option<Found>, EndOfALook> {
+        self.looked_at(self.path_of_the_allowed_keys(), around)
+    }
+
+    pub fn allowed_key<Found: DeserializeOwned>(
+        &mut self,
+        id: &str,
+        around: (&dyn Fn() -> SystemTime, &dyn Fn() -> bool),
+    ) -> Result<Option<Found>, EndOfALook> {
+        if !is_an_id(id) {
+            return Ok(None);
+        }
+        self.looked_at(format!("{}/{id}", self.path_of_the_allowed_keys()), around)
     }
 
     pub fn remove_within(&mut self, time: Duration, (id, clock): (&str, &dyn Fn() -> SystemTime)) {

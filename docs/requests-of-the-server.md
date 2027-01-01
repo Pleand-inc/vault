@@ -33,6 +33,11 @@
 | `POST /api/approvals` `{ question }` | 묻는 기기 | 승인을 청한다. 201 `{ id, endsAt }`. `endsAt` 은 10분 뒤다. `question` 은 1~4096바이트다 |
 | `GET /api/approvals/<id>` | 그 승인을 청한 묻는 기기 | `{ state, answer }`. `state` 는 `waits`, `given`, `refused`, `ended` 가운데 하나이고, `answer` 는 `given` 일 때만 있고 나머지는 `null` 이다. `endsAt` 이 지나면 답을 받은 승인도 `ended` 이고 답이 없다 |
 | `DELETE /api/approvals/<id>` | 그 승인을 청한 묻는 기기 | 기다리는 승인을 끝내고, 답을 받은 승인이면 질문과 답을 지운다. 끝내거나 지울 것이 없어도 200 |
+| `GET /api/allowed-keys` | 기기 | 그 사람의 묻는 기기들에 [허용한 키](#허용한-키)의 목록. `{ value: [{ id, askingDevice, entry, version, allowedAt }] }` |
+| `PUT /api/allowed-keys/<id>` `{ askingDevice, entry, version, description, sealedKey }` | 기기 | 키를 허용하거나, 허용한 키를 항목의 지금 버전으로 다시 잠근다. 처음이면 201, 이미 있으면 200. 답은 `{ id, askingDevice, entry, version, allowedAt }` |
+| `DELETE /api/allowed-keys/<id>` | 기기 | 허용을 끝내고 잠근 글 둘을 지운다. 204 |
+| `GET /api/asking-devices/<id>/allowed-keys` | 그 묻는 기기 | 그 묻는 기기에 허용한 키의 목록. `{ value: [{ id, entry, version, allowedAt, description }] }`. 이 요청을 모르는 서버는 404 로 답하고, 그 서버의 묻는 기기는 승인을 청한다 |
+| `GET /api/asking-devices/<id>/allowed-keys/<키>` | 그 묻는 기기 | 허용한 키 하나. `{ id, entry, version, allowedAt, description, sealedKey }` |
 
 서버의 설정은 넷이고, 그 가운데 `mailDomain` 은 없을 수 있다. 기기는 있는 값이 모두 맞는 200 만 받고, 다른 주소로 넘기는 답은 따라가지 않는다.
 
@@ -71,7 +76,7 @@
 묻는 기기는 한 Mac 의 명령이 그 사람의 기기들에게 물을 때의 신분이다. id 하나와 키 쌍 둘이고, 계정의 기기가 아니어서 `GET /api/devices` 에
 나오지 않는다. `addedBy` 는 그것을 더한 기기의 id 다.
 
-묻는 기기는 요청에 [기기의 서명](#티켓과-기기의-서명)을 붙이고, `vault-device` 에 자기 id 를 적는다. 승인을 청하는 세 요청만 부른다.
+묻는 기기는 요청에 [기기의 서명](#티켓과-기기의-서명)을 붙이고, `vault-device` 에 자기 id 를 적는다. 승인을 청하는 세 요청과, 허용한 키를 읽는 두 요청만 부른다.
 
 `description` 과 `seal` 은 계정의 키를 가진 기기가 만들고, 서버는 풀지 않는다. `seal` 은 32바이트다.
 
@@ -100,6 +105,27 @@
 | --- | --- |
 | `question` | `1 ‖ 벡터 12 ‖ 암호문과 태그` |
 | `answer` | `1 ‖ 임시 공개 키 65 ‖ 벡터 12 ‖ 암호문과 태그`. 키나 로그인을 주는 승인과, 그것을 줄 수 없는 이유가 같은 모양이어서 서버는 둘을 길이로만 가늠한다 |
+
+## 허용한 키
+
+허용한 키는 한 묻는 기기가 승인 없이 쓸 수 있는, 그 사람의 항목 하나의 키다. 그 사람의 기기가 그 묻는 기기만 풀 수 있게 잠가서 두고, 서버는 글 둘을 풀지도 검사하지도 않는다.
+
+`<id>` 는 기기가 만든 UUID 이고, 한 번만 쓴다. `version` 은 잠글 때의 항목 버전이다. 항목에 새 버전이 생겨도 서버는 그 전에 잠근 키를 주고, 기기가 새 버전으로 다시 잠가 보내면 그때부터 새것을 준다. 허용은 기기가 끝낼 때, 그 묻는 기기가 끝날 때, 그 항목이 지워질 때 끝난다.
+
+| 바이트 | 자리 |
+| --- | --- |
+| `description` | `1 ‖ 벡터 12 ‖ 암호문과 태그`. 1~4096바이트 |
+| `sealedKey` | `1 ‖ 임시 공개 키 65 ‖ 벡터 12 ‖ 암호문과 태그`. 1~65,536바이트 |
+
+`PUT /api/allowed-keys/<id>` 가 거부되는 것은 셋이다.
+
+| 상태 | 이유 | 언제 |
+| --- | --- | --- |
+| 404 | `not-found` | 그 사람에게 끝나지 않은 그 묻는 기기나, 지워지지 않은 그 항목이 없을 때 |
+| 409 | `another-version` 과 항목의 지금 `version` | 보낸 `version` 이 항목의 지금 버전이 아닐 때 |
+| 409 | `another-state` | 그 `<id>` 의 허용이 끝났거나, 다른 묻는 기기나 항목의 것이거나, 그 묻는 기기에 그 항목을 이미 다른 `<id>` 로 허용했을 때 |
+
+묻는 기기가 다른 묻는 기기의 주소로 물으면 404 다.
 
 ## 회사의 요청
 

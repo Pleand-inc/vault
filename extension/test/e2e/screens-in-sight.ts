@@ -388,12 +388,12 @@ const rowOf = ({ rows }: Drawing, entry: Entry) => {
   return row;
 };
 
-async function listBeside(tab: Page) {
+async function listBeside(tab: Page, part = "#list .entry") {
   const popup = await chromium.popupInATabBeside(
     tab,
     pixelsOfAPage.of(widthOfThePopup),
   );
-  await shows(popup, () => document.querySelector("#list .entry") !== null);
+  await shows(popup, (at) => document.querySelector(at) !== null, part);
   await popup.bringToFront();
   return popup;
 }
@@ -627,11 +627,92 @@ async function looksAtTheList(tab: Page) {
   await popup.close();
 }
 
+const colorsOfTheSentences = ["var(--text)", "var(--muted)"] as const;
+
+const colorsOfTheText = (popup: Page) =>
+  popup.evaluate((names) => {
+    const probe = document.createElement("i");
+    document.body.append(probe);
+    const colors = names.map((name) => {
+      probe.style.color = name;
+      return getComputedStyle(probe).color;
+    });
+    probe.remove();
+    return colors;
+  }, colorsOfTheSentences);
+
+const groupOfTheSite = (popup: Page) =>
+  popup.evaluate(() => {
+    const group = document.querySelector(".site-without-a-login");
+    const sentences = [...(group?.querySelectorAll("p") ?? [])];
+    const boxes = sentences.map((part) => part.getBoundingClientRect());
+    return {
+      colors: sentences.map((part) => getComputedStyle(part).color),
+      texts: sentences.map((part) => part.textContent),
+      drawn: [group, ...sentences].map((part) => {
+        if (part === null) return null;
+        const { backgroundColor, borderTopWidth, boxShadow } =
+          getComputedStyle(part);
+        return { backgroundColor, borderTopWidth, boxShadow };
+      }),
+      buttons: group?.querySelectorAll("button").length,
+      isOneUnderTheOther:
+        (boxes[0]?.bottom ?? Infinity) <= (boxes[1]?.top ?? -Infinity),
+      isInsideTheWindow: boxes.every(
+        ({ left, right, bottom }) =>
+          left >= 0 &&
+          right <= document.documentElement.clientWidth &&
+          bottom <= window.innerHeight,
+      ),
+    };
+  });
+
+const withoutABox = {
+  backgroundColor: noColor,
+  borderTopWidth: "0px",
+  boxShadow: "none",
+};
+
+async function saysThatTheSiteHasNoLogin(popup: Page, vault: string) {
+  for (const look of ["light", "dark"]) {
+    await popup.emulateMediaFeatures([
+      { name: "prefers-color-scheme", value: look },
+    ]);
+    await shot(popup, `site-without-a-login-in-${vault}-${look}`);
+    const { colors, ...group } = await groupOfTheSite(popup);
+    assert.equal(new Set(colors).size, colorsOfTheSentences.length);
+    assert.deepEqual(colors, await colorsOfTheText(popup), look);
+    assert.deepEqual(group, {
+      texts: [
+        "이 사이트의 로그인이 아직 없어요",
+        "다음에 로그인할 때 저장할지 물어요. + 추가로 직접 넣을 수도 있어요",
+      ],
+      drawn: [withoutABox, withoutABox, withoutABox],
+      buttons: 0,
+      isOneUnderTheOther: true,
+      isInsideTheWindow: true,
+    });
+  }
+  log(
+    `목록(${vault}): 로그인이 없는 사이트의 두 문장이 밝은 모습과 어두운 모습에서 제 색의 글이고, 상자와 버튼이 없음`,
+  );
+}
+
+async function looksAtTheListOfAnEmptyVault() {
+  await chromium.hold([]);
+  const tab = await chromium.pageAt(`${otherHostOfTheTests}/elsewhere`);
+  const popup = await listBeside(tab, "#list p");
+  await pointerOffTheParts(popup);
+  await saysThatTheSiteHasNoLogin(popup, "an-empty-vault");
+  await popup.close();
+  await tab.close();
+}
+
 async function looksAtTheListOfAnotherSite() {
   const tab = await chromium.pageAt(`${otherHostOfTheTests}/elsewhere`);
   const popup = await listBeside(tab);
   await pointerOffTheParts(popup);
-  await shot(popup, "list-of-a-site-without-a-login");
+  await saysThatTheSiteHasNoLogin(popup, "a-vault-with-entries");
   const drawing = await drawingOfThePopup(popup);
   assert.deepEqual(drawing.fills, []);
   assert.equal(drawing.copies.length, 2);
@@ -658,6 +739,7 @@ try {
   await opensTheDevicesInSight(tab);
   await looksAtTheList(tab);
   await looksAtTheListOfAnotherSite();
+  await looksAtTheListOfAnEmptyVault();
   assert.deepEqual(chromium.errors, []);
   console.log(`\n통과: ${step}개 단계`);
 } catch (error) {

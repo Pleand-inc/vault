@@ -10,6 +10,7 @@ import type {
 } from "chrome-vault/src/messages-of-the-approvals";
 import { noComputers } from "chrome-vault/src/messages-of-the-uses";
 import type { UsesAtTheComputers } from "chrome-vault/src/messages-of-the-uses";
+import { fileOfThePublicSuffixes } from "chrome-vault/src/public-suffixes";
 import { readEntries, writeEntries } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
 import {
@@ -31,6 +32,10 @@ import { connectedFurtherAccountOn } from "chrome-vault/test/two-accounts";
 type ListenerOfAChange = (changes: object, area: string) => void;
 
 const longestWait = 5000;
+const publicSuffixes = readFileSync(
+  path.join(extensionFolder, fileOfThePublicSuffixes),
+  "utf8",
+);
 
 const device = new DeviceWithPasskeys(serverAtThisTime());
 const listeners = new Array<ListenerOfAChange>();
@@ -39,6 +44,7 @@ export const popupOfTheTests = {
   aSettingWaits: false,
   isClosed: false,
   addressesOfTheTab: new Array<string>(),
+  isInAPrivateWindow: false,
   copied: new Array<string>(),
   tabsOpened: new Array<string>(),
   looks: new Array<MessageOfThePopup>(),
@@ -90,6 +96,8 @@ Object.assign(globalThis, {
   },
   fetch: async (...sent: Parameters<typeof fetch>) => {
     const request = new Request(...sent);
+    if (request.url.endsWith(fileOfThePublicSuffixes))
+      return new Response(publicSuffixes);
     return device.fake.addresses.includes(new URL(request.url).origin)
       ? device.fake.fetch(request)
       : Response.json({});
@@ -108,7 +116,10 @@ Object.assign(chrome.storage, {
 Object.assign(chrome, {
   tabs: {
     query: async () =>
-      popupOfTheTests.addressesOfTheTab.map((url) => ({ url })),
+      popupOfTheTests.addressesOfTheTab.map((url) => ({
+        url,
+        incognito: popupOfTheTests.isInAPrivateWindow,
+      })),
     create: async ({ url }: { url: string }) => {
       popupOfTheTests.tabsOpened.push(url);
     },

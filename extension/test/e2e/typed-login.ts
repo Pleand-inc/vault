@@ -5,6 +5,7 @@ import path from "node:path";
 import type { Entry } from "chrome-vault/src/vault";
 import {
   ChangingBrowser,
+  pixelsOfAPage,
   sleep,
   waitUntil,
 } from "chrome-vault/test/e2e/changing-browser";
@@ -44,6 +45,7 @@ import { milliseconds } from "code-checks/values/time";
 import type { Page } from "puppeteer-core";
 
 const folderOfTheScreens = process.env.SHOTS_DIR;
+const widthOfThePopup = 360;
 const passwordBefore = "Hn~4k~Tr~9s~";
 const home = `${siteOfTheLogin}/home` as const;
 const addressOfTheForm = `${siteOfTheLogin}/form` as const;
@@ -546,6 +548,20 @@ async function asksWhatHoldsAtThePress() {
   );
 }
 
+async function readsInThePopupThatNothingIsAsked() {
+  const beside = await sites.tabAt(`${besideTheSite}/home`);
+  const popup = await chromium.popupInATabBeside(
+    beside,
+    pixelsOfAPage.of(widthOfThePopup),
+  );
+  await popup.waitForSelector(
+    "#list ::-p-text(이 사이트에서는 저장할지 묻지 않아요. 설정에서 바꿀 수 있어요)",
+  );
+  await popup.close();
+  await beside.close();
+  log("묻지 않기로 한 사이트의 다른 호스트에서 팝업이 묻지 않는다고 알림");
+}
+
 async function asksNothingAtASiteThatWasLeft() {
   await chromium.hold([]);
   const page = await askedPage("lee");
@@ -564,6 +580,7 @@ async function asksNothingAtASiteThatWasLeft() {
   const { session, local } = await storages();
   assert.ok(!`${session}${local}`.includes(nameOfTheSite));
   assert.deepEqual(await chromium.entries(), []);
+  await readsInThePopupThatNothingIsAsked();
   await chromium.hold([loginOfKim(passwordBefore)]);
   assert.equal(await signInAgain(page), "쇼핑몰 · kim");
 

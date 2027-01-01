@@ -237,7 +237,8 @@ struct StateOfTheServer {
   }
 
   private mutating func ended(_ letter: Letter) -> Answered {
-    guard let index = devices.firstIndex(where: { letter.path.contains($0.id) }) else {
+    guard let index = devices.firstIndex(where: { letter.path == "/api/devices/\($0.id):end" })
+    else {
       return .init(404, ["reason": "not-found"])
     }
     devices[index].isEnded = true

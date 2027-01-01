@@ -16,7 +16,10 @@ export function giveTheHostsAHome(
   home: string,
 ) {
   fs.mkdirSync(home, { recursive: true });
-  writeAProgram(hostIn(home), `HOME='${home}' exec '${program}' "$@"`);
+  writeAProgram(
+    hostIn(home),
+    `cd '${home}' && HOME='${home}' exec '${program}' "$@"`,
+  );
   for (const name of fs.readdirSync(folderOfTheHosts)) {
     const file = path.join(folderOfTheHosts, name);
     const registered = registration.parse(

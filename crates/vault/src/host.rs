@@ -9,6 +9,7 @@ mod sending;
 #[cfg(test)]
 mod tests;
 mod update;
+mod vault_of_the_commands;
 
 use crate::own_file::OwnFile;
 use crate::registration::ORIGIN_OF_THE_EXTENSION;
@@ -26,6 +27,7 @@ use std::sync::mpsc::{self, SyncSender};
 use std::thread;
 use update::UpdateOfTheHost;
 use vault_file::fields::Fields;
+use vault_of_the_commands::VaultOfTheCommands;
 use vault_update::build::Build;
 
 pub use sending::Network;
@@ -165,14 +167,18 @@ pub fn serve(
 ) -> Result<(), Failure> {
     let (said, messages) = mpsc::sync_channel(MESSAGES_THAT_MAY_WAIT);
     let writer = thread::spawn(move || write_each(&messages, output));
+    let vault = VaultOfTheCommands {
+        own_file: host.own_file,
+        value_of: host.surroundings.value_of,
+    };
     let mut answering = Answering {
         commands: CommandsHere {
-            own_file: host.own_file.clone(),
+            vault: vault.clone(),
         },
         surroundings: host.surroundings,
         update: UpdateOfTheHost { build: host.build },
         sending: Sending::over(host.network, said.clone()),
-        askings: Askings::of(host.own_file, said.clone()),
+        askings: Askings::of(vault, said.clone()),
         said,
     };
     let answered = answering.answer_each(&mut input);

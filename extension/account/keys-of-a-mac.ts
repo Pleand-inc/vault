@@ -89,7 +89,7 @@ export function keysOfAMac(
       h(
         "fieldset",
         { class: "keys-of-a-service" },
-        h("legend", {}, service),
+        h("legend", {}, service ?? words.headingOfTheValues),
         lines.map(({ row, box }) => lineOfAKey(row, box)),
       ),
     ),

@@ -1,5 +1,5 @@
 use super::messages::Message;
-use crate::own_file::OwnFile;
+use super::vault_of_the_commands::VaultOfTheCommands;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use std::io::{self, BufRead, BufReader, Write};
@@ -46,7 +46,7 @@ struct Asking {
 }
 
 pub struct Askings {
-    own_file: OwnFile,
+    vault: VaultOfTheCommands,
     inputs: Vec<ChildStdin>,
     heard: Heard,
 }
@@ -62,9 +62,12 @@ fn event_of(waiting: &Waiting) -> Message {
     })
 }
 
-fn started_for(page: String, own_file: &OwnFile) -> io::Result<(Child, Option<ChildStdin>)> {
+fn started_for(
+    page: String,
+    vault: &VaultOfTheCommands,
+) -> io::Result<(Child, Option<ChildStdin>)> {
     let line = serde_json::to_string(&Asked { page })?;
-    let mut program = own_file
+    let mut program = vault
         .as_the_part(&PART_THAT_ASKS)?
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -118,7 +121,7 @@ impl Asking {
 }
 
 impl Askings {
-    pub fn of(own_file: OwnFile, said: SyncSender<Message>) -> Self {
+    pub fn of(vault: VaultOfTheCommands, said: SyncSender<Message>) -> Self {
         let (heard, messages) = mpsc::channel::<Option<Message>>();
         thread::spawn(move || {
             for message in messages.iter().map_while(|message| message) {
@@ -128,7 +131,7 @@ impl Askings {
             }
         });
         Self {
-            own_file,
+            vault,
             inputs: Vec::new(),
             heard,
         }
@@ -145,7 +148,7 @@ impl Askings {
                 ..Message::bad_request()
             });
         };
-        let Ok((program, input)) = started_for(page, &self.own_file) else {
+        let Ok((program, input)) = started_for(page, &self.vault) else {
             return self.answer_without_asking(Message { id, ..no_login() });
         };
         self.inputs.extend(input);

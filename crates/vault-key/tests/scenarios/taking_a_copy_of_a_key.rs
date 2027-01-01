@@ -118,6 +118,34 @@ fn a_run_takes_no_bytes_that_were_sealed_for_another_permission_or_version_or_we
 }
 
 #[test]
+fn a_run_takes_a_copy_of_an_earlier_version_that_is_sent_with_its_version() {
+    let mac = ConnectedMac::new();
+    mac.may_use("first");
+    mac.server.with(|kept| {
+        let first = key_from_a_device("first", "https://localhost:1/");
+        kept.seal_again(&first);
+    });
+
+    mac.starts(&["first"]).ended().succeeded();
+
+    assert!(mac.approvals().is_empty());
+}
+
+#[test]
+fn a_run_asks_for_no_copy_of_a_key_that_it_does_not_name() {
+    let mac = ConnectedMac::new();
+    mac.may_use("other");
+
+    assert!(mac.asks_a_device_for(names_of(&["first"])));
+
+    let list = mac
+        .server
+        .with(|kept| format!("GET {}", kept.path_of_the_permissions()));
+    assert_eq!(mac.server.requests()[0], list);
+    assert_eq!(mac.server.copies_that_were_read(), 0);
+}
+
+#[test]
 fn a_run_takes_the_copy_that_replaced_another_after_the_look_at_the_permissions() {
     let service = service(|_request: &Recorded| Reply::of(200, ""));
     let mac = ConnectedMac::for_the(&service);
@@ -196,7 +224,7 @@ fn waits_with_its_line_alone(
     assert_eq!(ended.lines, [LINE_OF_A_RUN_THAT_WAITS]);
 }
 
-const IS_OF_A_REQUEST_OF_THE_LOOK: [fn(&str) -> bool; 2] = [
+pub const IS_OF_A_REQUEST_OF_THE_LOOK: [fn(&str) -> bool; 2] = [
     |target| target.ends_with("/allowed-keys"),
     |target| target.contains("/allowed-keys/"),
 ];

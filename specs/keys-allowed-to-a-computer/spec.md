@@ -91,7 +91,9 @@ The run SHALL read the permissions of an asking device with `GET /api/asking-dev
 - The description opens, and holds the name of the key and the environment of the run, or no environment when the run gives none.
 - No other description of the account that opens holds the same name and environment.
 - The copy opens under the `id`, the `entry` and the `version` of the permission, as the server answers with the copy.
-- The copy is a key of the form that the spec `keys-for-commands` takes, no asked key, and has the name and the environment of the description.
+- The copy is a key of the form that the spec `keys-for-commands` takes, or a key of the scheme `variable`, is no asked key, and has the name and the environment of the description.
+
+A copy is a key of the scheme `variable` when its `kind` is `key`, its `scheme` is `variable`, its `url` is empty, its `username` is null or empty, and its value is one that the spec `keys-that-a-program-adds` lets a program add with that scheme: 1 to 8192 bytes without a NUL.
 
 The copy of an earlier version that the server sends with that version SHALL count as the key: a run cannot tell it from a permission that was not sealed again.
 
@@ -99,6 +101,11 @@ The copy of an earlier version that the server sends with that version SHALL cou
 
 - **WHEN** `records` of `production` is allowed to A, and runs of `records --environment production`, of `records --environment staging` and of `records` are started
 - **THEN** the first starts its command, and each of the two others adds an approval
+
+#### Scenario: A permission of another key
+
+- **WHEN** `other` alone is allowed to A, and a run of `first` is started
+- **THEN** it adds an approval, sent `GET /api/asking-devices/<id>/allowed-keys` with the identifier of A, and asked for no copy
 
 #### Scenario: Two permissions of one name
 
@@ -110,10 +117,25 @@ The copy of an earlier version that the server sends with that version SHALL cou
 - **WHEN** the copy of the permission holds a key with another name, with another environment, an asked key, an entry that is no key, and a text that is no JSON, each in a run of its own of `first`
 - **THEN** each run adds an approval
 
+#### Scenario: A copy of the scheme `variable`
+
+- **WHEN** the copy of the permission of `database` holds a key of the scheme `variable` with `username` as null, and in another run as the empty text, each in a run of `database` with one variable
+- **THEN** each command sees the value
+
+#### Scenario: A copy of the scheme `variable` that is no key
+
+- **WHEN** the copy of the permission of `database` holds a key of the scheme `variable` with an address, with a user name, with `kind: login`, with the level `asked`, with an empty value, with one of 8193 bytes and with one that holds a NUL, each in a run of its own of `database` with one variable
+- **THEN** each run ends with 2 and starts no command
+
 #### Scenario: A copy or a description that was exchanged
 
 - **WHEN** the server answers with the sealed bytes of another permission, with those of an earlier version of the entry under the version of today, with the description of another permission, and with a copy and a description of which one byte was changed, each in a run of its own of `first`
 - **THEN** each run adds an approval
+
+#### Scenario: A copy of an earlier version that is sent with its version
+
+- **WHEN** the entry of `first` has a later version than its permission, and the server answers with the copy and the version of the permission
+- **THEN** the run of `first` starts its command, and no approval was added
 
 #### Scenario: A copy that was replaced between the two requests
 
@@ -138,7 +160,7 @@ The copy of an earlier version that the server sends with that version SHALL cou
 
 ### Requirement: Each run reads the permission anew
 
-A run SHALL write no copy, no description and no value of an allowed key to a file, SHALL leave none in a process after its end, and SHALL give it to no other run. Once it took a copy, it SHALL use it until its command ends, also when the permission ended or the entry changed meanwhile. A run that also names a key of the vault SHALL end as the spec `keys-for-commands` says of that key.
+A run SHALL look at its server whether or not the Mac keeps a copy. It SHALL write no copy, no description and no value of an allowed key to a file in clear, SHALL leave none in a process after its end, and SHALL give it to no other run but as a kept copy. Once it took a copy, it SHALL use it until its command ends, also when the permission ended or the entry changed meanwhile. A run that also names a key of the vault SHALL end as the spec `keys-for-commands` says of that key.
 
 #### Scenario: The end of a permission
 
@@ -149,6 +171,11 @@ A run SHALL write no copy, no description and no value of an allowed key to a fi
 
 - **WHEN** the command of a run of `first` goes on, the permission gets a copy of the next version of the entry with another value, that command sends a request, and another run of `first` sends one
 - **THEN** the service receives the earlier value from the first run, and the new one from the other
+
+#### Scenario: A run after another one
+
+- **WHEN** a run of `first` ended, and the person ends its permission before a second run of `first`
+- **THEN** the second run adds an approval
 
 #### Scenario: A command that goes on for a day
 
@@ -181,12 +208,17 @@ When each key of a run is an allowed or an added key, the run SHALL hand none of
 
 ### Requirement: A look that gives nothing changes nothing
 
-When a request of the look gets no answer, or an answer that is not of its form, the run SHALL go on as when the keys that it looked for with that request are not allowed. It SHALL write nothing of it.
+When a request of the look gets no answer, or an answer that is not of its form, and no kept copy serves, the run SHALL go on as when the keys that it looked for with that request are not allowed. It SHALL write nothing of it.
 
 #### Scenario: Answers of no use
 
 - **WHEN** the server answers the request for the permissions with 404, as a server that does not know it does, with 503, with a text that is no JSON, with a redirect to another address, and answers the request for the copy with 404, with a text that is no JSON and with a redirect to another address, and answers that request not at all, each in a run of its own of `first`
 - **THEN** each run adds an approval, its standard error holds the line of a run that waits for an approval and no other, and the other address got no request
+
+#### Scenario: One copy of two that gives nothing
+
+- **WHEN** `first` and `second` are allowed to A, and the server answers the request of a run of `first --then second` for the copy of `second` with 404
+- **THEN** the run adds an approval of `second` alone
 
 #### Scenario: A server that cannot be reached
 
@@ -206,3 +238,348 @@ When a request of the look gets no answer, or an answer that is not of its form,
 
 - **WHEN** the extension asks M for a login of a further device
 - **THEN** the first request to the server is the `POST /api/approvals` of that login
+
+### Requirement: The Mac keeps the copy of each allowed key that a run took
+
+When the server answered the request of a run for the permissions of an account with their list, the run SHALL keep, for that account, each copy that it took, with the permission that the server gave with it and the time of the Mac at that look. It SHALL do so before it judges whether a kept copy serves. Of the copies that the Mac kept before, it SHALL keep on, with the time of that look, each one whose `id`, `entry` and `version` stand in the list and whose name and environment no other description of the list holds, and take away each other one. It SHALL also take away the one of a permission for which the server answered the request for the copy with something else than a copy that the run takes, when the server is not away for that request. A look that the server did not answer SHALL leave the time of each kept copy as it is. The run SHALL keep no value of a key outside its kept copies, and a run whose kept copies cannot be written SHALL end with the message of that fault before its command is started.
+
+#### Scenario: The end of a permission
+
+- **WHEN** a run of `first` ended, the person ends its permission, a run of `second`, which is allowed to A, ended too, and the server gives no answer to a run of `first`
+- **THEN** that run asks for a presence
+
+#### Scenario: A list without the entry that was kept
+
+- **WHEN** a run of `first` ended, the server gives the permission of the same `id` and version for another entry, a run of `second`, which is allowed to A, ended too, and the server gives no answer to a run of `first`
+- **THEN** that run asks for a presence
+
+#### Scenario: An entry that was sealed again
+
+- **WHEN** a run of `first` ended, its permission gets the copy of the next version of the entry, a run of `second`, which is allowed to A, ended too, and the server gives no answer to a run of `first`
+- **THEN** that run asks for a presence
+
+#### Scenario: A second permission of the name
+
+- **WHEN** a run of `first` ended, another entry named `first` without an environment is allowed to A, a run of `second`, which is allowed to A, ended too, and the server gives no answer to a run of `first`
+- **THEN** that run asks for a presence
+
+#### Scenario: A second permission of another environment
+
+- **WHEN** a run of `records` of `production` ended, `records` without an environment is allowed to A too, a run of that one ended, and the server gives no answer to a run of `records` of `production`
+- **THEN** the command of that run is started, and no presence was asked
+
+#### Scenario: A copy that the server no longer gives
+
+- **WHEN** a run of `first` ended, the server answers the next run of `first` with the list that holds the permission and the request for its copy with 404, the person refuses the approval of that run, and the server gives no answer to a third run of `first`
+- **THEN** the third run asks for a presence
+
+#### Scenario: A copy that could not be fetched once
+
+- **WHEN** a run of `first` ended, the server answers the request of the next one for the copy with 503, and gives no answer to a third run of `first`
+- **THEN** the command of the third run is started, and no presence was asked
+
+#### Scenario: A list that is asked for a key without a permission
+
+- **WHEN** a run of `first` ended, 20 hours later a run of `third`, which is not allowed to A, asks for an approval, and 20 hours after it the server gives no answer to a run of `first`
+- **THEN** the command of that run is started, and no presence was asked
+
+#### Scenario: Two accounts that keep their copies
+
+- **WHEN** a run of `private`, which a further account alone allows, ended
+- **THEN** the folder of that account holds a file of kept copies, and that of the first account holds none
+
+#### Scenario: The files of the Mac after a run
+
+- **WHEN** a run of `first` ended
+- **THEN** no file of the folders of `vault` holds the value of `first`
+
+#### Scenario: Kept copies that cannot be written
+
+- **WHEN** the server answers the requests of a run of `first`, and the file of the kept copies cannot be written
+- **THEN** the run ends with the message of that fault, and its command is not started
+
+### Requirement: A run uses a kept copy while the server is away
+
+The server is away for a request of the look when it gives no answer to it, or one that breaks off, or answers it with 429 or with 500 or above. When the server is away for the request for the permissions, the run SHALL look for its keys among the kept copies of that account, as it does among the permissions that a server answers. When it is away for the request for a copy, the run SHALL use the kept copy of that permission with the same `id`, `entry` and `version`. Any other answer SHALL give no kept copy.
+
+#### Scenario: A server that gives no answer
+
+- **WHEN** a run of `first` ended, and 23 hours and 59 minutes later the server gives no answer to a run of `first`, whose command sends a request
+- **THEN** the service receives it with the value of the copy, and no presence was asked
+
+#### Scenario: An answer that breaks off
+
+- **WHEN** a run of `first` ended, and the connection ends in the middle of the answer of the server to the request of the next one for the permissions
+- **THEN** the command of that run is started, and no approval was added
+
+#### Scenario: A server that answers with a fault
+
+- **WHEN** a run of `first` ended, and the server answers the requests of the look of a next one with 429, in another run with 500 and in another with 503
+- **THEN** the command of each is started, and no approval was added
+
+#### Scenario: A copy that cannot be fetched
+
+- **WHEN** a run of `first` ended, and the server answers the request of the next run of `first` for the permissions, and the one for the copy with 503, in another run with 429, and in another one not at all
+- **THEN** the command of each is started, and no approval was added
+
+#### Scenario: The copy of a new version that cannot be fetched
+
+- **WHEN** a run of `first` ended, its permission gets the copy of the next version of the entry, and the server answers the request of the next run of `first` for the permissions, and the one for the copy with 503
+- **THEN** that run adds an approval
+
+#### Scenario: A list that names another entry
+
+- **WHEN** a run of `first` ended, the server lists the permission of `first` with another `id`, in another run with another entry, each of the same version, and answers the request for the copy with 503
+- **THEN** each of these runs adds an approval
+
+#### Scenario: A server that does not know the request
+
+- **WHEN** a run of `first` ended, and the server answers the request of the next run of `first` for the permissions with 404, in another run with 200 and a text that is no JSON, and in another with a redirect to another address
+- **THEN** each of them adds an approval
+
+#### Scenario: A request for a copy that is answered otherwise
+
+- **WHEN** a run of `first` ended, and the server answers the request of the next one for the permissions, and the one for the copy with 404, in another run with a text that is no JSON
+- **THEN** each of them adds an approval
+
+#### Scenario: A kept key of an environment
+
+- **WHEN** a run of `records` of `production` ended, and the server gives no answer to a run of `records` of `staging`
+- **THEN** that run asks for a presence
+
+#### Scenario: A name that two accounts keep
+
+- **WHEN** the first account and a further one each allow a key named `first` and a copy of each is kept, and both servers give no answer to a run of `first`
+- **THEN** the command of that run is started with the key of the first account, and no presence was asked
+
+#### Scenario: One kept key of two
+
+- **WHEN** a run of `first` ended, `second` is allowed to A and no run took it, and the server gives no answer to a run of `first --then second`
+- **THEN** that run asks for a presence, and before its command is started its standard error holds the line about the kept `first`
+
+#### Scenario: Two accounts
+
+- **WHEN** M is connected to a further account too, runs of `first` and of `private`, which the further account alone allows, ended, and both servers give no answer to a run of `first --then private`
+- **THEN** the command of that run is started with both keys, and no presence was asked
+
+### Requirement: A kept copy serves for less than a day
+
+A run SHALL use a kept copy only when its time lies less than 24 hours before the time of the Mac and not after it. A kept copy that a run started with SHALL serve until the command of that run ends.
+
+#### Scenario: A kept copy of a day
+
+- **WHEN** a run of `first` ended, and 24 hours later the server gives no answer to a run of `first`
+- **THEN** that run asks for a presence
+
+#### Scenario: A copy that was used while the server was away
+
+- **WHEN** a run of `first` ended, 20 hours later a run of `first` uses the kept copy, and 20 hours after it the server gives no answer to a run of `first`
+- **THEN** the last run asks for a presence
+
+#### Scenario: A copy of an earlier day that the server confirms
+
+- **WHEN** a run of `first` ended, and 30 hours later the server answers the request of a run of `first` for the permissions, and the one for the copy with 503
+- **THEN** the command of that run is started, and no approval was added
+
+#### Scenario: A clock that was set back
+
+- **WHEN** a run of `first` ended, the clock of M is set back by an hour, and the server gives no answer to a run of `first`
+- **THEN** that run asks for a presence
+
+#### Scenario: A command that goes on while the day ends
+
+- **WHEN** a run of `first` ended, the server gives no answer to the next one, and its command sends a request 25 hours after its start
+- **THEN** the request is sent on
+
+### Requirement: A run says that it uses a kept copy
+
+When a run uses kept copies of an account, it SHALL write one line to its standard error before its command is started: `서버에 연결하지 못해 이 Mac에 보관한 키를 씁니다: <the labels of the keys, in the order of the run>`. The line of a further account SHALL begin as the spec `runs-that-ask-another-device` says of each line about one account. The line of the record SHALL be that of a run of an allowed key.
+
+#### Scenario: A kept key of the first account
+
+- **WHEN** a run of `first` ended, and the server gives no answer to the next one
+- **THEN** the standard error of that run holds `서버에 연결하지 못해 이 Mac에 보관한 키를 씁니다: first` and no other line, and its line of the record holds `open` and `allowed` for `first`
+
+#### Scenario: Two kept keys
+
+- **WHEN** a run of `first --then second`, which are both allowed to A, ended, the server gives no answer to a run of `second --then first`
+- **THEN** the standard error of that run holds `서버에 연결하지 못해 이 Mac에 보관한 키를 씁니다: second, first` and no other line
+
+#### Scenario: A kept key of a further account
+
+- **WHEN** a run of `private`, which a further account alone allows, ended, and the server of that account gives no answer to the next one
+- **THEN** the line begins with the address of the person of that account and ` 계정: `
+
+#### Scenario: A server that answers
+
+- **WHEN** two runs of `first` are started one after the other while the server answers
+- **THEN** the standard error of neither holds that line
+
+### Requirement: The kept copies are sealed
+
+The kept copies of an account SHALL stand in one file of the folder of its connection, sealed under the key of the questions and bound to the person and the asking device. A file that does not open, or that is not of its form, SHALL count as one without a copy.
+
+#### Scenario: A file that was changed
+
+- **WHEN** a run of `first` ended, one byte of the file is changed, in another run the file is replaced by a text that is no JSON, in another one by the file of another asking device, and each time the server gives no answer to a run of `first`, or answers it
+- **THEN** each run without an answer asks for a presence, and the command of each other one is started and its copy is kept
+
+#### Scenario: A file in the folder of its connection
+
+- **WHEN** a run of `first` ended
+- **THEN** the folder of the connection of that account holds the file, and the file holds neither the name `first` nor the copy that the server gave in clear
+
+#### Scenario: The file of another person
+
+- **WHEN** the file was sealed under the same key of the questions for another person, and the server gives no answer to a run of `first`
+- **THEN** that run asks for a presence
+
+#### Scenario: Two runs at one time
+
+- **WHEN** a run of `first` and a run of `second`, which are both allowed to A, look at the same time, both ended, and the server gives no answer to a run of `first --then second`
+- **THEN** the command of that run is started
+
+### Requirement: The kept copies end with the connection
+
+When the connection of the commands to an account is taken away or replaced, the file of its kept copies SHALL be taken away with it, and the files of the other accounts SHALL stay. A run that began before the connection ended SHALL keep no copy after it.
+
+#### Scenario: The end of the connection
+
+- **WHEN** a run of `first` and a run of `private`, which a further account allows, ended, and the connection to the first account ends, by the extension, and in another Mac because the server does not recognize A
+- **THEN** each time the folder of the first account holds no kept copy, and that of the further account holds its own
+
+#### Scenario: A connection that ends during a look
+
+- **WHEN** the extension ends the connection while the server answers the request of a run of `first` for the copy
+- **THEN** the command of that run is started, and after it the folder of that account holds no kept copy
+
+#### Scenario: A new connection
+
+- **WHEN** a run of `first` ended, the commands of M are connected anew to the same account, and the server gives no answer to a run of `first`
+- **THEN** that run asks for a presence, and the folder of that account holds no kept copy
+
+### Requirement: A run gives an allowed key of the scheme `variable` to its command as the value of one variable
+
+When `vault key run <name> <variable> -- <command>` names no added key, the run SHALL look for the key among the permissions of the accounts to which the commands are connected, as a run with two variables does, and use a kept copy as that run does. When it finds an allowed key of the scheme `variable`, it SHALL start the command with the value in that variable, as the spec `keys-that-a-program-adds` says of an added key of that scheme, and ask nobody. It SHALL give the value to no other place than that variable. A run that names an added key SHALL not look, and neither SHALL a run on a computer whose commands are not connected.
+
+In the scenarios `database` is a key of the scheme `variable` in the vault of the first account with the value `the-address`, and is allowed to A.
+
+#### Scenario: An allowed key
+
+- **WHEN** `vault key run database DATABASE_URL -- <command>` is started on M with a command that ends with 7
+- **THEN** the command sees `the-address` as `DATABASE_URL`, no approval was added, no presence was asked, the command got no further variable, the command sees the other variables of the run as they are, the run ends with 7, and neither its output, its record nor a file of the folders of `vault` holds `the-address`
+
+#### Scenario: An added key with the name of an allowed one
+
+- **WHEN** `database` is an added key of M too, with the scheme `variable` and another value, and the run is started
+- **THEN** the command sees the value of the added key, and no request went to the server
+
+#### Scenario: An added key that the run refuses
+
+- **WHEN** `database` is an added key of M too, which has ended, in another run does not open because a field of it was changed in the file, and in another has the scheme `bearer`
+- **THEN** each run ends as it does without the allowed key, starts no command, and sends no request to the server
+
+#### Scenario: The environment of the run
+
+- **WHEN** `database` is allowed to A for `production` and for `staging` with different values, and the run is started with `--environment staging`
+- **THEN** the command sees the value of `staging`
+
+#### Scenario: A key that a further account alone allows
+
+- **WHEN** M is connected to a further account too, which alone allows `mailbox` of the scheme `variable`, and a run of `mailbox` with one variable is started
+- **THEN** the command sees the value of the further account
+
+#### Scenario: A key that two accounts allow
+
+- **WHEN** M is connected to a further account too, which also allows `database` with another value, and the run is started
+- **THEN** the command sees `the-address`
+
+#### Scenario: A kept copy
+
+- **WHEN** a run of `database` ended, and the server gives no answer to the next one
+- **THEN** the command sees `the-address`, and the standard error of the run holds `서버에 연결하지 못해 이 Mac에 보관한 키를 씁니다: database` and no other line
+
+#### Scenario: A copy that is kept and cannot be fetched
+
+- **WHEN** a run of `database` ended, and the server answers the next one with the permissions and the request for the copy with 503
+- **THEN** the command sees `the-address`
+
+#### Scenario: A kept copy of a day before
+
+- **WHEN** a run of `database` ended, and the server gives no answer to the one that is started 24 hours later
+- **THEN** it ends with 1 and starts no command
+
+#### Scenario: A Mac that is not connected
+
+- **WHEN** the run is started on a Mac whose commands are not connected and that holds no added key
+- **THEN** it ends with 2 and starts no command, and no request went to a server
+
+### Requirement: A run refuses an allowed key whose scheme does not fit its form
+
+A run SHALL end with 2, start no command and ask nobody when it gives one variable and the allowed key of its name has another scheme than `variable`, when it gives two variables and names an allowed key of the scheme `variable`, and when it gives one variable with `--then` and the first name is an allowed key. The message SHALL name the scheme of the key and give the form that fits. The line of the record SHALL hold `form-not-of-the-scheme`.
+
+#### Scenario: The forms that do not fit
+
+- **WHEN** `database` of the scheme `variable` and `first` of `bearer` are allowed to A, and the runs `vault key run first VALUE -- <command>`, `vault key run database ADDRESS TOKEN -- <command>`, `vault key run second --then database ADDRESS TOKEN -- <command>` and `vault key run database --then first VALUE -- <command>` are started
+- **THEN** each ends with 2, names the scheme of its key and the form that fits it, and starts no command, no approval was added, no presence was asked, and each line of the record holds `form-not-of-the-scheme`
+
+### Requirement: A run with one variable says when it could not learn whether its key is allowed
+
+When a run with one variable finds no key, and the server of an account was away for a request of its look and no kept copy served in its place, the run SHALL end with 1, start no command and ask nobody. Its message SHALL say that the server could not be reached, and SHALL not say that the key is not allowed. The line of the record SHALL hold `server-not-reached`. When another account gives the key, the run SHALL say nothing of the server that was away, as a run with two variables does.
+
+#### Scenario: A server that gives no answer
+
+- **WHEN** no run took `database` before, and the server gives no answer to a run of it with one variable, in another run answers the request for the permissions with 503, and in another the request for the copy
+- **THEN** each ends with 1 and starts no command, no approval was added, no presence was asked, its message says `서버에 연결하지 못해` and not that the key is neither an added nor an allowed one, and its line holds `server-not-reached`
+
+#### Scenario: A further account that answers
+
+- **WHEN** M is connected to a further account too, which allows `mailbox` of the scheme `variable`, the server of the first account gives no answer, and a run of `mailbox` with one variable is started
+- **THEN** the command sees the value of the further account, and the run says nothing of the server of the first
+
+#### Scenario: A further account that is away
+
+- **WHEN** the server of the first account answers that it allows no key, the one of a further account gives no answer, and a run of `mailbox` with one variable is started
+- **THEN** it ends with 1, and its message says `서버에 연결하지 못해`
+
+#### Scenario: A kept copy of another key
+
+- **WHEN** a run of `database` ended, the server gives no answer, and a run of `mistyped` with one variable is started
+- **THEN** it ends with 1, and its message says `서버에 연결하지 못해`
+
+### Requirement: A run with one variable that cannot be recorded does not look
+
+A run with one variable whose record file cannot be written SHALL end with 1 and the message of that fault before it looks for an allowed key, and start no command. A run that found its key and cannot write its line SHALL end with 1 and the message of that fault, and start no command.
+
+#### Scenario: A record that cannot be written
+
+- **WHEN** the record file of M cannot be written, and the run of `database` is started
+- **THEN** it ends with 1, its message names the record file, no command is started, and no request went to the server
+
+#### Scenario: A line that cannot be written after the look
+
+- **WHEN** the record file of M can no longer be written once the server answered the run of `database`
+- **THEN** it ends with 1, its message names the record file, and no command is started
+
+### Requirement: A run with one variable takes no allowed key while the screen is locked
+
+A run with one variable that looks for an allowed key while the screen of the Mac is locked SHALL end with 1, say that the screen is locked and start no command, and its line of the record SHALL hold `screen-locked`.
+
+#### Scenario: A locked screen
+
+- **WHEN** the screen of M is locked, and the run of `database` is started
+- **THEN** it ends with 1, its message says that the screen is locked, no command is started, and its line holds `screen-locked`
+
+### Requirement: A run with one variable takes the connection away that its account ended
+
+When the server of an account answers the look of a run with one variable that it does not know the asking device, the run SHALL take the connection of that account away, as a run with two variables does, and go on as when that account allows no key. It SHALL write to its standard error `이 Mac의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.`, whether or not M holds the connection of another account, because this run does not ask at the Mac. The line of a further account SHALL begin as the spec `runs-that-ask-another-device` says of each line about one account.
+
+#### Scenario: A connection that the account ended
+
+- **WHEN** a person ended the connection of M on another device, and the run of `database` is started
+- **THEN** its standard error holds that line and no other before the message of its end, it ends with 2 and starts no command, no presence was asked, and M is not connected after it
+
+#### Scenario: A further account that is still connected
+
+- **WHEN** a person ended the connection of the first account on another device, M is connected to a further account too, which allows `mailbox` of the scheme `variable`, and a run of `mailbox` with one variable is started
+- **THEN** its standard error holds that line, and the command sees the value of the further account

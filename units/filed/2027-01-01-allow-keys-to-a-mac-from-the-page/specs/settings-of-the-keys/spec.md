@@ -2,7 +2,7 @@
 
 ### Requirement: A device reads the settings for a card with keys and for `승인`
 
-The device SHALL send `GET /api/key-confirmation` when the popup asks for the approvals and one of a run waits whose asking device is confirmed, before it shows the card, and on a press of `승인` at such a card, before it makes the answer. It SHALL send it at no other time, except once at an opening of the popup on a connected Mac, as the spec `settings-on-a-mac` says, in a match that found a permission, as the spec `permissions-of-the-extension` says, and from the page of the account at a press of `키 허용` and of `저장` in the step that it opens, as the spec `keys-of-a-mac` says. The request of the popup and that of a match SHALL be one of those that stand for the requests of one match by the requirement "A device whose clock is off asks with the time of the server" of the spec `approvals-in-the-extension`.
+The device SHALL send `GET /api/key-confirmation` when the popup asks for the approvals and one of a run waits whose asking device is confirmed, before it shows the card, and on a press of `승인` at such a card, before it makes the answer. It SHALL send it at no other time, except once at an opening of the popup on a connected Mac, as the spec `settings-on-a-mac` says, in a match that found a permission, as the spec `permissions-of-the-extension` says, before a device allows an offered key to the computer that offered it, as the spec `keys-offered-by-a-computer` says, and from the page of the account at a press of `키 허용` and of `저장` in the step that it opens, as the spec `keys-of-a-mac` says. The request of the popup and that of a match SHALL be one of those that stand for the requests of one match by the requirement "A device whose clock is off asks with the time of the server" of the spec `approvals-in-the-extension`.
 
 #### Scenario: A card and a press
 
@@ -43,3 +43,13 @@ The device SHALL send `GET /api/key-confirmation` when the popup asks for the ap
 
 - **WHEN** the person opens the page of the account of D2, presses `키 허용` at A, ticks `first`, presses `저장` and gives the passkey, then opens the step again, unticks `first` and presses `저장`, and opens it once more and presses `취소`
 - **THEN** D2 sent the request once at each press of `키 허용`, once after the passkey was given, once at the second `저장`, and at no other step of these
+
+#### Scenario: A match that found an offer
+
+- **WHEN** A offered a key that the account holds by now and whose permission no device sent, D2 matches with the popup closed, and D2 matches once more
+- **THEN** D2 sent the request once in the first match and not in the second
+
+#### Scenario: An offer that waits
+
+- **WHEN** A offered a key whose name another key of D2 has, and D2 matches with the popup closed
+- **THEN** D2 did not send the request

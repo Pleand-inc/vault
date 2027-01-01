@@ -118,6 +118,23 @@ test("the step names the Mac and what an allowed key does, and shows the keys un
   assert.equal(hasAField(), false);
 });
 
+test("the step shows a value under a heading of its own after the services", async () => {
+  const database = keyOf("database", "value of database", {
+    url: "",
+    scheme: "variable",
+  });
+  await holdAndMatch(database, third);
+  await openThePage();
+  await pressAt(nameOfTheMac);
+
+  assert.deepEqual(shown().slice(2, -2), [
+    "mail.example.org",
+    "third",
+    "주소 없는 값",
+    "database",
+  ]);
+});
+
 test("the step says that important keys are not in it when the person has one", async () => {
   await holdAndMatch(
     first,

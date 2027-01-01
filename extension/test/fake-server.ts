@@ -25,6 +25,8 @@ import {
   companiesOfTheTests,
   isTooLargeForACompany,
 } from "chrome-vault/test/fake-companies";
+import { toldOfTheOffers } from "chrome-vault/test/fake-offered-keys";
+import type { OfferOfTheFake } from "chrome-vault/test/fake-offered-keys";
 import { settingsOfTheKeysOfTheTests } from "chrome-vault/test/fake-settings-of-the-keys";
 import { kindOf, plain } from "code-checks/values/kind";
 import type { Kind } from "code-checks/values/kind";
@@ -75,6 +77,7 @@ export interface PersonOfTheFake {
   askingDevices: AskingDeviceOfTheFake[];
   approvals: ApprovalOfTheFake[];
   permissions: PermissionOfTheFake[];
+  offers: OfferOfTheFake[];
   wrappings: WrappingOfTheFake[];
   oneTimeWrappings: Map<DeviceOfTheFake["id"], OneTimeWrappingOfTheFake>;
   entries: Map<string, EntryOfTheFake>;
@@ -274,6 +277,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
       askingDevices: [],
       approvals: [],
       permissions: [],
+      offers: [],
       wrappings: [],
       oneTimeWrappings: new Map<
         DeviceOfTheFake["id"],
@@ -624,6 +628,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
     const toldOfTheCommands =
       askingDevices.told(askedForTheCommands) ??
       permissions.told(askedForTheCommands) ??
+      toldOfTheOffers(askedForTheCommands) ??
       approvals.told(askedForTheCommands);
     if (toldOfTheCommands !== null) return toldOfTheCommands;
     const [path = "", query] = request.path.split("?");

@@ -18,8 +18,10 @@ use crate::support::{names_of, no_service, service, Recorded, Reply, Service};
 use std::fs;
 use std::path::Path;
 use std::time::Duration;
+use vault_key::added_keys::Fields;
 use vault_key::adding::{AddedKeysHere, Adder};
 use vault_key::client::{self, State};
+use vault_key::keys::label_of;
 use vault_key::keys_of_a_device::KeyOfADevice;
 use vault_key::protocol::{Act, Answer, Ask};
 use vault_key::record::{By, KeyOfALine};
@@ -27,12 +29,12 @@ use vault_key::record::{By, KeyOfALine};
 const MINUTES_OF_25_HOURS: u64 = 25 * 60;
 const KEYS_OF_MORE_THAN_ONE_QUESTION: usize = 60;
 
-fn ok() -> Service {
+pub fn ok() -> Service {
     service(|_request: &Recorded| Reply::of(200, ""))
 }
 
 impl AddressOfARun {
-    fn sends_with(&self, value: &str, service: &Service) {
+    pub fn sends_with(&self, value: &str, service: &Service) {
         assert_eq!(self.sends().unwrap().status, 200);
         assert_eq!(
             service.received().header("authorization"),
@@ -42,11 +44,11 @@ impl AddressOfARun {
 }
 
 impl ConnectedMac {
-    fn goes_on_with(&self, names: &[&str]) -> Command {
+    pub fn goes_on_with(&self, names: &[&str]) -> Command {
         Command::started_after(|_mac| {}, (self, names_of(names)))
     }
 
-    fn adds(&self, name: &str, value: &str) {
+    pub fn adds_the_key(&self, fields: &Fields, value: &str) {
         let places = self.world.places();
         let adder = Adder {
             keys: AddedKeysHere {
@@ -57,13 +59,13 @@ impl ConnectedMac {
             },
             helper: self.screen.presence(),
         };
-        adder
-            .add(
-                &bearer(name, &self.address_of_the_keys),
-                &mut value.as_bytes(),
-            )
-            .unwrap();
-        assert!(labels_in(&self.world.places().added_keys_file).contains(&name.to_owned()));
+        adder.add(fields, &mut value.as_bytes()).unwrap();
+        assert!(labels_in(&self.world.places().added_keys_file)
+            .contains(&label_of(&fields.name, fields.environment.as_deref())));
+    }
+
+    fn adds(&self, name: &str, value: &str) {
+        self.adds_the_key(&bearer(name, &self.address_of_the_keys), value);
     }
 
     fn holds_open(&self, name: &str) {
@@ -72,7 +74,7 @@ impl ConnectedMac {
         self.world.take(vec![handed_for(480, key)]);
     }
 
-    fn keys_of_the_last_line(&self) -> Vec<KeyOfALine> {
+    pub fn keys_of_the_last_line(&self) -> Vec<KeyOfALine> {
         self.world.first_lines().pop().unwrap().keys
     }
 }
@@ -343,7 +345,7 @@ fn a_command_uses_an_allowed_key_for_more_than_a_day() {
     command.ends();
 }
 
-fn files_under(folder: &Path) -> Vec<Vec<u8>> {
+pub fn files_under(folder: &Path) -> Vec<Vec<u8>> {
     fs::read_dir(folder)
         .unwrap()
         .map(|entry| entry.unwrap().path())

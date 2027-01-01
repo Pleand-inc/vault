@@ -26,12 +26,17 @@ Each row of the list of the Macs, except one that is shown as not confirmed, SHA
 
 ### Requirement: The step offers the keys that a command may use without a person
 
-The step SHALL show a box for each key of the person that a command can use, that is not asked each time by the settings in the answer to `GET /api/key-confirmation` nor by those that the device follows, and whose content the account holds as an agreement says. A key that is allowed to the Mac already SHALL have its box too when only the settings that the device follows ask for it each time, or when its content is not that of an agreement. Two keys with one name and one environment SHALL each have a box. The step SHALL not show a permission whose entry the file does not hold. It SHALL show the keys of one service together under the host and the port of their address, the services and the keys of each in the order of the alphabet, and at each key its name and its environment. The box of a key that is allowed to this Mac SHALL be ticked, and no other.
+The step SHALL show a box for each key of the person that a command can use, that is not asked each time by the settings in the answer to `GET /api/key-confirmation` nor by those that the device follows, and whose content the account holds as an agreement says. A key that is allowed to the Mac already SHALL have its box too when only the settings that the device follows ask for it each time, or when its content is not that of an agreement. Two keys with one name and one environment SHALL each have a box. The step SHALL not show a permission whose entry the file does not hold. It SHALL show the keys of one service together under the host and the port of their address, the services and the keys of each in the order of the alphabet, and at each key its name and its environment. The values of the spec `values-in-the-vault` SHALL stand after the services, under `주소 없는 값`. The box of a key that is allowed to this Mac SHALL be ticked, and no other.
 
 #### Scenario: Keys of two services
 
 - **WHEN** the file holds `third`, `second` and `first` in this order and the key `fourth` for `https://api.example.com:8443/v1`, `second` is allowed to A, `first` to another Mac of the person, and the step of A is opened
 - **THEN** it shows `first` and `second` with `staging` under `api.example.com`, then `fourth` under `api.example.com:8443`, then `third` under `mail.example.org`, and the box of `second` alone is ticked
+
+#### Scenario: A value beside the keys of services
+
+- **WHEN** the file also holds the value `database`, as the spec `values-in-the-vault` describes one, `database` is allowed to A, and the step of A is opened
+- **THEN** it shows `database` after `third`, under `주소 없는 값` and with its box ticked
 
 #### Scenario: Keys that are not offered
 

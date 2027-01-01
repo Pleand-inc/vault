@@ -64,6 +64,11 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 `kind`·`scheme`·`environment`·`level`·`type`·`confirmation` 이 그대로 있는 키로 저장됩니다. 받는 쪽 확장이 어떤 필드를 모르는 이전 버전이면
 그 필드가 빠진 채 저장됩니다. [발급용 키](#키-자동-변경)는 다른 기기로 보내지 않고, 편집 화면에 두 목록이 없습니다.
 
+**값**은 방식이 `variable` 이고 주소와 아이디가 없는 키입니다. DB 주소처럼 요청에 붙이지 않고 명령의 변수로만 주는 비밀값을 담습니다. 연결한
+컴퓨터가 맡긴 것을 확장이 금고에 넣고 그 컴퓨터에 허용합니다. 목록에는 이름만 나오고, 편집 화면에는 사이트 주소와 아이디가 없습니다. 허용한 컴퓨터만 값을 받고, 승인 카드는 값을
+`이 기기의 금고에 … 키가 없어요` 로 보여 주며 보내지 않습니다. 편집 화면의 **새 비밀번호** 는 한 줄만 받으므로 여러 줄인 값은 여기에서 바꿀 수 없습니다.
+이 방식을 모르는 이전 버전의 확장은 값을 읽지 못하고, 그동안 맡긴 키도 금고에 넣지 않습니다. 한 사람의 기기를 모두 올린 뒤에 씁니다.
+
 ### 회사 계정에 연결
 
 설정 페이지 맨 위의 **회사 계정** 링크가 여는 페이지에서, 이 기기를 [금고 서버](../README.md#금고-서버)의 회사 계정에 연결합니다. 금고를
@@ -252,6 +257,7 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 | 설정 페이지 | 연결된 기기에서 패스키를 계정에 놓고 지울 때 | `/api/keys` 와 그 아래 경로 |
 | 백그라운드 | 연결된 기기가 맞출 때 | `/api/entries`, `/api/companies`, 그 아래 경로, `/api/devices`, 끝까지 맞춘 뒤 `/api/words-of-the-shops` |
 | 백그라운드 | 자기 항목을 맞춘 뒤, 금고에 그 사람의 키 항목이 있을 때 | `/api/allowed-keys` 와 그 아래 경로, 허용한 키가 있으면 `/api/key-confirmation`, 다시 잠글 키가 있으면 `/api/asking-devices` |
+| 백그라운드 | 맞추기의 끝에 매번 한 번 | `/api/offered-keys`. 맡긴 키가 있으면 `/api/asking-devices`, 금고에 넣기 전에 `/api/entries`, 허용하기 전에 `/api/key-confirmation`, 허용하고 끝내는 `/api/allowed-keys` 와 `/api/offered-keys` 의 아래 경로 |
 | 백그라운드 | 연결된 기기의 금고를 열 때와 열려 있는 동안 30초마다, 팝업이 열려 있으면 5초마다, 카드의 버튼을 누를 때. 연결된 계정마다 그 계정의 서버에 | `/api/approvals` 와 그 아래 경로, 기다리는 승인이 있거나 Mac 의 연결을 끊을 때 `/api/asking-devices` 와 그 아래 경로, 팝업에 키를 묻는 카드가 있을 때와 그 카드의 **승인** 을 누를 때, 명령을 연결한 Mac 에서는 열린 금고의 팝업이 나올 때도 한 번 `/api/key-confirmation` |
 | 백그라운드 | [`VAULT_SERVER_ADDRESS` 를 준 빌드](../README.md#빌드가-받는-값)에서 예전 버전의 연결에 서버의 주소가 없을 때 | `/api/settings` |
 
@@ -635,6 +641,8 @@ src/passkeys-of-the-account.ts 연결된 기기의 패스키를 계정에 놓고
 src/left-passkeys.ts  이 기기가 계정에 놓은 패스키의 목록
 src/connection-by-a-passkey.ts 회사 계정 페이지의 패스키로 연결
 src/match-of-the-permissions.ts Mac 에 허용한 키 맞추기: 바뀐 키를 다시 잠그고, 매번 묻는 키가 된 것의 허용을 끝내기
+src/match-of-the-offers.ts 컴퓨터가 맡긴 키를 금고에 넣고, 그 컴퓨터에 허용하고, 맡긴 것을 끝내기
+src/answers-about-keys.ts 맞추기 한 번이 허용과 맡긴 키에 함께 쓰는 서버의 답: 키 확인 설정과 묻는 기기
 src/company-match.ts  회사마다 한 번의 맞추기: 상태 읽기, 첫 기기 되기, 기다리기, 서명, 권한, 감싼 키, 새 키
 src/match-of-a-place.ts 한 곳(계정이나 한 회사)의 항목을 금고 파일과 맞추기
 src/company-entries.ts 회사의 항목을 맞추는 곳: 암호문, 세대, 바꿔야 한다는 표시
@@ -695,6 +703,8 @@ src/asking-device-keys.ts 묻는 기기의 질문의 키를 끌어내고 그 Mac
 src/wrapping-for-a-public-key.ts 공개 키 하나에게 키를 감싸고 여는 연산 (회사의 키와 질문의 키가 함께 쓴다)
 src/server-of-asking-devices.ts /api/asking-devices 와 그 아래 요청
 src/server-of-allowed-keys.ts /api/allowed-keys 와 그 아래 요청
+src/server-of-offered-keys.ts /api/offered-keys 와 그 아래 요청
+src/offered-key.ts    맡긴 키를 열어 금고의 항목으로 만들기, 같은 키인지 견주기
 src/copy-for-an-asking-device.ts 허용한 키와 그 설명을 한 Mac 만 열 수 있게 잠그기 (seal-of-a-permission.ts 는 계정의 기기가 한 허용인지 보이는 봉인)
 src/approvals-of-this-device.ts 알람과 잠금에 맞춰 계정마다 승인을 묻고, 팝업의 메시지에 그 계정으로 답하기 (서비스 워커)
 src/approvals.ts      한 계정의 승인을 한 번 묻기, 카드의 내용 만들기, 누른 것을 서버에 보내기

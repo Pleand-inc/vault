@@ -109,6 +109,7 @@ impl<Start: Fn() -> io::Result<()> + Sync> Surroundings for SurroundingsOfARun<S
             | News::LoginWaitsForAnApproval
             | News::ServerNotReached { .. }
             | News::ConnectionEnded { .. }
+            | News::KeptKeysUsed { .. }
             | News::RunNotRecorded { .. } => ToldOfARun::OfAnotherDevice(news.to_string()),
             News::Stands { .. }
             | News::KeysClosed { .. }
@@ -130,7 +131,9 @@ impl<Start: Fn() -> io::Result<()> + Sync> Surroundings for SurroundingsOfARun<S
 fn status_of_a_run_of_open_keys(way: &WayOfARun) -> u8 {
     match way {
         WayOfARun::Ended(status) => *status,
-        WayOfARun::ServesItself(_) => panic!("a run of no added key served itself"),
+        WayOfARun::ServesItself(_) | WayOfARun::NamesAValue { .. } => {
+            panic!("a run of no added key served itself or named a value")
+        }
     }
 }
 
@@ -492,7 +495,7 @@ pub fn send(address: &str, request: &[u8]) -> Option<Got> {
     let mut connection = TcpStream::connect(address).ok()?;
     connection
         .set_read_timeout(Some(MOST_TIME_WITHOUT_A_PART_OF_AN_ANSWER))
-        .unwrap();
+        .ok()?;
     connection.write_all(request).ok()?;
     let sent_at = Instant::now();
     let answer = answer_on(connection);

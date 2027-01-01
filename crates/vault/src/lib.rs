@@ -21,6 +21,7 @@ mod surroundings;
 mod terminal;
 mod updates_of_this_computer;
 mod updating;
+mod vault_in_wsl;
 
 use command_line::{act_of, Act, CommandOfTheVault, Group};
 use host::{Host, Network};

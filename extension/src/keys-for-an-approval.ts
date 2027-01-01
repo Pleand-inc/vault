@@ -17,28 +17,44 @@ import type {
   SettingsForAKey,
   TimeOfAKey,
 } from "chrome-vault/src/settings-of-the-keys";
-import { KEY_SCHEMES } from "chrome-vault/src/vault";
+import {
+  SCHEME_OF_A_VALUE,
+  SCHEMES_OF_A_SERVICE,
+} from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
 
-const addressOfAKey = /^https:\/\/[A-Za-z0-9.:-]+(?:\/[^?#]*)?$/u;
-const environmentOfAKey = /^[a-z0-9-]{1,32}$/u;
+export const addressOfAKey = /^https:\/\/[A-Za-z0-9.:-]+(?:\/[^?#]*)?$/u;
+export const environmentOfAKey = /^[a-z0-9-]{1,32}$/u;
 
 const textOrNone = z.string().default("");
 
-const keyOfAVault = z.object({
+const fieldsOfEachKey = z.object({
   kind: z.literal("key"),
   title: textOrNone,
-  url: z.string().regex(addressOfAKey),
-  scheme: z.enum(KEY_SCHEMES),
   environment: z.string().regex(environmentOfAKey).optional(),
   level: z.literal("asked").optional(),
-  username: textOrNone,
   password: textOrNone,
 });
 
+const keyOfAService = fieldsOfEachKey.extend({
+  url: z.string().regex(addressOfAKey),
+  scheme: z.enum(SCHEMES_OF_A_SERVICE),
+  username: textOrNone,
+});
+
+const noText = z.literal("").default("");
+
+const valueOfAVault = fieldsOfEachKey.extend({
+  url: noText,
+  scheme: z.literal(SCHEME_OF_A_VALUE),
+  username: noText,
+});
+
+const keyOrValue = z.union([keyOfAService, valueOfAVault]);
+
 interface NamedKey extends KeyAsked {
   entry: Entry;
-  key: z.infer<typeof keyOfAVault>;
+  key: z.infer<typeof keyOrValue>;
   isAskedEachTime: boolean;
   timeByTheSettings: TimeOfAKey;
 }
@@ -53,30 +69,31 @@ const shortenedForAChange = (key: Entry, time: TimeOfAKey) =>
     ? time
     : theOtherUnlessLonger(longestOfAKeyThatTheVaultChanges, time);
 
-function namedKeysOf(entry: Entry, settingsFor: SettingsForAKey) {
-  const { data: key } = keyOfAVault.safeParse(entry);
-  if (key === undefined) return [];
+function namedAs(
+  entry: Entry,
+  key: NamedKey["key"],
+  settingsFor: SettingsForAKey,
+) {
   const isAskedEachTime = isAskedKey(entry, importanceBy(settingsFor));
   const { important, usual } = settingsFor(entry);
-  return [
-    {
-      name: key.title,
-      environment: key.environment ?? null,
+  return {
+    name: key.title,
+    environment: key.environment ?? null,
+    entry,
+    key,
+    isAskedEachTime,
+    timeByTheSettings: shortenedForAChange(
       entry,
-      key,
-      isAskedEachTime,
-      timeByTheSettings: shortenedForAChange(
-        entry,
-        isAskedEachTime ? important : usual,
-      ),
-    } satisfies NamedKey,
-  ];
+      isAskedEachTime ? important : usual,
+    ),
+  } satisfies NamedKey;
 }
 
 export function keysNamedIn(entries: Entry[], settingsFor: SettingsForAKey) {
-  const keys = entriesInUse(entries).flatMap((entry) =>
-    namedKeysOf(entry, settingsFor),
-  );
+  const keys = entriesInUse(entries).flatMap((entry) => {
+    const { data: key } = keyOfAService.safeParse(entry);
+    return key === undefined ? [] : [namedAs(entry, key, settingsFor)];
+  });
   return ({ name, environment }: KeyAsked) =>
     keys.filter((key) => key.name === name && key.environment === environment);
 }
@@ -119,10 +136,10 @@ export function keyGivenWithoutAPerson(
   entry: Entry,
   settingsFor: SettingsForAKey,
 ) {
-  const [named] = namedKeysOf(entry, settingsFor);
-  return named === undefined || named.isAskedEachTime
-    ? null
-    : keyWithoutATime(named);
+  const { data: key } = keyOrValue.safeParse(entry);
+  if (key === undefined) return null;
+  const named = namedAs(entry, key, settingsFor);
+  return named.isAskedEachTime ? null : keyWithoutATime(named);
 }
 
 const givenKeyOf = (named: NamedKey, times: TimesOfAQuestion) => ({

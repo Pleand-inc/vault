@@ -43,7 +43,7 @@ export interface RowOfAKey {
 }
 
 export interface KeysOfAService {
-  service: string;
+  service: string | null;
   rows: RowOfAKey[];
 }
 
@@ -85,8 +85,16 @@ interface ReadKeys {
   hasKeysThatAreAsked: boolean;
 }
 
+const hostOf = (url: string) => (url === "" ? null : new URL(url).host);
+
 const byTheAlphabet = (one: string, other: string) =>
   one.localeCompare(other, "ko");
+
+function byTheirServices(one: KeysOfAService, other: KeysOfAService) {
+  if (one.service === null) return 1;
+  if (other.service === null) return -1;
+  return byTheAlphabet(one.service, other.service);
+}
 
 const rowsIn = ({ services }: KeysOfAMacScreen) =>
   services.flatMap(({ rows }) => rows);
@@ -119,9 +127,9 @@ export const withTheChosen = (screen: KeysOfAMacScreen, entries: string[]) =>
   }) satisfies KeysOfAMacScreen;
 
 function servicesOf({ offered, allowed }: ReadKeys) {
-  const services = new Map<string, RowOfAKey[]>();
+  const services = new Map<string | null, RowOfAKey[]>();
   for (const { entry, key } of offered) {
-    const service = new URL(key.url).host;
+    const service = hostOf(key.url);
     const isAllowed = allowed.some((permission) => permission.entry === entry);
     services.set(service, [
       ...(services.get(service) ?? []),
@@ -144,7 +152,7 @@ function servicesOf({ offered, allowed }: ReadKeys) {
           ),
         }) satisfies KeysOfAService,
     )
-    .toSorted((one, other) => byTheAlphabet(one.service, other.service));
+    .toSorted(byTheirServices);
 }
 
 export const screenOfTheKeys = (mac: RowOfAMac, read: ReadKeys) =>

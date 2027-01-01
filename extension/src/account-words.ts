@@ -95,6 +95,7 @@ export const headingOfTheKeysOfAMac = (name: string) =>
   `${name}에 키 허용` as const;
 export const sentenceOfTheKeysOfAMac = (name: string) =>
   `고른 키는 ${name}의 명령이 승인 없이 바로 써요` as const;
+export const headingOfTheValues = "주소 없는 값";
 export const sentenceOfTheKeysThatAreAsked =
   "쓸 때마다 묻는 중요한 키는 여기에 없어요";
 export const thereIsNoKeyToAllow =

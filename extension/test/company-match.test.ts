@@ -65,7 +65,7 @@ async function aMemberOfTwoCompanies() {
   return { fake, first, second, e1 };
 }
 
-test("the company matches follow the requests for the entries, one company after the other in the order of the identifiers, and the request for the words of the shops follows them", async () => {
+test("the company matches follow the requests for the entries, one company after the other in the order of the identifiers, and the requests for the offered keys and for the words of the shops follow them", async () => {
   const { fake, first, second } = await inTwoCompanies();
   const d1 = await firstDeviceAt(fake, addresses.p);
   await d1.match();
@@ -83,6 +83,7 @@ test("the company matches follow the requests for the entries, one company after
     lineOfTheState(second),
     `PUT /api/companies/${second.id}/${enrollment}`,
     lineOfTheState(second),
+    "GET /api/offered-keys",
     "GET /api/words-of-the-shops",
   ]);
 });

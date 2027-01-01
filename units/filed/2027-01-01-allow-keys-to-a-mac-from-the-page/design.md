@@ -83,6 +83,7 @@ Non-Goals:
 ### Keys stand under the host of their address
 
 - Reason: a person knows a key by the service that it is for. The names of the keys of one service resemble each other.
+- A value has no address, so the values stand together after the services, under `주소 없는 값`. Values stand in no order among the services, because no service is theirs.
 
 ### What stands meanwhile
 

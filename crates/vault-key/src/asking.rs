@@ -182,6 +182,17 @@ impl Failure {
     }
 
     #[must_use]
+    pub fn is_of_a_locked_screen(&self) -> bool {
+        match self {
+            Self::Ended(EndOfTheAsking {
+                ending: Ending::OfTheApproval(asking_a_device::Ending::ScreenLocked),
+                ..
+            }) => true,
+            Self::Ended(_) | Self::Client(_) | Self::Fault(_) => false,
+        }
+    }
+
+    #[must_use]
     pub fn name_without_a_key_at_the_mac(&self) -> Option<&str> {
         match self {
             Self::Client(client::Failure::Refused(
@@ -251,11 +262,25 @@ impl ProgressOfARun {
 enum Start {
     Granted(GrantedRun),
     OfItsOwnKeys(Order),
+    NamesAValue { key: String },
 }
 
 pub enum WayOfARun {
     Ended(u8),
     ServesItself(Order),
+    NamesAValue { key: String },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum WithoutAnAccount {
+    AsksAtTheMac,
+    AsksNobody,
+}
+
+#[derive(Default)]
+pub struct AllowedKeys {
+    pub keys: Vec<OpenedAddedKey>,
+    pub server_was_away: bool,
 }
 
 pub struct AskerOfARun {
@@ -356,6 +381,7 @@ impl AskerOfARun {
                 .map(WayOfARun::Ended)
                 .map_err(Failure::Client),
             Start::OfItsOwnKeys(order) => Ok(WayOfARun::ServesItself(order)),
+            Start::NamesAValue { key } => Ok(WayOfARun::NamesAValue { key }),
         }
     }
 
@@ -384,12 +410,12 @@ impl AskerOfARun {
         ))
     }
 
-    fn allowed_in_each_account(
+    pub fn allowed_in_each_account(
         &self,
-        mut asked: Vec<NamedKey>,
+        (mut asked, without_an_account): (Vec<NamedKey>, WithoutAnAccount),
         surroundings: &dyn Surroundings,
-    ) -> Result<Vec<OpenedAddedKey>, Failure> {
-        let mut allowed = Vec::new();
+    ) -> Result<AllowedKeys, Failure> {
+        let mut allowed = AllowedKeys::default();
         for account in self.asker.accounts()? {
             if asked.is_empty() {
                 break;
@@ -401,17 +427,26 @@ impl AskerOfARun {
                 .map_err(|failure| Failure::while_the_account_was_asked(failure, address))?;
             match look {
                 allowed_keys::Look::Found(found) => {
+                    if !found.of_kept_copies.is_empty() {
+                        surroundings.tell(&News::KeptKeysUsed {
+                            account: address.cloned(),
+                            keys: labels_of(&found.of_kept_copies),
+                        });
+                    }
                     asked.retain(|key| {
                         !found
+                            .keys
                             .iter()
                             .any(|found| found.is_named(&key.name, key.environment.as_deref()))
                     });
-                    allowed.extend(found);
+                    allowed.server_was_away |= found.server_was_away;
+                    allowed.keys.extend(found.keys);
                 }
                 allowed_keys::Look::DeviceEnded => {
                     surroundings.tell(&News::ConnectionEnded {
                         account: address.cloned(),
-                        another_is_left: !self.asker.accounts()?.is_empty(),
+                        asks_at_the_mac: without_an_account == WithoutAnAccount::AsksAtTheMac
+                            && self.asker.accounts()?.is_empty(),
                     });
                 }
             }
@@ -449,8 +484,12 @@ impl AskerOfARun {
                 environment: order.names.environment.clone(),
             })
             .collect();
-        let allowed = self.allowed_in_each_account(asked, surroundings)?;
-        let order = with_the_allowed_keys(order.clone(), allowed);
+        let allowed =
+            self.allowed_in_each_account((asked, WithoutAnAccount::AsksAtTheMac), surroundings)?;
+        if let Some(value) = allowed.keys.iter().find(|key| key.is_a_value()) {
+            return Ok(Start::NamesAValue { key: value.label() });
+        }
+        let order = with_the_allowed_keys(order.clone(), allowed.keys);
         if has_each_of_its_keys(&order) {
             return Ok(Start::OfItsOwnKeys(order));
         }
@@ -734,7 +773,7 @@ impl AskerOfARun {
             Reply::DeviceEnded => {
                 surroundings.tell(&News::ConnectionEnded {
                     account: address.cloned(),
-                    another_is_left: !self.asker.accounts()?.is_empty(),
+                    asks_at_the_mac: self.asker.accounts()?.is_empty(),
                 });
                 return Ok(Outcome::LooksAgain);
             }

@@ -102,6 +102,23 @@ test("the step holds the keys of each service in the order of the alphabet, and 
   assert.deepEqual(chosenIn(ofTheOther.step), ["first"]);
 });
 
+test("the step shows the values after the keys of the services, and a value that is allowed already is ticked", async () => {
+  const database = keyOf("database", "value of database", {
+    url: "",
+    scheme: "variable",
+  });
+  const given = await deviceWithKeys([database, third, first]);
+  given.allow(database);
+
+  const { step } = await openedStepOn(given);
+
+  assert.deepEqual(offeredIn(step), [
+    ["api.example.com", "first"],
+    ["mail.example.org", "third"],
+    [null, "database ✓"],
+  ]);
+});
+
 test("the step offers no login, no asked key, no maker, no key that no command uses, none of a company and none that the account does not hold yet", async () => {
   const changed = keyOf("changed", "old value");
   const given = await deviceWithKeys([

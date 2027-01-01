@@ -98,8 +98,10 @@ fn a_lock_that_a_process_left_waiting_ends_the_process_that_came_after_it() {
     let folder = world.folder.clone();
 
     let is_locked = in_time(move || {
-        let lock = thread::spawn(move || client::lock(&socket));
+        let socket_of_the_lock = socket.clone();
+        let lock = thread::spawn(move || client::lock(&socket_of_the_lock));
         let _waiting = waiting.recv().unwrap();
+        fs::remove_file(socket).unwrap();
         let agent = start_agent_in(folder, no_service());
         let is_locked = lock.join().unwrap().is_ok();
         agent.join().unwrap();

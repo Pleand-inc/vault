@@ -81,6 +81,7 @@ pub struct PlacesOfAConnection {
     pub connection_file: PathBuf,
     pub waiting_keys_file: PathBuf,
     pub settings_of_the_owners_file: PathBuf,
+    pub kept_copies_file: PathBuf,
 }
 
 impl PlacesOfAConnection {
@@ -90,6 +91,7 @@ impl PlacesOfAConnection {
             connection_file: folder.join("vault-key-connection.json"),
             waiting_keys_file: folder.join("vault-key-waiting-keys.json"),
             settings_of_the_owners_file: folder.join("vault-key-settings-of-the-owners.json"),
+            kept_copies_file: folder.join("vault-key-allowed-keys.json"),
         }
     }
 }

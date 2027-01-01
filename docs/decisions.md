@@ -527,6 +527,16 @@ With the feature, `vault` on macOS asks the file `vault-key-presence` beside it,
 - Rejected: an example of `vault` that puts another `sudo` in, for the acts of the codes too. A part starts the file of `vault` itself, so that the start of `open` and that of `part hold` after it need one program that knows the places of the test.
 - Cost: what the real `sudo`, `visudo` and `dscl` do is shown by no test.
 
+### `../crates/vault/src/vault_in_wsl.rs` On Windows the host starts the `vault` in WSL for a connection of the commands and for an asking of a login
+
+`../scripts/install-in-wsl.sh` writes the whole start into `%LOCALAPPDATA%\vault\vault-in-wsl.json`: the path of `wsl.exe`, the distribution, the user and the path of `vault`. The host reads the file for each request and sets no time limit.
+
+- Reason: the connection has to stand where the commands run, and one code holds it. A Linux that does not run takes its time to start.
+- Reason for a login too: the extension offers a login of another device wherever the commands are connected.
+- Rejected: to keep the connection on Windows and let the Linux read it. The code of the keys does not build on Windows.
+- Rejected: to search for a `vault` in each distribution. The host would have to start each of them.
+- Cost: one Linux for a user of Windows, the one that was installed last. A distribution that got another name is found again after the next install.
+
 ### `../crates/vault/src/key.rs` `is_installed` On Linux the helper is a file beside `vault`, and no act of `vault key` begins without it
 
 `../scripts/install-in-wsl.sh` writes the file `vault-key-presence`, a script that starts the PowerShell of Windows. `add`, `list` and `remove` with `--vault` need no such file.
@@ -726,6 +736,15 @@ The page asks for a passkey or the master password after the press of `저장`, 
 - Rejected: to take a description that opens with the key of the questions as proof. The Mac holds that key too, so the server and a program on the Mac could make one together.
 - Cost: a server can give back a permission that has ended, with its own seal, and a device then seals the key again for it.
 
+### `src/match-of-the-offers.ts` `MatchOfTheOffers` An offered key becomes an entry with the identifier of its offer
+
+- Reason: two devices that take one offer write one entry, and a device that finds the entry knows that the offer was taken, without a memory of its own.
+- An offer changes no key, and waits while another key has its name and environment. Each program on a computer can offer. One that could replace a key would put a value of its own before every other computer, and a second key of a name ends each approval for it.
+- The list of the entries is read again right before the write. An offer whose end was lost would otherwise bring back a key that a person deleted, and a name can be taken by a key that another device sent a moment ago.
+- The key is allowed to the computer that offered it without a confirmation. That computer holds the value already, and a confirmation would stop the program that got the key.
+- Cost: that computer gets each later value of the key too, until the person ends the permission or the connection.
+- Cost: one request more for each connected device at each match.
+
 ### `../crates/vault/presence/main.swift` The two private keys of a Mac ask for no presence
 
 They are made in the Secure Enclave with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` and the flag `privateKeyUsage` alone. What was tried of it is in [platform-facts.md](platform-facts.md).
@@ -864,7 +883,7 @@ The folder is `vault-key-accounts/<identifier in hexadecimal>/` beside `vault-ke
 
 ### `../crates/vault-key/src/asking.rs` `AskerOfARun` A run looks for allowed keys where it would ask a person, and once
 
-- Reason: a run that needs nobody sends no request, and keeps starting without a network. Each run reads the permissions anew, so that the end of one counts from the next run on.
+- Reason: a run that needs nobody sends no request, and keeps starting without a network. Each run reads the permissions anew, so that the end of one counts from the next run on that reaches the server.
 - Rejected: to look first. Each run would wait for the server, also during the minutes that a person already gave.
 - Cost: a run that asks a person sends one more request for each account. Where a server takes requests and answers none, it asks at the Mac up to 10 seconds later for each account.
 - Cost: an open key keeps the value that it was opened with for its minutes, also when the permission has a newer one.
@@ -876,7 +895,17 @@ The sealing of a copy holds the permission, the entry and its version. The descr
 - Reason: a server could otherwise give the copy of one permission for another, and a command would send a value to the address of another key.
 - Two permissions of one name give none, because the run cannot know which one the person means. A device that is asked names both.
 - A copy that holds an asked key gives none. An asked key opens by a person.
+- A copy of the scheme `variable` has an empty `url` and no user name, and a value that `vault key add` would take. An earlier `vault` reads `url` as a text and takes such a copy for no key, so that its run asks a person and does not end with a fault.
 - Cost: a server that gives the permission, the description and the copy of an earlier version together is not found out. It can only give back what was allowed to this Mac.
+
+### `../crates/vault-key/src/kept_copies.rs` A run keeps the copy of an allowed key for less than a day
+
+- Reason: a command that works without a person would otherwise stop at each fault of the server or of the network, although nothing about its permission changed.
+- The day counts from the last list of the server that names the permission in that version, whichever key the run asked for. A use without the server does not make it longer.
+- Only no answer, 429, and 500 or above let the kept copy serve. Each other answer says something of the permission.
+- The Mac keeps what a run took and nothing else. To fetch every allowed key would put keys on the Mac that no command uses.
+- The file is sealed under the key of the questions, so that a changed file, or one of another Mac, counts as none. It holds nothing back from a program that runs as the user of the Mac.
+- Cost: a permission that the person ended, or an earlier value, is used for up to a day on a Mac that does not reach the server. A key that has to stop at once is ended at its service.
 
 ### `../crates/vault-key/src/added_keys.rs` `Allowed` An allowed key travels as an added key does
 
@@ -968,6 +997,18 @@ A process of a version from before the logins cannot hold one. The asking waits 
 - The rows are kept and the one with the focus is not moved when the card is drawn again, because an element that is put in anew loses the focus of the keyboard.
 - The pick stands still from the press until the server answered, and once the server took an answer. An answer that may have arrived is sent again as it was, and beside `승인했어요` the picked login is read as the one that was given.
 
+### `src/vault.ts` `SCHEME_OF_A_VALUE` A secret that goes into no request is a key with a scheme of its own
+
+- Reason: its name, its environment, its type and its permissions are those of a key, and the commands have the scheme `variable` for an added value already.
+- Rejected: a new kind of entry. Each place that tells a key from a login would need the third kind.
+- An entry with this scheme and an address counts as a key that no command can use. The address would say that the value goes to that host alone, and nothing keeps it to that.
+- Cost: an extension that does not know the scheme cannot read the entry, and takes no offer while one stands.
+
+### `src/keys-for-an-approval.ts` `keysNamedIn` An approval gives no value
+
+- Reason: a run that asks for an approval takes keys that go into a request. With a value in the answer it would refuse its command after the person had approved.
+- Cost: the card and the command say that the vault has no such key, while the list of the popup shows the value.
+
 ### `src/keys-for-an-approval.ts` `answerAboutKeys`, `src/logins-for-an-approval.ts` `answerAboutALogin` A vault that cannot give what is asked for sends the reason, and not a refusal
 
 - Reason: a refusal keeps that Mac from asking for 10 minutes, for its commands and its Chrome, and the Mac would not learn why.
@@ -1051,7 +1092,16 @@ The run with one variable puts the value into that variable of its command and l
 - Reason: the address of a database, a token of a tool and a value that is piped on are not carried by a request that `vault` could send. A command that expects an address would get a value in the other form, and one that expects a value would get an address of the Mac.
 - Rejected: a proxy for each protocol.
 - Rejected: writing the value to a file or to the standard input of the command. A variable is what the tools read, and a file would have to be removed again.
-- Cost: the value is in the environment of that command and of what it starts. The record names such a run with `added-as-a-value`, because it alone gives the value of a key to a command.
+- Cost: the value is in the environment of that command and of what it starts. The record names such a run with `added-as-a-value`, or with `allowed-as-a-value` for an allowed key, because these alone give the value of a key to a command.
+
+### `../crates/vault-key/src/added_run.rs` `value_of_an_allowed_key` A run with one variable takes an allowed key, and asks for no approval
+
+When the name is no added key, the run looks once among the permissions of the accounts. It asks no device and no presence, and ends when no account gave the key.
+
+- Reason: a person who allowed the key to this computer said that its commands may hold it. An approval gives a key for a time to the process that holds the keys, which hands out addresses and never a value.
+- Reason for an end of its own when a server was away: the run does not go on to ask a person, and a message that the key is not allowed would send a person to the wrong place.
+- Rejected: an approval of a value for one run. It would mean something else than each other approval does.
+- Cost: a person cannot give such a key for one run alone.
 
 ## The app for iPhone
 

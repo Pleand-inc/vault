@@ -7,7 +7,7 @@ use std::ffi::OsString;
 const REASON_OF_A_REFUSED_PART: &str = if cfg!(unix) {
     "vault 파일의 위치를 찾지 못했습니다"
 } else {
-    "unsupported"
+    "entity not found"
 };
 
 fn vault_file_that_is_not_there(variable: &str) -> Option<OsString> {

@@ -527,6 +527,16 @@ With the feature, `vault` on macOS asks the file `vault-key-presence` beside it,
 - Rejected: an example of `vault` that puts another `sudo` in, for the acts of the codes too. A part starts the file of `vault` itself, so that the start of `open` and that of `part hold` after it need one program that knows the places of the test.
 - Cost: what the real `sudo`, `visudo` and `dscl` do is shown by no test.
 
+### `../crates/vault/src/vault_in_wsl.rs` On Windows the host starts the `vault` in WSL for a connection of the commands and for an asking of a login
+
+`../scripts/install-in-wsl.sh` writes the whole start into `%LOCALAPPDATA%\vault\vault-in-wsl.json`: the path of `wsl.exe`, the distribution, the user and the path of `vault`. The host reads the file for each request and sets no time limit.
+
+- Reason: the connection has to stand where the commands run, and one code holds it. A Linux that does not run takes its time to start.
+- Reason for a login too: the extension offers a login of another device wherever the commands are connected.
+- Rejected: to keep the connection on Windows and let the Linux read it. The code of the keys does not build on Windows.
+- Rejected: to search for a `vault` in each distribution. The host would have to start each of them.
+- Cost: one Linux for a user of Windows, the one that was installed last. A distribution that got another name is found again after the next install.
+
 ### `../crates/vault/src/key.rs` `is_installed` On Linux the helper is a file beside `vault`, and no act of `vault key` begins without it
 
 `../scripts/install-in-wsl.sh` writes the file `vault-key-presence`, a script that starts the PowerShell of Windows. `add`, `list` and `remove` with `--vault` need no such file.

@@ -294,7 +294,7 @@ The extension SHALL write the user name and the password of a login that a devic
 
 ### Requirement: The host hands on what an asking says
 
-For `login-ask` with a `page` the host SHALL start its own file with `part login ask`, and hand it the page on its standard input. It SHALL send the event `login-waits-for-its-turn` or `login-waits-for-an-approval` when that process says so, and answer when it gave its last line: with `ok` true, `username` and `password`, or with `ok` false and the `error` and the `message` of that line. It SHALL answer `bad-request` when the `page` is missing or no text, and when the process ends with the status 2 and wrote no line to its standard output, as it does for a page that it refuses. When the process cannot be started, or ends in another way without a last line, it SHALL answer with the `error` `failed` and the `message` `계정을 받지 못했어요. 다시 눌러 주세요`.
+For `login-ask` with a `page` the host SHALL start its own file with `part login ask`, and hand it the page on its standard input. On Windows it SHALL start the `vault` in WSL with these words in the place of its own file, in the way that `connection-of-the-commands` gives for the acts on a connection. It SHALL send the event `login-waits-for-its-turn` or `login-waits-for-an-approval` when that process says so, and answer when it gave its last line: with `ok` true, `username` and `password`, or with `ok` false and the `error` and the `message` of that line. It SHALL answer `bad-request` when the `page` is missing or no text, and when the process ends with the status 2 and wrote no line to its standard output, as it does for a page that it refuses. When the process cannot be started, or ends in another way without a last line, it SHALL answer with the `error` `failed` and the `message` `계정을 받지 못했어요. 다시 눌러 주세요`.
 
 #### Scenario: An asking that is given
 
@@ -321,6 +321,11 @@ For `login-ask` with a `page` the host SHALL start its own file with `part login
 
 - **WHEN** the process of an asking is ended by SIGKILL, and in another run the file of `vault` was deleted after the host was started
 - **THEN** each time the answer has the `error` `failed` and that `message`
+
+#### Scenario: An asking on Windows
+
+- **WHEN** the program that `vault\vault-in-wsl.json` names says that it waits for an approval and then gives a login, in another run ends with 2 and writes nothing, and in another the file is not there, and each time the host on Windows gets `login-ask` with the id 7 and the page `https://shop.example.com`
+- **THEN** the program got the words of the file, `part login ask` and the page on its standard input, and the host gives the event and the login with the id 7 in the first run, `bad-request` in the second and the `error` `failed` in the third
 
 ### Requirement: An asking does not outlive the host that asked
 

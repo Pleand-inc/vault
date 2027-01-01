@@ -138,7 +138,7 @@ Not searched: what the table above added.
 
 ## Use as the user
 
-No run looked at this unit, before the build or after it. A person meets what it changes only on a device that is connected to an account on a server, after a second computer used a key that was allowed to it. The run of a look has neither. The browser test `test:uses-of-keys` opens the record and the edit screen with a server of the test.
+No run looked at this unit, before the build or after it. A person meets what it changes only on a device that is connected to an account on a server, after a computer used a key that was allowed to it. The run of a look has neither. The lines of a computer are shown by the tests in Node alone, such as `screens-of-uses-at-computers.test.ts`. The browser test `test:uses-of-keys` opens the record with the lines of Neon, and with none of a computer.
 
 ## Open questions
 

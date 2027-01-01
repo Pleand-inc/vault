@@ -322,7 +322,10 @@ fn a_run_with_one_variable_for_a_name_that_is_no_added_key_ends_with_2_and_asks_
         assert_eq!(output.status.code(), Some(2), "{name}");
         let message = text_of(&output.stderr);
         assert!(message.contains(name), "{message}");
-        assert!(message.contains("넣은 키가 아닙니다"), "{message}");
+        assert!(
+            message.contains("넣은 키도 이 Mac 에 허용한 키도 아닙니다"),
+            "{message}"
+        );
         assert!(message.contains("vault key list"), "{message}");
         assert!(message.contains(FORM_OF_A_RUN_OF_A_SERVICE), "{message}");
     }
@@ -353,7 +356,10 @@ fn a_run_with_one_variable_names_the_environments_under_which_its_name_is_an_add
 
     assert_eq!(output.status.code(), Some(2));
     let message = text_of(&output.stderr);
-    assert!(message.contains("넣은 키가 아닙니다"), "{message}");
+    assert!(
+        message.contains("넣은 키도 이 Mac 에 허용한 키도 아닙니다"),
+        "{message}"
+    );
     assert!(message.contains("production"), "{message}");
     assert!(!Path::new(&*started).exists());
 }

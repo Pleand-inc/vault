@@ -2046,7 +2046,7 @@ The line that is written when a run is let through or refused is one JSON object
 - `time`: when the run was let through or refused, in UTC, in the form `2026-12-22T09:00:00Z`.
 - `act`: `run`, or `stand` for a standing address.
 - `environment`: the environment that the run asked for, or null when it asked for none.
-- `keys`: an object for each name of the run, in its order, with `name`, `level`, which is `asked` or `open`, and `by`, which is `added` for an added key of the Mac and `added-as-a-value` for one of the scheme `variable`, `allowed` for an allowed key of the spec `keys-allowed-to-a-computer`, each of these with the `level` `open`, `device` for a key that another device gave, `code` for another key when a code opened the keys, and else `presence` for an asked key and `window` for another. In the line of a refused run `level` and `by` are null.
+- `keys`: an object for each name of the run, in its order, with `name`, `level`, which is `asked` or `open`, and `by`, which is `added` for an added key of the Mac and `added-as-a-value` for one of the scheme `variable`, `allowed` for an allowed key of the spec `keys-allowed-to-a-computer` and `allowed-as-a-value` for one of the scheme `variable`, each of these with the `level` `open`, `device` for a key that another device gave, `code` for another key when a code opened the keys, and else `presence` for an asked key and `window` for another. In the line of a refused run `level` and `by` are null.
 - `refused`: null, or one word for the reason of the refusal.
 - `program`: the file name of the program that the run starts, or was to start when it was refused, without its folder and without an argument, or null when the process was not told one.
 
@@ -2109,6 +2109,11 @@ The line that is written when a run is let through or refused is one JSON object
 
 - **WHEN** a run of `first`, which is allowed to a connected Mac, is let through, in another run `first --then second`, of which `second` is an added key, and in a third `first --then third`, of which a device gave `third`
 - **THEN** the first line of each holds `first` with `open` and `allowed`, that of the second holds `second` with `added`, and that of the third `third` with `device`
+
+#### Scenario: An allowed key of the scheme `variable`
+
+- **WHEN** a run of `database`, which is allowed to a connected Mac and has the scheme `variable`, is let through with one variable, and in another run the key of that name of a further account is
+- **THEN** the line of each holds `database` with `open` and `allowed-as-a-value`, and that of the second holds the address of the person of the further account
 
 ### Requirement: The line of an end says how many requests were sent on and with which status the run ended
 

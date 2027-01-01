@@ -1,6 +1,6 @@
 use crate::added_keys::{self, text_of_a_day, AddedKey, AddedKeys, OpenedAddedKey};
 use crate::added_keys::{SchemeOfAnAddedKey, NAME_OF_THE_SCHEME_OF_A_VALUE};
-use crate::asking::{self, AskerOfARun, WayOfARun};
+use crate::asking::{self, AllowedKeys, AskerOfARun, WayOfARun, WithoutAnAccount};
 use crate::client::{self, GrantedRun, Order, Stand, Surroundings};
 use crate::enclave;
 use crate::keys::{label_of, Key, Level};
@@ -8,6 +8,7 @@ use crate::news::News;
 use crate::opening::is_of_the_address_and_the_scheme_of;
 use crate::parts::Parts;
 use crate::protocol::{Act, Names, Why};
+use crate::question::NamedKey;
 use crate::record::{self, By, EndLine, FirstLine, KeyOfALine, Refusal, RunToRecord};
 use crate::relay;
 use crate::serving::{
@@ -62,6 +63,9 @@ pub enum Refused {
         name: String,
         environments: Vec<Option<String>>,
     },
+    ServerNotReached {
+        key: String,
+    },
 }
 
 impl Refused {
@@ -71,7 +75,10 @@ impl Refused {
             Self::FormOfAValue { .. } | Self::FormOfAService { .. } | Self::NoAddedKey { .. } => {
                 true
             }
-            Self::Ended { .. } | Self::NotOpen { .. } | Self::ScreenLocked { .. } => false,
+            Self::Ended { .. }
+            | Self::NotOpen { .. }
+            | Self::ScreenLocked { .. }
+            | Self::ServerNotReached { .. } => false,
         }
     }
 
@@ -82,6 +89,7 @@ impl Refused {
             Self::ScreenLocked { .. } => Refusal::ScreenLocked,
             Self::FormOfAValue { .. } | Self::FormOfAService { .. } => Refusal::FormNotOfTheScheme,
             Self::NoAddedKey { .. } => Refusal::NoAddedKey,
+            Self::ServerNotReached { .. } => Refusal::ServerNotReached,
         }
     }
 }
@@ -100,15 +108,15 @@ impl fmt::Display for Refused {
             ),
             Self::ScreenLocked { key } => write!(
                 formatter,
-                "이 Mac 의 화면이 잠겨 있어 넣은 키 {key} 를 열지 못했습니다. 화면 잠금을 풀고 다시 실행하세요."
+                "이 Mac 의 화면이 잠겨 있어 키 {key} 를 열지 못했습니다. 화면 잠금을 풀고 다시 실행하세요."
             ),
             Self::FormOfAValue { key } => write!(
                 formatter,
-                "{key} 는 방식이 {NAME_OF_THE_SCHEME_OF_A_VALUE} 인 넣은 키입니다. {FORM_OF_A_RUN_OF_A_VALUE} 으로 쓰세요. --then 과 stand 에는 쓰지 못합니다."
+                "{key} 는 방식이 {NAME_OF_THE_SCHEME_OF_A_VALUE} 인 키입니다. {FORM_OF_A_RUN_OF_A_VALUE} 으로 쓰세요. --then 과 stand 에는 쓰지 못합니다."
             ),
             Self::FormOfAService { key, scheme } => write!(
                 formatter,
-                "{key} 는 방식이 {scheme} 인 넣은 키입니다. {FORM_OF_A_RUN_OF_A_SERVICE} 으로 쓰세요."
+                "{key} 는 방식이 {scheme} 인 키입니다. {FORM_OF_A_RUN_OF_A_SERVICE} 으로 쓰세요."
             ),
             Self::NoAddedKey {
                 key,
@@ -117,7 +125,7 @@ impl fmt::Display for Refused {
             } => {
                 write!(
                     formatter,
-                    "{key} 는 이 Mac 에 넣은 키가 아닙니다. 변수 하나를 적는 실행은 방식이 {NAME_OF_THE_SCHEME_OF_A_VALUE} 인 넣은 키만 씁니다. 다른 키는 {FORM_OF_A_RUN_OF_A_SERVICE} 으로 쓰세요. vault key list 로 넣은 키를 확인하세요."
+                    "{key} 는 이 Mac 에 넣은 키도 이 Mac 에 허용한 키도 아닙니다. 변수 하나를 적는 실행은 방식이 {NAME_OF_THE_SCHEME_OF_A_VALUE} 인 키만 씁니다. 다른 키는 {FORM_OF_A_RUN_OF_A_SERVICE} 으로 쓰세요. vault key list 로 넣은 키를 확인하세요."
                 )?;
                 if environments.is_empty() {
                     return Ok(());
@@ -128,6 +136,10 @@ impl fmt::Display for Refused {
                     words_of_the_added_keys_of(name, environments)
                 )
             }
+            Self::ServerNotReached { key } => write!(
+                formatter,
+                "서버에 연결하지 못해 {key} 가 이 Mac 에 허용한 키인지 확인하지 못했습니다. 네트워크를 확인하고 다시 실행하세요."
+            ),
         }
     }
 }
@@ -216,6 +228,30 @@ fn found_among(keys: &AddedKeys, names: &Names) -> Vec<Option<AddedKey>> {
         .each()
         .map(|name| keys.named(name, names.environment.as_deref()))
         .collect()
+}
+
+fn check_the_form_of_a_value(
+    scheme: SchemeOfAnAddedKey,
+    (names, label): (&Names, String),
+) -> Result<(), Refused> {
+    match scheme {
+        SchemeOfAnAddedKey::OfAService(scheme) => Err(Refused::FormOfAService {
+            key: label,
+            scheme: scheme.name(),
+        }),
+        SchemeOfAnAddedKey::Variable if !names.then.is_empty() => {
+            Err(Refused::FormOfAValue { key: label })
+        }
+        SchemeOfAnAddedKey::Variable => Ok(()),
+    }
+}
+
+fn scheme_of_the(opened: &OpenedAddedKey) -> SchemeOfAnAddedKey {
+    opened
+        .as_a_key()
+        .map_or(SchemeOfAnAddedKey::Variable, |key| {
+            SchemeOfAnAddedKey::OfAService(key.scheme)
+        })
 }
 
 fn label_of_the_key(key: &AddedKey) -> String {
@@ -444,6 +480,14 @@ impl Runner {
         match way {
             WayOfARun::Ended(status) => Ok(status),
             WayOfARun::ServesItself(order) => self.run_in_this_process(&order, surroundings),
+            WayOfARun::NamesAValue { key } => {
+                let run = RunToRecord {
+                    act: Act::Run,
+                    names: order.names.clone(),
+                    program: order.command.first().cloned(),
+                };
+                Err(self.refused_for_its_key(Refused::FormOfAValue { key }, &run))
+            }
         }
     }
 
@@ -469,37 +513,73 @@ impl Runner {
         self.run_that_may_ask((&order, &keys), surroundings)
     }
 
-    fn value_for(
+    fn allowed_key_for(
         &self,
-        order: &OrderOfAValue,
         run: &RunToRecord,
+        surroundings: &dyn Surroundings,
+    ) -> Result<AllowedKeys, Failure> {
+        record::check_that_it_can_be_written(&self.parts.places.record_file)
+            .map_err(|failure| why_it_is_not_recorded(&failure))?;
+        let asked = NamedKey {
+            name: run.names.name.clone(),
+            environment: run.names.environment.clone(),
+        };
+        self.asker
+            .allowed_in_each_account((vec![asked], WithoutAnAccount::AsksNobody), surroundings)
+            .map_err(|failure| {
+                if failure.is_of_a_locked_screen() {
+                    let key = run.names.label_of_the_first();
+                    return self.refused_for_its_key(Refused::ScreenLocked { key }, run);
+                }
+                Failure::Asking(failure)
+            })
+    }
+
+    fn value_of_an_allowed_key(
+        &self,
+        (run, keys): (&RunToRecord, &AddedKeys),
+        surroundings: &dyn Surroundings,
     ) -> Result<OpenedAddedKey, Failure> {
-        let keys = self.keys_of_this_mac();
-        let Some(key) = keys.named(&order.names.name, order.names.environment.as_deref()) else {
-            let refused = Refused::NoAddedKey {
-                key: order.names.label_of_the_first(),
-                name: order.names.name.clone(),
-                environments: keys.environments_of(&order.names.name),
+        let names = &run.names;
+        let allowed = self.allowed_key_for(run, surroundings)?;
+        let Some(opened) = allowed.keys.into_iter().next() else {
+            let key = names.label_of_the_first();
+            let refused = if allowed.server_was_away {
+                Refused::ServerNotReached { key }
+            } else {
+                Refused::NoAddedKey {
+                    key,
+                    name: names.name.clone(),
+                    environments: keys.environments_of(&names.name),
+                }
             };
             return Err(self.refused_for_its_key(refused, run));
         };
-        let form = match key.fields.scheme {
-            SchemeOfAnAddedKey::OfAService(scheme) => Err(Refused::FormOfAService {
-                key: label_of_the_key(&key),
-                scheme: scheme.name(),
-            }),
-            SchemeOfAnAddedKey::Variable if !order.names.then.is_empty() => {
-                Err(Refused::FormOfAValue {
-                    key: label_of_the_key(&key),
-                })
-            }
-            SchemeOfAnAddedKey::Variable => Ok(()),
+        check_the_form_of_a_value(scheme_of_the(&opened), (names, opened.label()))
+            .map_err(|refused| self.refused_for_its_key(refused, run))?;
+        Ok(opened)
+    }
+
+    fn value_for(
+        &self,
+        run: &RunToRecord,
+        surroundings: &dyn Surroundings,
+    ) -> Result<OpenedAddedKey, Failure> {
+        let names = &run.names;
+        let keys = self.keys_of_this_mac();
+        let Some(key) = keys.named(&names.name, names.environment.as_deref()) else {
+            return self.value_of_an_allowed_key((run, &keys), surroundings);
         };
-        form.and_then(|()| self.opened(&key, &keys))
+        check_the_form_of_a_value(key.fields.scheme, (names, label_of_the_key(&key)))
+            .and_then(|()| self.opened(&key, &keys))
             .map_err(|refused| self.refused_for_its_key(refused, run))
     }
 
-    fn write_the_first_line_of_a_value(&self, run: &RunToRecord) -> Result<String, Why> {
+    fn write_the_first_line_of_a_value(
+        &self,
+        run: &RunToRecord,
+        opened: &OpenedAddedKey,
+    ) -> Result<String, Why> {
         let record_file = &self.parts.places.record_file;
         record::check_that_it_can_be_written(record_file)
             .map_err(|failure| why_it_is_not_recorded(&failure))?;
@@ -507,7 +587,7 @@ impl Runner {
         let line = FirstLine {
             keys: vec![line_of_a_key_that_is_brought(
                 &run.names.name,
-                (By::AddedAsAValue, None),
+                opened.by_what_it_is_used(),
             )],
             ..run
                 .line(id.clone(), (self.parts.clock)())
@@ -541,8 +621,8 @@ impl Runner {
             names: order.names.clone(),
             program: Some(program.clone()),
         };
-        let opened = self.value_for(order, &run)?;
-        let id = self.write_the_first_line_of_a_value(&run)?;
+        let opened = self.value_for(&run, surroundings)?;
+        let id = self.write_the_first_line_of_a_value(&run, &opened)?;
         let ended = Command::new(program)
             .args(arguments)
             .env(&order.variable, opened.value.as_str())

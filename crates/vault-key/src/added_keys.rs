@@ -1,6 +1,8 @@
 use crate::asking_keys::{AskingKey, Ciphertext};
 use crate::enclave::{self, HelperProgram};
-use crate::keys::{is_an_environment, key_of_its_fields, FieldsOfAKey, Key, Level, Scheme};
+use crate::keys::{
+    is_an_environment, key_of_its_fields, label_of, FieldsOfAKey, Key, Level, Scheme,
+};
 use crate::record::By;
 use crate::sealed::{self, random_bytes, seal};
 use ::vault_file::keys::{is_an_address_for_a_new_key, KIND_OF_A_KEY};
@@ -394,10 +396,23 @@ impl OpenedAddedKey {
     }
 
     #[must_use]
+    pub fn is_a_value(&self) -> bool {
+        self.scheme == NAME_OF_THE_SCHEME_OF_A_VALUE
+    }
+
+    #[must_use]
+    pub fn label(&self) -> String {
+        label_of(&self.name, self.environment.as_deref())
+    }
+
+    #[must_use]
     pub fn by_what_it_is_used(&self) -> (By, Option<String>) {
-        self.allowed.as_ref().map_or((By::Added, None), |allowed| {
-            (By::Allowed, allowed.account.clone())
-        })
+        match (&self.allowed, self.is_a_value()) {
+            (None, false) => (By::Added, None),
+            (None, true) => (By::AddedAsAValue, None),
+            (Some(allowed), false) => (By::Allowed, allowed.account.clone()),
+            (Some(allowed), true) => (By::AllowedAsAValue, allowed.account.clone()),
+        }
     }
 
     #[must_use]

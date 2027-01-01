@@ -179,6 +179,7 @@ pub struct LineOfALogin {
 pub enum ActOnAnAddedKey {
     Add,
     Remove,
+    HandOver,
 }
 
 #[derive(Debug, Deserialize, Serialize, PartialEq, Eq)]

@@ -25,8 +25,10 @@ const LINES_OF_A_RECORD_WITHOUT_A_COUNT: usize = 20;
 pub const FORMS_OF_VAULT_KEY: &str = "\
 vault key: 명령이 금고의 키를 값을 받지 않고 쓰게 합니다
 
-  vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>] [--until <날>] [--access-key-id <ID>]
+  vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>] [--until <날>] [--access-key-id <ID>] [--only-here]
       표준 입력으로 받은 값을 이 Mac 에 넣은 키로 둡니다. 인증을 묻지 않습니다.
+      명령이 계정에 연결되어 있으면 금고로도 보냅니다. 금고가 받은 키는 다른 기기에서도 쓸 수 있습니다.
+      --only-here 를 적은 키, --until 을 적은 키, 방식이 variable 인 키는 이 Mac 에만 둡니다.
       방식은 x-api-key, apikey-and-bearer, sigv4, bearer, variable 중 하나입니다.
       variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.
       --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.
@@ -138,7 +140,7 @@ impl fmt::Display for Failure {
             ),
             Self::NotAnOptionOfAnAdd(word) => write!(
                 formatter,
-                "{word} 는 add 가 받지 않습니다. 이름 뒤에는 {SCHEME}, {URL}, {ENVIRONMENT}, {UNTIL}, {ACCESS_KEY_ID} 와 그 값만 적습니다"
+                "{word} 는 add 가 받지 않습니다. 이름 뒤에는 {SCHEME}, {URL}, {ENVIRONMENT}, {UNTIL}, {ACCESS_KEY_ID} 와 그 값, 그리고 {ONLY_HERE} 만 적습니다"
             ),
             Self::OptionTwice(option) => write!(formatter, "{option} 옵션은 한 번만 적습니다"),
             Self::OptionWithoutItsWord(option) => {
@@ -223,20 +225,24 @@ enum OptionOfAnAdd {
     Environment,
     Until,
     AccessKeyId,
+    OnlyHere,
 }
 
 const SCHEME: &str = "--scheme";
 const URL: &str = "--url";
 const UNTIL: &str = "--until";
 const ACCESS_KEY_ID: &str = "--access-key-id";
+const ONLY_HERE: &str = "--only-here";
+const WORD_OF_AN_OPTION_WITHOUT_ONE: &str = "";
 
 impl OptionOfAnAdd {
-    const EACH: [Self; 5] = [
+    const EACH: [Self; 6] = [
         Self::Scheme,
         Self::Url,
         Self::Environment,
         Self::Until,
         Self::AccessKeyId,
+        Self::OnlyHere,
     ];
 
     fn word(self) -> &'static str {
@@ -246,6 +252,7 @@ impl OptionOfAnAdd {
             Self::Environment => ENVIRONMENT,
             Self::Until => UNTIL,
             Self::AccessKeyId => ACCESS_KEY_ID,
+            Self::OnlyHere => ONLY_HERE,
         }
     }
 }
@@ -264,7 +271,7 @@ pub enum Act {
     Enroll,
     Run(Order),
     RunOfAValue(OrderOfAValue),
-    Add(Fields),
+    Add { fields: Fields, stays_here: bool },
     List,
     Remove(Named),
     Stand(Names),
@@ -276,14 +283,14 @@ pub enum Act {
     AskForALogin,
 }
 
-fn environment_of(word: Option<&String>) -> Result<String, Failure> {
+fn environment_of(word: Option<&str>) -> Result<String, Failure> {
     let word = word
-        .filter(|word| ![THEN, ENVIRONMENT, SEPARATOR].contains(&word.as_str()))
+        .filter(|word| ![THEN, ENVIRONMENT, SEPARATOR].contains(word))
         .ok_or(Failure::NoEnvironment)?;
     if is_an_environment(word) {
-        Ok(word.clone())
+        Ok(word.to_owned())
     } else {
-        Err(Failure::NotAnEnvironment(word.clone()))
+        Err(Failure::NotAnEnvironment(word.to_owned()))
     }
 }
 
@@ -297,7 +304,7 @@ fn names_and_the_rest(name: String, after: &[String]) -> Result<(Names, &[String
     loop {
         match rest {
             [word, after @ ..] if word == ENVIRONMENT => {
-                let environment = environment_of(after.first())?;
+                let environment = environment_of(after.first().map(String::as_str))?;
                 if names.environment.replace(environment).is_some() {
                     return Err(Failure::EnvironmentTwice);
                 }
@@ -315,8 +322,8 @@ fn names_and_the_rest(name: String, after: &[String]) -> Result<(Names, &[String
     }
 }
 
-fn options_of_an_add(words: &[String]) -> Result<Vec<(OptionOfAnAdd, &String)>, Failure> {
-    let mut options: Vec<(OptionOfAnAdd, &String)> = Vec::new();
+fn options_of_an_add(words: &[String]) -> Result<Vec<(OptionOfAnAdd, &str)>, Failure> {
+    let mut options: Vec<(OptionOfAnAdd, &str)> = Vec::new();
     let mut rest = words;
     while let Some((word, after)) = rest.split_first() {
         let option = OptionOfAnAdd::EACH
@@ -325,6 +332,11 @@ fn options_of_an_add(words: &[String]) -> Result<Vec<(OptionOfAnAdd, &String)>, 
             .ok_or_else(|| Failure::NotAnOptionOfAnAdd(word.clone()))?;
         if options.iter().any(|(given, _)| *given == option) {
             return Err(Failure::OptionTwice(option.word()));
+        }
+        if option == OptionOfAnAdd::OnlyHere {
+            options.push((option, WORD_OF_AN_OPTION_WITHOUT_ONE));
+            rest = after;
+            continue;
         }
         let Some((value, after)) = after.split_first() else {
             return Err(Failure::OptionWithoutItsWord(option.word()));
@@ -337,21 +349,21 @@ fn options_of_an_add(words: &[String]) -> Result<Vec<(OptionOfAnAdd, &String)>, 
 
 fn address_of_an_add(
     scheme: SchemeOfAnAddedKey,
-    address: Option<&String>,
+    address: Option<&str>,
 ) -> Result<Option<String>, Failure> {
     match (scheme, address) {
         (SchemeOfAnAddedKey::Variable, None) => Ok(None),
         (SchemeOfAnAddedKey::Variable, Some(address)) => {
-            Err(Failure::AddressWithAValue(address.clone()))
+            Err(Failure::AddressWithAValue(address.to_owned()))
         }
         (SchemeOfAnAddedKey::OfAService(_), None) => {
             Err(Failure::AddWithoutAnAddress(scheme.name()))
         }
         (SchemeOfAnAddedKey::OfAService(_), Some(address)) => {
             if is_an_address_for_a_new_key(address) {
-                Ok(Some(address.clone()))
+                Ok(Some(address.to_owned()))
             } else {
-                Err(Failure::NotAnAddress(address.clone()))
+                Err(Failure::NotAnAddress(address.to_owned()))
             }
         }
     }
@@ -359,16 +371,14 @@ fn address_of_an_add(
 
 fn access_key_id_of_an_add(
     scheme: SchemeOfAnAddedKey,
-    id: Option<&String>,
+    id: Option<&str>,
 ) -> Result<Option<String>, Failure> {
     match (scheme, id) {
         (SchemeOfAnAddedKey::OfAService(Scheme::Sigv4), None) => {
             Err(Failure::Sigv4WithoutAnAccessKeyId)
         }
-        (SchemeOfAnAddedKey::OfAService(Scheme::Sigv4), Some(id)) if id.is_empty() => {
-            Err(Failure::EmptyAccessKeyId)
-        }
-        (SchemeOfAnAddedKey::OfAService(Scheme::Sigv4), Some(id)) => Ok(Some(id.clone())),
+        (SchemeOfAnAddedKey::OfAService(Scheme::Sigv4), Some("")) => Err(Failure::EmptyAccessKeyId),
+        (SchemeOfAnAddedKey::OfAService(Scheme::Sigv4), Some(id)) => Ok(Some(id.to_owned())),
         (
             SchemeOfAnAddedKey::Variable
             | SchemeOfAnAddedKey::OfAService(
@@ -402,23 +412,26 @@ fn add_from(arguments: &[String]) -> Result<Act, Failure> {
     };
     let scheme = given(OptionOfAnAdd::Scheme).ok_or(Failure::AddWithoutAScheme)?;
     let scheme = SchemeOfAnAddedKey::of_the_name(scheme)
-        .ok_or_else(|| Failure::NotAScheme(scheme.clone()))?;
+        .ok_or_else(|| Failure::NotAScheme(scheme.to_owned()))?;
     let address = address_of_an_add(scheme, given(OptionOfAnAdd::Url))?;
     let environment = given(OptionOfAnAdd::Environment)
         .map(|word| environment_of(Some(word)))
         .transpose()?;
     let until = given(OptionOfAnAdd::Until)
-        .map(|word| day_of(word).ok_or_else(|| Failure::NotADay(word.clone())))
+        .map(|word| day_of(word).ok_or_else(|| Failure::NotADay(word.to_owned())))
         .transpose()?;
     let access_key_id = access_key_id_of_an_add(scheme, given(OptionOfAnAdd::AccessKeyId))?;
-    Ok(Act::Add(Fields {
-        name: name.clone(),
-        environment,
-        scheme,
-        address,
-        access_key_id,
-        until,
-    }))
+    Ok(Act::Add {
+        fields: Fields {
+            name: name.clone(),
+            environment,
+            scheme,
+            address,
+            access_key_id,
+            until,
+        },
+        stays_here: given(OptionOfAnAdd::OnlyHere).is_some(),
+    })
 }
 
 fn remove_from(arguments: &[String]) -> Result<Act, Failure> {

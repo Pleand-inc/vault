@@ -152,6 +152,11 @@ fn an_act_does_with_an_option_before_the_group_what_it_does_with_one_after_its_n
         ),
         ("--last 1 key record --last 1", "record --last 1 --last 1"),
         ("--scheme bearer key add", "add"),
+        ("--only-here key add", "add"),
+        (
+            "--only-here --only-here key add records --scheme bearer --url https://api.example.com/",
+            "add records --only-here --only-here --scheme bearer --url https://api.example.com/",
+        ),
         ("--environment staging key remove", "remove"),
         ("--environment staging key run", "run"),
         ("--environment staging key stand", "stand"),
@@ -168,17 +173,16 @@ fn an_act_does_with_an_option_before_the_group_what_it_does_with_one_after_its_n
 fn an_option_of_an_add_on_both_sides_of_the_group_is_one_that_is_given_twice() {
     let computer = computer_with_records_for_staging_and_without_an_environment();
     let before = added_keys_of(&computer);
-    for (option, value) in [
-        ("--scheme", "variable"),
-        ("--url", "https://api.example.com/"),
-        ("--environment", "staging"),
-        ("--until", "2099-06-30"),
-        ("--access-key-id", "AKIDEXAMPLE"),
+    for given in [
+        "--scheme variable",
+        "--url https://api.example.com/",
+        "--environment staging",
+        "--until 2099-06-30",
+        "--access-key-id AKIDEXAMPLE",
+        "--only-here",
     ] {
-        let twice = said(
-            &computer,
-            &format!("{option} {value} key add records {option} {value}"),
-        );
+        let option = words_of(given)[0];
+        let twice = said(&computer, &format!("{given} key add records {given}"));
 
         assert_eq!((twice.status, twice.output.as_str()), (2, ""), "{option}");
         assert!(
@@ -202,6 +206,7 @@ fn an_option_before_the_group_that_the_act_does_not_take_is_named_and_the_act_do
         ("--then drafts", "add records"),
         ("--until 2099-06-30", "remove records"),
         ("--access-key-id AKIDEXAMPLE", "run records VALUE -- env"),
+        ("--only-here", "run records VALUE -- env"),
         ("--last 1", "run records VALUE -- env"),
         ("--environment staging", "record"),
         ("--type usage-fees", "add records"),
@@ -216,6 +221,7 @@ fn an_option_before_the_group_that_the_act_does_not_take_is_named_and_the_act_do
         ("--token", "add records"),
         ("--until=2099-06-30", "add records"),
         ("--access-key-id=AKIDEXAMPLE", "add records"),
+        ("--only-here=records", "add records"),
         ("--then=drafts", "stand records"),
         ("--last=1", "record"),
     ] {
@@ -243,6 +249,53 @@ fn an_act_that_takes_no_option_refuses_one_before_the_group_with_and_without_the
             );
         }
     }
+}
+
+#[test]
+fn the_word_of_an_add_is_refused_before_what_does_not_take_it_with_and_without_the_helper() {
+    for computer in [
+        ComputerWithKeys::new(),
+        ComputerWithKeys::without_the_helper(),
+    ] {
+        for after in [
+            "key",
+            "key remove records",
+            "key stand records",
+            "key record",
+            "key list",
+            "key state",
+            "key lock",
+            "key enroll",
+            "key help",
+            "key show",
+            "key list --vault",
+            "key remove records --vault",
+            "otp enroll",
+            "file where",
+        ] {
+            assert_eq!(
+                said(&computer, &format!("--only-here {after}")),
+                refused("--only-here"),
+                "{after}"
+            );
+        }
+        assert_eq!(
+            said(&computer, "--only-here --yes key remove records"),
+            refused("--only-here")
+        );
+        assert!(!computer.has_a_process_that_holds_the_keys());
+    }
+}
+
+#[test]
+fn a_removal_with_the_word_of_an_add_before_the_group_removes_nothing() {
+    let computer = computer_with_records_for_staging_and_without_an_environment();
+    let before = added_keys_of(&computer);
+
+    let removed = said(&computer, "--only-here key remove records");
+
+    assert_eq!(removed, refused("--only-here"));
+    assert_eq!(added_keys_of(&computer), before);
 }
 
 #[test]

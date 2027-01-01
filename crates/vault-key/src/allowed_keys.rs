@@ -164,6 +164,7 @@ fn key_in_the_copy(
         unix_time_of_its_end: None,
         allowed: Some(Allowed {
             account: account.cloned(),
+            given_now_by: None,
         }),
         value: key.password,
     })
@@ -239,7 +240,10 @@ impl Asker {
             match answer {
                 AnswerToALook::Found(copy) if copy.permission.id == permission.id => {
                     match self.key_in(&copy, around)? {
-                        Some(key) => {
+                        Some(mut key) => {
+                            if let Some(allowed) = &mut key.allowed {
+                                allowed.given_now_by = Some(permission.id);
+                            }
                             found.keys.push(key);
                             told.taken.push(copy);
                         }

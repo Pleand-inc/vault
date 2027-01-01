@@ -12,10 +12,12 @@ use crate::enclave::HelperProgram;
 use crate::enroll;
 use crate::hold;
 use crate::news::News;
+use crate::offers::{Moment, Sent};
 use crate::open_files;
 use crate::parts::Parts;
 use crate::places::{self, places, places_with, Places, PlacesOfAConnection};
 use crate::protocol::{Names, Why};
+use crate::question::NamedKey;
 use crate::record;
 use crate::request_for_a_login::{self, Received};
 use crate::sender::{self, Sender};
@@ -243,6 +245,7 @@ impl Surroundings for SurroundingsOfThisMac {
             | News::KeysClosed { .. }
             | News::AskingAgain { .. }
             | News::KeptKeysUsed { .. }
+            | News::KeyHandedOver { .. }
             | News::NotPassed { .. } => Line::OfTheErrors(text),
         };
         if let Err(SendError(Line::OfTheOutput(text) | Line::OfTheErrors(text))) =
@@ -571,23 +574,58 @@ fn added_keys_of_this_mac() -> Result<AddedKeysHere, Failure> {
     })
 }
 
-fn add_a_key(fields: &Fields, program: &Program) -> Result<u8, Failure> {
+fn tell_beside_the_line(sent: &Sent) {
+    for news in &sent.news {
+        eprintln!("{news}");
+    }
+}
+
+fn add_a_key((fields, stays_here): (&Fields, bool), program: &Program) -> Result<u8, Failure> {
+    let asker = asker_of_this_mac(program)?;
+    let offer = if stays_here {
+        None
+    } else {
+        asker.new_offer_of(fields)
+    };
     let adder = Adder {
         keys: added_keys_of_this_mac()?,
         helper: program.helper.clone(),
+        offer: offer.clone(),
     };
-    let line = adder
+    let written = adder
         .add_from(fields, &io::stdin())
         .map_err(Failure::Adding)?;
-    println!("{line}");
+    let moment = Moment::OfAnAdd(NamedKey {
+        name: fields.name.clone(),
+        environment: fields.environment.clone(),
+    });
+    let sent = asker.send_the_offers(&moment);
+    tell_beside_the_line(&sent);
+    println!("{}", written.line((offer.as_ref(), &sent)));
     Ok(0)
 }
 
-fn remove_a_key(named: &Named) -> Result<u8, Failure> {
-    let line = added_keys_of_this_mac()?
+fn taken_back_with(named: &Named, program: &Program) -> Result<Sent, Failure> {
+    let moment = Moment::OfARemoval(NamedKey {
+        name: named.name.clone(),
+        environment: named.environment.clone(),
+    });
+    Ok(asker_of_this_mac(program)?.send_the_offers(&moment))
+}
+
+fn remove_a_key<NotFound>(
+    named: &Named,
+    find: impl FnOnce() -> Result<Program, NotFound>,
+) -> Result<u8, Failure> {
+    let removed = added_keys_of_this_mac()?
         .remove(named)
         .map_err(Failure::Adding)?;
-    println!("{line}");
+    let program = removed.offer.as_ref().and_then(|_offer| find().ok());
+    let sent = program
+        .and_then(|program| taken_back_with(named, &program).ok())
+        .unwrap_or_default();
+    tell_beside_the_line(&sent);
+    println!("{}", removed.line(&sent));
     Ok(0)
 }
 
@@ -660,7 +698,7 @@ pub fn status_when_a_needed_program_is_found<NotFound>(
 ) -> Result<Result<u8, Failure>, NotFound> {
     Ok(match act {
         Act::List => print_the_added_keys(),
-        Act::Remove(named) => remove_a_key(&named),
+        Act::Remove(named) => remove_a_key(&named, find),
         Act::Record { count } => {
             places_of_this_user().and_then(|places| print_the_record(count, &places.record_file))
         }
@@ -681,7 +719,7 @@ pub fn status_when_a_needed_program_is_found<NotFound>(
             |runner, surroundings| runner.run_of_a_value(&order, surroundings),
             &find()?,
         ),
-        Act::Add(fields) => add_a_key(&fields, &find()?),
+        Act::Add { fields, stays_here } => add_a_key((&fields, stays_here), &find()?),
         Act::Stand(names) => stand(names, &find()?),
         Act::Agent => serve_as_the_agent(&find()?),
         Act::Hold { vault_file } => hold_the_keys(vault_file, &find()?),

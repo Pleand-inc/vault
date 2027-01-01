@@ -152,6 +152,16 @@ fn an_option_that_only_an_act_on_added_keys_takes_is_refused_beside_the_help_and
         &["--until", "2099-06-30", "login", "list"],
         &["--then", "drafts", "otp", "enroll"],
         &["--last", "1", "file", "where"],
+        &["--only-here", "login", "list"],
+        &[
+            "--only-here",
+            "key",
+            "add",
+            "records",
+            "--vault",
+            "--scheme",
+            "bearer",
+        ],
         &[
             "--access-key-id",
             "AKIDEXAMPLE",

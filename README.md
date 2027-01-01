@@ -396,20 +396,21 @@ vault key add records --vault --scheme bearer --url https://api.example.com/ --t
 
 에이전트 같은 프로그램이 일하다 받은 키는 사람 없이 넣고, 넣은 Mac 에서 사람 없이 쓴다. 넣은 키는 금고 파일이 아니라 그 옆의
 `~/Library/Application Support/vault/added-keys.json` 에 있고, 값은 이 Mac 의 Secure Enclave 키로 잠겨 있다.
+명령이 계정에 연결되어 있으면 금고로도 보내, 사람의 금고가 그 키를 갖게 한다.
 
 ```zsh
 printf '%s' "$VALUE" | vault key add records --scheme bearer --url https://api.example.com/ --environment staging
 vault key run records --environment staging RECORDS_URL RECORDS_TOKEN -- ./report.sh
 printf '%s' "$VALUE" | vault key add database --scheme variable
 vault key run database DATABASE_URL -- ./migrate.sh
-vault key list                           # 넣은 키의 이름, 환경, 방식, 호스트, 넣은 날, 끝나는 날
+vault key list                           # 넣은 키의 이름, 환경, 방식, 호스트, 넣은 날, 끝나는 날, 금고를 기다리는지
 vault key remove records --environment staging
 ```
 
 - `add` 는 값을 표준 입력으로만 받고, 끝의 줄바꿈 하나는 뗀다. 터미널에서 값을 치게 두지 않고 종료 코드 2 로 끝난다. 값은 8192바이트까지다.
   아무것도 묻지 않고, 인증도 금고 파일도 쓰지 않는다.
 - 이름은 영어 소문자, 숫자, 하이픈으로 1자에서 64자까지다. 이름 뒤에 `--scheme`, `--url`, `--environment`, `--until`,
-  `--access-key-id`(`sigv4` 에만)를 아무 차례로 적는다.
+  `--access-key-id`(`sigv4` 에만), `--only-here` 를 아무 차례로 적는다.
 - 같은 이름과 환경으로 다시 넣으면 새 값이 전의 값을 대신한다. 한 Mac 에 256개까지 넣는다.
 - `run` 과 `stand` 는 이름을 넣은 키에서 먼저 찾는다. 이름이 모두 넣은 키이면 금고가 닫혀 있어도, 환경이 `production` 이어도 인증을 묻지
   않는다. 같은 이름과 환경의 금고 키는 넣은 키에 가려진다. 중요한 키로 둘 키는 사람이 `vault key add --vault` 로 금고에 넣는다.
@@ -421,6 +422,14 @@ vault key remove records --environment staging
 - 시작한 `run` 과 `stand` 는 시작할 때의 값을 끝까지 쓴다. 이름이 모두 넣은 키인 실행은 다시 넣기, `remove`, `vault key lock`, 화면 잠금에도
   이어진다.
 - 화면이 잠겨 있으면 `add` 와, 넣은 키를 쓰는 `run` 과 `stand` 의 시작은 그렇다고 말하며 종료 코드 1 로 끝난다.
+- 명령이 계정에 연결되어 있으면 `add` 는 넣은 키를 그 계정의 기기만 여는 암호문으로 서버에 맡긴다. 계정이 여럿이면 `run` 이 먼저 묻는 계정에
+  맡긴다. 확장이 그 키를 금고에 넣고 이 컴퓨터에 허용하면, 다음 `run` 이 넣은 키를 빼고 그렇다고 한 줄로 말한다. 그때부터 `run` 은 금고의 키를
+  쓰고, 금고에서 값을 바꾸면 바뀐 값을 쓴다. 금고의 키를 쓰지 못하면 넣은 키는 그대로 남는다.
+- `--only-here` 를 적은 키, `--until` 을 적은 키, 방식이 `variable` 인 키는 넣은 Mac 에만 둔다. 연결하기 전에 넣은 키도 보내지 않는다.
+  `vault key stand` 는 금고의 키를 쓰지 못하므로, 고정 주소에 쓸 키는 `--only-here` 로 넣는다.
+- 서버에 닿지 못해도 `add` 는 0 으로 끝나고 키는 바로 쓸 수 있다. 맡기는 일은 나중의 `run` 과 `add` 가 5분에 한 번까지 다시 한다. 금고를
+  기다리는 키는 `vault key list` 에 `금고가 받기를 기다림` 으로 나온다.
+- 금고가 받기 전에 다시 넣거나 `remove` 하면 맡긴 것을 거둔다. 금고가 이미 받은 키는 금고에 남고, 지우는 일은 확장에서 한다.
 - 넣은 키는 넣은 Mac 에서만 열린다. 파일을 다른 Mac 으로 옮기거나 파일에서 키의 이름, 환경, 방식, 주소, 액세스 키 ID, 끝나는 날을 고치면
   열리지 않는다.
 
@@ -452,6 +461,7 @@ vault key record --last 100   # 1 에서 10000
   받았으면 `allowed-as-a-value` 다. 넣은 키 때문에 거절된 까닭은 `added-key-ended`(끝나는 날이 지남), `added-key-not-open`(이
   Mac 에서 열리지 않음), `screen-locked`, `form-not-of-the-scheme`(방식에 맞지 않는 꼴), `no-added-key`(변수 하나를 적은 이름이 넣은 키도
   허용한 키도 아님)다. 변수 하나를 적은 이름이 허용한 키인지 서버에서 확인하지 못했으면 `server-not-reached` 다.
+- 금고가 받은 키를 넣은 키에서 뺄 때는 빼기 전에 `act` 가 `hand-over` 인 한 줄을 남긴다. 시작한 프로그램은 `null` 이다.
 - 넣은 키의 `add` 와 `remove` 는 파일을 바꾸기 전에 `act` 가 `add`, `remove` 인 한 줄을 남긴다. 이름, 환경, 방식, 그 명령을 시작한 프로그램이 있고
   값은 없다. 기록할 수 없으면 넣지도 빼지도 않는다.
 
@@ -530,7 +540,8 @@ AI 코딩 에이전트는 사용자와 **같은 OS 권한**으로 셸을 실행�
 - 이 컴퓨터의 금고에 저장된 이메일·비밀번호를 출력하는 명령이 없다. `vault login add` 로 수정할 때도 기존 값은 보여주지 않는다.
 - 확장은 저장된 비밀번호를 클립보드나 파일로 내보내지 않는다. 편집 화면에서 **보기**를 누르면 화면에 보여
   주고(선택되지 않는 글자), **숨기기**를 누르거나 화면을 떠나면 페이지에서 지운다. 그 밖에 값이 나가는 길은 로그인 폼 채우기, 켜 둔 비밀번호
-  자동 변경과 키 자동 변경, 사람이 코드를 맞춰 연결해 둔 다른 기기로 보내기(받는 쪽 금고에 암호문으로 들어간다), 계정에 연결한 기기의 암호문 맞추기다.
+  자동 변경과 키 자동 변경, 사람이 코드를 맞춰 연결해 둔 다른 기기로 보내기(받는 쪽 금고에 암호문으로 들어간다), 계정에 연결한 기기의 암호문 맞추기다. 명령에서는
+  `vault key add` 가 넣은 키를 사람의 기기만 여는 암호문으로 계정의 서버에 맡긴다.
 - 프로그램과 확장은 관리자만 쓸 수 있는 곳에 설치되어 관리자 확인 없이 바꿔치기할 수 없다. macOS 의 관리자 계정에서 확인 없이 되는 것은
   서명된 새 버전의 설치 하나다.
 - 확장이 부르는 호스트는 금고를 암호문으로만 다룬다. 다른 프로세스가 호스트를 직접 실행해도 금고의 내용을 얻지 못한다. 다른 기기에서 승인받은

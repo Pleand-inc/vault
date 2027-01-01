@@ -29,6 +29,7 @@ pub mod keys;
 pub mod keys_of_a_device;
 pub mod login_of_a_device;
 pub mod news;
+pub mod offers;
 pub mod open;
 pub mod open_files;
 pub mod opening;

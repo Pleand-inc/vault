@@ -27,6 +27,9 @@ pub enum News {
         account: Option<String>,
         asks_at_the_mac: bool,
     },
+    KeyHandedOver {
+        key: String,
+    },
     RunNotRecorded {
         message: String,
     },
@@ -99,6 +102,10 @@ impl fmt::Display for News {
                 "{}{} 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.",
                 start_of_a_line_about(account.as_deref()),
                 sentence_of_an_ended_connection(*asks_at_the_mac)
+            ),
+            Self::KeyHandedOver { key } => write!(
+                formatter,
+                "{key} 키는 이제 금고에 있습니다. 이 Mac 에 넣어 둔 것은 뺐습니다."
             ),
             Self::RunNotRecorded { message } => {
                 write!(formatter, "실행을 기록하지 못했습니다. {message}.")

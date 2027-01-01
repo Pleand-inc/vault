@@ -54,11 +54,16 @@ export interface Vault {
   data?: Box;
 }
 
-export const KEY_SCHEMES = [
+export const SCHEMES_OF_A_SERVICE = [
   "x-api-key",
   "apikey-and-bearer",
   "sigv4",
   "bearer",
+] as const;
+export const SCHEME_OF_A_VALUE = "variable";
+export const KEY_SCHEMES = [
+  ...SCHEMES_OF_A_SERVICE,
+  SCHEME_OF_A_VALUE,
 ] as const;
 export type KeyScheme = (typeof KEY_SCHEMES)[number];
 
@@ -88,6 +93,12 @@ export interface Entry {
 }
 
 export const isKey = (entry: Entry) => entry.kind === "key";
+
+export const isValue = (entry: Entry) =>
+  isKey(entry) &&
+  entry.scheme === SCHEME_OF_A_VALUE &&
+  !entry.url &&
+  !entry.username;
 
 export const isMaker = (entry: Entry) =>
   isKey(entry) && entry.level === "maker";

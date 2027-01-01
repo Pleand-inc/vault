@@ -13,6 +13,7 @@ import {
 } from "chrome-vault/test/changing-devices";
 import type { TimeAgo } from "chrome-vault/test/changing-devices";
 import {
+  addressOfTheKeys,
   KeyChangesOfADevice,
   companyWithKeys,
   issuerOfKAndM,
@@ -160,6 +161,10 @@ const filesWithoutAChange = {
     makerOfTheTests({ change: { issuer: "test-issuer", days: 30 } }),
   ],
   "a key with the scheme sigv4": [keyThatIsDue({ scheme: "sigv4" }), maker],
+  "a value that names the host of the issuer": [
+    keyThatIsDue({ url: "", scheme: "variable", password: addressOfTheKeys }),
+    maker,
+  ],
   "a key without any maker": [keyThatIsDue()],
   "a key with the word of a shop in its name": [
     keyThatIsDue({ title: "SAMPLEMALL1 key" }),

@@ -143,7 +143,7 @@
 | --- | --- |
 | `sealedKey` | `1 ‖ 벡터 12 ‖ 암호문과 태그`. 1~16,384바이트 |
 
-`sealedKey` 는 그 묻는 기기의 질문의 키로 잠근 AES-256-GCM 이다. 추가 인증 데이터는 `pleand-vault/offered-key/v1`, 사람, 묻는 기기, `<맡긴 키>` 를 줄바꿈으로 이은 글이다. 연 글은 `{ name, environment, scheme, url, username, password }` 이고, `environment` 와 `username` 은 `null` 일 수 있다.
+`sealedKey` 는 그 묻는 기기의 질문의 키로 잠근 AES-256-GCM 이다. 추가 인증 데이터는 `pleand-vault/offered-key/v1`, 사람, 묻는 기기, `<맡긴 키>` 를 줄바꿈으로 이은 글이다. 연 글은 `{ name, environment, scheme, url, username, password }` 이고, `environment` 와 `username` 은 `null` 일 수 있다. `scheme` 이 `variable` 이면 `url` 은 빈 글이고 `username` 은 `null` 이다.
 
 `PUT` 이 거부되는 것은 셋이다.
 

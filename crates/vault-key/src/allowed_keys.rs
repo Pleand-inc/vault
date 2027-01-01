@@ -1,4 +1,6 @@
-use crate::added_keys::{Allowed, OpenedAddedKey};
+use crate::added_keys::{
+    Allowed, OpenedAddedKey, MOST_BYTES_OF_A_VALUE, NAME_OF_THE_SCHEME_OF_A_VALUE,
+};
 use crate::answer_of_a_device::ciphertext_for_the_asking_device;
 use crate::approvals::{AnswerToALook, Approvals, EndOfALook, SigningDevice};
 use crate::asking_a_device::{Asker, Ending, Failure, Fault};
@@ -13,6 +15,7 @@ use crate::keys_of_a_device::KeyOfADevice;
 use crate::open::unix_time_of;
 use crate::question::NamedKey;
 use crate::sealed::{self, Sealed};
+use ::vault_file::keys::KIND_OF_A_KEY;
 use ::vault_file::sealed::IV_BYTES;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use base64::Engine;
@@ -36,6 +39,7 @@ struct Described {
 pub struct FoundKeys {
     pub keys: Vec<OpenedAddedKey>,
     pub of_kept_copies: Vec<NamedKey>,
+    pub server_was_away: bool,
 }
 
 pub enum Look {
@@ -130,13 +134,27 @@ fn copy_of_the(permission: &Permission, kept: &[KeptCopy]) -> Option<SealedCopy>
         .map(|kept| kept.copy.clone())
 }
 
+fn is_a_value_of_a_variable(value: &str) -> bool {
+    !value.is_empty() && value.len() <= MOST_BYTES_OF_A_VALUE && !value.contains('\0')
+}
+
+fn is_a_value(key: &KeyOfADevice) -> bool {
+    let has_no_user_name = key.username.as_deref().unwrap_or_default().is_empty();
+    key.kind == KIND_OF_A_KEY
+        && key.scheme == NAME_OF_THE_SCHEME_OF_A_VALUE
+        && key.url.is_empty()
+        && has_no_user_name
+        && is_a_value_of_a_variable(&key.password)
+}
+
 fn key_in_the_copy(
     opened: &[u8],
     asked: &NamedKey,
     account: Option<&String>,
 ) -> Option<OpenedAddedKey> {
     let key: KeyOfADevice = serde_json::from_slice(opened).ok()?;
-    let may_be_used = asked.names(&key) && key.level == Level::Open && key.as_a_key().is_some();
+    let is_of_the_form = is_a_value(&key) || key.as_a_key().is_some();
+    let may_be_used = asked.names(&key) && key.level == Level::Open && is_of_the_form;
     may_be_used.then(|| OpenedAddedKey {
         name: key.name,
         environment: key.environment,
@@ -232,6 +250,7 @@ impl Asker {
                     told.not_given.push(permission.id);
                 }
                 AnswerToALook::ServerAway => {
+                    found.server_was_away = true;
                     if let Some(copy) = copy_of_the(&permission, kept) {
                         found.add_the_kept(self.key_in(&copy, around)?, asked);
                     }
@@ -263,8 +282,9 @@ impl Asker {
             AnswerToALook::OfNoUse => Ok((FoundKeys::default(), None)),
             AnswerToALook::ServerAway => {
                 kept.retain(|kept| kept.serves_at(unix_time));
-                self.found_among(&kept, (connection, key, asked))
-                    .map(|found| (found, None))
+                let mut found = self.found_among(&kept, (connection, key, asked))?;
+                found.server_was_away = true;
+                Ok((found, None))
             }
         }
     }

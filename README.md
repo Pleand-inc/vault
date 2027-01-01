@@ -448,9 +448,10 @@ vault key record --last 100   # 1 에서 10000
   로그인을 주지 않는다.
 - 다른 계정의 기기가 준 키와 로그인에는 `account` 에 그 계정의 메일 주소가 있다. 첫 계정의 것에는 `account` 가 없다.
 - [넣은 키](#프로그램이-넣는-키-vault-key-add)로 받아들인 `run` 과 `stand` 의 `by` 는 `added` 이고, 방식이 `variable` 이라 명령이 값을
-  받은 `run` 의 `by` 는 `added-as-a-value` 다. 넣은 키 때문에 거절된 까닭은 `added-key-ended`(끝나는 날이 지남), `added-key-not-open`(이
-  Mac 에서 열리지 않음), `screen-locked`, `form-not-of-the-scheme`(방식에 맞지 않는 꼴), `no-added-key`(변수 하나를 적은 이름이 넣은 키가
-  아님)다.
+  받은 `run` 의 `by` 는 `added-as-a-value` 다. 사람이 이 컴퓨터에 허용한 금고의 키로 받아들인 `run` 의 `by` 는 `allowed` 이고, 명령이 값을
+  받았으면 `allowed-as-a-value` 다. 넣은 키 때문에 거절된 까닭은 `added-key-ended`(끝나는 날이 지남), `added-key-not-open`(이
+  Mac 에서 열리지 않음), `screen-locked`, `form-not-of-the-scheme`(방식에 맞지 않는 꼴), `no-added-key`(변수 하나를 적은 이름이 넣은 키도
+  허용한 키도 아님)다. 변수 하나를 적은 이름이 허용한 키인지 서버에서 확인하지 못했으면 `server-not-reached` 다.
 - 넣은 키의 `add` 와 `remove` 는 파일을 바꾸기 전에 `act` 가 `add`, `remove` 인 한 줄을 남긴다. 이름, 환경, 방식, 그 명령을 시작한 프로그램이 있고
   값은 없다. 기록할 수 없으면 넣지도 빼지도 않는다.
 
@@ -535,9 +536,10 @@ AI 코딩 에이전트는 사용자와 **같은 OS 권한**으로 셸을 실행�
 - 확장이 부르는 호스트는 금고를 암호문으로만 다룬다. 다른 프로세스가 호스트를 직접 실행해도 금고의 내용을 얻지 못한다. 다른 기기에서 승인받은
   로그인 하나의 아이디와 비밀번호는 호스트가 시작한 `vault` 에서 호스트로, 호스트에서 Chrome 으로 파이프로만 가고, 명령 인자, 로그, 파일에는
   없다.
-- 금고에 있는 키의 값을 내주는 명령이 없다. `vault key run` 의 명령은 주소와 토큰만 받고, `vault key` 의 명령이 찍는 말과 스스로 만드는
+- 금고에 있는 키의 값을 보여 주는 명령이 없다. `vault key run` 의 명령은 주소와 토큰만 받고, `vault key` 의 명령이 찍는 말과 스스로 만드는
   응답에는 키의 값, 금고의 키, 마스터 비밀번호, 복구 키가 없다. 확장은 키의 값을 보여 주지 않고 폼에 채우지 않는다. 값을 받는 명령은
-  프로그램이 `--scheme variable` 로 [넣은 키](#프로그램이-넣는-키-vault-key-add)의 `run` 하나이고, 그 줄은 기록에 `added-as-a-value` 로 남는다.
+  방식이 `variable` 인 키의 `run` 하나다. 프로그램이 `--scheme variable` 로 [넣은 키](#프로그램이-넣는-키-vault-key-add)이면 기록에
+  `added-as-a-value` 로, 사람이 이 컴퓨터에 허용한 금고의 키이면 `allowed-as-a-value` 로 남는다.
 - 키가 닫혀 있으면 사람의 인증(Touch ID, Mac 비밀번호, 등록한 인증 앱의 코드)이나 다른 기기에서의 승인 없이는 열리지 않는다. Mac 앞에서의
   인증은 물음에 "예" 라고 답하는 것이 아니라 금고의 키를 푸는 일 자체다. 다른 기기에서의 승인은 청한 키의 값만 그 Mac 에게 보내는 일이고,
   서버는 청하는 글도 답도 읽지 못한다.

@@ -866,6 +866,7 @@ The sealing of a copy holds the permission, the entry and its version. The descr
 - Reason: a server could otherwise give the copy of one permission for another, and a command would send a value to the address of another key.
 - Two permissions of one name give none, because the run cannot know which one the person means. A device that is asked names both.
 - A copy that holds an asked key gives none. An asked key opens by a person.
+- A copy of the scheme `variable` has an empty `url` and no user name, and a value that `vault key add` would take. An earlier `vault` reads `url` as a text and takes such a copy for no key, so that its run asks a person and does not end with a fault.
 - Cost: a server that gives the permission, the description and the copy of an earlier version together is not found out. It can only give back what was allowed to this Mac.
 
 ### `../crates/vault-key/src/kept_copies.rs` A run keeps the copy of an allowed key for less than a day
@@ -1050,7 +1051,16 @@ The run with one variable puts the value into that variable of its command and l
 - Reason: the address of a database, a token of a tool and a value that is piped on are not carried by a request that `vault` could send. A command that expects an address would get a value in the other form, and one that expects a value would get an address of the Mac.
 - Rejected: a proxy for each protocol.
 - Rejected: writing the value to a file or to the standard input of the command. A variable is what the tools read, and a file would have to be removed again.
-- Cost: the value is in the environment of that command and of what it starts. The record names such a run with `added-as-a-value`, because it alone gives the value of a key to a command.
+- Cost: the value is in the environment of that command and of what it starts. The record names such a run with `added-as-a-value`, or with `allowed-as-a-value` for an allowed key, because these alone give the value of a key to a command.
+
+### `../crates/vault-key/src/added_run.rs` `value_of_an_allowed_key` A run with one variable takes an allowed key, and asks for no approval
+
+When the name is no added key, the run looks once among the permissions of the accounts. It asks no device and no presence, and ends when no account gave the key.
+
+- Reason: a person who allowed the key to this computer said that its commands may hold it. An approval gives a key for a time to the process that holds the keys, which hands out addresses and never a value.
+- Reason for an end of its own when a server was away: the run does not go on to ask a person, and a message that the key is not allowed would send a person to the wrong place.
+- Rejected: an approval of a value for one run. It would mean something else than each other approval does.
+- Cost: a person cannot give such a key for one run alone.
 
 ## The app for iPhone
 

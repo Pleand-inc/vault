@@ -252,6 +252,7 @@ class ChromeOfOnePerson {
   async launch() {
     const hosts = path.join(this.dir, "profile", "NativeMessagingHosts");
     execFileSync(VAULT_BIN, ["chrome", "connect", "--dir", hosts], {
+      cwd: this.dir,
       env: this.environmentWithItsVaultFile,
     });
     giveTheHostsAHome(hosts, VAULT_BIN, path.join(this.dir, "home"));

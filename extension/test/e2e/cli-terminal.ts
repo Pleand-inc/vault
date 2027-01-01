@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import path from "node:path";
 
 import { exitStatus } from "code-checks/values/processes";
 import type { ExitStatus } from "code-checks/values/processes";
@@ -9,6 +10,7 @@ export function cliTerminalOf(bin: string, env: NodeJS.ProcessEnv) {
       "/bin/sh",
       ["-c", 'cat | exec script -q /dev/null "$@"', "sh", bin, ...args],
       {
+        cwd: path.dirname(bin),
         env,
         stdio: ["pipe", "pipe", "pipe"],
       },

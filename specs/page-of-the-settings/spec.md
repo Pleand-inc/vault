@@ -75,3 +75,17 @@ After a press on `다시 묻기` the focus SHALL go to the button of the site th
 
 - **WHEN** the list holds `example.co.kr`, `other.co.kr`, `shop.co.kr` and `travel.co.kr`, and the person presses `다시 묻기` beside `other.co.kr`, then beside `travel.co.kr`, then beside `shop.co.kr` and then beside `example.co.kr`
 - **THEN** the focus is on the button of `shop.co.kr` after the first press and after the second one, on that of `example.co.kr` after the third one, and on `지금 잠그기` after the fourth one
+
+### Requirement: The card that restores a backup stands inside a narrow window
+
+In a window 320 CSS pixels wide the field of the file in the card `백업에서 복원` SHALL stand inside the card, and the page SHALL not scroll sideways for that card, before a file is chosen and after one is, whatever the length of its name.
+
+#### Scenario: The states that show the card
+
+- **WHEN** the page is opened without a vault, with a locked one and with an open one that has no site and no paired device to list, in a window 320 CSS pixels wide
+- **THEN** each time the page shows the card, the field of the file begins and ends between the two sides of the card, and the page does not scroll sideways
+
+#### Scenario: A file with a long name
+
+- **WHEN** a file whose name has 107 characters without a space is chosen in that card, in such a window and in each of those states
+- **THEN** the field begins and ends between the two sides of the card, and the page does not scroll sideways

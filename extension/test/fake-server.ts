@@ -188,6 +188,29 @@ export const settingsOfTheTests = {
 
 export const secondAddressOfTheTests = "https://vault-2.company.example";
 
+export const fitsTheLine = (named: string, line: string) =>
+  named.endsWith("*") ? line.startsWith(named.slice(0, -1)) : line === named;
+
+const refusedForAReason = z.looseObject({ reason: z.string() });
+
+const errorOf = (code: string) => ({
+  code,
+  message: "The server refused the request.",
+});
+
+export const refusalsFor = (reason: string) => [
+  { reason },
+  { error: errorOf(reason) },
+  { error: errorOf(reason), reason },
+];
+
+function withAnError(body: unknown) {
+  const refused = refusedForAReason.safeParse(body);
+  return refused.success
+    ? { error: errorOf(refused.data.reason), ...refused.data }
+    : body;
+}
+
 const isMailedAt = (email: string, domain?: string) =>
   domain === undefined || email.endsWith(`@${domain}`);
 
@@ -618,7 +641,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
       line,
     )?.[1];
     if (takenAway !== undefined) return takeAPasskeyAway(person, takenAway);
-    const ended = /^POST \/api\/devices\/([^/]+)\/end$/u.exec(line)?.[1];
+    const ended = /^POST \/api\/devices\/([^/:]+):end$/u.exec(line)?.[1];
     if (ended !== undefined) return endADevice(person, ended);
     return { status: 404, body: { reason: "not-found" } };
   }
@@ -640,11 +663,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
 
   function planFor(request: AskedOfTheFake) {
     const line = `${request.method} ${request.path}` as const;
-    const index = plans.findIndex((each) =>
-      each.request.endsWith("*")
-        ? line.startsWith(each.request.slice(0, -1))
-        : each.request === line,
-    );
+    const index = plans.findIndex((each) => fitsTheLine(each.request, line));
     return index === -1 ? undefined : plans.splice(index, 1)[0]?.plan;
   }
 
@@ -652,7 +671,9 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
     const plan = planFor(request);
     const acted = plan?.acting === false ? undefined : await told(request);
     if (plan?.kind === "lost") throw new TypeError("fetch failed");
-    return plan ?? acted ?? doesNotFit;
+    if (plan) return plan;
+    const { status, body } = acted ?? doesNotFit;
+    return { status, body: withAnError(body) };
   }
 
   return {
@@ -678,7 +699,9 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
       tickets.clear();
     },
     askedOf: (request: string) =>
-      asked.filter((each) => `${each.method} ${each.path}` === request),
+      asked.filter((each) =>
+        fitsTheLine(request, `${each.method} ${each.path}`),
+      ),
     fetch: async (...sent: Parameters<typeof fetch>) => {
       const request = new Request(...sent);
       const url = new URL(request.url);

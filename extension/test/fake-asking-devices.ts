@@ -111,7 +111,7 @@ export function askingDevicesOfTheTests({ people, now }: WorldOfTheFake) {
           body: { devices: asked.person.askingDevices },
         };
       if (asked.line === "POST /api/asking-devices") return added(asked);
-      const id = /^POST \/api\/asking-devices\/([^/]+)\/end$/u.exec(
+      const id = /^POST \/api\/asking-devices\/([^/:]+):end$/u.exec(
         asked.line,
       )?.[1];
       return id === undefined ? null : ended(asked, id);

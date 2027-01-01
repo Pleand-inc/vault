@@ -23,7 +23,7 @@ import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
 import { VAULT_FORMAT, VAULT_VERSION } from "chrome-vault/src/vault";
 import type { Vault } from "chrome-vault/src/vault";
 import { AuthenticatorOfTheTests } from "chrome-vault/test/authenticators";
-import { bytesAskedAs } from "chrome-vault/test/fake-server";
+import { bytesAskedAs, fitsTheLine } from "chrome-vault/test/fake-server";
 import type {
   AskedOfTheFake,
   Plan,
@@ -179,6 +179,14 @@ export class DeviceOfTheTests {
     );
   }
 
+  sendTwiceAt(line: string) {
+    this.beforeARequest = async (request) => {
+      if (!fitsTheLine(line, lineOf(request))) return;
+      this.beforeARequest = async () => undefined;
+      await this.fake.fetch(request);
+    };
+  }
+
   holdAt(line: string) {
     const releases = new Array<() => void>();
     const arrivals = new Array<() => void>();
@@ -189,7 +197,7 @@ export class DeviceOfTheTests {
       arrivals.push(() => resolve(undefined));
     });
     this.beforeARequest = async (request) => {
-      if (lineOf(request) !== line) return;
+      if (!fitsTheLine(line, lineOf(request))) return;
       this.beforeARequest = async () => undefined;
       for (const arrive of arrivals) arrive();
       await released;

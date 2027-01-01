@@ -130,7 +130,7 @@ const wrappedKeyAsked = z.strictObject({
 });
 const rootAsked = z.strictObject({
   signature,
-  grant: z.strictObject({ id: identifier, signature }),
+  grant: z.strictObject({ signature }),
   wrapping: wrappedKeyAsked.nullable(),
 });
 const enrollmentAsked = z.strictObject({ signature: signature.nullable() });
@@ -390,18 +390,31 @@ export function companiesOfTheTests({ people, nextMoment }: WorldOfTheFake) {
     } satisfies StateOfTheFake;
   }
 
-  function becomeTheRoot(company: CompanyOfTheFake, asked: AskedOfACompany) {
+  function setTheRoot(
+    company: CompanyOfTheFake,
+    asked: AskedOfACompany,
+    id: string,
+  ) {
     const read = rootAsked.safeParse(jsonIn(asked.text));
     if (!read.success) return doesNotFit;
     const own = { person: asked.person.id, device: asked.device.id };
+    const isTheRootAlready = company.grants.some(
+      (each) =>
+        each.id === id &&
+        each.device === own.device &&
+        each.endedAt === null &&
+        isOfARoot(each),
+    );
+    if (isTheRootAlready) return done;
     if (company.members.get(own.person)?.mayManage !== true)
       return mayNotManage;
-    const { grant, wrapping } = read.data;
+    const { wrapping } = read.data;
+    const grant = { ...read.data.grant, id };
     const standing = standingOf(company, own);
     const isTaken =
       wrapping === null
         ? company.generations.length > 0 &&
-          company.grants.every(({ id }) => id !== grant.id) &&
+          company.grants.every((each) => each.id !== id) &&
           (standing === null || standing.endedAt === null) &&
           standingsOf(company).every(({ maySign }) => !maySign)
         : company.generations.length === 0 && company.grants.length === 0;
@@ -815,15 +828,18 @@ export function companiesOfTheTests({ people, nextMoment }: WorldOfTheFake) {
           asked.device.id,
         ),
       };
-    const named = /^(?:devices|grants|entries)\/([^/?]+)/u.exec(rest)?.[1];
+    const named = /^(?:devices|grants|entries|roots)\/([^/?:]+)/u.exec(
+      rest,
+    )?.[1];
     if (named !== undefined && !identifier.safeParse(named).success)
       return doesNotFit;
-    if (line === "POST root") return becomeTheRoot(company, asked);
+    const root = /^PUT roots\/([^/?]+)$/u.exec(line)?.[1];
+    if (root !== undefined) return setTheRoot(company, asked, root);
     if (line === "POST wrappings") return writeWrappings(company, asked);
     if (line === "POST generations") return turnTheKey(company, asked);
     const enrolled = /^PUT devices\/([^/?]+)$/u.exec(line)?.[1];
     if (enrolled !== undefined) return enroll(company, asked, enrolled);
-    const ended = /^POST devices\/([^/?]+)\/end$/u.exec(line)?.[1];
+    const ended = /^POST devices\/([^/?:]+):end$/u.exec(line)?.[1];
     if (ended !== undefined) return endAnEnrollment(company, asked, ended);
     const granted = /^PUT grants\/([^/?]+)$/u.exec(line)?.[1];
     if (granted !== undefined) return giveAGrant(company, asked, granted);

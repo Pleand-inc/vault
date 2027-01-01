@@ -42,7 +42,7 @@ export async function devicesWithoutAMatch() {
       const shown = listOfDevices(await page.load());
       const [row] = shown.rows;
       assert.ok(row);
-      const end = `POST /api/devices/${row.id}/end` as const;
+      const end = `POST /api/devices/${row.id}:end` as const;
       device.fake.next(end, answeredWith(503));
       device.fake.next(end, answeredWith(503));
       await page.endADevice(shown, row);

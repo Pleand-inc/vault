@@ -16,6 +16,7 @@ import {
   furtherDeviceBeside,
   getsApproved,
   leaves,
+  rootsOf,
   setMember,
   sharedCompany,
   withoutTheFirstRoot,
@@ -242,7 +243,7 @@ for (const [name, plan, message, matches] of answersToAPress) {
   test(`끊기 answered with ${name} shows what the answer asks for and sends nothing again`, async () => {
     const { fake, company, d1, e1 } = await whereE1Waits();
     const line =
-      `POST /api/companies/${company.id}/devices/${await e1.id()}/end` as const;
+      `POST /api/companies/${company.id}/devices/${await e1.id()}:end` as const;
     fake.next(line, plan);
 
     const shown = await (await d1.atTheRowIn(company, e1)).end();
@@ -256,7 +257,7 @@ for (const [name, plan, message, matches] of answersToAPress) {
   test(`이 기기에서 승인하기 answered with ${name} shows what the answer asks for, sends nothing again and keeps the root of before`, async () => {
     const { fake, company, d1, f1 } = await withoutTheFirstRoot();
     await f1.match();
-    const line = `POST /api/companies/${company.id}/root` as const;
+    const line = rootsOf(company);
     const before = fake.askedOf(line).length;
     fake.next(line, plan);
 

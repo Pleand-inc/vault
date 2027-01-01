@@ -60,11 +60,11 @@ export const lastingOf = (devices: AskingDeviceOfTheFake[]) =>
 
 export const endsOf = (fake: ServerOfTheTests) =>
   linesOf(fake.asked).filter((line) =>
-    /^POST \/api\/asking-devices\/[^/]+\/end$/u.test(line),
+    /^POST \/api\/asking-devices\/.+end$/u.test(line),
   );
 
 export const lineOfTheEndOf = (id: string) =>
-  `POST /api/asking-devices/${id}/end` as const;
+  `POST /api/asking-devices/${id}:end` as const;
 
 export async function deviceOnAMac() {
   const fake = serverOfTheTests();

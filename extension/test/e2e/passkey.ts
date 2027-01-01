@@ -547,7 +547,10 @@ async function refuseThePersonOn(page: Page) {
 
 function connectTheHostIn(profile: string) {
   const hosts = path.join(profile, "NativeMessagingHosts");
-  execFileSync(VAULT_BIN, ["chrome", "connect", "--dir", hosts], { env: ENV });
+  execFileSync(VAULT_BIN, ["chrome", "connect", "--dir", hosts], {
+    cwd: tmp,
+    env: ENV,
+  });
   giveTheHostsAHome(hosts, VAULT_BIN, path.join(tmp, "home"));
 }
 

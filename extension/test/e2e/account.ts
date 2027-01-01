@@ -353,7 +353,10 @@ async function deviceOf(name: string) {
       return page;
     },
     connectTheHost: () => {
-      execFileSync(VAULT_BIN, ["chrome", "connect", "--dir", hosts], { env });
+      execFileSync(VAULT_BIN, ["chrome", "connect", "--dir", hosts], {
+        cwd: folder,
+        env,
+      });
       giveTheHostsAHome(hosts, VAULT_BIN, path.join(folder, "home"));
     },
     standsOn: (mac: MacWithCommands) => mac.answersTheBrowserOf(hosts),

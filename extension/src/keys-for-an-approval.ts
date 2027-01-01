@@ -102,7 +102,7 @@ function opensForOf(time: ReturnType<typeof timeOfTheKey>) {
   return "count" in time ? { minutes: minutesOf(time) } : time;
 }
 
-const givenKeyOf = (named: NamedKey, times: TimesOfAQuestion) => ({
+const keyWithoutATime = (named: NamedKey) => ({
   name: named.name,
   environment: named.environment,
   level: named.isAskedEachTime ? "asked" : "open",
@@ -111,6 +111,22 @@ const givenKeyOf = (named: NamedKey, times: TimesOfAQuestion) => ({
   scheme: named.key.scheme,
   username: named.key.username === "" ? null : named.key.username,
   password: named.key.password,
+});
+
+export type KeyWithoutATime = ReturnType<typeof keyWithoutATime>;
+
+export function keyGivenWithoutAPerson(
+  entry: Entry,
+  settingsFor: SettingsForAKey,
+) {
+  const [named] = namedKeysOf(entry, settingsFor);
+  return named === undefined || named.isAskedEachTime
+    ? null
+    : keyWithoutATime(named);
+}
+
+const givenKeyOf = (named: NamedKey, times: TimesOfAQuestion) => ({
+  ...keyWithoutATime(named),
   opensFor: opensForOf(timeOfTheKey(named, times)),
 });
 

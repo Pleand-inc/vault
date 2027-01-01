@@ -15,6 +15,8 @@ import type {
 } from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
 import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
+import { permissionsOfTheTests } from "chrome-vault/test/fake-allowed-keys";
+import type { PermissionOfTheFake } from "chrome-vault/test/fake-allowed-keys";
 import { approvalsOfTheTests } from "chrome-vault/test/fake-approvals";
 import type { ApprovalOfTheFake } from "chrome-vault/test/fake-approvals";
 import { askingDevicesOfTheTests } from "chrome-vault/test/fake-asking-devices";
@@ -72,6 +74,7 @@ export interface PersonOfTheFake {
   devices: DeviceOfTheFake[];
   askingDevices: AskingDeviceOfTheFake[];
   approvals: ApprovalOfTheFake[];
+  permissions: PermissionOfTheFake[];
   wrappings: WrappingOfTheFake[];
   oneTimeWrappings: Map<DeviceOfTheFake["id"], OneTimeWrappingOfTheFake>;
   entries: Map<string, EntryOfTheFake>;
@@ -89,6 +92,7 @@ export type StatusOfTheTests =
   | 200
   | 201
   | 202
+  | 204
   | 302
   | 400
   | 401
@@ -250,6 +254,8 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
 
   const approvals = approvalsOfTheTests({ now: () => new Date(time) });
 
+  const permissions = permissionsOfTheTests(() => new Date(time));
+
   const notRecognized = () =>
     ({
       status: 401,
@@ -267,6 +273,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
       devices: [],
       askingDevices: [],
       approvals: [],
+      permissions: [],
       wrappings: [],
       oneTimeWrappings: new Map<
         DeviceOfTheFake["id"],
@@ -616,6 +623,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
     const askedForTheCommands = { person, device, line, text: request.text };
     const toldOfTheCommands =
       askingDevices.told(askedForTheCommands) ??
+      permissions.told(askedForTheCommands) ??
       approvals.told(askedForTheCommands);
     if (toldOfTheCommands !== null) return toldOfTheCommands;
     const [path = "", query] = request.path.split("?");

@@ -50,6 +50,7 @@ mod naming_more_keys;
 mod naming_the_account_in_a_line;
 mod older_process;
 mod opening;
+mod permission_by_the_extension;
 mod permissions_of_a_mac;
 mod permissions_that_are_kept;
 mod ports;

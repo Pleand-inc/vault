@@ -255,7 +255,7 @@ struct VaultAppTests {
     try await held.comeAndOpen()
 
     let device = held.world.device.id
-    #expect(held.world.server.asked == ["POST /api/devices/\(device)/end"])
+    #expect(held.world.server.asked == ["POST /api/devices/\(device):end"])
     #expect(held.world.server.read().devices.map(\.isEnded) == [!isAway])
     #expect(try held.steps().note == .connectAgain)
     #expect(held.phone.read().holdsNothing)

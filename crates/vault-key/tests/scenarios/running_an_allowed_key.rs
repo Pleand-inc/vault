@@ -58,6 +58,7 @@ impl ConnectedMac {
                 program: None,
             },
             helper: self.screen.presence(),
+            offer: None,
         };
         adder.add(fields, &mut value.as_bytes()).unwrap();
         assert!(labels_in(&self.world.places().added_keys_file)

@@ -912,6 +912,32 @@ The sealing of a copy holds the permission, the entry and its version. The descr
 - Reason: both are keys that a run brings along. A run of them alone serves itself, so that `vault key lock` and an update do not end a command that no person is there to start again.
 - Rejected: to hand it to the process that holds the keys, as a key for each use of a device. The end of that process would end the run.
 
+### `../crates/vault-key/src/offers.rs` A key that a program adds goes to the vault unless the program says otherwise
+
+- Reason: the program that adds a key does not know which computers need it. A key that stays on one computer is added again on each other one, and a change of it in the vault does not reach it.
+- A key with an end day and one of the scheme `variable` stay on the computer, because the extension has no place for either.
+- The offer goes to the account that a run asks first. A command cannot ask the program which account it means, and the first account has no name that an option could take.
+- Cost: a key that is meant for one computer and is added without `--only-here` gets into the vault of the person.
+
+### `../crates/vault-key/src/offers.rs` `settle` The added key goes only for a copy of the vault that the computer opened
+
+- Reason: an offer also ends without a permission, and a permission can have a copy that the computer cannot open. Taking the added key away then would stop the program.
+- Rejected: to keep both and to prefer that of the vault. The value would stay on the computer after the person ended the permission.
+- A key whose offer ended without a permission stays an added key and is not offered again. Cost: when the person made it a key that is asked each time, the computer that added it uses it without an approval until `vault key remove`.
+
+### `../crates/vault-key/src/offers.rs` `due_at` The offers are repeated at the start of a run, at the most once in five minutes
+
+- Reason: no program of the vault stands on the computer all the time. Five minutes is the time between two matches of the extension.
+- The time is written under the lock of the file before the first request, so that one of two commands that start at one time sends them.
+- Rejected: to offer after the command ended. A command that goes on for days would delay the offer, and its exit would wait.
+- Cost: a run waits for these requests, and for a server that gives no answer until the time of one request is over.
+
+### `../crates/vault-key/src/added_keys.rs` `offers_to_take_back` A replaced or removed key leaves the identifier of its offer in the file until the server took it back
+
+- Reason: otherwise the vault takes the old value, and the offer of the new one waits for ever because its name is taken.
+- The server answers in the same way whether the offer stood or a device had taken it. So the line of a removal says that a key that the vault took stays there.
+- An earlier `vault` drops this list when it writes the file, and the vault then takes the key.
+
 ### `../crates/vault-key/src/keys_of_a_device.rs` A key that a device gave is open for its own minutes, stands behind the key of the vault file, and does not make the keys open
 
 - Reason: a question for each run would teach the person to press without reading. The minutes are those that the card showed: the ones of the answer, or those of the question for an answer without a time. They count on the clock of the day, so that a Mac that slept does not hold the key for longer.

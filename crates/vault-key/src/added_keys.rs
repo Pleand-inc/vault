@@ -28,6 +28,7 @@ pub const MOST_KEYS: usize = 256;
 pub const MOST_CHARACTERS_OF_A_NAME: usize = 64;
 pub const MOST_BYTES_OF_A_VALUE: usize = 8192;
 pub const DAYS_THAT_AN_ENDED_KEY_STAYS: i64 = 30;
+pub const SECONDS_BETWEEN_TWO_OFFERINGS: u64 = 5 * 60;
 pub const NAME_OF_THE_SCHEME_OF_A_VALUE: &str = "variable";
 const NAME_OF_THE_SEALING: &str = "vault-key/added-key/v1";
 const VERSION_OF_THE_LAYOUT: [u8; 1] = [1];
@@ -116,17 +117,34 @@ pub struct Fields {
     pub until: Option<Date>,
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct Offer {
+    pub id: String,
+    pub device: String,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+pub struct OfferToTakeBack {
+    pub name: String,
+    pub environment: Option<String>,
+    #[serde(flatten)]
+    pub offer: Offer,
+}
+
 #[derive(Clone)]
 pub struct AddedKey {
     pub fields: Fields,
     pub added: Date,
     pub sealed: Vec<u8>,
+    pub offer: Option<Offer>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Allowed {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account: Option<String>,
+    #[serde(skip)]
+    pub given_now_by: Option<String>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -159,13 +177,20 @@ struct WrittenKey {
     until: Option<String>,
     added: String,
     sealed: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    offer: Option<Offer>,
 }
 
 #[derive(Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AddedKeys {
     key: Option<AskingKey>,
     #[serde(default)]
     keys: Vec<Box<RawValue>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    unix_time_of_the_last_offering: Option<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    offers_to_take_back: Vec<OfferToTakeBack>,
 }
 
 fn is_of_a_name(character: char) -> bool {
@@ -379,6 +404,7 @@ impl AddedKey {
             until: self.fields.until.map(text_of_a_day),
             added: text_of_a_day(self.added),
             sealed: STANDARD.encode(&self.sealed),
+            offer: self.offer.clone(),
         }
     }
 }
@@ -447,6 +473,7 @@ fn key_of_the_form(written: &RawValue) -> Option<AddedKey> {
     let key = AddedKey {
         added: day_of(&written.added)?,
         sealed: STANDARD.decode(written.sealed).ok()?,
+        offer: written.offer,
         fields,
     };
     key.fields.are_of_the_form().then_some(key)
@@ -497,11 +524,6 @@ impl AddedKeys {
         })
     }
 
-    #[must_use]
-    pub fn holds(&self, name: &str, environment: Option<&str>) -> bool {
-        self.place_of(name, environment).is_some()
-    }
-
     pub fn take_out_those_that_ended_long_before(&mut self, today: Date) {
         self.keys.retain(|written| {
             !key_of_the_form(written).is_some_and(|key| key.fields.ended_long_before(today))
@@ -521,6 +543,78 @@ impl AddedKeys {
     pub fn take_out(&mut self, name: &str, environment: Option<&str>) -> Option<AddedKey> {
         let place = self.place_of(name, environment)?;
         key_of_the_form(&self.keys.remove(place))
+    }
+
+    #[must_use]
+    pub fn devices_of_the_offers(&self) -> Vec<String> {
+        let of_the_keys = self
+            .each_of_the_form()
+            .into_iter()
+            .filter_map(|key| key.offer.map(|offer| offer.device));
+        let to_take_back = self
+            .offers_to_take_back
+            .iter()
+            .map(|to_take_back| to_take_back.offer.device.clone());
+        of_the_keys.chain(to_take_back).collect()
+    }
+
+    #[must_use]
+    pub fn has_an_offer(&self) -> bool {
+        !self.devices_of_the_offers().is_empty()
+    }
+
+    #[must_use]
+    pub fn offers_to_take_back(&self) -> &[OfferToTakeBack] {
+        &self.offers_to_take_back
+    }
+
+    #[must_use]
+    pub fn are_to_be_offered_at(&self, unix_time: u64) -> bool {
+        self.unix_time_of_the_last_offering
+            .and_then(|last| unix_time.checked_sub(last))
+            .is_none_or(|passed| passed >= SECONDS_BETWEEN_TWO_OFFERINGS)
+    }
+
+    pub fn are_offered_at(&mut self, unix_time: u64) {
+        self.unix_time_of_the_last_offering = Some(unix_time);
+    }
+
+    #[must_use]
+    pub fn named_by_the_offer(&self, id: &str) -> Option<AddedKey> {
+        self.each_of_the_form()
+            .into_iter()
+            .find(|key| key.offer.as_ref().is_some_and(|offer| offer.id == id))
+    }
+
+    pub fn take_back_the_offer_of(&mut self, key: &AddedKey) {
+        if let Some(offer) = key.offer.clone() {
+            self.offers_to_take_back.push(OfferToTakeBack {
+                name: key.fields.name.clone(),
+                environment: key.fields.environment.clone(),
+                offer,
+            });
+        }
+    }
+
+    pub fn let_go_of_the_offers(
+        &mut self,
+        is_let_go: impl Fn(&Offer) -> bool,
+    ) -> Result<bool, Failure> {
+        let before = self.offers_to_take_back.len();
+        self.offers_to_take_back
+            .retain(|to_take_back| !is_let_go(&to_take_back.offer));
+        let waited: Vec<AddedKey> = self
+            .each_of_the_form()
+            .into_iter()
+            .filter(|key| key.offer.as_ref().is_some_and(&is_let_go))
+            .collect();
+        for key in &waited {
+            self.put(&AddedKey {
+                offer: None,
+                ..key.clone()
+            })?;
+        }
+        Ok(!waited.is_empty() || before != self.offers_to_take_back.len())
     }
 }
 

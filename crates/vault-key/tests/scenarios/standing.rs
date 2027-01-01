@@ -109,6 +109,7 @@ impl Surroundings for SurroundingsOfATest {
             | News::ServerNotReached { .. }
             | News::ConnectionEnded { .. }
             | News::KeptKeysUsed { .. }
+            | News::KeyHandedOver { .. }
             | News::RunNotRecorded { .. } => panic!("a standing address asked another device"),
         };
         send_while_the_test_watches(&self.told, told);

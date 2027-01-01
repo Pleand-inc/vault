@@ -1,7 +1,11 @@
 use ::vault_file::sealed;
 pub use ::vault_file::sealed::Sealed;
+use base64::engine::general_purpose::STANDARD;
+use base64::{DecodeError, Engine};
 use std::fmt;
 use zeroize::Zeroizing;
+
+const VERSION_OF_THE_LAYOUT: u8 = 1;
 
 #[derive(Debug)]
 pub struct Failure(pub sealed::Failure);
@@ -43,4 +47,12 @@ pub fn seal(key: &[u8], plaintext: &[u8], aad: &str) -> Result<Sealed, Failure> 
 
 pub fn open(key: &[u8], sealed: &Sealed, aad: &str) -> Result<Zeroizing<Vec<u8>>, Failure> {
     sealed::open(key, sealed, aad).map_err(Failure)
+}
+
+pub fn bytes_of_the_layout(sealed: &Sealed) -> Result<Vec<u8>, DecodeError> {
+    let mut bytes = vec![VERSION_OF_THE_LAYOUT];
+    for part in [&sealed.iv, &sealed.ct] {
+        bytes.extend(STANDARD.decode(part)?);
+    }
+    Ok(bytes)
 }

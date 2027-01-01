@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 use crate::asking_device::{asking_device, public_key_that_checks_signatures, AskingDevice};
+use crate::offers_at_the_server::OfferAtTheServer;
 use crate::permissions_that_are_kept::Permission;
 use crate::process_of_the_keys::when;
 use aws_lc_rs::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
@@ -135,6 +136,7 @@ pub struct Kept {
     pub refused_at: Option<SystemTime>,
     pub device: AskingDevice,
     pub allowed: Vec<Permission>,
+    pub offers: Vec<OfferAtTheServer>,
 }
 
 type Work = Box<dyn FnOnce(&mut Kept) + Send>;
@@ -155,7 +157,7 @@ pub struct Asked {
     pub question: String,
 }
 
-fn bytes_opened(key: &[u8], sealed: &[u8], associated_data: &[u8]) -> Option<Vec<u8>> {
+pub fn bytes_opened(key: &[u8], sealed: &[u8], associated_data: &[u8]) -> Option<Vec<u8>> {
     let (iv, ciphertext) = sealed.split_at(BYTES_OF_AN_IV);
     let mut bytes = ciphertext.to_vec();
     let key = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, key).unwrap());
@@ -441,7 +443,10 @@ impl Kept {
                 &format!(r#"{{"reason":"not-recognized","time":{now}}}"#),
             );
         }
-        if let Some(reply) = self.reply_about_the_permissions(request) {
+        let reply = self
+            .reply_about_the_permissions(request)
+            .or_else(|| self.reply_about_the_offers(request));
+        if let Some(reply) = reply {
             return reply;
         }
         let id = request.target.strip_prefix("/api/approvals/");
@@ -567,6 +572,7 @@ impl ServerOfTheTests {
                 refused_at: None,
                 device,
                 allowed: Vec::new(),
+                offers: Vec::new(),
             };
             serve(&listener, &mut kept, &to_do);
         });

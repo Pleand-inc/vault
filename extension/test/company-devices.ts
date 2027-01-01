@@ -299,6 +299,9 @@ export async function endsTheDevice(device: MemberDevice) {
   named.endedAt = new Date(plain(device.fake.now()));
 }
 
+export const rootsOf = (company: CompanyOfTheFake) =>
+  `PUT /api/companies/${company.id}/roots/*` as const;
+
 export async function getsApproved(
   company: CompanyOfTheFake,
   approver: MemberDevice,

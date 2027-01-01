@@ -123,7 +123,7 @@ for (const [name, prepare] of Object.entries(whatCannotBeRead))
       couldNotCheck,
     ]);
 
-    const line = `POST /api/devices/${await d1.id()}/end` as const;
+    const line = `POST /api/devices/${await d1.id()}:end` as const;
     await at.end();
     assert.equal(fake.askedOf(line).length, 1);
   });

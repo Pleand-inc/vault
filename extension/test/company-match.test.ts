@@ -18,6 +18,7 @@ import {
   furtherDeviceBeside,
   getsApproved,
   leaves,
+  rootsOf,
   setMember,
   sharedCompany,
 } from "chrome-vault/test/company-devices";
@@ -44,6 +45,9 @@ const lineOfTheState = (company: CompanyOfTheFake) =>
   `GET /api/companies/${company.id}` as const;
 
 const listOfTheCompanies = "GET /api/companies";
+
+const rootRequestsOf = (fake: ServerOfTheTests, company: CompanyOfTheFake) =>
+  fake.askedOf(rootsOf(company));
 
 async function inTwoCompanies() {
   const { fake, company: second } = companyWithItsPeople(
@@ -348,7 +352,7 @@ const occasions = {
 } satisfies Record<string, Occasion>;
 
 const startOfTheLine = {
-  root: "POST root",
+  root: "PUT roots/",
   enrollment: "PUT devices/",
   signature: "PUT devices/",
   grant: "PUT grants/",
@@ -412,7 +416,7 @@ test("the first device of a person who may manage adds itself as the root, with 
   const { fake, company } = companyWithItsPeople();
   const d1 = await firstDeviceAt(fake, addresses.p);
 
-  assert.deepEqual(await d1.writesOf(company), ["POST root"]);
+  const writes = await d1.writesOf(company);
 
   const own = await d1.withKeys();
   const { keyPairs } = await d1.connected();
@@ -420,6 +424,15 @@ test("the first device of a person who may manage adds itself as the root, with 
   const [grant] = company.grants;
   const [wrapping] = company.wrappings;
   assert.ok(enrollment?.signature && grant && wrapping);
+  assert.deepEqual(writes, [`PUT roots/${grant.id}`]);
+  assert.deepEqual(JSON.parse(rootRequestsOf(fake, company)[0]?.text ?? ""), {
+    signature: enrollment.signature,
+    grant: { signature: grant.signature },
+    wrapping: {
+      wrappedKey: wrapping.wrappedKey,
+      signature: wrapping.signature,
+    },
+  });
   const isSignedOver = (signature: string, lines: string[]) =>
     isSignedByNode(own.signaturePublicKey, signature, lines);
   const device = {
@@ -472,7 +485,7 @@ test("a device whose root was taken keeps itself as the root and the key of the 
   const { fake, company } = companyWithItsPeople();
   const d1 = await firstDeviceAt(fake, addresses.p);
   d1.pages.afterARequest = async (request) => {
-    if (!request.url.endsWith("/root")) return;
+    if (!request.url.includes("/roots/")) return;
     d1.pages.afterARequest = async () => undefined;
     fake.next(lineOfTheState(company), answeredWith(418));
   };
@@ -503,7 +516,7 @@ test("the second of two devices that ask to be the root at once keeps the first 
   setMember(fake, company, { address: addresses.q, mayManage: true });
   const d1 = await firstDeviceAt(fake, addresses.p);
   const e1 = await firstDeviceAt(fake, addresses.q);
-  const held = e1.pages.holdAt(`POST /api/companies/${company.id}/root`);
+  const held = e1.pages.holdAt(rootsOf(company));
 
   const slower = e1.writesOf(company);
   await held.arrived;
@@ -511,7 +524,7 @@ test("the second of two devices that ask to be the root at once keeps the first 
   held.release();
 
   assert.deepEqual(
-    (await slower).filter((line) => line !== "POST root"),
+    (await slower).filter((line) => !line.startsWith("PUT roots/")),
     [`PUT devices/${await e1.id()}`],
   );
   assert.equal(await e1.root(company), await d1.id());
@@ -522,13 +535,27 @@ test("the second of two devices that ask to be the root at once keeps the first 
 test("a root whose answer was lost keeps itself as the root and takes the key from its own wrapping in the next match", async () => {
   const { fake, company } = companyWithItsPeople();
   const d1 = await firstDeviceAt(fake, addresses.p);
-  fake.next(`POST /api/companies/${company.id}/root`, lostAfterActing);
+  fake.next(rootsOf(company), lostAfterActing);
   await d1.match();
   assert.equal(await d1.root(company), null);
 
   assert.deepEqual(await d1.writesOf(company), []);
   assert.equal(await d1.root(company), await d1.id());
   assert.equal(await d1.standing(company), "shares");
+});
+
+test("a root request that reached the server twice and is answered 200 makes the device the root in that same match, with one grant and one generation", async () => {
+  const { fake, company } = companyWithItsPeople();
+  const d1 = await firstDeviceAt(fake, addresses.p);
+  d1.pages.sendTwiceAt(rootsOf(company));
+
+  await d1.match();
+
+  assert.equal(rootRequestsOf(fake, company).length, 2);
+  assert.equal(await d1.root(company), await d1.id());
+  assert.equal(await d1.standing(company), "shares");
+  assert.equal(company.grants.length, 1);
+  assert.equal(company.generations.length, 1);
 });
 
 test("the first device of a member enrolls itself once, without a signature, and waits", async () => {

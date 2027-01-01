@@ -155,6 +155,13 @@ const putEntry = z.object({
 
 const refusal = z.object({ time: z.unknown().refine(secondSince1970.is) });
 
+export const refusalForAReason = z.union([
+  z
+    .object({ error: z.object({ code: z.string() }) })
+    .transform(({ error }) => ({ reason: error.code })),
+  z.object({ reason: z.string() }),
+]);
+
 export const statusOfAskedTooOften = 429;
 
 export type WrappingOfTheServer = z.infer<typeof wrappingOfTheServer>;
@@ -393,7 +400,7 @@ export async function endADevice(
   return readAs(
     await answeredTo(server, device, {
       method: "POST",
-      path: `/api/devices/${encodeURIComponent(ended)}/end` as const,
+      path: `/api/devices/${encodeURIComponent(ended)}:end` as const,
     }),
     { form: z.unknown(), taken: [200], refused: [401, 404] },
   );

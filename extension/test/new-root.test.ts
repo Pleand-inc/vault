@@ -21,6 +21,7 @@ import {
   endsTheDevice,
   firstDeviceAt,
   furtherDeviceBeside,
+  rootsOf,
   setMember,
   sharedByThree,
   sharedCompany,
@@ -141,19 +142,22 @@ for (const [name, chosen] of Object.entries(devicesThatBecomeTheRoot))
     await device.match();
     const keys = await device.keys(company);
     const grantsBefore = company.grants.map(({ id }) => id);
-    const line = `POST /api/companies/${company.id}/root` as const;
 
     const lines = await device.linesOfTheCompanies(async () => {
       const { sentence } = await device.pressApproveOnThisDevice(company);
       assert.equal(sentence, thisDeviceApprovesNow);
     });
 
-    assert.deepEqual(lines, [line]);
     const newest = company.grants.at(-1);
     assert.ok(newest);
+    const line = `PUT /api/companies/${company.id}/roots/${newest.id}` as const;
+    assert.deepEqual(lines, [line]);
     assert.equal(newest.device, await device.id());
     assert.equal(grantsBefore.includes(newest.id), false);
-    assert.match(fake.askedOf(line).at(-1)?.text ?? "", /"wrapping":null/u);
+    assert.match(
+      fake.askedOf(line)[0]?.text ?? "",
+      /"grant":\{"signature":"[^"]+"\},"wrapping":null\}$/u,
+    );
     assert.deepEqual(
       (await device.kept(company))?.root,
       await device.withKeys(),
@@ -200,18 +204,35 @@ test("the later of two admins who both make their device the new root is answere
 test("a new root whose answer was lost keeps itself as the root in the next match, and the page says so once", async () => {
   const { fake, company, d1, e1, f1 } = await withoutTheFirstRoot();
   await f1.match();
-  fake.next(`POST /api/companies/${company.id}/root`, lostAfterActing);
+  fake.next(rootsOf(company), lostAfterActing);
   await f1.pressApproveOnThisDevice(company);
   assert.equal(await f1.root(company), await d1.id());
 
   const lines = await f1.writesOf(company);
 
-  assert.equal(lines.includes("POST root"), false);
+  assert.ok(lines.every((line) => !line.startsWith("PUT roots/")));
   assert.equal(await f1.root(company), await f1.id());
   assert.equal(await saysThatItBecameTheRoot(f1), true);
   assert.deepEqual(await f1.devicesThatWait(company), [await e1.id()]);
   await f1.match();
   assert.equal(await saysThatItBecameTheRoot(f1), false);
+});
+
+test("a press whose request reached the server twice and is answered 200 makes the device the root and says so, with one grant to it", async () => {
+  const { fake, company, f1 } = await withoutTheFirstRoot();
+  await f1.match();
+  const own = await f1.id();
+  const grantsBefore = company.grants.length;
+  const requestsBefore = fake.askedOf(rootsOf(company)).length;
+  f1.pages.sendTwiceAt(rootsOf(company));
+
+  const { sentence } = await f1.pressApproveOnThisDevice(company);
+
+  assert.equal(fake.askedOf(rootsOf(company)).length, requestsBefore + 2);
+  assert.equal(sentence, thisDeviceApprovesNow);
+  assert.equal(await f1.root(company), own);
+  assert.equal(company.grants.length, grantsBefore + 1);
+  assert.equal(company.grants.at(-1)?.device, own);
 });
 
 test("a device does not become the root by a grant to itself that it did not sign", async () => {

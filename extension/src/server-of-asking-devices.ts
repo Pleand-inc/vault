@@ -3,7 +3,12 @@ import type { PublicKeysOfADevice } from "chrome-vault/src/account-keys";
 import { base64UrlOf, bytesOfTheServer } from "chrome-vault/src/base64url";
 import type { Bytes } from "chrome-vault/src/crypto";
 import { z } from "chrome-vault/src/schemas";
-import { answeredTo, momentOfTheServer, readAs } from "chrome-vault/src/server";
+import {
+  answeredTo,
+  momentOfTheServer,
+  readAs,
+  refusalForAReason,
+} from "chrome-vault/src/server";
 import type { Server, SigningDevice } from "chrome-vault/src/server";
 
 const identifier = z.uuid().lowercase();
@@ -29,7 +34,7 @@ const askingDevicesOfTheServer = z.object({
 
 const answeredAddition = z.union([
   z.object({ device: identifier }),
-  z.object({ reason: z.string() }),
+  refusalForAReason,
 ]);
 
 export type AskingDeviceOfTheServer = z.infer<typeof askingDeviceOfTheServer>;
@@ -78,7 +83,7 @@ export async function endAnAskingDevice(
   return readAs(
     await answeredTo(server, device, {
       method: "POST",
-      path: `/api/asking-devices/${encodeURIComponent(ended)}/end` as const,
+      path: `/api/asking-devices/${encodeURIComponent(ended)}:end` as const,
     }),
     { form: z.unknown(), taken: [200], refused: [401, 404] },
   );

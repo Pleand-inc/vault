@@ -226,11 +226,11 @@ When the host does not answer `asking-device-connect` with `ok` true, the device
 #### Scenario: A host that fails at the second step
 
 - **WHEN** the server answers `POST /api/asking-devices` with 201, and the host then ends without an answer, and in another run answers `bad-request`
-- **THEN** each time the device sends `POST /api/asking-devices/<the new id>/end`, and the page shows the sentence, the button, and no new asking device in the list
+- **THEN** each time the device sends `POST /api/asking-devices/<the new id>:end`, and the page shows the sentence, the button, and no new asking device in the list
 
 ### Requirement: A device ends the asking devices that it added and that its Mac does not hold
 
-When the page of a connected device is opened and its host answers `asking-device-status` with `installed` true, the device SHALL send `POST /api/asking-devices/<id>/end` for each asking device of the list of the server that it added, that has not ended and whose id is not the `device` of that answer, and show the list as it stands after these ends. For another answer of the host, and for none, it SHALL send no such end.
+When the page of a connected device is opened and its host answers `asking-device-status` with `installed` true, the device SHALL send `POST /api/asking-devices/<id>:end` for each asking device of the list of the server that it added, that has not ended and whose id is not the `device` of that answer, and show the list as it stands after these ends. For another answer of the host, and for none, it SHALL send no such end.
 
 #### Scenario: An asking device whose answer was lost
 
@@ -375,7 +375,7 @@ An asking device whose seal does not hold, or whose description does not open, S
 
 ### Requirement: A person ends the connection of the commands of a Mac after a confirmation
 
-Each row of that list SHALL have the button `연결 끊기`. Pressing it SHALL ask `<name>의 명령 연결을 끊을까요? 다시 쓰려면 그 Mac에서 새로 연결해야 해요`, with the buttons `연결 끊기` and `취소`. Only `연결 끊기` of the question SHALL send `POST /api/asking-devices/<id>/end`. After the answer 200 the page SHALL show the list again with `<name>의 명령 연결을 끊었어요`.
+Each row of that list SHALL have the button `연결 끊기`. Pressing it SHALL ask `<name>의 명령 연결을 끊을까요? 다시 쓰려면 그 Mac에서 새로 연결해야 해요`, with the buttons `연결 끊기` and `취소`. Only `연결 끊기` of the question SHALL send `POST /api/asking-devices/<id>:end`. After the answer 200 the page SHALL show the list again with `<name>의 명령 연결을 끊었어요`.
 
 #### Scenario: An end from another device
 
@@ -389,12 +389,12 @@ Each row of that list SHALL have the button `연결 끊기`. Pressing it SHALL a
 
 ### Requirement: The page shows what the server lists after an end that was not answered with 200
 
-After an answer other than 200 to `POST /api/asking-devices/<id>/end` of a person, and after none, the page SHALL read the list again and show it. It SHALL show `지금 연결할 수 없어요. 잠시 뒤에 다시 시도해 주세요` only when that list holds the asking device as one that has not ended, or could not be read.
+After an answer other than 200 to `POST /api/asking-devices/<id>:end` of a person, and after none, the page SHALL read the list again and show it. It SHALL show `지금 연결할 수 없어요. 잠시 뒤에 다시 시도해 주세요` only when that list holds the asking device as one that has not ended, or could not be read.
 
 #### Scenario: An asking device that is gone
 
 - **WHEN** the person of D2 confirms the end of A, the server answers it with 404, and in another run took it and its answer was lost, and the list that is read after it holds A as ended or not at all
-- **THEN** each time the page shows the list without A, and no sentence of a failure
+- **THEN** each time one end was sent, and the page shows the list without A, and no sentence of a failure
 
 #### Scenario: An end that did not happen
 

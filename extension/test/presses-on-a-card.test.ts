@@ -390,7 +390,7 @@ test("an end of a Mac that another device disconnected already reads the lists a
   await endsTheMac({ popup });
 
   assert.deepEqual(popup.lines().slice(-3), [
-    `POST /api/asking-devices/${mac.id}/end`,
+    `POST /api/asking-devices/${mac.id}:end`,
     lineOfTheApprovals,
     lineOfTheMacs,
   ]);

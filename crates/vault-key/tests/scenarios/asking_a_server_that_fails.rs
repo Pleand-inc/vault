@@ -76,6 +76,75 @@ fn a_run_withdraws_the_approval_that_a_run_before_it_left() {
     assert_eq!(nonces.len(), 3);
 }
 
+fn refusals_for(reason: &str, beside: &str) -> [String; 3] {
+    let error = format!(r#""error":{{"code":"{reason}","message":"The request is refused."}}"#);
+    let reason = format!(r#""reason":"{reason}""#);
+    [
+        format!("{{{reason},{beside}}}"),
+        format!("{{{error},{beside}}}"),
+        format!("{{{error},{reason},{beside}}}"),
+    ]
+}
+
+#[test]
+fn a_run_withdraws_the_approval_that_a_refusal_names_in_each_of_its_forms() {
+    for refusal in refusals_for("another-state", r#""id":"one-that-waits""#) {
+        let mac = ConnectedMac::new();
+        let body = refusal.clone();
+        first_question_of(&mac, move || Doing::Instead(Reply::of(409, &body)));
+
+        mac.is_given(&["first"]);
+
+        let requests = mac.server.requests();
+        assert_eq!(
+            requests[..3],
+            [
+                "POST /api/approvals",
+                "DELETE /api/approvals/one-that-waits",
+                "POST /api/approvals",
+            ],
+            "{refusal}"
+        );
+        assert_eq!(mac.world.prompts(), Vec::<String>::new());
+    }
+}
+
+#[test]
+fn a_run_withdraws_nothing_after_a_refusal_for_another_reason_in_each_of_its_forms() {
+    for refusal in refusals_for("keys-are-taken", r#""id":"one-that-waits""#) {
+        let mac = ConnectedMac::new();
+        let body = refusal.clone();
+        first_question_of(&mac, move || Doing::Instead(Reply::of(409, &body)));
+
+        let ended = mac.starts(&["first"]).ended();
+
+        assert_it_asked_at_the_mac(&mac, &ended);
+        assert_eq!(mac.server.requests(), ["POST /api/approvals"], "{refusal}");
+    }
+}
+
+#[test]
+fn a_run_signs_once_more_with_the_time_that_a_refusal_gives_in_each_of_its_forms() {
+    let ten_minutes = Duration::from_secs(600);
+    let time = {
+        let mac = ConnectedMac::new();
+        mac.server.with(move |kept| kept.is_behind_by = ten_minutes);
+        time_of_the_server(&mac)
+    };
+    for refusal in refusals_for("not-recognized", &format!(r#""time":{time}"#)) {
+        let mac = ConnectedMac::new();
+        mac.server.with(move |kept| kept.is_behind_by = ten_minutes);
+        let body = refusal.clone();
+        first_question_of(&mac, move || Doing::Instead(Reply::of(401, &body)));
+
+        mac.is_given(&["first"]);
+
+        let requests = times_of_the_requests(&mac);
+        assert_eq!(requests[1].0, time.to_string(), "{refusal}");
+        assert_eq!(mac.server.count_of("POST"), 2);
+    }
+}
+
 #[test]
 fn a_run_asks_at_the_mac_when_a_withdrawal_is_not_answered() {
     let mac = ConnectedMac::new();

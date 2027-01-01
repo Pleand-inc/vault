@@ -3,10 +3,11 @@
 use crate::asking_device::{asking_device, connect_the_commands, presence_of_the_tests};
 use crate::commands::{command_of_vault_key, error_of, text_of, vault_key, Started};
 use crate::device_that_answers::{
-    value_from_a_device, vault_of_a_device, vault_of_the_mac, AN_ADDRESS, LINE_OF_ANOTHER_RUN,
-    LINE_OF_THE_SERVER,
+    key_from_a_device, value_from_a_device, vault_of_a_device, vault_of_the_mac, AN_ADDRESS,
+    LINE_OF_ANOTHER_RUN, LINE_OF_THE_SERVER,
 };
 use crate::home::Home;
+use crate::permissions_that_are_kept::is_of_a_look;
 use crate::process_of_the_keys::{answer_to_a_line, when};
 use crate::server_of_approvals::{Kept, ServerOfTheTests, StateOfAnApproval};
 use crate::service_with_a_certificate::ServiceWithACertificate;
@@ -115,7 +116,9 @@ impl Mac {
         self.server.with(|kept| {
             kept.received
                 .iter()
-                .filter(|received| received.request.method == "GET")
+                .filter(|received| {
+                    received.request.method == "GET" && !is_of_a_look(&received.request)
+                })
                 .map(|received| received.at)
                 .collect()
         })
@@ -137,6 +140,31 @@ fn a_run_writes_its_line_to_its_standard_error_and_nothing_to_its_output() {
     let errors = error_of(&output);
     assert_eq!(errors.lines().count(), 1, "{errors}");
     assert!(errors.starts_with(START_OF_THE_LINE_THAT_WAITS));
+}
+
+#[test]
+fn a_run_of_an_allowed_key_starts_its_command_and_writes_nothing_of_the_key() {
+    let mac = Mac::new();
+    mac.server.allow(key_from_a_device("first", AN_ADDRESS));
+    let run = mac.starts(&["first"]);
+    let started = run.started.clone();
+
+    let output = run.output();
+
+    assert_eq!(output.status.code(), Some(0), "{}", error_of(&output));
+    assert!(started.exists());
+    assert_eq!(mac.server.count_of("POST"), 0);
+    assert_eq!(
+        [output.stdout, output.stderr],
+        [const { Vec::<u8>::new() }; 2]
+    );
+    let files = text_of_the_files_in(mac.home.folder.join("Library"));
+    assert!(files.contains("first"));
+    let found: Vec<String> = parts_of_the_secrets(value_from_a_device("first"), &[])
+        .into_iter()
+        .filter(|part| files.contains(part))
+        .collect();
+    assert_eq!(found, Vec::<String>::new());
 }
 
 #[test]
@@ -203,7 +231,7 @@ fn the_run_after_one_that_was_killed_withdraws_the_approval_of_that_one() {
 fn a_run_asks_for_the_state_every_2_seconds() {
     let mac = Mac::new();
     let run = mac.starts(&["first"]);
-    when(|| mac.server.count_of("GET") == 1);
+    when(|| mac.times_of_the_questions_for_the_state().len() == 1);
 
     thread::sleep(TIME_OF_THE_COUNTED_QUESTIONS);
 

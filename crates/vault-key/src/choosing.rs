@@ -4,7 +4,7 @@ use crate::keys_of_a_device::{KeyGivenForTheRun, KeysOfDevices};
 use crate::open::{Access, Open};
 use crate::opening::is_of_the_address_and_the_scheme_of;
 use crate::protocol::{Act, Names, Why};
-use std::iter;
+use crate::record::By;
 use std::time::SystemTime;
 
 pub struct OpenKeys {
@@ -25,8 +25,10 @@ pub enum Source {
     ADeviceForTheRunAlone {
         account: Option<String>,
     },
-    Added {
+    BroughtByTheRun {
         until: Option<SystemTime>,
+        by: By,
+        account: Option<String>,
     },
 }
 
@@ -35,10 +37,6 @@ const TROUBLE_OF_AN_ADDED_KEY: &str = "넣은 키가 키의 형식이 아닙니�
 pub struct Chosen {
     pub key: Key,
     pub source: Source,
-}
-
-fn names_of_each(names: &Names) -> impl Iterator<Item = &String> {
-    iter::once(&names.name).chain(&names.then)
 }
 
 fn is_of_a_key_that_is_not_open(why: &Why) -> bool {
@@ -103,11 +101,16 @@ impl OpenKeys {
         Some(
             opened
                 .as_a_key()
-                .map(|key| Chosen {
-                    key,
-                    source: Source::Added {
-                        until: opened.end(),
-                    },
+                .map(|key| {
+                    let (by, account) = opened.by_what_it_is_used();
+                    Chosen {
+                        key,
+                        source: Source::BroughtByTheRun {
+                            until: opened.end(),
+                            by,
+                            account,
+                        },
+                    }
                 })
                 .ok_or_else(|| Why::Trouble {
                     message: String::from(TROUBLE_OF_AN_ADDED_KEY),
@@ -133,7 +136,8 @@ impl OpenKeys {
         names: &Names,
         for_the_act_at: (Act, SystemTime),
     ) -> Names {
-        let mut not_open = names_of_each(names)
+        let mut not_open = names
+            .each()
             .zip(self.each_chosen(names, for_the_act_at))
             .filter(|(_, chosen)| waits_for_a_person(chosen))
             .map(|(name, _)| name.clone());
@@ -188,13 +192,11 @@ impl OpenKeys {
         for_the_act_at: (Act, SystemTime),
     ) -> Vec<Result<Chosen, Why>> {
         let mut first: Option<Key> = None;
-        names_of_each(names)
+        names
+            .each()
             .enumerate()
             .map(|(place, name)| {
-                if names_of_each(names)
-                    .take(place)
-                    .any(|before| before == name)
-                {
+                if names.each().take(place).any(|before| before == name) {
                     return Err(Why::NamedTwice { name: name.clone() });
                 }
                 let chosen = self.chosen((name, names.environment.as_deref()), for_the_act_at)?;
@@ -215,7 +217,7 @@ impl OpenKeys {
     ) -> Result<Vec<String>, Why> {
         let mut needed = Vec::new();
         let chosen = self.each_chosen(names, (Act::Run, now));
-        for (name, chosen) in names_of_each(names).zip(chosen) {
+        for (name, chosen) in names.each().zip(chosen) {
             if waits_for_a_person(&chosen) {
                 needed.push(name.clone());
             } else {

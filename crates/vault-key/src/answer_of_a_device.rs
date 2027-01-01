@@ -48,7 +48,8 @@ impl NamedKey {
         label_of(&self.name, self.environment.as_deref())
     }
 
-    fn names(&self, key: &KeyOfADevice) -> bool {
+    #[must_use]
+    pub fn names(&self, key: &KeyOfADevice) -> bool {
         self.name == key.name && self.environment == key.environment
     }
 }
@@ -60,20 +61,14 @@ pub fn labels_of(keys: &[NamedKey]) -> String {
 }
 
 #[must_use]
-pub fn ciphertext_of(
-    answer: &str,
-    approval: &Approval,
+pub fn ciphertext_for_the_asking_device(
+    text: &str,
+    name: &str,
     (opened_by, key_of_the_questions): (&AskingKey, &[u8]),
 ) -> Option<Ciphertext> {
-    let bytes = URL_SAFE_NO_PAD.decode(answer).ok()?;
+    let bytes = URL_SAFE_NO_PAD.decode(text).ok()?;
     let (version, after_the_version) = bytes.split_first_chunk()?;
     let (peer, sealed) = after_the_version.split_first_chunk::<BYTES_OF_A_PUBLIC_KEY>()?;
-    let name = [
-        NAME_OF_AN_ANSWER,
-        approval.id.as_str(),
-        &URL_SAFE_NO_PAD.encode(Sha256::digest(&approval.question)),
-    ]
-    .join("\n");
     (*version == VERSION_OF_THE_LAYOUT).then(|| Ciphertext {
         key: opened_by.key.clone(),
         public_key_of_the_peer: STANDARD.encode(peer),
@@ -82,6 +77,21 @@ pub fn ciphertext_of(
         sealed: STANDARD.encode(sealed),
         associated_data: String::new(),
     })
+}
+
+#[must_use]
+pub fn ciphertext_of(
+    answer: &str,
+    approval: &Approval,
+    opened_with: (&AskingKey, &[u8]),
+) -> Option<Ciphertext> {
+    let name = [
+        NAME_OF_AN_ANSWER,
+        approval.id.as_str(),
+        &URL_SAFE_NO_PAD.encode(Sha256::digest(&approval.question)),
+    ]
+    .join("\n");
+    ciphertext_for_the_asking_device(answer, &name, opened_with)
 }
 
 fn are_the_asked(given: &[GivenKey], asked: &[NamedKey]) -> bool {

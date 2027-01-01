@@ -90,6 +90,10 @@ impl FurtherAccount {
     pub fn was_asked_nothing(&self) -> bool {
         self.server.requests().is_empty()
     }
+
+    pub fn was_asked_for_no_approval(&self) -> bool {
+        self.server.requests_about_approvals().is_empty()
+    }
 }
 
 pub fn given(name: &str, by: By) -> KeyOfALine {
@@ -161,6 +165,10 @@ impl ConnectedMac {
 
     pub fn was_asked_nothing(&self) -> bool {
         self.server.requests().is_empty()
+    }
+
+    pub fn was_asked_for_no_approval(&self) -> bool {
+        self.server.requests_about_approvals().is_empty()
     }
 }
 

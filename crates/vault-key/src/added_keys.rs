@@ -1,6 +1,7 @@
 use crate::asking_keys::{AskingKey, Ciphertext};
 use crate::enclave::{self, HelperProgram};
 use crate::keys::{is_an_environment, key_of_its_fields, FieldsOfAKey, Key, Level, Scheme};
+use crate::record::By;
 use crate::sealed::{self, random_bytes, seal};
 use ::vault_file::keys::{is_an_address_for_a_new_key, KIND_OF_A_KEY};
 use ::vault_file::lock;
@@ -121,6 +122,12 @@ pub struct AddedKey {
 }
 
 #[derive(Clone, Deserialize, Serialize)]
+pub struct Allowed {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
 pub struct OpenedAddedKey {
     pub name: String,
     pub environment: Option<String>,
@@ -128,6 +135,8 @@ pub struct OpenedAddedKey {
     pub address: String,
     pub access_key_id: String,
     pub unix_time_of_its_end: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed: Option<Allowed>,
     pub value: Zeroizing<String>,
 }
 
@@ -353,6 +362,7 @@ impl AddedKey {
                 .and_then(end_of)
                 .and_then(|end| end.duration_since(SystemTime::UNIX_EPOCH).ok())
                 .map(|since| since.as_secs()),
+            allowed: None,
             value,
         }
     }
@@ -381,6 +391,13 @@ impl OpenedAddedKey {
     pub fn end(&self) -> Option<SystemTime> {
         self.unix_time_of_its_end
             .map(|seconds| SystemTime::UNIX_EPOCH + Duration::from_secs(seconds))
+    }
+
+    #[must_use]
+    pub fn by_what_it_is_used(&self) -> (By, Option<String>) {
+        self.allowed.as_ref().map_or((By::Added, None), |allowed| {
+            (By::Allowed, allowed.account.clone())
+        })
     }
 
     #[must_use]

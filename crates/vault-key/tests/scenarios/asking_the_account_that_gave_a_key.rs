@@ -18,10 +18,10 @@ fn assert_the_first_account_is_asked_first(
     names: Names,
 ) {
     let name = names.name.clone();
-    let asked_before = further.server.requests();
+    let asked_before = further.server.requests_about_approvals();
     let run = mac.starts_a_run_of(names);
     mac.until_an_approval_of(&[&name]);
-    assert_eq!(further.server.requests(), asked_before);
+    assert_eq!(further.server.requests_about_approvals(), asked_before);
     run.cut();
 }
 
@@ -31,10 +31,10 @@ fn assert_the_further_account_is_asked_first(
     names: Names,
 ) {
     let name = names.name.clone();
-    let asked_before = mac.server.requests();
+    let asked_before = mac.server.requests_about_approvals();
     let run = mac.starts_a_run_of(names);
     further.until_an_approval_of(&[&name]);
-    assert_eq!(mac.server.requests(), asked_before);
+    assert_eq!(mac.server.requests_about_approvals(), asked_before);
     run.cut();
 }
 
@@ -129,7 +129,7 @@ fn of_two_further_accounts_with_the_address_of_the_line_the_lower_identifier_is_
 
     assert_the_further_account_is_asked_first(&mac, &lower, private());
 
-    assert!(higher.was_asked_nothing());
+    assert!(higher.was_asked_for_no_approval());
 }
 
 #[test]

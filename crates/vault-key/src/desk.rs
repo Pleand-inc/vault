@@ -348,11 +348,11 @@ impl Desk {
                     closing: Closing::WithTheRun,
                     account: None,
                 }),
-                Source::Added { until } => Ok(UsedKey {
+                Source::BroughtByTheRun { until, by, account } => Ok(UsedKey {
                     key,
-                    by: By::Added,
+                    by,
                     closing: Closing::OfAnAddedKey { until },
-                    account: None,
+                    account,
                 }),
                 Source::TheVault | Source::TheVaultWithoutAnApproval => {
                     self.used_of_the_vault(key, (asked, now, parts))

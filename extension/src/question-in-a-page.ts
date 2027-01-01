@@ -1,3 +1,4 @@
+import { colorsOfThePart } from "chrome-vault/src/colors-in-a-page";
 import { momentOfAPage } from "chrome-vault/src/kinds-of-numbers";
 import {
   keepTheFocusInThePage,
@@ -23,23 +24,24 @@ const wordsOfAYes = {
 const itWasNotSaved = "저장하지 못했어요. 다시 눌러 주세요";
 
 const styles = `
+  ${colorsOfThePart("question")}
   .question{box-sizing:border-box;width:min(320px,calc(100vw - 16px));padding:12px;
-    font:13px/1.5 system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;background:#fff;color:#17171f;
-    border:1px solid #e2e2ea;border-radius:10px;box-shadow:0 6px 24px rgb(0 0 0/.18);word-break:keep-all;overflow-wrap:anywhere}
-  .head{font-size:11px;color:#676779;margin-bottom:4px}
+    font:13px/1.5 system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;background:var(--surface);color:var(--text);
+    border:1px solid var(--border);border-radius:10px;box-shadow:0 6px 24px rgb(0 0 0/.18);word-break:keep-all;overflow-wrap:anywhere}
+  .head{font-size:11px;color:var(--muted);margin-bottom:4px}
   p{margin:0}
   .sentence{font-weight:600;text-wrap:balance}
-  .whose{color:#676779}
+  .whose{color:var(--muted)}
   .buttons{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:12px}
   .buttons[hidden]{display:none}
-  button{all:unset;box-sizing:border-box;min-height:32px;padding:6px 12px;border-radius:8px;cursor:pointer;font-weight:500;color:#4f46e5}
+  button{all:unset;box-sizing:border-box;min-height:32px;padding:6px 12px;border-radius:8px;cursor:pointer;font-weight:500;color:var(--accent)}
   button[hidden]{display:none}
-  button:hover{background:#eef0ff}
-  .not-at-this-site{margin:0 auto 0 -4px;padding:6px 4px;color:#676779}
-  .yes{background:#4f46e5;color:#fff}
-  .yes:hover{background:#4338ca}
-  button:focus-visible{outline:2px solid #4f46e5;outline-offset:2px}
-`;
+  button:hover{background:var(--accent-soft)}
+  .not-at-this-site{margin:0 auto 0 -4px;padding:6px 4px;color:var(--muted)}
+  .yes{background:var(--accent);color:var(--accent-text)}
+  .yes:hover{background:var(--accent-hover)}
+  button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+` as const;
 
 function partWith<Tag extends keyof HTMLElementTagNameMap>(
   tag: Tag,

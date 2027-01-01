@@ -1,3 +1,4 @@
+import { colorsOfThePart } from "chrome-vault/src/colors-in-a-page";
 import { FieldsOfThePage } from "chrome-vault/src/login-in-the-fields";
 import {
   placeOfTheIconIn,
@@ -432,15 +433,16 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
     host.style.cssText = "all:initial;position:absolute;z-index:2147483647;";
     const root = host.attachShadow({ mode: "closed" });
     root.innerHTML = `<style>
-      .menu{font:13px/1.4 system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;background:#fff;color:#17171f;
-        border:1px solid #e2e2ea;border-radius:10px;box-shadow:0 6px 24px rgb(0 0 0/.18);padding:4px;min-width:220px}
-      .head{font-size:11px;color:#676779;padding:6px 8px 4px}
+      ${colorsOfThePart("menu")}
+      .menu{font:13px/1.4 system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;background:var(--surface);color:var(--text);
+        border:1px solid var(--border);border-radius:10px;box-shadow:0 6px 24px rgb(0 0 0/.18);padding:4px;min-width:220px}
+      .head{font-size:11px;color:var(--muted);padding:6px 8px 4px}
       button{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 8px;border-radius:6px;cursor:pointer}
-      button:hover,button:focus-visible{background:#eef0ff;outline:none}
-      button[aria-checked=true]{background:#f4f4f8}
-      button[aria-checked=true] .title::after{content:" ✓ 현재";color:#4f46e5;font-weight:500;font-size:11px}
-      .title{font-weight:600}.user{color:#676779;font-size:12px}
-      .make{color:#4f46e5;font-weight:500}
+      button[aria-checked=true]{background:var(--surface-2)}
+      button:hover,button:focus-visible{background:var(--accent-soft);outline:none}
+      button[aria-checked=true] .title::after{content:" ✓ 현재";color:var(--accent);font-weight:500;font-size:11px}
+      .title{font-weight:600}.user{color:var(--muted);font-size:12px}
+      .make{color:var(--accent);font-weight:500}
     </style>`;
     const list = document.createElement("div");
     list.className = "menu";
@@ -523,13 +525,14 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
     host.style.cssText = "all:initial;position:fixed;z-index:2147483647;";
     const root = host.attachShadow({ mode: "closed" });
     root.innerHTML = `<style>
+      ${colorsOfThePart("box")}
       .box{box-sizing:border-box;width:max-content;max-width:min(320px,calc(100vw - 16px));font:13px/1.4 system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;
-        background:#fff;color:#17171f;border:1px solid #e2e2ea;border-radius:10px;box-shadow:0 6px 24px rgb(0 0 0/.18);padding:4px;word-break:keep-all}
-      .head{font-size:11px;color:#676779;padding:6px 8px 4px}
+        background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;box-shadow:0 6px 24px rgb(0 0 0/.18);padding:4px;word-break:keep-all}
+      .head{font-size:11px;color:var(--muted);padding:6px 8px 4px}
       p{margin:0;padding:4px 8px 8px}
-      button{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 8px;border-radius:6px;cursor:pointer;color:#4f46e5;font-weight:500}
-      button:hover{background:#eef0ff}
-      button:focus-visible{outline:2px solid #4f46e5;outline-offset:-2px}
+      button{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 8px;border-radius:6px;cursor:pointer;color:var(--accent);font-weight:500}
+      button:hover{background:var(--accent-soft)}
+      button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
     </style>`;
     const whole = document.createElement("div");
     whole.className = "box";

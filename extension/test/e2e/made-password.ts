@@ -16,6 +16,7 @@ import {
   pressTheIconIn,
   rowsOn,
 } from "chrome-vault/test/e2e/list-at-a-field";
+import { LooksOfTheParts } from "chrome-vault/test/e2e/looks-of-the-parts";
 import { site } from "chrome-vault/test/e2e/pages-that-sign-in";
 import {
   changeOfAPassword,
@@ -374,6 +375,21 @@ async function countsThePressesOfAPersonAlone() {
   log("페이지가 대신 누르거나 가리고 누르게 하지 못함");
 }
 
+async function drawsThePartsInTheLookOfTheDevice() {
+  const colors = new LooksOfTheParts(chromium, sites);
+  await colors.prepare();
+  await colors.areThoseOfThePopupAtRest();
+  log("목록, 상자, 물음의 색이 밝은 화면과 어두운 화면에서 팝업의 색과 같음");
+  await colors.showThePointerAndTheFocus();
+  log("포인터와 키보드의 포커스가 있는 줄과 버튼이 두 화면에서 드러남");
+  await colors.followTheDeviceWhileOpen();
+  log("열려 있는 동안 기기의 화면이 바뀌면 색이 따라가고 포커스는 그대로임");
+  await colors.areNotThoseOfThePage();
+  log(
+    "페이지의 색, 색 구성, 팝업의 변수에 준 값은 목록, 상자, 물음의 색을 바꾸지 못함",
+  );
+}
+
 async function isPressedByTheKeyboard() {
   await chromium.hold([]);
   const page = await tabWith(signUp);
@@ -437,6 +453,7 @@ try {
   await takesTheUserNameThatIsSent();
   await saysThatNothingWasMade();
   await countsThePressesOfAPersonAlone();
+  await drawsThePartsInTheLookOfTheDevice();
   await isPressedByTheKeyboard();
   await offersNothingAfterTheBrowserWasClosed();
   await makesNothingWhileLocked();

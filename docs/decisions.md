@@ -703,6 +703,19 @@ The layout is that of `wrappedKey` in `../docs/requests-of-the-server.md`. The n
 
 - Reason: the extension makes it from the key of the account in one step. A copy would stay after the asking device ended, and the Mac holds it wrapped alone.
 
+### `src/match-of-the-permissions.ts` `MatchOfThePermissions` A match seals a changed key again for the Macs that may use it
+
+- Reason: the agreement of a match is the one place that says that the file and the account hold the same content at a version.
+- Rejected: to seal at the moment of a change. The version of the account is not known there, and a change that came from another device would need a second way.
+- A permission ends by the settings of the web, and a key is sealed only when the settings that the device follows allow it too. The server could otherwise loosen them.
+- Cost: for a person whose devices all follow a stricter setting than that of the web, a changed key of that type stays at its old value on the Mac until the person confirms the setting.
+
+### `src/seal-of-a-permission.ts` A seal of the account in the description says who allowed a key
+
+- Reason: a device seals again without a person. If it took the list of the server for the word of the person, a server could name any key for any Mac of the person and get a copy that the commands of that Mac use without an approval.
+- Rejected: to take a description that opens with the key of the questions as proof. The Mac holds that key too, so the server and a program on the Mac could make one together.
+- Cost: a server can give back a permission that has ended, with its own seal, and a device then seals the key again for it.
+
 ### `../crates/vault/presence/main.swift` The two private keys of a Mac ask for no presence
 
 They are made in the Secure Enclave with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` and the flag `privateKeyUsage` alone. What was tried of it is in [platform-facts.md](platform-facts.md).

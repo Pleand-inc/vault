@@ -33,7 +33,7 @@
 | `POST /api/approvals` `{ question }` | 묻는 기기 | 승인을 청한다. 201 `{ id, endsAt }`. `endsAt` 은 10분 뒤다. `question` 은 1~4096바이트다 |
 | `GET /api/approvals/<id>` | 그 승인을 청한 묻는 기기 | `{ state, answer }`. `state` 는 `waits`, `given`, `refused`, `ended` 가운데 하나이고, `answer` 는 `given` 일 때만 있고 나머지는 `null` 이다. `endsAt` 이 지나면 답을 받은 승인도 `ended` 이고 답이 없다 |
 | `DELETE /api/approvals/<id>` | 그 승인을 청한 묻는 기기 | 기다리는 승인을 끝내고, 답을 받은 승인이면 질문과 답을 지운다. 끝내거나 지울 것이 없어도 200 |
-| `GET /api/allowed-keys` | 기기 | 그 사람의 묻는 기기들에 [허용한 키](#허용한-키)의 목록. `{ value: [{ id, askingDevice, entry, version, allowedAt }] }` |
+| `GET /api/allowed-keys` | 기기 | 그 사람의 묻는 기기들에 [허용한 키](#허용한-키)의 목록. `{ value: [{ id, askingDevice, entry, version, allowedAt, description }] }` |
 | `PUT /api/allowed-keys/<id>` `{ askingDevice, entry, version, description, sealedKey }` | 기기 | 키를 허용하거나, 허용한 키를 항목의 지금 버전으로 다시 잠근다. 처음이면 201, 이미 있으면 200. 답은 `{ id, askingDevice, entry, version, allowedAt }` |
 | `DELETE /api/allowed-keys/<id>` | 기기 | 허용을 끝내고 잠근 글 둘을 지운다. 204 |
 | `GET /api/asking-devices/<id>/allowed-keys` | 그 묻는 기기 | 그 묻는 기기에 허용한 키의 목록. `{ value: [{ id, entry, version, allowedAt, description }] }`. 이 요청을 모르는 서버는 404 로 답하고, 그 서버의 묻는 기기는 승인을 청한다 |
@@ -116,6 +116,8 @@
 | --- | --- |
 | `description` | `1 ‖ 벡터 12 ‖ 암호문과 태그`. 1~4096바이트 |
 | `sealedKey` | `1 ‖ 임시 공개 키 65 ‖ 벡터 12 ‖ 암호문과 태그`. 1~65,536바이트 |
+
+`description` 을 연 글은 `{ name, environment, seal }` 이다. `seal` 은 계정의 키에서 끌어낸 키로 만든 HMAC-SHA-256 이고, 사람, 묻는 기기, `<id>`, 항목을 덮는다. 기기는 이 `seal` 이 맞는 허용에만 바뀐 키를 다시 잠가 보낸다. 서버는 `seal` 을 만들 수 없다.
 
 `PUT /api/allowed-keys/<id>` 가 거부되는 것은 셋이다.
 

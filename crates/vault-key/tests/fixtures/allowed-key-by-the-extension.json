@@ -1,0 +1,22 @@
+{
+  "keyOfTheAccount": "NV1pYPpgIs9Wu8E8sSPvwlKDkQTWkI2a7BNpp3qhkTw",
+  "person": "d34f6aae-1c4f-4975-acfc-82f53016172e",
+  "permission": {
+    "id": "5d1f6f0e-3c0a-4f0c-9d3e-6a1b0c7e2f41",
+    "askingDevice": "95b44589-d482-4ca4-afbd-728eb4dc3d1e",
+    "entry": "0b9e7c52-7f1d-4f65-8a53-2c4d5e6f7a80",
+    "version": 3,
+    "description": "AYIlKCvCLVyLM67DkqoNUyA9lLGTwR4imlXNN78vxBgU0mUqhSQAT3J6XBePIQHEytX8w8gVexZy0sOJKdYodX3H68DisA8Lpcm43psSERtyNjCiox8qSDIH1J6r6D2g0NC8it07wDQclJcMwhyrtAvOcLDD",
+    "sealedKey": "AQQHrCuGU2w9s_7BCuDUfwbY9IdGp15LA52sK8ubSgrHa8E5--g9aD5FdIhahipdzzmusOQe-SoiCJDImT0gOtsFd9tjiKJ-6y9Hw-Gf-7U4oOwxfe8a5LSTVY0-cdyXTgWGOVzK5CLRYUkr9qAgO3zyW24KNRltKkNQ9L9oP6DIAnwIlr-_KbAz5NArm-IaadKA8fWrOduA8hdSUzSQKq8MrV6Nlmy6J5oSyDkCFjGefjbaWzl_JnCpUUtXvhnirNOfm62xk2cV4Z6JXXB5069DUfuKI_kXhCBGiwEWKxGvoSoO2tW2mZ8rYHrv1tQMTytSSbVWj7QBXjbYKWHnxdLqZwS4"
+  },
+  "gives": {
+    "name": "first",
+    "environment": null,
+    "level": "open",
+    "kind": "key",
+    "url": "https://localhost:1/",
+    "scheme": "bearer",
+    "username": null,
+    "password": "value of the shared example"
+  }
+}

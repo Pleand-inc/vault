@@ -1,9 +1,13 @@
 #![cfg(test)]
 
 use crate::support::{wait_for_the_end_of, World, LONGEST_WAIT, PASSWORD, PROGRAM};
+use signal_hook::consts::SIGINT;
+use signal_hook::iterator::Signals;
+use signal_hook::low_level;
 use std::io::{Read, Write};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::Once;
 use std::thread;
 
 pub const BACKSPACE: &str = "\u{7f}";
@@ -64,8 +68,22 @@ impl Drop for Terminal {
     }
 }
 
+fn let_each_started_program_hear_an_interrupt() {
+    static HANDLER_THAT_NO_STARTED_PROGRAM_KEEPS: Once = Once::new();
+    HANDLER_THAT_NO_STARTED_PROGRAM_KEEPS.call_once(|| {
+        let mut interrupts = Signals::new([SIGINT]).unwrap();
+        thread::spawn(move || {
+            interrupts
+                .forever()
+                .next()
+                .map(low_level::emulate_default_handler)
+        });
+    });
+}
+
 impl Terminal {
     pub fn of(surroundings: &World, words: &[&str]) -> Self {
+        let_each_started_program_hear_an_interrupt();
         let mut command = Command::new("/usr/bin/script");
         surroundings.surround(&mut command);
         let mut script = command

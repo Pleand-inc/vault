@@ -31,6 +31,7 @@ import {
   entryOf,
   identifiersOf,
 } from "chrome-vault/test/match-devices";
+import { offeredBy, valuesAllowedTo } from "chrome-vault/test/offers-of-a-mac";
 import {
   allowedTo,
   keyInTheCopyOf,
@@ -208,6 +209,32 @@ test("a match seals a changed key of a further account for a Mac of that account
   assert.equal(keyInTheCopyOf(mac, permission).password, "new value");
   assert.deepEqual(
     fake.askedOf(lineOfThePutOfThePermission(permission.id)),
+    [],
+  );
+});
+
+test("a key that a computer of a further account offered goes into the file of that account alone, by its server alone", async () => {
+  const account = await accountAtAnotherServer("https://vault.third.example");
+  const { fake: server, address } = account.pages;
+  const mac = await askingMacOf(
+    {
+      fake: server,
+      address,
+      keyOfTheAccount: await account.pages.keyOfTheAccount(),
+    },
+    "작업실 맥",
+  );
+  const offer = offeredBy(mac);
+  const ofTheFirst = identifiersOf(await device.entries());
+  fake.asked.length = 0;
+
+  await requestsAfter(startAMatch);
+
+  assert.ok(server.personOf(address).entries.has(offer.id));
+  assert.deepEqual(valuesAllowedTo(mac), ["offered value"]);
+  assert.deepEqual(identifiersOf(await device.entries()), ofTheFirst);
+  assert.deepEqual(
+    fake.asked.filter(({ path }) => path.includes(offer.id)),
     [],
   );
 });

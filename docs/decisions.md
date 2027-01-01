@@ -726,6 +726,15 @@ The layout is that of `wrappedKey` in `../docs/requests-of-the-server.md`. The n
 - Rejected: to take a description that opens with the key of the questions as proof. The Mac holds that key too, so the server and a program on the Mac could make one together.
 - Cost: a server can give back a permission that has ended, with its own seal, and a device then seals the key again for it.
 
+### `src/match-of-the-offers.ts` `MatchOfTheOffers` An offered key becomes an entry with the identifier of its offer
+
+- Reason: two devices that take one offer write one entry, and a device that finds the entry knows that the offer was taken, without a memory of its own.
+- An offer changes no key, and waits while another key has its name and environment. Each program on a computer can offer. One that could replace a key would put a value of its own before every other computer, and a second key of a name ends each approval for it.
+- The list of the entries is read again right before the write. An offer whose end was lost would otherwise bring back a key that a person deleted, and a name can be taken by a key that another device sent a moment ago.
+- The key is allowed to the computer that offered it without a confirmation. That computer holds the value already, and a confirmation would stop the program that got the key.
+- Cost: that computer gets each later value of the key too, until the person ends the permission or the connection.
+- Cost: one request more for each connected device at each match.
+
 ### `../crates/vault/presence/main.swift` The two private keys of a Mac ask for no presence
 
 They are made in the Secure Enclave with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` and the flag `privateKeyUsage` alone. What was tried of it is in [platform-facts.md](platform-facts.md).

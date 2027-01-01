@@ -257,7 +257,7 @@ test("an entry of each of two companies goes to its own company alone, and so do
   assert.equal(fake.personOf(addresses.q).entries.size, 0);
 });
 
-test("a match in a shared company with nothing new asks for six lists, once each, and writes nothing", async () => {
+test("a match in a shared company with nothing new asks for seven lists, once each, and writes nothing", async () => {
   const { company, e1 } = await sharedWith("GitHub");
   const { writes } = e1;
 
@@ -267,6 +267,7 @@ test("a match in a shared company with nothing new asks for six lists, once each
     `GET /api/companies/${company.id}`,
     "GET /api/devices",
     `GET /api/companies/${company.id}/entries`,
+    "GET /api/offered-keys",
     "GET /api/words-of-the-shops",
   ]);
   assert.equal(e1.writes, writes);

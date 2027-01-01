@@ -669,6 +669,7 @@ async function matchedCompany(
     const endedWith = (reason: ReasonToStop | null, isStopped: boolean) => ({
       told: match.told(isStopped),
       again: match.isToRunAgain,
+      isStopped,
       isShared: !isStopped && match.sharesTheEntries(),
       notTaken: match.notTaken,
       reason,
@@ -701,12 +702,14 @@ async function leaveWhatIsNotListed(
 }
 
 export interface MatchedCompanies {
+  isWhole: boolean;
   again: boolean;
   shared: string[];
   notTaken: string[];
 }
 
 export const noCompanyIsMatched = {
+  isWhole: false,
   again: false,
   shared: [],
   notTaken: [],
@@ -725,6 +728,7 @@ export async function matchTheCompanies(by: CompaniesToMatch) {
   const shared = new Array<string>();
   const notTaken = new Array<string>();
   let isAway = false;
+  let isWhole = true;
   let again = false;
   for (const company of companies.toSorted(byIdentifier)) {
     if (isAway) {
@@ -736,6 +740,7 @@ export async function matchTheCompanies(by: CompaniesToMatch) {
     if (matched.isShared) shared.push(company.id);
     notTaken.push(...matched.notTaken);
     again ||= matched.again;
+    isWhole &&= !matched.isStopped;
     if (matched.reason === "away") isAway = true;
     else if (matched.reason !== null) throw new Stopped(matched.reason);
   }
@@ -745,5 +750,5 @@ export async function matchTheCompanies(by: CompaniesToMatch) {
       companies: told,
     } satisfies StateOfTheCompanies,
   });
-  return { again, shared, notTaken } satisfies MatchedCompanies;
+  return { isWhole, again, shared, notTaken } satisfies MatchedCompanies;
 }

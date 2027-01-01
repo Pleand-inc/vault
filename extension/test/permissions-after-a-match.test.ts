@@ -297,6 +297,7 @@ test("a match asks for the permissions after the companies, and for the settings
   assert.deepEqual(withOne.slice(withOne.indexOf("GET /api/companies") + 1), [
     lineOfThePermissions,
     lineOfTheSettings,
+    "GET /api/offered-keys",
     "GET /api/words-of-the-shops",
   ]);
 
@@ -305,6 +306,7 @@ test("a match asks for the permissions after the companies, and for the settings
 
   assert.deepEqual(withNone.slice(withNone.indexOf("GET /api/companies") + 1), [
     lineOfThePermissions,
+    "GET /api/offered-keys",
     "GET /api/words-of-the-shops",
   ]);
 });

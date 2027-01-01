@@ -20,8 +20,8 @@ import type {
 import { KEY_SCHEMES } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
 
-const addressOfAKey = /^https:\/\/[A-Za-z0-9.:-]+(?:\/[^?#]*)?$/u;
-const environmentOfAKey = /^[a-z0-9-]{1,32}$/u;
+export const addressOfAKey = /^https:\/\/[A-Za-z0-9.:-]+(?:\/[^?#]*)?$/u;
+export const environmentOfAKey = /^[a-z0-9-]{1,32}$/u;
 
 const textOrNone = z.string().default("");
 

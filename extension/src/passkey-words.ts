@@ -54,7 +54,7 @@ export const makeThePasskey = "패스키 만들기";
 export const theRecoveryKeyOfAVaultWithAPasskey =
   "패스키를 쓸 수 없을 때 금고를 여는 유일한 방법이에요. 완료를 눌러야 금고가 만들어져요";
 export const theVaultIsMade =
-  "금고를 만들었어요. 도구 모음의 Chrome Vault 아이콘을 눌러 계정을 추가해 주세요";
+  "금고를 만들었어요. 금고를 연 채 사이트에 로그인하면 저장할지 물어요. 그 사이트에서 도구 모음의 Chrome Vault 아이콘을 눌러 직접 추가할 수도 있어요";
 export const thereIsAVaultAlready = "이미 금고가 있어서 새로 만들지 않았어요";
 
 export const makeAMasterPassword = "복구 키로 마스터 비밀번호 만들기";

@@ -33,7 +33,9 @@ export interface CopyForAnAskingDevice {
   sealedKey: Bytes;
 }
 
-const keyOfTheDescriptions = ({ keyOfTheQuestions }: ReaderOfACopy) =>
+export const cipherOfTheQuestions = ({
+  keyOfTheQuestions,
+}: Pick<ReaderOfACopy, "keyOfTheQuestions">) =>
   globalThis.crypto.subtle.importKey(
     "raw",
     keyOfTheQuestions,
@@ -64,7 +66,7 @@ async function descriptionOf(
 ) {
   const seal = base64UrlOf(await sealOfAPermission(reader, permission));
   return laidOut(
-    await keyOfTheDescriptions(reader),
+    await cipherOfTheQuestions(reader),
     utf8(JSON.stringify({ name, environment, seal })),
     placeOfADescription(reader, permission),
   );
@@ -86,7 +88,7 @@ export async function wasMadeByTheAccount(
   permission: ListedPermission,
 ) {
   const plaintext = await openedLayout(
-    await keyOfTheDescriptions(reader),
+    await cipherOfTheQuestions(reader),
     permission.description,
     placeOfADescription(reader, permission),
   );

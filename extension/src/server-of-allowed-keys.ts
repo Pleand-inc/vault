@@ -2,7 +2,7 @@ import { base64UrlOf, bytesOfTheServer } from "chrome-vault/src/base64url";
 import type { CopyForAnAskingDevice } from "chrome-vault/src/copy-for-an-asking-device";
 import { version } from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
-import { answeredTo, readAs } from "chrome-vault/src/server";
+import { answeredTo, readAs, refusalForAReason } from "chrome-vault/src/server";
 import type { Server, SigningDevice } from "chrome-vault/src/server";
 
 const identifier = z.uuid().lowercase();
@@ -22,6 +22,8 @@ const permissionsOfTheServer = z.object({
   value: z.array(listedPermission),
 });
 
+const answeredCopy = z.union([permissionOfTheServer, refusalForAReason]);
+
 export type Permission = z.infer<typeof permissionOfTheServer>;
 
 export type ListedPermission = z.infer<typeof listedPermission>;
@@ -39,26 +41,43 @@ export async function permissionsOf(server: Server, device: SigningDevice) {
   );
 }
 
-export async function putAPermission(
+function answerToACopy(
   server: Server,
   device: SigningDevice,
   { permission, description, sealedKey }: CopyForAnAskingDevice,
 ) {
   const { id, askingDevice, entry, version: sealedAt } = permission;
-  return readAs(
-    await answeredTo(server, device, {
-      method: "PUT",
-      path: placeOfThePermission(id),
-      body: {
-        askingDevice,
-        entry,
-        version: sealedAt,
-        description: base64UrlOf(description),
-        sealedKey: base64UrlOf(sealedKey),
-      },
-    }),
-    { form: z.unknown(), taken: [200, 201], refused: [401, 404, 409] },
-  );
+  return answeredTo(server, device, {
+    method: "PUT",
+    path: placeOfThePermission(id),
+    body: {
+      askingDevice,
+      entry,
+      version: sealedAt,
+      description: base64UrlOf(description),
+      sealedKey: base64UrlOf(sealedKey),
+    },
+  });
+}
+
+export async function putAPermission(
+  ...asked: Parameters<typeof answerToACopy>
+) {
+  return readAs(await answerToACopy(...asked), {
+    form: z.unknown(),
+    taken: [200, 201],
+    refused: [401, 404, 409],
+  });
+}
+
+export async function putThePermissionOfAnOffer(
+  ...asked: Parameters<typeof answerToACopy>
+) {
+  return readAs(await answerToACopy(...asked), {
+    form: answeredCopy,
+    taken: [200, 201, 409],
+    refused: [401, 404],
+  });
 }
 
 export async function endAPermission(

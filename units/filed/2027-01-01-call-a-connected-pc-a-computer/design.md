@@ -59,3 +59,33 @@ Ended: 2027-01-01T08:46:02Z
 Cut:
 
 - none
+
+## Use as the user
+
+No look was made before the build. One run looked at the built program `vault` on macOS with its two READMEs, as a person who keeps keys in it and as an agent that calls it.
+
+What each of them uses for the same today was not recorded. The run was told to start no command that asks for the presence of a person, adds or uses a key, enrolls with an authenticator app or updates the program.
+
+The run named no place where the word `컴퓨터` stopped or misled it.
+
+Returned, and settled in this unit:
+
+- `extension/README.md` says that the button to connect stands in Chrome on Windows when `vault` is installed in WSL, `README.md` did not say how that is done, and its heading of `vault key` named macOS alone. `README.md` now has a section on WSL, the heading names it, and the sentence links to the section. No run looked at this mend.
+
+Returned, and not changed by this unit. Each is a finding, or has the record that answers it:
+
+- The help does not say how the commands are connected to an account, and `vault key state` does not say whether they are. Findings of `commands-of-the-vault` and `keys-for-commands`.
+- `vault help` with a name that is no group prints the whole help. A finding of `commands-of-the-vault`.
+- `vault login add` saves a login that the extension can fill nowhere without a word, and `vault login remove` asks for the master password before it says that a name is missing. Findings of `commands-of-the-vault`.
+- `vault file use` does not say that the vault stays at the place before. A finding of `file-of-the-vault`.
+- `vault key enroll` without a vault ends with the words of the system, and `vault key state` names no next step. Findings of `keys-for-commands`.
+- `vault key list` gives an agent no way to learn the name of a key of the vault. A finding of `keys-that-a-program-adds`.
+- The help of `vault key run` does not say that a run waits for an approval. A finding of `runs-that-ask-another-device`.
+- Each command on the file of the vault asks for the master password again. A finding of `commands-of-the-vault`.
+- The app for the iPhone is in no store, the files of an install are not signed, a computer whose screen is locked asks no device, and the account needs a server. `README.md` tells each of them as it is.
+
+The pages and the cards of the extension that hold the word got no look. A person meets them with an account on a server and with a computer whose commands are connected.
+
+The run could not try a use of a key, a change of the master password, a recovery, the disconnecting of Chrome, Windows, WSL, and an update from the version before.
+
+Ended: 2027-01-01T12:53:18Z

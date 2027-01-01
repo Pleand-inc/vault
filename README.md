@@ -91,6 +91,22 @@ git pull; .\scripts\install.ps1   # 새 소스로 업데이트
 `install.ps1` 이 만든 `vault.exe` 는 Visual C++ 런타임이 없는 컴퓨터에서도 돈다. 직접 `cargo build` 로 만든 `vault.exe` 는 그 런타임이
 있어야 돈다. 같은 것을 직접 만들려면 `RUSTFLAGS` 에 `-C target-feature=+crt-static` 을 넣는다.
 
+### WSL
+
+Windows 에 설치한 금고와 별도로, WSL 안에서 도는 명령이 키를 쓰게 하려면 그 WSL 에도 `vault` 를 설치한다. Windows 11 과 TPM 이 있는
+컴퓨터라야 한다. WSL 의 셸에서 한다.
+
+```sh
+git clone https://github.com/Pleand-inc/vault.git
+cd vault
+./scripts/install-in-wsl.sh               # 처음 설치. 관리자 확인을 묻지 않는다
+git pull && ./scripts/install-in-wsl.sh   # 새 소스로 업데이트
+```
+
+`vault` 는 `~/.local/bin` 에 놓인다. WSL 에서는 [프로그램이 넣는 키](#프로그램이-넣는-키-vault-key-add)를 쓴다.
+[명령을 계정에 연결하면](extension/README.md#회사-계정에-연결) 계정에서 허용한 키와, 다른 기기에서 승인받은 금고의 키도 쓴다.
+이 컴퓨터를 금고에 등록하는 `vault key enroll` 은 WSL 에서 되지 않는다.
+
 ### Chrome 에 확장 넣기
 
 두 시스템 모두 처음 한 번만 한다.
@@ -233,7 +249,7 @@ Dock 에서 띄운 Chrome 은 `~/.zshrc` 를 읽지 않으므로 셸의 `VAULT_F
 `vault login`, `vault key`, `vault file` 은 금고 파일의 항목만 다룬다. `vault key run` 만 다른 계정의 키를
 [그 계정의 기기에 청해](#다른-기기에서-승인하기) 쓴다. 금고 파일을 옮기거나 지울 때는 이 폴더도 함께 옮기거나 지운다.
 
-### 명령이 쓰는 키 (`vault key`, macOS)
+### 명령이 쓰는 키 (`vault key`, macOS 와 WSL)
 
 API 키처럼 명령이 서비스에 보내는 값은 금고에 **키**로 넣는다. 키는 값을 읽지 않고 쓰게 한다: 명령은 이 컴퓨터의
 주소와 그 실행만의 토큰을 받고, 값은 `vault` 가 서비스로 가는 요청에 붙인다.

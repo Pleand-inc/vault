@@ -158,7 +158,7 @@ fn the_end_of_the_first_of_two_connections_leaves_the_run_to_the_further_account
     further.until_an_approval_of(&["private"]);
 
     run.until_it_told(
-        "이 Mac의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.",
+        "이 컴퓨터의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.",
     );
     further.press_yes_at(&["private"]);
     run.ended().succeeded();

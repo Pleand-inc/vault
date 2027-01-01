@@ -284,7 +284,7 @@ At each key of the question that the vault of the device holds once, the card SH
 
 ### Requirement: The popup offers no answer to an asking device that is not confirmed
 
-When the asking device of an approval is not in the list of `GET /api/asking-devices`, its seal does not hold, its description does not open, or the question does not open with its key of the questions to the form of a question, the popup SHALL show `확인할 수 없는 승인 요청이 있어요. 회사 계정 페이지에서 명령을 연결한 Mac을 확인해 주세요` in the place of the card, without a button to answer it, and nothing of the question. The form of a question is that of a run, without a field `kind`, or that of a login, without a field beside its five, and no other.
+When the asking device of an approval is not in the list of `GET /api/asking-devices`, its seal does not hold, its description does not open, or the question does not open with its key of the questions to the form of a question, the popup SHALL show `확인할 수 없는 승인 요청이 있어요. 회사 계정 페이지에서 명령을 연결한 컴퓨터를 확인해 주세요` in the place of the card, without a button to answer it, and nothing of the question. The form of a question is that of a run, without a field `kind`, or that of a login, without a field beside its five, and no other.
 
 #### Scenario: Each fault of a question
 
@@ -529,7 +529,7 @@ Each card SHALL have the button `명령 연결 끊기`. On a press the card SHAL
 #### Scenario: An end from a card
 
 - **WHEN** A asks for `first`, and the person presses `명령 연결 끊기` and then `연결 끊기` on D2
-- **THEN** the card asked `작업실 맥의 명령 연결을 끊을까요? 다시 쓰려면 그 Mac에서 새로 연결해야 해요`, one end was sent, no `PUT /api/approvals/<id>` was, and the card shows `작업실 맥의 명령 연결을 끊었어요`
+- **THEN** the card asked `작업실 맥의 명령 연결을 끊을까요? 다시 쓰려면 그 컴퓨터에서 새로 연결해야 해요`, one end was sent, no `PUT /api/approvals/<id>` was, and the card shows `작업실 맥의 명령 연결을 끊었어요`
 
 #### Scenario: An end beside other cards
 

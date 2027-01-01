@@ -15,11 +15,11 @@ use std::fs;
 use std::time::Duration;
 
 const LINE_OF_THE_ALLOWED_FIRST: &str = "first  금고에서 허용함";
-const LINE_OF_NO_KEY: &str = "이 Mac 에 넣은 키가 없습니다.";
+const LINE_OF_NO_KEY: &str = "이 컴퓨터에 넣은 키가 없습니다.";
 const LINE_OF_A_SERVER_THAT_IS_AWAY: &str =
-    "서버에 연결하지 못해, 금고에서 허용한 키는 이 Mac에 보관한 것만 보입니다.";
+    "서버에 연결하지 못해, 금고에서 허용한 키는 이 컴퓨터에 보관한 것만 보입니다.";
 const LINE_OF_AN_ENDED_CONNECTION: &str =
-    "이 Mac의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.";
+    "이 컴퓨터의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.";
 const LINE_OF_A_LOCKED_SCREEN: &str = "화면이 잠겨 있어 금고에서 허용한 키를 확인하지 못했습니다.";
 
 impl ServerOfTheTests {

@@ -93,14 +93,14 @@ const fn sentence_of(ending: asking_a_device::Ending) -> &'static str {
             "승인은 한 시간에 30번까지, 거절된 뒤에는 10분이 지나야 청할 수 있습니다."
         }
         asking_a_device::Ending::AnotherRequestAsks => {
-            "이 Mac의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝난 뒤 다시 실행하세요."
+            "이 컴퓨터의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝난 뒤 다시 실행하세요."
         }
         asking_a_device::Ending::ConnectionEnded => {
-            "이 Mac의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요."
+            "이 컴퓨터의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요."
         }
         asking_a_device::Ending::Withdrawn => "신호를 받아 승인을 더 기다리지 않습니다.",
         asking_a_device::Ending::ScreenLocked => {
-            "이 Mac의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못합니다. 화면 잠금을 풀고 다시 실행하세요."
+            "이 컴퓨터의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못합니다. 화면 잠금을 풀고 다시 실행하세요."
         }
     }
 }

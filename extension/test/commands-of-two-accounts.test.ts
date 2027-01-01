@@ -37,9 +37,9 @@ import {
   takeAnyAddressOn,
 } from "chrome-vault/test/two-accounts";
 
-const connect = "이 Mac의 명령 연결하기";
-const connected = "이 Mac의 명령을 연결했어요";
-const thisMac = "이 Mac";
+const connect = "이 컴퓨터의 명령 연결하기";
+const connected = "이 컴퓨터의 명령을 연결했어요";
+const thisMac = "이 컴퓨터";
 const addition = "POST /api/asking-devices";
 
 const atHome = takeAnyAddressOn(
@@ -198,7 +198,7 @@ test("the page of a further file that went to another person asks before it take
   const [question] = textsIn("dialog");
   assert.equal(
     question,
-    "이 Mac의 명령을 이 계정에 연결할까요? 지금 연결된 다른 계정에서는 끊겨요",
+    "이 컴퓨터의 명령을 이 계정에 연결할까요? 지금 연결된 다른 계정에서는 끊겨요",
   );
   assert.deepEqual(namedIn("asking-device-keys"), []);
 

@@ -12,7 +12,7 @@ use std::process::Command;
 
 const NOT_INSTALLED: &str = "vault-key-presence 가 설치되어 있지 않습니다. vault 저장소의 scripts/install-in-wsl.sh 로 설치하세요";
 const NOT_ENROLLED: &str =
-    "이 Mac 은 이 금고에 등록되지 않았습니다. 터미널에서 vault key enroll 을 실행하세요.";
+    "이 컴퓨터는 이 금고에 등록되지 않았습니다. 터미널에서 vault key enroll 을 실행하세요.";
 const VAULT_NEEDS_ITS_HELPER_BESIDE_IT: bool = !cfg!(target_os = "macos");
 
 fn as_without_the_helper(with_it: Said) -> Said {

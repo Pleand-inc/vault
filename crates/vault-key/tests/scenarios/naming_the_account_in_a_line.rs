@@ -8,8 +8,8 @@ use crate::server_of_the_tests::{Doing, Kept, StateOfAnApproval};
 use crate::support::Reply;
 
 const LINE_THAT_IT_WAITS: &str = "name@home.example 계정: private의 승인을 기다립니다. 금고가 열린 기기에서 10분 안에 승인하세요.";
-const LINE_OF_THE_SERVER: &str = "name@home.example 계정: 승인을 청할 서버에 연결하지 못했습니다. 이 Mac의 인증으로 키를 엽니다.";
-const LINE_OF_THE_END: &str = "name@home.example 계정: 이 Mac의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.";
+const LINE_OF_THE_SERVER: &str = "name@home.example 계정: 승인을 청할 서버에 연결하지 못했습니다. 이 컴퓨터의 인증으로 키를 엽니다.";
+const LINE_OF_THE_END: &str = "name@home.example 계정: 이 컴퓨터의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.";
 const ANSWER_WITH_SEVERAL_KEYS: &str =
     r#"{"notGiven":[{"name":"private","environment":null,"reason":"two-keys"}]}"#;
 
@@ -72,7 +72,7 @@ const ENDS_OF_AN_APPROVAL: [EndOfAnApproval; 5] = [
     },
     EndOfAnApproval {
         comes_by: |kept| kept.device_is_ended = true,
-        sentence: "이 Mac의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.",
+        sentence: "이 컴퓨터의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.",
     },
 ];
 

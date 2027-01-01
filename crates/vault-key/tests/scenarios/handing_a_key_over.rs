@@ -16,7 +16,7 @@ use vault_key::keys_of_a_device::KeyOfADevice;
 use vault_key::record::{ActOnAnAddedKey, By, LineOfAnAddedKey};
 
 const LINE_OF_THE_HAND_OVER: &str =
-    "records 키는 이제 금고에 있습니다. 이 Mac 에 넣어 둔 것은 뺐습니다.";
+    "records 키는 이제 금고에 있습니다. 이 컴퓨터에 넣어 둔 것은 뺐습니다.";
 const ANOTHER_PERMISSION: &str = "bbbbbbbb-0000-4000-8000-000000000000";
 const TIME_OF_A_SLOW_ANSWER: Duration = Duration::from_millis(600);
 
@@ -83,7 +83,7 @@ fn a_run_takes_away_the_key_that_the_vault_took_and_uses_that_of_the_vault() {
 
     assert_eq!(
         lines,
-        ["records (staging) 키는 이제 금고에 있습니다. 이 Mac 에 넣어 둔 것은 뺐습니다."]
+        ["records (staging) 키는 이제 금고에 있습니다. 이 컴퓨터에 넣어 둔 것은 뺐습니다."]
     );
     mac.holds_no_added_key();
     assert_eq!(mac.keys_of_the_last_line(), [given("records", By::Allowed)]);
@@ -143,7 +143,7 @@ fn a_run_with_one_variable_takes_away_the_value_that_the_vault_took() {
 
     assert_eq!(
         ended.lines,
-        ["database 키는 이제 금고에 있습니다. 이 Mac 에 넣어 둔 것은 뺐습니다."]
+        ["database 키는 이제 금고에 있습니다. 이 컴퓨터에 넣어 둔 것은 뺐습니다."]
     );
     ended.gave("changed-value");
     mac.holds_no_added_key();

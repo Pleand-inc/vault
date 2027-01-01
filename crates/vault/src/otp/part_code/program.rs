@@ -116,7 +116,7 @@ impl fmt::Display for Failure {
             Self::Enrollment(cause) => write!(formatter, "{cause}. 키는 열지 않았습니다."),
             Self::NoEnrollment => write!(
                 formatter,
-                "이 Mac 은 코드로 키를 열도록 등록되지 않았습니다. 터미널에서 {} 을 실행해 등록하세요.",
+                "이 컴퓨터는 코드로 키를 열도록 등록되지 않았습니다. 터미널에서 {} 을 실행해 등록하세요.",
                 VaultOtp::Enroll
             ),
             Self::EnrollmentOfAnotherUser(user) => write!(

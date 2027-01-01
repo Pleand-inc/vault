@@ -56,11 +56,11 @@ impl fmt::Display for Failure {
             Self::ScreenLocked(message) => {
                 write!(
                     formatter,
-                    "이 Mac 의 화면이 잠겨 있어 키를 쓰지 못했습니다: {message}"
+                    "이 컴퓨터의 화면이 잠겨 있어 키를 쓰지 못했습니다: {message}"
                 )
             }
             Self::CiphertextNotOpened => {
-                formatter.write_str("암호문이 이 Mac 의 키로 열리지 않습니다")
+                formatter.write_str("암호문이 이 컴퓨터의 키로 열리지 않습니다")
             }
             Self::AskNotWritten(cause) => {
                 write!(

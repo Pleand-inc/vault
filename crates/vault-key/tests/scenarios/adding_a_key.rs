@@ -277,7 +277,7 @@ fn an_add_and_a_removal_of_a_file_that_is_not_of_the_form_name_its_path() {
     assert_eq!(mac.text_of_the_file(), "{");
     assert_eq!(
         mac.lines_of_the_added_keys(mac.world.now()),
-        ["이 Mac 에 넣은 키가 없습니다."]
+        ["이 컴퓨터에 넣은 키가 없습니다."]
     );
 }
 

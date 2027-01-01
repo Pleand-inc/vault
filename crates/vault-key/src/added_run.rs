@@ -104,12 +104,12 @@ impl fmt::Display for Refused {
             ),
             Self::NotOpen { key, file, cause } => write!(
                 formatter,
-                "넣은 키 {key} 가 이 Mac 에서 열리지 않습니다: {cause}. 넣은 키 파일 {} 이 바뀌었거나 다른 Mac 에서 왔습니다. vault key add 로 다시 넣으세요.",
+                "넣은 키 {key} 가 이 컴퓨터에서 열리지 않습니다: {cause}. 넣은 키 파일 {} 이 바뀌었거나 다른 컴퓨터에서 왔습니다. vault key add 로 다시 넣으세요.",
                 file.display()
             ),
             Self::ScreenLocked { key } => write!(
                 formatter,
-                "이 Mac 의 화면이 잠겨 있어 키 {key} 를 열지 못했습니다. 화면 잠금을 풀고 다시 실행하세요."
+                "이 컴퓨터의 화면이 잠겨 있어 키 {key} 를 열지 못했습니다. 화면 잠금을 풀고 다시 실행하세요."
             ),
             Self::FormOfAValue { key } => write!(
                 formatter,
@@ -126,7 +126,7 @@ impl fmt::Display for Refused {
             } => {
                 write!(
                     formatter,
-                    "{key} 는 이 Mac 에 넣은 키도 이 Mac 에 허용한 키도 아닙니다. 변수 하나를 적는 실행은 방식이 {NAME_OF_THE_SCHEME_OF_A_VALUE} 인 키만 씁니다. 다른 키는 {FORM_OF_A_RUN_OF_A_SERVICE} 으로 쓰세요. vault key list 로 넣은 키를 확인하세요."
+                    "{key} 는 이 컴퓨터에 넣은 키도 이 컴퓨터에 허용한 키도 아닙니다. 변수 하나를 적는 실행은 방식이 {NAME_OF_THE_SCHEME_OF_A_VALUE} 인 키만 씁니다. 다른 키는 {FORM_OF_A_RUN_OF_A_SERVICE} 으로 쓰세요. vault key list 로 넣은 키를 확인하세요."
                 )?;
                 if environments.is_empty() {
                     return Ok(());
@@ -139,7 +139,7 @@ impl fmt::Display for Refused {
             }
             Self::ServerNotReached { key } => write!(
                 formatter,
-                "서버에 연결하지 못해 {key} 가 이 Mac 에 허용한 키인지 확인하지 못했습니다. 네트워크를 확인하고 다시 실행하세요."
+                "서버에 연결하지 못해 {key} 가 이 컴퓨터에 허용한 키인지 확인하지 못했습니다. 네트워크를 확인하고 다시 실행하세요."
             ),
         }
     }
@@ -166,7 +166,7 @@ fn words_of_the_added_keys_of(name: &str, environments: &[Option<String>]) -> St
         .collect::<Vec<_>>()
         .join(", ");
     format!(
-        "이 Mac 에 넣은 키 {name} 의 환경: {each}. 그 키를 쓰려면 --environment 로 환경을 맞춰 적으세요."
+        "이 컴퓨터에 넣은 키 {name} 의 환경: {each}. 그 키를 쓰려면 --environment 로 환경을 맞춰 적으세요."
     )
 }
 

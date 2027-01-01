@@ -26,22 +26,22 @@ pub const FORMS_OF_VAULT_KEY: &str = "\
 vault key: 명령이 금고의 키를 값을 받지 않고 쓰게 합니다
 
   vault key add <이름> --scheme <방식> [--url <주소>] [--environment <환경>] [--until <날>] [--access-key-id <ID>] [--only-here]
-      표준 입력으로 받은 값을 이 Mac 에 넣은 키로 둡니다. 인증을 묻지 않습니다.
+      표준 입력으로 받은 값을 이 컴퓨터에 넣은 키로 둡니다. 인증을 묻지 않습니다.
       명령이 계정에 연결되어 있으면 금고로도 보냅니다. 금고가 받은 키는 다른 기기에서도 쓸 수 있습니다.
-      --only-here 를 적은 키와 --until 을 적은 키는 이 Mac 에만 둡니다.
+      --only-here 를 적은 키와 --until 을 적은 키는 이 컴퓨터에만 둡니다.
       방식은 x-api-key, apikey-and-bearer, sigv4, bearer, variable 중 하나입니다.
       variable 이 아니면 --url 에 https 주소를 적고, sigv4 에는 --access-key-id 를 적습니다.
       --until 에 2027-06-30 처럼 날을 적으면 그날(UTC)까지만 씁니다.
   vault key list
-      이 Mac 에 넣은 키와 금고에서 이 Mac 에 허용한 키를 값 없이 보여 줍니다.
+      이 컴퓨터에 넣은 키와 금고에서 이 컴퓨터에 허용한 키를 값 없이 보여 줍니다.
   vault key remove <이름> [--environment <환경>]
-      이 Mac 에 넣은 키를 뺍니다.
+      이 컴퓨터에 넣은 키를 뺍니다.
   vault key run <이름> [--environment <환경>] [--then <이름> …] <주소 변수> <토큰 변수> -- <명령>
       명령을 시작하고, 두 환경 변수에 이 실행의 주소와 토큰을 넣습니다.
       --environment 가 없으면 환경이 없는 키를 쓰고, 있으면 적은 이름마다 그 환경의 키를 씁니다.
       서비스가 429 로 답하면 같은 요청을 --then 의 다음 키로 다시 보냅니다.
       중요한 키는 키가 열려 있어도 인증을 따로 묻습니다.
-      이 Mac 에 넣은 키는 인증을 묻지 않고 먼저 씁니다.
+      이 컴퓨터에 넣은 키는 인증을 묻지 않고 먼저 씁니다.
   vault key run <이름> [--environment <환경>] <변수> -- <명령>
       방식이 variable 인 넣은 키의 값을 그 환경 변수에 넣어 명령을 시작합니다.
   vault key stand <이름> [--environment <환경>] [--then <이름> …]
@@ -55,7 +55,7 @@ vault key: 명령이 금고의 키를 값을 받지 않고 쓰게 합니다
   vault key lock
       열린 키를 바로 닫습니다.
   vault key enroll
-      이 Mac 을 금고에 등록합니다. 터미널에서 마스터 비밀번호를 한 번 묻습니다.
+      이 컴퓨터를 금고에 등록합니다. 터미널에서 마스터 비밀번호를 한 번 묻습니다.
       마스터 비밀번호가 없는 금고에서는 복구 키를 묻습니다.
 ";
 

@@ -23,7 +23,7 @@ use vault_key::record::{By, KeyOfALine};
 use vault_key::sender::Sender;
 
 const LINE_OF_THE_KEPT_DATABASE: &str =
-    "서버에 연결하지 못해 이 Mac에 보관한 키를 씁니다: database";
+    "서버에 연결하지 못해 이 컴퓨터에 보관한 키를 씁니다: database";
 const MINUTES_OF_A_DAY: u64 = 24 * 60;
 
 pub struct EndedRunOfAValue {

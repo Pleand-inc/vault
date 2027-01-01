@@ -64,7 +64,7 @@ test("no line of a program, of a script or of the extension names a program vaul
 test("a line that names a program vault-key or vault-key-code is found, whatever it names beside it", () => {
   const found = [
     "vault-key 가 업데이트되어 열려 있던 키를 닫았습니다.",
-    "이 Mac에 설치된 vault-key가 이전 버전이에요",
+    "이 컴퓨터에 설치된 vault-key가 이전 버전이에요",
     "/etc/sudoers.d/vault-key-code 를 vault-key 로 고치세요",
     "vault-key-code 파일의 경로를 풀지 못했습니다",
     "vault-key-record.jsonl 을 읽지 못했습니다",

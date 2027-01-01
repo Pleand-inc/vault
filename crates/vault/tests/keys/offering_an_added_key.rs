@@ -140,7 +140,7 @@ fn a_list_whose_server_is_away_ends_with_0_and_says_so_beside_the_keys() {
     assert!(text_of(&listed.stdout).starts_with("plain  bearer  "));
     assert_eq!(
         error_of(&listed),
-        "서버에 연결하지 못해, 금고에서 허용한 키는 이 Mac에 보관한 것만 보입니다.\n"
+        "서버에 연결하지 못해, 금고에서 허용한 키는 이 컴퓨터에 보관한 것만 보입니다.\n"
     );
 }
 

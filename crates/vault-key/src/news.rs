@@ -59,9 +59,9 @@ pub fn start_of_a_line_about(account: Option<&str>) -> String {
 
 const fn sentence_of_an_ended_connection(asks_at_the_mac: bool) -> &'static str {
     if asks_at_the_mac {
-        "이 Mac의 명령 연결이 끊겨 이 Mac의 인증으로 키를 엽니다."
+        "이 컴퓨터의 명령 연결이 끊겨 이 컴퓨터의 인증으로 키를 엽니다."
     } else {
-        "이 Mac의 명령 연결이 끊겼습니다."
+        "이 컴퓨터의 명령 연결이 끊겼습니다."
     }
 }
 
@@ -75,7 +75,7 @@ impl fmt::Display for News {
                 write!(formatter, "실행의 끝을 기록하지 못했습니다. {message}.")
             }
             Self::WaitsForAnotherRun => formatter.write_str(
-                "이 Mac의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝나면 이어서 진행합니다.",
+                "이 컴퓨터의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝나면 이어서 진행합니다.",
             ),
             Self::WaitsForAnApproval { account, keys } => write!(
                 formatter,
@@ -90,12 +90,12 @@ impl fmt::Display for News {
             }
             Self::ServerNotReached { account } => write!(
                 formatter,
-                "{}승인을 청할 서버에 연결하지 못했습니다. 이 Mac의 인증으로 키를 엽니다.",
+                "{}승인을 청할 서버에 연결하지 못했습니다. 이 컴퓨터의 인증으로 키를 엽니다.",
                 start_of_a_line_about(account.as_deref())
             ),
             Self::KeptKeysUsed { account, keys } => write!(
                 formatter,
-                "{}서버에 연결하지 못해 이 Mac에 보관한 키를 씁니다: {keys}",
+                "{}서버에 연결하지 못해 이 컴퓨터에 보관한 키를 씁니다: {keys}",
                 start_of_a_line_about(account.as_deref())
             ),
             Self::ConnectionEnded {
@@ -109,11 +109,11 @@ impl fmt::Display for News {
             ),
             Self::KeyHandedOver { key } => write!(
                 formatter,
-                "{key} 키는 이제 금고에 있습니다. 이 Mac 에 넣어 둔 것은 뺐습니다."
+                "{key} 키는 이제 금고에 있습니다. 이 컴퓨터에 넣어 둔 것은 뺐습니다."
             ),
             Self::KeptKeysNamed { account } => write!(
                 formatter,
-                "{}서버에 연결하지 못해, 금고에서 허용한 키는 이 Mac에 보관한 것만 보입니다.",
+                "{}서버에 연결하지 못해, 금고에서 허용한 키는 이 컴퓨터에 보관한 것만 보입니다.",
                 start_of_a_line_about(account.as_deref())
             ),
             Self::AllowedKeysNotSeen => formatter

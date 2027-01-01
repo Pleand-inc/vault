@@ -18,7 +18,7 @@ use vault_key::protocol::Names;
 use vault_key::record::Refusal;
 
 const LINE_OF_AN_ENDED_CONNECTION_WITHOUT_A_PRESENCE: &str =
-    "이 Mac의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.";
+    "이 컴퓨터의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.";
 const MOST_BYTES_OF_A_VALUE: usize = 8192;
 
 impl ConnectedMac {

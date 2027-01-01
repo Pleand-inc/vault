@@ -27,7 +27,7 @@ use vault_key::sealed::random_bytes;
 use vault_key::sender::Sender;
 use vault_key::signals::Heard;
 
-pub const LINE_OF_AN_ENDED_CONNECTION: &str = "이 Mac의 명령 연결이 끊겨 이 Mac의 인증으로 키를 엽니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.";
+pub const LINE_OF_AN_ENDED_CONNECTION: &str = "이 컴퓨터의 명령 연결이 끊겨 이 컴퓨터의 인증으로 키를 엽니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.";
 pub const EACH_USE: &str = r#"{"each":"use"}"#;
 const TIME_IN_WHICH_A_RUN_ENDS: Duration = Duration::from_secs(40);
 const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(5);

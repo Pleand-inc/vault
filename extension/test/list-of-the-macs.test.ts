@@ -74,7 +74,7 @@ const questionAtThisDevice =
 const questionAtTheDeviceOfTheMac =
   "작업실 맥의 연결을 끊을까요? 끊으면 되돌릴 수 없어요";
 
-test("two Macs are listed with their names and the times at which they were added, one that ended is not, and `이 Mac` stands at the one of this device", async () => {
+test("two Macs are listed with their names and the times at which they were added, one that ended is not, and `이 컴퓨터` stands at the one of this device", async () => {
   const { fake, device, other, askingDevice } =
     await connectedMacAndAnotherDevice();
   other.mac = new MacOfTheTests();
@@ -197,9 +197,9 @@ test("an asking device whose seal is of another key, one with the seal of a devi
 
   assert.deepEqual(namesOf(macsIn(list).rows), [
     nameOfTheDevice,
-    "확인되지 않은 Mac",
-    "확인되지 않은 Mac",
-    "확인되지 않은 Mac",
+    "확인되지 않은 컴퓨터",
+    "확인되지 않은 컴퓨터",
+    "확인되지 않은 컴퓨터",
   ]);
   assert.deepEqual(
     macsIn(list).rows.map(({ id }) => id),
@@ -337,11 +337,11 @@ test("the question at a device that connected a Mac ends with the sentence on it
 
   assert.deepEqual(await questionAt(other, device), [
     questionAtTheDeviceOfTheMac,
-    "작업실 맥에서 연결한 Mac의 명령도 함께 끊겨요",
+    "작업실 맥에서 연결한 컴퓨터의 명령도 함께 끊겨요",
   ]);
   assert.deepEqual(await questionAt(device, device), [
     questionAtThisDevice,
-    "이 기기에서 연결한 Mac의 명령도 함께 끊겨요",
+    "이 기기에서 연결한 컴퓨터의 명령도 함께 끊겨요",
   ]);
 });
 
@@ -373,11 +373,11 @@ for (const [name, plan] of [
 
     assert.deepEqual(onAnother, [
       questionAtTheDeviceOfTheMac,
-      "작업실 맥에서 연결한 Mac이 있으면 그 명령도 함께 끊겨요",
+      "작업실 맥에서 연결한 컴퓨터가 있으면 그 명령도 함께 끊겨요",
     ]);
     assert.deepEqual(onItself, [
       questionAtThisDevice,
-      "이 기기에서 연결한 Mac이 있으면 그 명령도 함께 끊겨요",
+      "이 기기에서 연결한 컴퓨터가 있으면 그 명령도 함께 끊겨요",
     ]);
   });
 
@@ -413,13 +413,13 @@ test("the question at the only device of a company that connected a Mac ends wit
   assert.deepEqual((await d1.questionBeforeTheEndOf(d1)).slice(1), [
     "플리앤드에서 승인하는 기기가 이 기기뿐이에요. 끊으면 새 기기를 정하고 모두 다시 승인을 받아야 해요",
     "플리앤드의 항목을 여는 키가 이 기기에만 있어요. 끊으면 이 회사의 항목을 아무도 열 수 없어요",
-    "이 기기에서 연결한 Mac의 명령도 함께 끊겨요",
+    "이 기기에서 연결한 컴퓨터의 명령도 함께 끊겨요",
   ]);
   assert.deepEqual(await d2.questionBeforeTheEndOf(d1), [
     "사무실 PC의 연결을 끊을까요? 끊으면 되돌릴 수 없어요",
     "플리앤드에서 승인하는 기기가 사무실 PC뿐이에요. 끊으면 새 기기를 정하고 모두 다시 승인을 받아야 해요",
     "플리앤드의 항목을 여는 키가 사무실 PC에만 있어요. 끊으면 이 회사의 항목을 아무도 열 수 없어요",
-    "사무실 PC에서 연결한 Mac의 명령도 함께 끊겨요",
+    "사무실 PC에서 연결한 컴퓨터의 명령도 함께 끊겨요",
   ]);
 });
 

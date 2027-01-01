@@ -9,8 +9,8 @@ use std::process::{ChildStdin, Output, Stdio};
 const PART_OF_THE_CONNECTION: &str = "asking-device";
 const ERROR_OF_THE_COMMANDS: &str = "asking-device";
 const STATUS_OF_A_REFUSED_REQUEST: i32 = 2;
-const NOT_A_CONNECTION: &str = "이 Mac의 명령을 연결할 수 없는 값이에요";
-const NOT_SETTINGS_FOR_THIS_MAC: &str = "이 Mac의 명령이 쓸 수 없는 설정이에요";
+const NOT_A_CONNECTION: &str = "이 컴퓨터의 명령을 연결할 수 없는 값이에요";
+const NOT_SETTINGS_FOR_THIS_MAC: &str = "이 컴퓨터의 명령이 쓸 수 없는 설정이에요";
 
 #[derive(Default, Deserialize)]
 struct Connection {
@@ -85,7 +85,7 @@ fn answered_with(commands: CommandsOfTheMac) -> Message {
 fn failure(cause: &str) -> Message {
     Message::failure(
         ERROR_OF_THE_COMMANDS,
-        format!("이 Mac의 vault 가 답하지 않았어요: {cause}"),
+        format!("이 컴퓨터의 vault 가 답하지 않았어요: {cause}"),
     )
 }
 

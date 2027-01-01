@@ -73,8 +73,8 @@ test("a Mac that is shown as confirmed is told from one with another seal and on
     [
       [nameOfTheMac, true],
       ["집 맥", true],
-      ["확인되지 않은 Mac", false],
-      ["확인되지 않은 Mac", false],
+      ["확인되지 않은 컴퓨터", false],
+      ["확인되지 않은 컴퓨터", false],
     ],
   );
 });

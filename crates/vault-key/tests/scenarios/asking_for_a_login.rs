@@ -239,7 +239,7 @@ fn an_asking_whose_turn_does_not_come_ends_after_10_minutes_without_a_request() 
         ended.last_line,
         Some(line_with_the_error(
             "device-not-asked",
-            "이 Mac의 다른 요청이 아직 승인을 기다리고 있어요. 그 요청이 끝난 뒤 다시 눌러 주세요",
+            "이 컴퓨터의 다른 요청이 아직 승인을 기다리고 있어요. 그 요청이 끝난 뒤 다시 눌러 주세요",
         ))
     );
     assert_eq!(ended.events, [EVENT_OF_THE_TURN]);

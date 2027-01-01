@@ -135,7 +135,7 @@ When the bytes of the question are more than 4096, the run SHALL send no request
 
 ### Requirement: The runs of a Mac ask one after another
 
-A run SHALL hold a lock on the connection of the commands from before its `POST /api/approvals` until its approval waits no longer and the keys of its answer were handed over, or until it asks at the Mac. A run that has to wait for the lock SHALL write once to its standard error `이 Mac의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝나면 이어서 진행합니다.` When it got the lock, it SHALL look again which of its keys are open and whether the Mac is still connected, before it sends a request.
+A run SHALL hold a lock on the connection of the commands from before its `POST /api/approvals` until its approval waits no longer and the keys of its answer were handed over, or until it asks at the Mac. A run that has to wait for the lock SHALL write once to its standard error `이 컴퓨터의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝나면 이어서 진행합니다.` When it got the lock, it SHALL look again which of its keys are open and whether the Mac is still connected, before it sends a request.
 
 #### Scenario: Three runs of one key
 
@@ -164,7 +164,7 @@ A run SHALL hold a lock on the connection of the commands from before its `POST 
 
 ### Requirement: A run waits for the other runs of its Mac for 10 minutes at the most
 
-When a run has waited for the lock for 10 minutes, it SHALL end with 1, send no request, start no command, ask for no presence, and say `키를 열지 못했습니다. 이 Mac의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝난 뒤 다시 실행하세요.`
+When a run has waited for the lock for 10 minutes, it SHALL end with 1, send no request, start no command, ask for no presence, and say `키를 열지 못했습니다. 이 컴퓨터의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝난 뒤 다시 실행하세요.`
 
 #### Scenario: Three runs that nobody answers
 
@@ -187,7 +187,7 @@ When the server answers `POST /api/approvals` with 409 `another-state` and an id
 
 ### Requirement: A run that cannot ask its server asks at the Mac
 
-When the first `POST /api/approvals` of a run gets no answer, the run SHALL send one more, with a new question. When a later one gets no answer, or any of them an answer for which this spec gives no other behavior, the run SHALL write to its standard error `승인을 청할 서버에 연결하지 못했습니다. 이 Mac의 인증으로 키를 엽니다.` and ask at the Mac. An approval that the server added for such a run waits until its end, or until the next run of the Mac withdraws it.
+When the first `POST /api/approvals` of a run gets no answer, the run SHALL send one more, with a new question. When a later one gets no answer, or any of them an answer for which this spec gives no other behavior, the run SHALL write to its standard error `승인을 청할 서버에 연결하지 못했습니다. 이 컴퓨터의 인증으로 키를 엽니다.` and ask at the Mac. An approval that the server added for such a run waits until its end, or until the next run of the Mac withdraws it.
 
 #### Scenario: A server that cannot be reached
 
@@ -235,7 +235,7 @@ When the server answers `POST /api/approvals` with 429, the run SHALL end with 1
 
 ### Requirement: A run whose asking device ended asks at the Mac
 
-When the server does not recognize the asking device at a request of the look for the allowed keys, which the spec `keys-allowed-to-a-computer` describes, or at `POST /api/approvals`, the run SHALL take the connection of the commands away, and go on as on a Mac that does not hold it. When the Mac then holds no connection, the run SHALL write to its standard error `이 Mac의 명령 연결이 끊겨 이 Mac의 인증으로 키를 엽니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.`, and ask at the Mac. When it holds that of another account, the line SHALL be `이 Mac의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.` The server does not recognize it when it answers 401 with a `time` within 60 seconds of the `vault-time` of the request, or 401 to the request that the run sent once more with the time of the server.
+When the server does not recognize the asking device at a request of the look for the allowed keys, which the spec `keys-allowed-to-a-computer` describes, or at `POST /api/approvals`, the run SHALL take the connection of the commands away, and go on as on a Mac that does not hold it. When the Mac then holds no connection, the run SHALL write to its standard error `이 컴퓨터의 명령 연결이 끊겨 이 컴퓨터의 인증으로 키를 엽니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.`, and ask at the Mac. When it holds that of another account, the line SHALL be `이 컴퓨터의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.` The server does not recognize it when it answers 401 with a `time` within 60 seconds of the `vault-time` of the request, or 401 to the request that the run sent once more with the time of the server.
 
 #### Scenario: A run after the end of its asking device
 
@@ -255,7 +255,7 @@ When the server does not recognize the asking device at a request of the look fo
 #### Scenario: The first of two connections ended
 
 - **WHEN** M is connected to a further account too, whose vault alone holds `private`, the person ended A, and a run of `private` is started
-- **THEN** the run wrote `이 Mac의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.`, no presence was asked, and an approval of the further account waits
+- **THEN** the run wrote `이 컴퓨터의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.`, no presence was asked, and an approval of the further account waits
 
 #### Scenario: The further one of two connections ended
 
@@ -264,7 +264,7 @@ When the server does not recognize the asking device at a request of the look fo
 
 ### Requirement: A run whose asking device ends while it waits ends
 
-When the server does not recognize the asking device at a request for the state of an approval, the run SHALL take the connection of the commands away, end with 1, start no command, ask for no presence, and say `키를 열지 못했습니다. 이 Mac의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.`
+When the server does not recognize the asking device at a request for the state of an approval, the run SHALL take the connection of the commands away, end with 1, start no command, ask for no presence, and say `키를 열지 못했습니다. 이 컴퓨터의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.`
 
 #### Scenario: An end from the card of the approval
 
@@ -745,7 +745,7 @@ Nothing that `vault key run` prints or writes into a file, and no answer of the 
 
 ### Requirement: A run on a Mac whose screen is locked asks no device
 
-When the helper of `vault`, which the spec `keys-for-commands` describes, ends with the status 5 at the first use of a key of the connection by a run, the run SHALL send no request, ask for no presence, start no command, leave the connection of the commands as it is, and end with 1 and `키를 열지 못했습니다. 이 Mac의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못합니다. 화면 잠금을 풀고 다시 실행하세요.`
+When the helper of `vault`, which the spec `keys-for-commands` describes, ends with the status 5 at the first use of a key of the connection by a run, the run SHALL send no request, ask for no presence, start no command, leave the connection of the commands as it is, and end with 1 and `키를 열지 못했습니다. 이 컴퓨터의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못합니다. 화면 잠금을 풀고 다시 실행하세요.`
 
 #### Scenario: A screen that is locked when the run starts
 
@@ -1051,7 +1051,7 @@ Each line that this spec has a run write about one account SHALL begin with `<ad
 #### Scenario: Each line that goes on
 
 - **WHEN** runs of `private`, which the further account gave the last time, wait for an approval, find no server and find that their asking device ended
-- **THEN** their lines are `name@home.example 계정: private의 승인을 기다립니다. 금고가 열린 기기에서 10분 안에 승인하세요.`, `name@home.example 계정: 승인을 청할 서버에 연결하지 못했습니다. 이 Mac의 인증으로 키를 엽니다.` and `name@home.example 계정: 이 Mac의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.`
+- **THEN** their lines are `name@home.example 계정: private의 승인을 기다립니다. 금고가 열린 기기에서 10분 안에 승인하세요.`, `name@home.example 계정: 승인을 청할 서버에 연결하지 못했습니다. 이 컴퓨터의 인증으로 키를 엽니다.` and `name@home.example 계정: 이 컴퓨터의 명령 연결이 끊겼습니다. 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.`
 
 #### Scenario: Each line of an end
 
@@ -1075,7 +1075,7 @@ The lock with which the runs of a Mac ask one after another SHALL be one for all
 #### Scenario: Two runs of two accounts
 
 - **WHEN** a run of `first` waits for the first account, and a run of `private`, which the further account gave the last time, is started
-- **THEN** the second run writes `이 Mac의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝나면 이어서 진행합니다.`, and its approval is added after the first run got its key
+- **THEN** the second run writes `이 컴퓨터의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝나면 이어서 진행합니다.`, and its approval is added after the first run got its key
 
 ### Requirement: The record names the further account that gave a key
 

@@ -63,12 +63,12 @@ import { writingsOfBytes } from "chrome-vault/test/service-of-the-tests";
 
 const tenAreConnected = {
   at: "step",
-  text: "명령을 연결한 Mac이 이미 10대예요. 쓰지 않는 Mac의 연결을 끊고 다시 시도해 주세요",
+  text: "명령을 연결한 컴퓨터가 이미 10대예요. 쓰지 않는 컴퓨터의 연결을 끊고 다시 시도해 주세요",
 };
 
 const notConnected = {
   at: "step",
-  text: "이 Mac의 명령을 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요",
+  text: "이 컴퓨터의 명령을 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요",
 };
 
 const additionsTo = (fake: ServerOfTheTests) =>
@@ -150,7 +150,7 @@ test("a press sends one signed addition with the keys of the Mac, which keeps a 
 
   assert.equal(asked.headers.get("vault-device"), state.device);
   assert.notEqual(asked.headers.get("vault-signature"), null);
-  assert.equal(list.sentence, "이 Mac의 명령을 연결했어요");
+  assert.equal(list.sentence, "이 컴퓨터의 명령을 연결했어요");
   assert.equal(list.message, null);
   assert.deepEqual(macsIn(list), {
     kind: "listed",
@@ -225,7 +225,7 @@ for (const [name, answer] of hostsThatTakeNoCopy)
     const list = await pressToConnect(device);
 
     await mac.copiesOnceThereAre(1);
-    assert.equal(list.sentence, "이 Mac의 명령을 연결했어요");
+    assert.equal(list.sentence, "이 컴퓨터의 명령을 연결했어요");
     assert.equal(list.message, null);
     assert.equal(onlyOneOf(macsIn(list).rows).isThisMac, true);
   });
@@ -282,7 +282,7 @@ for (const [account, differing] of [
 
     assert.deepEqual(await page.askToConnectTheCommands(list), {
       kind: "question",
-      text: "이 Mac의 명령을 이 계정에 연결할까요? 지금 연결된 다른 계정에서는 끊겨요",
+      text: "이 컴퓨터의 명령을 이 계정에 연결할까요? 지금 연결된 다른 계정에서는 끊겨요",
       further: [],
     });
     assert.equal(mac.askedFor("asking-device-keys").length, 0);
@@ -303,7 +303,7 @@ test("a Mac that still holds a connection of the account that ended is connected
     await page.askToConnectTheCommands(list),
   );
 
-  assert.equal(connected.sentence, "이 Mac의 명령을 연결했어요");
+  assert.equal(connected.sentence, "이 컴퓨터의 명령을 연결했어요");
   assert.equal(
     mac.held?.device,
     onlyOneOf(lastingOf(askingDevicesOn(fake))).id,

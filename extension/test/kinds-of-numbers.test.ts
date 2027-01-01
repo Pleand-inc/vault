@@ -81,6 +81,7 @@ const numbersOf = {
   generationOrNone: wholeFromZero,
   generation: wholeFromOne,
   countOfEntries: wholeFromZero,
+  countOfKeys: wholeFromZero,
   countOfEntriesNotSeen: finite,
   countOfTries: wholeFromOne,
   step: wholeFromOne,

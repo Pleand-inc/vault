@@ -90,8 +90,8 @@ async function connectBoth() {
 }
 
 async function endTheMacOnThePage() {
-  document
-    .querySelector<HTMLButtonElement>("[aria-describedby=mac-0]")
+  [...document.querySelectorAll<HTMLButtonElement>("[aria-describedby=mac-0]")]
+    .find(({ textContent }) => textContent === "연결 끊기")
     ?.click();
   await settled();
   await answerTheQuestion("confirm");

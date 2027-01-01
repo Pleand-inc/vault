@@ -1,15 +1,13 @@
-import { sealsOfAskingDevices } from "chrome-vault/src/account-keys";
 import { agreementsOf, digestOf } from "chrome-vault/src/agreements";
 import type { Agreements } from "chrome-vault/src/agreements";
-import { keyOfTheQuestionsOf } from "chrome-vault/src/asking-device-keys";
 import type { CompaniesToMatch } from "chrome-vault/src/company-match";
 import {
   copySealedFor,
   wasMadeByTheAccount,
 } from "chrome-vault/src/copy-for-an-asking-device";
-import type { ReaderOfACopy } from "chrome-vault/src/copy-for-an-asking-device";
 import { settingsOfTheKeysOn } from "chrome-vault/src/kept-settings-of-the-keys";
 import { keyGivenWithoutAPerson } from "chrome-vault/src/keys-for-an-approval";
+import { readerAmong } from "chrome-vault/src/reader-of-a-copy";
 import { askForTheSettingsOfTheKeys } from "chrome-vault/src/request-for-the-settings-of-the-keys";
 import {
   endAPermission,
@@ -32,22 +30,18 @@ type VaultOfAPerson = Pick<
 const isOfThePerson = ({ company, movedTo }: Entry) =>
   company === undefined && movedTo === undefined;
 
-const keysOfThePersonIn = (entries: Entry[]) =>
+export const keysOfThePersonIn = (entries: Entry[]) =>
   new Map(
     entries
       .filter((entry) => isOfThePerson(entry) && isKey(entry))
       .map((entry) => [entry.id, entry]),
   );
 
-async function versionToSeal(
-  entry: Entry,
-  { version }: Permission,
-  agreements: Agreements,
-) {
+export async function versionAgreedOn(entry: Entry, agreements: Agreements) {
   const agreed = agreements[entry.id];
-  if (agreed === undefined || plain(agreed.version) <= plain(version))
-    return null;
-  return agreed.digest === (await digestOf(entry)) ? agreed.version : null;
+  return agreed !== undefined && agreed.digest === (await digestOf(entry))
+    ? agreed.version
+    : null;
 }
 
 export class MatchOfThePermissions {
@@ -77,8 +71,9 @@ export class MatchOfThePermissions {
         continue;
       }
       const key = keyGivenWithoutAPerson(entry, followed);
-      const version = await versionToSeal(entry, permission, agreements);
+      const version = await versionAgreedOn(entry, agreements);
       if (key === null || version === null) continue;
+      if (plain(version) <= plain(permission.version)) continue;
       const reader = await this.readerOf(permission.askingDevice);
       if (reader === null || !(await wasMadeByTheAccount(reader, permission)))
         continue;
@@ -120,28 +115,10 @@ export class MatchOfThePermissions {
 
   private async readerOf(askingDevice: string) {
     this.devicesRead ??= this.askingDevices();
-    const found = (await this.devicesRead).find(
-      ({ id, endedAt }) => id === askingDevice && endedAt === null,
-    );
-    if (found === undefined) return null;
-    const publicKeys = {
-      encryption: found.encryptionPublicKey,
-      signature: found.signaturePublicKey,
-    };
     const { asks, keyOfTheAccount } = this.vault;
-    if (
-      !(await sealsOfAskingDevices.sealHolds(
-        keyOfTheAccount,
-        publicKeys,
-        found.seal,
-      ))
-    )
-      return null;
-    return {
+    return readerAmong(await this.devicesRead, askingDevice, {
       person: asks.signing.person,
       keyOfTheAccount,
-      encryptionPublicKey: publicKeys.encryption,
-      keyOfTheQuestions: await keyOfTheQuestionsOf(keyOfTheAccount, publicKeys),
-    } satisfies ReaderOfACopy;
+    });
   }
 }

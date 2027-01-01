@@ -19,6 +19,7 @@ import {
   deviceThatIsNotSealed,
   mayNotManageTheCompany,
   messages,
+  messagesOfTheKeysOfAMac,
   questionOfAnotherAccount,
   questionOfTheEndInACompany,
   questionOfTheEndOf,
@@ -26,6 +27,7 @@ import {
   questionOfTheEndOfTheLastDeviceWithAPasskey,
   questionOfTheEndOfThisDevice,
   sentenceOfAnApproval,
+  sentenceOfTheAllowedKeys,
   sentenceOfTheEndInACompany,
   sentenceOfTheEndOf,
   sentenceOfTheEndOfAMac,
@@ -49,6 +51,11 @@ import {
   rootBy,
 } from "chrome-vault/src/company-statements";
 import {
+  confirmedBy,
+  takesAPassword,
+  wayToConfirm,
+} from "chrome-vault/src/confirmation-of-a-person";
+import {
   endAMac,
   macConnectedTo,
   macHoldsAnotherAccount,
@@ -56,6 +63,7 @@ import {
   macsOf,
   macsThatWereNotRead,
   macsWhenThePageIsOpened,
+  mayStillBeConfirmed,
   mayStillList,
   sentencesOfTheMacsOf,
 } from "chrome-vault/src/connected-macs";
@@ -95,6 +103,18 @@ import {
   keepTheCompanies,
   keptCompaniesOf,
 } from "chrome-vault/src/kept-companies";
+import {
+  changeOfTheKeys,
+  keysFor,
+  saveTheKeys,
+  screenOfTheKeys,
+  withTheChosen,
+} from "chrome-vault/src/keys-of-a-mac";
+import type {
+  ChosenKeys,
+  KeysOfAMacScreen,
+  VaultOfTheKeys,
+} from "chrome-vault/src/keys-of-a-mac";
 import { moment } from "chrome-vault/src/kinds-of-numbers";
 import type { Moment } from "chrome-vault/src/kinds-of-numbers";
 import { addressTakenIn } from "chrome-vault/src/mail-addresses";
@@ -141,6 +161,7 @@ import type {
   NewRootToAccept,
 } from "chrome-vault/src/state-of-the-companies";
 import { STATE_OF_THE_COMPANIES } from "chrome-vault/src/store";
+import type { Vault } from "chrome-vault/src/vault";
 import { plain } from "code-checks/values/kind";
 
 export interface Message {
@@ -231,6 +252,7 @@ export type Screen =
   | OneTimeKeyScreen
   | KeyToKeepScreen
   | DevicesScreen
+  | KeysOfAMacScreen
   | EndedScreen;
 
 export interface QuestionBeforeAnAct {
@@ -248,7 +270,13 @@ export interface AccountsOfThePage {
   keepAFileFor: (account: AccountOfAFile) => Promise<void>;
 }
 
+export interface FirstFileOfThePage {
+  holder: () => Promise<Holder>;
+  vault: () => Promise<Vault>;
+}
+
 export interface World {
+  firstFile: FirstFileOfThePage;
   way: WayToAServer;
   textOfTheLink: string;
   authenticator: Authenticator;
@@ -670,6 +698,54 @@ export class Account {
           } satisfies DevicesScreen)
         : listed;
     });
+  }
+
+  allowKeysTo(screen: DevicesScreen, mac: RowOfAMac) {
+    return this.flight(async () => {
+      const read = await keysFor(await this.vaultOfTheKeys(), mac.id);
+      if (read.kind === "read") return screenOfTheKeys(mac, read);
+      return {
+        ...screen,
+        sentence: null,
+        message: atTheStep(
+          isRefusedWith(read, 404)
+            ? messagesOfTheKeysOfAMac.notOffered
+            : sentenceOf(read),
+        ),
+      } satisfies DevicesScreen;
+    });
+  }
+
+  saveTheKeysOf(shown: KeysOfAMacScreen, { entries, password }: ChosenKeys) {
+    return this.flight(async () => {
+      const screen = withTheChosen(shown, entries);
+      const change = changeOfTheKeys(shown, entries);
+      const refusal =
+        change.added.length === 0
+          ? null
+          : await this.refusalOfThePerson(screen, password);
+      if (refusal !== null) return refusal;
+      const saved = await saveTheKeys(
+        await this.vaultOfTheKeys(),
+        screen.mac.id,
+        change,
+      );
+      if (saved.kind !== "saved")
+        return {
+          ...screen,
+          message: atTheStep(sentenceOf(saved)),
+        } satisfies KeysOfAMacScreen;
+      return saved.isWhole
+        ? this.list({
+            sentence: sentenceOfTheAllowedKeys(screen.mac.name, saved.count),
+            message: null,
+          })
+        : this.keysReadAgain(screen.mac);
+    });
+  }
+
+  leaveTheKeysOfAMac() {
+    return this.flight(() => this.list(nothingSaid));
   }
 
   drawANewConnectionKey() {
@@ -1358,6 +1434,67 @@ export class Account {
       device,
       signed: (request) => this.signed(request),
     } satisfies DeviceAtItsMac;
+  }
+
+  private async vaultOfTheKeys() {
+    const holder = await this.open();
+    return {
+      at: await this.atItsMac(),
+      holder,
+      file: new FileOfAMatch(this.fileOfTheWorld(), holder.vault),
+    } satisfies VaultOfTheKeys;
+  }
+
+  private async openFirst() {
+    const first = await this.world.firstFile.holder();
+    if (first.kind !== "open") throw new VaultIsNotOpen(first.kind);
+    return first;
+  }
+
+  private async refusalOfThePerson(screen: KeysOfAMacScreen, password: string) {
+    const { firstFile, authenticator } = this.world;
+    const holder = await this.openFirst();
+    const vault = await firstFile.vault();
+    const way = wayToConfirm(vault, password);
+    if (way === "password" && !screen.takesAPassword)
+      return {
+        ...screen,
+        takesAPassword: true,
+        message: null,
+      } satisfies KeysOfAMacScreen;
+    const step = await confirmedBy(
+      {
+        authenticator,
+        holder,
+        vault: firstFile.vault,
+        isStillOpen: async () => (await firstFile.holder()).kind === "open",
+        reasonOfNoPasskey: messagesOfTheKeysOfAMac.noPasskey,
+      },
+      way,
+      password,
+    );
+    if (step.isDone) return null;
+    await this.openFirst();
+    const at = way === "password" ? atTheField : atTheStep;
+    return {
+      ...screen,
+      takesAPassword: takesAPassword(vault, true),
+      message: step.reason === null ? null : at(step.reason),
+    } satisfies KeysOfAMacScreen;
+  }
+
+  private async keysReadAgain(mac: RowOfAMac) {
+    await this.world.startAMatch();
+    const message = atTheStep(messagesOfTheKeysOfAMac.notWhole);
+    const listed = await this.list({ sentence: null, message });
+    if (!mayStillBeConfirmed(listed.macs, mac.id)) return listed;
+    const read = await keysFor(await this.vaultOfTheKeys(), mac.id);
+    return read.kind === "read"
+      ? ({
+          ...screenOfTheKeys(mac, read),
+          message,
+        } satisfies KeysOfAMacScreen)
+      : listed;
   }
 
   private async commandsConnected(screen: DevicesScreen) {

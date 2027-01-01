@@ -85,6 +85,7 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 | 연결된 기기 보기·끊기 | 같은 페이지의 **연결된 기기** 목록에서 **연결 끊기** |
 | 연결 키를 잃었을 때 | 연결된 기기에서 **연결 키 새로 만들기**. 전에 보관한 키는 쓸 수 없게 됩니다 |
 | Mac 의 명령 연결하기·끊기 | Mac 의 같은 페이지에서 **이 Mac의 명령 연결하기**. **명령을 연결한 Mac** 목록의 **연결 끊기** 는 어느 기기에서나 누를 수 있음 |
+| Mac 의 명령이 승인 없이 쓸 키 고르기 | 어느 기기에서나 같은 목록의 **키 허용** → 키를 골라 **저장**. 새 키를 허용할 때만 패스키나 마스터 비밀번호로 확인 ([허용한 키](../README.md#승인-없이-쓸-키-허용하기)) |
 | 연결이 끊긴 기기 다시 연결 | **다시 연결** → **코드 받기** → 메일로 온 코드 입력. 서버가 옮겨 갔으면 코드를 받기 전에 **서버 주소 바꾸기** |
 | 예전 버전으로 연결한 기기 | 페이지가 **회사 서버 주소를 한 번 다시 넣어 주세요** 라고 하면 주소를 넣고 **서버 찾기** → **이 서버에 연결**. 연결과 항목은 그대로 |
 
@@ -246,6 +247,7 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 |---|---|---|
 | 회사 계정 페이지 | **서버 찾기** 를 누를 때 | `/api/settings` |
 | 회사 계정 페이지 | 서버를 찾은 뒤의 연결, 연결된 기기에서 연 페이지 | 연결, 기기 목록, 명령을 연결한 Mac(`/api/asking-devices` 와 그 아래 경로), 회사의 기기에 쓰는 나머지 요청 |
+| 회사 계정 페이지 | Mac 의 **키 허용** 을 누를 때와 그 화면의 **저장** 을 누를 때 | `/api/allowed-keys` 와 그 아래 경로, `/api/key-confirmation`, `/api/asking-devices` |
 | 설정 페이지 | **패스키로 금고 만들기** 의 **서버 찾기** 를 누를 때 | `/api/settings` |
 | 설정 페이지 | 연결된 기기에서 패스키를 계정에 놓고 지울 때 | `/api/keys` 와 그 아래 경로 |
 | 백그라운드 | 연결된 기기가 맞출 때 | `/api/entries`, `/api/companies`, 그 아래 경로, `/api/devices`, 끝까지 맞춘 뒤 `/api/words-of-the-shops` |
@@ -684,6 +686,9 @@ src/kept-companies.ts 이 기기가 회사마다 간직하는 것 (승인하는 
 src/server-of-companies.ts /api/companies 와 그 아래 요청
 src/parts-of-the-companies.ts 회사 계정 페이지가 회사마다 보이는 것
 src/connected-macs.ts 명령을 연결한 Mac 의 목록, 연결하기, 끊기, 남은 것 끝내기
+src/keys-of-a-mac.ts  한 Mac 에 허용할 수 있는 키를 고르고, 고른 것과 지금의 차이를 서버에 보내기
+src/confirmation-of-a-person.ts 패스키나 마스터 비밀번호로 사람을 확인하기 (키 허용과 설정 확인 카드가 함께 쓴다)
+src/reader-of-a-copy.ts 봉인이 맞는 Mac 의 공개 키를 주기 (키 허용과 맞추기가 함께 쓴다)
 src/commands-of-the-mac.ts 이 Mac 의 vault 가 간직하는 연결을 호스트로 묻고 맡기기, 봉인한 설정을 호스트로 보내기
 src/connected-accounts-of-the-mac.ts 이 Mac 의 명령이 첫 계정에, 또는 어느 계정에든 연결되어 있는지 (금고가 잠긴 동안에도)
 src/asking-device-keys.ts 묻는 기기의 질문의 키를 끌어내고 그 Mac 에게 감싸기
@@ -764,7 +769,7 @@ popup/uses.ts         팝업의 행 표시, 편집 화면의 사용, 사용 기�
 popup/files-in-the-popup.ts 팝업이 항목을 그 항목의 파일과 함께 들고 있기
 popup/places-on-the-edit-screen.ts 편집 화면의 보관할 곳: 계정마다의 개인과 회사
 options/              설정: 금고 생성, 패스키, 복구, 백업·복원, 비밀번호 변경, 다른 기기(이름·연결된 기기·기기 연결), 묻지 않는 사이트
-account/              회사 계정 페이지 (account-of-the-page.ts 는 페이지가 어느 계정의 것인지, companies.ts 는 회사마다의 부분, macs.ts 는 명령을 연결한 Mac, row-that-ends.ts 는 끊을 수 있는 한 줄)
+account/              회사 계정 페이지 (account-of-the-page.ts 는 페이지가 어느 계정의 것인지, companies.ts 는 회사마다의 부분, macs.ts 는 명령을 연결한 Mac, keys-of-a-mac.ts 는 한 Mac 에 허용할 키를 고르는 화면, row-that-ends.ts 는 끊을 수 있는 한 줄)
 recipes/              비밀번호를 바꾸는 레시피
 public_suffix_list.dat 공용 접미사 목록 (publicsuffix.org)
 scripts/public-suffixes.ts 그 목록을 새로 받기

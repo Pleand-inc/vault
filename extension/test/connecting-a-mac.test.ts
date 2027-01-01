@@ -159,6 +159,7 @@ test("a press sends one signed addition with the keys of the Mac, which keeps a 
         id: added.id,
         name: nameOfTheDevice,
         isThisMac: true,
+        isConfirmed: true,
         added: "방금",
         addedBy: state.device,
       },

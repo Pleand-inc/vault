@@ -710,6 +710,16 @@ The layout is that of `wrappedKey` in `../docs/requests-of-the-server.md`. The n
 - A permission ends by the settings of the web, and a key is sealed only when the settings that the device follows allow it too. The server could otherwise loosen them.
 - Cost: for a person whose devices all follow a stricter setting than that of the web, a changed key of that type stays at its old value on the Mac until the person confirms the setting.
 
+### `src/keys-of-a-mac.ts`, `src/confirmation-of-a-person.ts` A person confirms that a key is allowed, and not that it ends
+
+The page asks for a passkey or the master password after the press of `저장`, and only when a key is added.
+
+- Reason: an allowed key is used without a person from then on. An open vault on an unattended computer would otherwise be enough to give a key away. An end gives nobody anything.
+- Rejected: a question with two buttons. The one who stands at the open vault answers it.
+- The page sends the difference between what the step showed and what the person chose. A whole choice would undo what another device changed meanwhile.
+- A key is offered only when the settings of the web and those that the device follows both allow it, and when the file holds the content that the account holds. A permission names the version that was sealed.
+- On the page of a further account the first vault file confirms. A further file holds neither a passkey nor a password.
+
 ### `src/seal-of-a-permission.ts` A seal of the account in the description says who allowed a key
 
 - Reason: a device seals again without a person. If it took the list of the server for the word of the person, a server could name any key for any Mac of the person and get a copy that the commands of that Mac use without an approval.

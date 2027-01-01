@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 use crate::mac_of_two_accounts::{given_by_the_further_account, mac_of_two_accounts};
+use crate::permissions_that_are_kept::is_of_a_look;
 use crate::run_that_asks::{as_always, ConnectedMac, LINE_OF_ANOTHER_RUN, LINE_OF_THE_SERVER};
 use crate::server_of_the_tests::{Doing, StateOfAnApproval};
 use crate::support::{when, Reply};
@@ -72,7 +73,7 @@ fn a_run_waits_for_another_that_asks_a_different_account() {
     mac.until_an_approval_of(&["first"]);
     let mut second = mac.starts(&["private"]);
     second.until_it_told(LINE_OF_ANOTHER_RUN);
-    assert!(further.was_asked_nothing());
+    assert!(further.was_asked_for_no_approval());
 
     mac.press_yes();
     further.press_yes_at(&["private"]);
@@ -106,7 +107,7 @@ fn a_run_outlasts_the_prompt_of_the_run_before_it_and_asks_when_it_ended() {
     mac.world.hold_the_next_prompts();
     let mut has_answered = false;
     mac.server.does(move |request| {
-        if std::mem::replace(&mut has_answered, true) {
+        if is_of_a_look(request) || std::mem::replace(&mut has_answered, true) {
             return as_always(request);
         }
         Doing::InsteadAfter(

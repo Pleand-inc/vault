@@ -19,10 +19,21 @@ pub enum News {
     ServerNotReached {
         account: Option<String>,
     },
+    KeptKeysUsed {
+        account: Option<String>,
+        keys: String,
+    },
     ConnectionEnded {
         account: Option<String>,
-        another_is_left: bool,
+        asks_at_the_mac: bool,
     },
+    KeyHandedOver {
+        key: String,
+    },
+    KeptKeysNamed {
+        account: Option<String>,
+    },
+    AllowedKeysNotSeen,
     RunNotRecorded {
         message: String,
     },
@@ -46,11 +57,11 @@ pub fn start_of_a_line_about(account: Option<&str>) -> String {
     account.map_or_default(|address| format!("{address} 계정: "))
 }
 
-const fn sentence_of_an_ended_connection(another_is_left: bool) -> &'static str {
-    if another_is_left {
-        "이 Mac의 명령 연결이 끊겼습니다."
-    } else {
+const fn sentence_of_an_ended_connection(asks_at_the_mac: bool) -> &'static str {
+    if asks_at_the_mac {
         "이 Mac의 명령 연결이 끊겨 이 Mac의 인증으로 키를 엽니다."
+    } else {
+        "이 Mac의 명령 연결이 끊겼습니다."
     }
 }
 
@@ -82,15 +93,31 @@ impl fmt::Display for News {
                 "{}승인을 청할 서버에 연결하지 못했습니다. 이 Mac의 인증으로 키를 엽니다.",
                 start_of_a_line_about(account.as_deref())
             ),
+            Self::KeptKeysUsed { account, keys } => write!(
+                formatter,
+                "{}서버에 연결하지 못해 이 Mac에 보관한 키를 씁니다: {keys}",
+                start_of_a_line_about(account.as_deref())
+            ),
             Self::ConnectionEnded {
                 account,
-                another_is_left,
+                asks_at_the_mac,
             } => write!(
                 formatter,
                 "{}{} 다시 연결하려면 Chrome 확장의 회사 계정 페이지를 여세요.",
                 start_of_a_line_about(account.as_deref()),
-                sentence_of_an_ended_connection(*another_is_left)
+                sentence_of_an_ended_connection(*asks_at_the_mac)
             ),
+            Self::KeyHandedOver { key } => write!(
+                formatter,
+                "{key} 키는 이제 금고에 있습니다. 이 Mac 에 넣어 둔 것은 뺐습니다."
+            ),
+            Self::KeptKeysNamed { account } => write!(
+                formatter,
+                "{}서버에 연결하지 못해, 금고에서 허용한 키는 이 Mac에 보관한 것만 보입니다.",
+                start_of_a_line_about(account.as_deref())
+            ),
+            Self::AllowedKeysNotSeen => formatter
+                .write_str("화면이 잠겨 있어 금고에서 허용한 키를 확인하지 못했습니다."),
             Self::RunNotRecorded { message } => {
                 write!(formatter, "실행을 기록하지 못했습니다. {message}.")
             }

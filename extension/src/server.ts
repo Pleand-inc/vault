@@ -59,7 +59,16 @@ export interface Letter {
   text: string | undefined;
 }
 
-export type StatusOfAnAnswer = 200 | 201 | 202 | 401 | 403 | 404 | 409 | 429;
+export type StatusOfAnAnswer =
+  | 200
+  | 201
+  | 202
+  | 204
+  | 401
+  | 403
+  | 404
+  | 409
+  | 429;
 
 interface Forms<
   Form extends z.ZodType,
@@ -154,6 +163,13 @@ const putEntry = z.object({
 });
 
 const refusal = z.object({ time: z.unknown().refine(secondSince1970.is) });
+
+export const refusalForAReason = z.union([
+  z
+    .object({ error: z.object({ code: z.string() }) })
+    .transform(({ error }) => ({ reason: error.code })),
+  z.object({ reason: z.string() }),
+]);
 
 export const statusOfAskedTooOften = 429;
 
@@ -393,7 +409,7 @@ export async function endADevice(
   return readAs(
     await answeredTo(server, device, {
       method: "POST",
-      path: `/api/devices/${encodeURIComponent(ended)}/end` as const,
+      path: `/api/devices/${encodeURIComponent(ended)}:end` as const,
     }),
     { form: z.unknown(), taken: [200], refused: [401, 404] },
   );

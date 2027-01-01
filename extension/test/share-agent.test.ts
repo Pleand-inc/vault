@@ -54,6 +54,7 @@ class ShareHost {
   readonly peers = new Array<SharePeer>();
   private readonly farLanes = new Map<NativePort, Lane>();
   private readonly connectionWaiters = new Array<(far: Channel) => void>();
+  refusalOfAConnection = "";
   private listenOpens = Promise.resolve();
   private openListening = () => {};
 
@@ -128,7 +129,9 @@ class ShareHost {
       Object.assign(reply, { name: "이 PC", port: 7000, addrs: ["10.0.0.1"] });
     if (message.type === "share-discover")
       Object.assign(reply, { peers: this.peers });
-    if (message.type === "share-connect")
+    if (message.type === "share-connect" && this.refusalOfAConnection !== "")
+      Object.assign(reply, { ok: false, message: this.refusalOfAConnection });
+    else if (message.type === "share-connect")
       this.connectionWaiters.shift()?.(this.farEndOf(native));
     if (message.type === "share-send" && typeof message.data === "string")
       this.farLanes.get(native)?.put(b64ToBytes(message.data));
@@ -374,6 +377,22 @@ for (const typed of [50_123, 99_999])
       new RegExp(`"port":${typed}[,}]`, "u"),
     );
   });
+
+test("호스트가 거절한 연결 요청은 호스트가 말한 까닭으로 끝난다", async () => {
+  const host = await useChrome(vault, dek);
+  await pairedWith([]);
+  const refusal = "상대 기기의 주소와 포트가 요청에 없어요";
+  host.refusalOfAConnection = refusal;
+
+  await assert.rejects(beginPairing("10.0.0.2", port.of(99_999)), {
+    message: refusal,
+  });
+
+  assert.deepEqual((await getShareState()).outbound, {
+    stage: "failed",
+    message: refusal,
+  });
+});
 
 test("받기가 시작되기 전에 연결 요청 받기를 누르면 받기를 시작하고 연결 요청을 기다린다", async () => {
   await useChrome(vault, dek);

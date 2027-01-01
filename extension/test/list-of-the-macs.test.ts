@@ -245,6 +245,7 @@ for (const [name, plan] of [
 
     const after = listOfDevices(await page.endTheCommandsOf(row));
 
+    assert.deepEqual(endsOf(fake), [lineOfTheEndOf(askingDevice.id)]);
     assert.deepEqual(macsIn(after).rows, []);
     assert.equal(after.message, null);
     assert.equal(after.sentence, null);
@@ -278,7 +279,7 @@ test("a Mac forgets its connection when it is ended on its own page", async () =
 test("a Mac forgets its connection when the device that added it ends on its own page, and keeps it until the server took the end", async () => {
   const { fake, device, mac } = await connectedMac();
   const { page, list } = await openedPageOf(device);
-  const line = `POST /api/devices/${await idOf(device)}/end` as const;
+  const line = `POST /api/devices/${await idOf(device)}:end` as const;
   fake.next(line, answeredWith(503));
   await page.endADevice(list, onlyOneOf(list.rows));
   const heldAfterTheRefusal = mac.held;

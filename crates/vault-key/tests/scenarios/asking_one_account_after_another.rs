@@ -28,7 +28,8 @@ fn a_run_uses_the_key_of_the_first_account_when_both_have_one_of_its_name() {
         service.received().header("authorization"),
         format!("Bearer {}", value_from_a_device("first"))
     );
-    assert!(further.was_asked_nothing());
+    assert!(further.was_asked_for_no_approval());
+    assert_eq!(further.server.looks_for_permissions(), 1);
 }
 
 #[test]
@@ -38,7 +39,7 @@ fn a_run_asks_the_further_account_for_a_key_that_the_first_one_answered_it_does_
     let further = mac.is_connected_to(IDENTIFIER);
     let run = mac.starts_a_script(names_of(&["private"]), SENDS_ITS_TOKEN);
     mac.until_an_approval_of(&["private"]);
-    assert!(further.was_asked_nothing());
+    assert!(further.was_asked_for_no_approval());
 
     mac.press_yes();
     further.press_yes_at(&["private"]);
@@ -58,11 +59,11 @@ fn a_run_asks_two_further_accounts_in_the_order_of_their_identifiers_and_ends_af
     let lower = mac.is_connected_to(LOWER_IDENTIFIER);
     let run = mac.starts(&["absent"]);
     mac.until_an_approval_of(&["absent"]);
-    assert!(lower.was_asked_nothing());
+    assert!(lower.was_asked_for_no_approval());
 
     mac.press_yes();
     lower.until_an_approval_of(&["absent"]);
-    assert!(higher.was_asked_nothing());
+    assert!(higher.was_asked_for_no_approval());
     lower.press_yes_at(&["absent"]);
     higher.press_yes_at(&["absent"]);
 
@@ -81,7 +82,7 @@ fn a_refusal_of_the_first_account_ends_the_run_and_asks_no_other() {
 
     run.ended()
         .failed_with("키를 열지 못했습니다. 승인이 거절됐습니다.");
-    assert!(further.was_asked_nothing());
+    assert!(further.was_asked_for_no_approval());
 }
 
 #[test]
@@ -107,7 +108,7 @@ fn a_run_asks_each_account_for_the_keys_that_it_gave_the_last_time_alone() {
     mac.has_recorded_a_run_with(given_by_the_further_account("private"));
     let run = mac.starts(&["first", "private"]);
     mac.until_an_approval_of(&["first"]);
-    assert!(further.was_asked_nothing());
+    assert!(further.was_asked_for_no_approval());
 
     mac.press_yes();
     further.press_yes_at(&["private"]);
@@ -140,7 +141,7 @@ fn a_run_asks_no_further_account_whose_connection_was_taken_away_while_it_waited
     mac.press_yes();
 
     run.ended().failed_with(MESSAGE_THAT_NAMES_PRIVATE);
-    assert!(further.was_asked_nothing());
+    assert!(further.was_asked_for_no_approval());
 }
 
 #[test]
@@ -184,7 +185,7 @@ fn a_run_that_cannot_reach_the_server_that_is_due_asks_at_the_mac_and_no_other_a
     mac.starts(&["first"]).ended().succeeded();
 
     assert_eq!(mac.world.prompts().len(), 1);
-    assert!(further.was_asked_nothing());
+    assert!(further.was_asked_for_no_approval());
 }
 
 #[test]
@@ -226,5 +227,5 @@ fn two_keys_of_one_name_in_the_first_account_end_the_run_before_it_asks_another(
 
     run.ended()
         .failed_with(MESSAGE_THAT_NAMES_SECOND_AS_SEVERAL);
-    assert!(further.was_asked_nothing());
+    assert!(further.was_asked_for_no_approval());
 }

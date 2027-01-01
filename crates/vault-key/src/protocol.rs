@@ -4,6 +4,7 @@ use crate::keys_of_a_device::{HandedKey, KeyForTheRun};
 use crate::login_of_a_device::{HandedLogin, LoginToFill};
 use serde::{Deserialize, Serialize};
 use std::fmt;
+use std::iter;
 
 pub const STARTS_OF_THE_REQUESTS_TO_TAKE: [&[u8]; 4] = [
     br#"{"ask":"take-keys","#,
@@ -20,6 +21,10 @@ pub struct Names {
 }
 
 impl Names {
+    pub fn each(&self) -> impl Iterator<Item = &String> {
+        iter::once(&self.name).chain(&self.then)
+    }
+
     #[must_use]
     pub fn label_of_the_first(&self) -> String {
         label_of(&self.name, self.environment.as_deref())

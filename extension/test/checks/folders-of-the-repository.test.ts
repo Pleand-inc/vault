@@ -20,6 +20,7 @@ const foldersOfTheRoot = [
   "test-vectors",
   "units",
 ];
+const folderThatMayBeMissing = "findings";
 const folderOfTheCrates = "crates";
 const modeOfALink = "120000";
 const modeOfASubmodule = "160000";
@@ -66,6 +67,14 @@ const pathsOfPackagesIn = (manifest: string) =>
       ),
     );
 
+const faultsOfTheRoot = (folders: string[]) => ({
+  missing: foldersOfTheRoot.filter((folder) => !folders.includes(folder)),
+  notOfTheList: folders.filter(
+    (folder) =>
+      folder !== folderThatMayBeMissing && !foldersOfTheRoot.includes(folder),
+  ),
+});
+
 test("the folders that git tracks at the root are those of the list", () => {
   const folders = new Set(
     tracked
@@ -75,7 +84,33 @@ test("the folders that git tracks at the root are those of the list", () => {
       .map(({ parts: [first = ""] }) => first),
   );
 
-  assert.deepEqual([...folders].toSorted(), foldersOfTheRoot.toSorted());
+  assert.deepEqual(faultsOfTheRoot([...folders]), {
+    missing: [],
+    notOfTheList: [],
+  });
+});
+
+test("the folder of the findings may be at the root and may be missing", () => {
+  for (const folders of [foldersOfTheRoot, [...foldersOfTheRoot, "findings"]]) {
+    assert.deepEqual(faultsOfTheRoot(folders), {
+      missing: [],
+      notOfTheList: [],
+    });
+  }
+});
+
+test("a folder of the list that is missing and one that the list does not name are told", () => {
+  assert.deepEqual(
+    faultsOfTheRoot([
+      "findings",
+      ...foldersOfTheRoot.filter((folder) => folder !== "docs"),
+    ]),
+    { missing: ["docs"], notOfTheList: [] },
+  );
+  assert.deepEqual(faultsOfTheRoot([...foldersOfTheRoot, "tools"]), {
+    missing: [],
+    notOfTheList: ["tools"],
+  });
 });
 
 test("git tracks no link at the root", () => {

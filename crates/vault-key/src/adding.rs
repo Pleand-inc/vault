@@ -1,9 +1,10 @@
 use crate::added_keys::{
-    self, day_in_utc_of, sealed_for, text_of_a_day, AddedKey, AddedKeys, Fields,
+    self, day_in_utc_of, sealed_for, text_of_a_day, AddedKey, AddedKeys, Fields, Offer,
     SchemeOfAnAddedKey, MOST_BYTES_OF_A_VALUE, MOST_KEYS,
 };
 use crate::enclave::{self, HelperProgram};
 use crate::keys::label_of;
+use crate::question::NamedKey;
 use crate::record::{self, file_name_of, ActOnAnAddedKey, LineOfAnAddedKey};
 use crate::serving::new_id;
 use ::vault_file::keys::host_and_path_of;
@@ -18,6 +19,8 @@ const MOST_BYTES_READ_OF_A_VALUE: u64 = 8194;
 const END_OF_A_LINE: u8 = b'\n';
 const WORDS_OF_NO_ADDED_KEY: &str = "이 Mac 에 넣은 키가 없습니다.";
 const WORDS_OF_NO_ENVIRONMENT: &str = "(환경 없음)";
+const WORDS_OF_A_WAITING_KEY: &str = "금고가 받기를 기다림";
+const WORDS_OF_AN_ALLOWED_KEY: &str = "금고에서 허용함";
 
 #[derive(Debug)]
 pub enum Failure {
@@ -152,6 +155,17 @@ pub struct AddedKeysHere {
 pub struct Adder {
     pub keys: AddedKeysHere,
     pub helper: HelperProgram,
+    pub offer: Option<Offer>,
+}
+
+pub struct Added {
+    pub label: String,
+    pub takes_the_place_of_one: bool,
+}
+
+pub struct Removed {
+    pub label: String,
+    pub offer: Option<Offer>,
 }
 
 pub struct Named {
@@ -197,7 +211,7 @@ pub fn value_on(
     }
 }
 
-fn label_of_the_key(fields: &Fields) -> String {
+pub(crate) fn label_of_the_key(fields: &Fields) -> String {
     label_of(&fields.name, fields.environment.as_deref())
 }
 
@@ -238,7 +252,7 @@ impl AddedKeysHere {
         }
     }
 
-    fn removed(&self, named: &Named) -> Result<String, Failure> {
+    fn removed(&self, named: &Named) -> Result<Removed, Failure> {
         let mut keys = self.keys_without_those_that_ended_long_before()?;
         let environment = named.environment.as_deref();
         let Some(key) = keys.take_out(&named.name, environment) else {
@@ -248,13 +262,33 @@ impl AddedKeysHere {
                 environments: keys.environments_of(&named.name),
             });
         };
+        keys.take_back_the_offer_of(&key);
         self.write_the_line_of(ActOnAnAddedKey::Remove, &key.fields)?;
         added_keys::write(&self.file, &keys).map_err(|cause| self.failure_of_the_file(cause))?;
-        Ok(format!("{} 키를 뺐습니다.", label_of_the_key(&key.fields)))
+        Ok(Removed {
+            label: label_of_the_key(&key.fields),
+            offer: key.offer,
+        })
     }
 
-    pub fn remove(&self, named: &Named) -> Result<String, Failure> {
+    pub fn remove(&self, named: &Named) -> Result<Removed, Failure> {
         added_keys::alone_with(&self.file, || self.removed(named))
+            .map_err(|cause| self.failure_of_the_file(cause))?
+    }
+
+    fn handed_over(&self, offer: &str) -> Result<Option<String>, Failure> {
+        let mut keys = self.keys_without_those_that_ended_long_before()?;
+        let Some(key) = keys.named_by_the_offer(offer) else {
+            return Ok(None);
+        };
+        self.write_the_line_of(ActOnAnAddedKey::HandOver, &key.fields)?;
+        keys.take_out(&key.fields.name, key.fields.environment.as_deref());
+        added_keys::write(&self.file, &keys).map_err(|cause| self.failure_of_the_file(cause))?;
+        Ok(Some(label_of_the_key(&key.fields)))
+    }
+
+    pub fn hand_over(&self, offer: &str) -> Result<Option<String>, Failure> {
+        added_keys::alone_with(&self.file, || self.handed_over(offer))
             .map_err(|cause| self.failure_of_the_file(cause))?
     }
 }
@@ -290,6 +324,7 @@ impl Adder {
             added: day_in_utc_of(self.keys.now),
             sealed: sealed_for(fields, value, of_the_mac)
                 .map_err(|cause| self.keys.failure_of_the_file(cause))?,
+            offer: self.offer.clone(),
         };
         let opened = key
             .value_opened_by(&self.helper, of_the_mac)
@@ -301,40 +336,46 @@ impl Adder {
         }
     }
 
-    fn added(&self, fields: &Fields, value: &Zeroizing<String>) -> Result<String, Failure> {
+    fn added(&self, fields: &Fields, value: &Zeroizing<String>) -> Result<Added, Failure> {
         let mut keys = self.keys.keys_without_those_that_ended_long_before()?;
-        let takes_the_place_of_one = keys.holds(&fields.name, fields.environment.as_deref());
-        if !takes_the_place_of_one && keys.count() >= MOST_KEYS {
+        let before = keys.named(&fields.name, fields.environment.as_deref());
+        if before.is_none() && keys.count() >= MOST_KEYS {
             return Err(Failure::Full);
         }
         let key = self.sealed_and_opened((fields, value), &mut keys)?;
+        if let Some(before) = &before {
+            keys.take_back_the_offer_of(before);
+        }
         keys.put(&key)
             .map_err(|cause| self.keys.failure_of_the_file(cause))?;
         self.keys.write_the_line_of(ActOnAnAddedKey::Add, fields)?;
         added_keys::write(&self.keys.file, &keys)
             .map_err(|cause| self.keys.failure_of_the_file(cause))?;
-        let label = label_of_the_key(fields);
-        Ok(if takes_the_place_of_one {
-            format!("{label} 키를 새 값으로 바꿨습니다.")
-        } else {
-            format!("{label} 키를 넣었습니다.")
+        Ok(Added {
+            label: label_of_the_key(fields),
+            takes_the_place_of_one: before.is_some(),
         })
     }
 
-    pub fn add(&self, fields: &Fields, input: &mut impl Read) -> Result<String, Failure> {
+    pub fn add(&self, fields: &Fields, input: &mut impl Read) -> Result<Added, Failure> {
         self.keys.check_the_end_of(fields)?;
         let value = value_on(input, fields.scheme)?;
         added_keys::alone_with(&self.keys.file, || self.added(fields, &value))
             .map_err(|cause| self.keys.failure_of_the_file(cause))?
     }
 
-    pub fn add_from(&self, fields: &Fields, input: &Stdin) -> Result<String, Failure> {
+    pub fn add_from(&self, fields: &Fields, input: &Stdin) -> Result<Added, Failure> {
         self.keys.check_the_end_of(fields)?;
         if input.is_terminal() {
             return Err(Failure::ValueFromATerminal);
         }
         self.add(fields, &mut input.lock())
     }
+}
+
+fn line_of_an_allowed(key: &NamedKey) -> String {
+    let label = label_of(&key.name, key.environment.as_deref());
+    format!("{label}  {WORDS_OF_AN_ALLOWED_KEY}")
 }
 
 fn line_of(key: &AddedKey, now: SystemTime) -> String {
@@ -357,6 +398,9 @@ fn line_of(key: &AddedKey, now: SystemTime) -> String {
         host,
         Some(format!("넣은 날 {}", text_of_a_day(key.added))),
         end,
+        key.offer
+            .as_ref()
+            .map(|_offer| String::from(WORDS_OF_A_WAITING_KEY)),
     ]
     .into_iter()
     .flatten()
@@ -365,14 +409,30 @@ fn line_of(key: &AddedKey, now: SystemTime) -> String {
 }
 
 #[must_use]
-pub fn lines_of_the_added_keys(keys: &AddedKeys, now: SystemTime) -> Vec<String> {
-    let mut each = keys.each_of_the_form();
-    if each.is_empty() {
-        return vec![String::from(WORDS_OF_NO_ADDED_KEY)];
-    }
+pub fn lines_of_the_keys(
+    added: &AddedKeys,
+    mut allowed: Vec<NamedKey>,
+    now: SystemTime,
+) -> Vec<String> {
+    let mut each = added.each_of_the_form();
     each.sort_by(|one, other| {
         (&one.fields.name, &one.fields.environment)
             .cmp(&(&other.fields.name, &other.fields.environment))
     });
-    each.iter().map(|key| line_of(key, now)).collect()
+    allowed.retain(|key| {
+        !each
+            .iter()
+            .any(|one| one.fields.is_named(&key.name, key.environment.as_deref()))
+    });
+    allowed.sort();
+    allowed.dedup();
+    let lines: Vec<String> = each
+        .iter()
+        .map(|key| line_of(key, now))
+        .chain(allowed.iter().map(line_of_an_allowed))
+        .collect();
+    if lines.is_empty() {
+        return vec![String::from(WORDS_OF_NO_ADDED_KEY)];
+    }
+    lines
 }

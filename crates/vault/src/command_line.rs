@@ -7,6 +7,7 @@ use crate::own_file::PART;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{OsStr, OsString};
 use std::fmt;
+use std::iter;
 use vault_update::applying::FilesToApply;
 
 const DIGITS_OF_A_CODE: usize = 6;
@@ -14,6 +15,9 @@ const OPTION_OF_THE_VAULT: &str = "--vault";
 const HELP: &str = "help";
 const VERSION: &str = "version";
 const OPTIONS_FOR_THE_VERSION: [&str; 2] = ["--version", "-V"];
+const OPTIONS_OF_THE_ACTS_ON_THE_KEYS_ALONE: [&str; 4] =
+    ["--until", "--access-key-id", "--then", "--last"];
+const WORD_OF_AN_ADD_ALONE: &str = "--only-here";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Group {
@@ -336,6 +340,52 @@ impl ActOnTheKeys {
     fn of(word: &OsStr) -> Option<Self> {
         Self::EACH.into_iter().find(|act| act.word() == word)
     }
+
+    fn options(self) -> &'static [&'static str] {
+        match self {
+            Self::Add => &[
+                "--scheme",
+                "--url",
+                "--environment",
+                "--until",
+                "--access-key-id",
+                WORD_OF_AN_ADD_ALONE,
+            ],
+            Self::Remove => &["--environment"],
+            Self::Run | Self::Stand => &["--environment", "--then"],
+            Self::Record => &["--last"],
+            Self::List | Self::State | Self::Lock | Self::Enroll => &[],
+        }
+    }
+
+    fn words_before_its_options(self) -> usize {
+        match self {
+            Self::Add | Self::Remove | Self::Run | Self::Stand => 1,
+            Self::List | Self::Record | Self::State | Self::Lock | Self::Enroll => 0,
+        }
+    }
+
+    fn words_with(
+        self,
+        options: Vec<WrittenOption>,
+        words: &[OsString],
+    ) -> Result<Vec<OsString>, Failure> {
+        if let Some(option) = options
+            .iter()
+            .find(|option| !self.options().contains(&option.name.as_str()))
+        {
+            return Err(Failure::UnknownOption(option.name.clone()));
+        }
+        let Some((before, after)) = words.split_at_checked(self.words_before_its_options()) else {
+            return Ok(words.to_owned());
+        };
+        Ok(before
+            .iter()
+            .cloned()
+            .chain(options.into_iter().flat_map(WrittenOption::into_words))
+            .chain(after.iter().cloned())
+            .collect())
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -400,14 +450,32 @@ pub enum Act {
     OnTheKeys(CommandOfTheKeys),
 }
 
+struct WrittenOption {
+    name: String,
+    value: Option<String>,
+}
+
+impl WrittenOption {
+    fn into_words(self) -> impl Iterator<Item = OsString> {
+        iter::once(self.name).chain(self.value).map(Into::into)
+    }
+}
+
+fn is_refused_at_other_commands_alone(refusal: &Failure) -> bool {
+    matches!(refusal, Failure::UnknownOption(option)
+        if option == WORD_OF_AN_ADD_ALONE
+            || OPTIONS_OF_THE_ACTS_ON_THE_KEYS_ALONE.contains(&option.as_str()))
+}
+
 #[derive(Default)]
 struct Written {
     command: String,
     words: Vec<String>,
     flags: BTreeSet<Flag>,
     values: BTreeMap<OptionWithAValue, String>,
+    options_in_their_order: Vec<WrittenOption>,
     has_the_old_option: bool,
-    first_refusal: Option<Failure>,
+    refusals: Vec<Failure>,
 }
 
 impl Written {
@@ -447,6 +515,10 @@ impl Written {
     fn take(&mut self, argument: String, rest: &mut impl Iterator<Item = OsString>) {
         if let Some(flag) = Flag::of(&argument) {
             self.flags.insert(flag);
+            self.options_in_their_order.push(WrittenOption {
+                name: argument,
+                value: None,
+            });
         } else if let Some(option) = old_option_in(&argument) {
             self.has_the_old_option = true;
             match option {
@@ -455,14 +527,30 @@ impl Written {
             }
         } else if let Some(option) = OptionWithAValue::of(&argument) {
             match rest.next().map(OsString::into_string) {
-                Some(Ok(value)) => {
-                    self.values.insert(option, value);
-                }
+                Some(Ok(value)) => self.take_the_value(option, value),
                 Some(Err(value)) => self.refuse(Failure::NotUnicode(value)),
                 None => self.refuse(Failure::NoValueOf(option)),
             }
         } else if let Some((option, value)) = OptionWithAValue::with_its_value(&argument) {
-            self.values.insert(option, value);
+            self.take_the_value(option, value);
+        } else if self.command.is_empty()
+            && OPTIONS_OF_THE_ACTS_ON_THE_KEYS_ALONE.contains(&argument.as_str())
+        {
+            self.refuse(Failure::UnknownOption(argument.clone()));
+            match rest.next().map(OsString::into_string) {
+                Some(Ok(value)) => self.options_in_their_order.push(WrittenOption {
+                    name: argument,
+                    value: Some(value),
+                }),
+                Some(Err(value)) => self.refuse(Failure::NotUnicode(value)),
+                None => {}
+            }
+        } else if self.command.is_empty() && argument == WORD_OF_AN_ADD_ALONE {
+            self.refuse(Failure::UnknownOption(argument.clone()));
+            self.options_in_their_order.push(WrittenOption {
+                name: argument,
+                value: None,
+            });
         } else if argument.starts_with('-') {
             self.refuse(Failure::UnknownOption(argument));
         } else if self.command.is_empty() {
@@ -472,8 +560,22 @@ impl Written {
         }
     }
 
+    fn take_the_value(&mut self, option: OptionWithAValue, value: String) {
+        self.options_in_their_order.push(WrittenOption {
+            name: option.name().to_owned(),
+            value: Some(value.clone()),
+        });
+        self.values.insert(option, value);
+    }
+
     fn refuse(&mut self, failure: Failure) {
-        self.first_refusal.get_or_insert(failure);
+        self.refusals.push(failure);
+    }
+
+    fn before_an_act_on_the_keys(mut self) -> Self {
+        self.refusals
+            .retain(|refusal| !is_refused_at_other_commands_alone(refusal));
+        self
     }
 
     fn group(&self) -> Option<Group> {
@@ -501,9 +603,10 @@ impl Written {
         if self.has_the_old_option {
             return Err(Failure::TheOldOption);
         }
-        match self.first_refusal.take() {
-            Some(refusal) => Err(refusal),
-            None => Ok(self),
+        if self.refusals.is_empty() {
+            Ok(self)
+        } else {
+            Err(self.refusals.remove(0))
         }
     }
 
@@ -745,27 +848,38 @@ fn act_on_the_keys(mut written: Written, rest: &[OsString]) -> Result<Act, Failu
     if has_the_old_option_and_no_act_on_the_keys(rest) {
         written.has_the_old_option = true;
     }
-    if written.unless_refused()?.has(Flag::Help) {
+    if written.has(Flag::Help) || words_after_key_ask_for_the_help(rest) {
+        written.unless_refused()?;
         return Ok(Act::PrintTheHelpOf(Group::Keys));
     }
-    act_of_vault_key(rest)
+    act_of_vault_key(written, rest)
 }
 
-fn act_of_vault_key(rest: &[OsString]) -> Result<Act, Failure> {
-    let Some((act, words)) = rest.split_first() else {
-        return Ok(Act::PrintTheHelpOf(Group::Keys));
-    };
+fn words_after_key_ask_for_the_help(rest: &[OsString]) -> bool {
     let is_of_the_help = |word: &OsString| word.to_str().is_some_and(asks_for_the_help);
-    if act == HELP || is_of_the_help(act) {
-        return Ok(Act::PrintTheHelpOf(Group::Keys));
+    match rest {
+        [] => true,
+        [word, ..] if word == HELP || is_of_the_help(word) => true,
+        [act, word, ..] => ActOnTheKeys::of(act).is_some() && is_of_the_help(word),
+        [_] => false,
     }
-    let act = ActOnTheKeys::of(act).ok_or(Failure::NotAnActOnTheKeys)?;
-    if words.first().is_some_and(is_of_the_help) {
-        return Ok(Act::PrintTheHelpOf(Group::Keys));
-    }
+}
+
+fn act_of_vault_key(written: Written, rest: &[OsString]) -> Result<Act, Failure> {
+    let act_and_its_words = rest
+        .split_first()
+        .and_then(|(act, words)| Some((ActOnTheKeys::of(act)?, words)));
+    let Some((act, words)) = act_and_its_words else {
+        written.unless_refused()?;
+        return Err(Failure::NotAnActOnTheKeys);
+    };
+    let options = written
+        .before_an_act_on_the_keys()
+        .unless_refused()?
+        .options_in_their_order;
     Ok(Act::OnTheKeys(CommandOfTheKeys {
         act,
-        words: words.to_owned(),
+        words: act.words_with(options, words)?,
     }))
 }
 
@@ -799,6 +913,7 @@ mod tests {
         act_of, Act, CommandOfTheVault, Failure, Group, KeyToAdd, KeyToRemove, LoginToAdd,
         LoginToRemove,
     };
+    use std::ffi::OsString;
 
     fn act(line: &[&str]) -> Result<Act, Failure> {
         act_of(line.iter().map(Into::into))
@@ -919,6 +1034,90 @@ mod tests {
     }
 
     #[test]
+    fn the_options_before_key_stand_where_the_act_reads_them_and_before_those_after_it() {
+        for (line, words) in [
+            (
+                &[
+                    "--then",
+                    "b",
+                    "--environment=staging",
+                    "--then",
+                    "c",
+                    "key",
+                    "run",
+                    "a",
+                    "--then",
+                    "d",
+                    "X",
+                    "--",
+                    "y",
+                ][..],
+                &[
+                    "a",
+                    "--then",
+                    "b",
+                    "--environment",
+                    "staging",
+                    "--then",
+                    "c",
+                    "--then",
+                    "d",
+                    "X",
+                    "--",
+                    "y",
+                ][..],
+            ),
+            (
+                &["--last", "1", "key", "record", "--last", "2"],
+                &["--last", "1", "--last", "2"],
+            ),
+            (
+                &[
+                    "--environment",
+                    "x",
+                    "--environment",
+                    "y",
+                    "key",
+                    "remove",
+                    "a",
+                ],
+                &["a", "--environment", "x", "--environment", "y"],
+            ),
+            (&["--environment", "staging", "key", "stand"], &[]),
+        ] {
+            let words: Vec<OsString> = words.iter().map(Into::into).collect();
+            assert!(
+                matches!(act(line), Ok(Act::OnTheKeys(command)) if command.words == words),
+                "{line:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_first_option_before_key_that_the_act_does_not_take_is_refused() {
+        for (options, act_on_the_keys) in [
+            (&["--yes"][..], "add"),
+            (&["--environment", "x", "--yes", "--scheme", "y"], "remove"),
+            (&["--yes", "--until", "x"], "list"),
+        ] {
+            let line = [options, &["key", act_on_the_keys, "a"]].concat();
+            assert_eq!(
+                act(&line),
+                Err(Failure::UnknownOption("--yes".to_owned())),
+                "{line:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_option_that_no_command_has_is_told_before_one_that_the_act_does_not_take() {
+        assert_eq!(
+            act(&["--yes", "--until", "x", "--show", "key", "lock"]),
+            Err(Failure::UnknownOption("--show".to_owned()))
+        );
+    }
+
+    #[test]
     fn the_old_option_is_told_before_a_word_after_key_that_is_no_act_and_its_help() {
         for line in [
             &["key", "--key", "bearer"][..],
@@ -1024,7 +1223,6 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn an_argument_that_is_no_text_is_refused() {
-        use std::ffi::OsString;
         use std::os::unix::ffi::OsStringExt;
 
         let argument = OsString::from_vec(vec![0xff]);

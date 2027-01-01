@@ -23,6 +23,8 @@ mod connecting_a_further_account;
 #[cfg(target_os = "macos")]
 mod connecting_the_commands;
 #[cfg(windows)]
+mod connecting_the_commands_in_wsl;
+#[cfg(windows)]
 mod console_of_windows;
 mod downloading_updates;
 #[cfg(target_os = "macos")]
@@ -72,6 +74,9 @@ mod new_recovery_keys;
 mod old_words;
 #[cfg(target_os = "macos")]
 mod opening;
+#[cfg(unix)]
+#[path = "../keys/options_before_the_keys.rs"]
+mod options_before_the_keys;
 #[cfg(target_os = "macos")]
 mod otp;
 #[cfg(unix)]

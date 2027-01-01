@@ -1,6 +1,8 @@
 #![cfg(test)]
 
 use crate::asking_device::{asking_device, public_key_that_checks_signatures, AskingDevice};
+use crate::offers_at_the_server::OfferAtTheServer;
+use crate::permissions_that_are_kept::Permission;
 use crate::process_of_the_keys::when;
 use aws_lc_rs::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use aws_lc_rs::digest::{digest, SHA256};
@@ -85,6 +87,7 @@ impl Recorded {
     }
 }
 
+#[derive(Clone)]
 pub struct Reply {
     pub status: u16,
     pub headers: Vec<(String, String)>,
@@ -131,7 +134,9 @@ pub struct Kept {
     pub is_behind_by: Duration,
     clock: Box<dyn Fn() -> SystemTime + Send>,
     pub refused_at: Option<SystemTime>,
-    device: AskingDevice,
+    pub device: AskingDevice,
+    pub allowed: Vec<Permission>,
+    pub offers: Vec<OfferAtTheServer>,
 }
 
 type Work = Box<dyn FnOnce(&mut Kept) + Send>;
@@ -152,7 +157,7 @@ pub struct Asked {
     pub question: String,
 }
 
-fn bytes_opened(key: &[u8], sealed: &[u8], associated_data: &[u8]) -> Option<Vec<u8>> {
+pub fn bytes_opened(key: &[u8], sealed: &[u8], associated_data: &[u8]) -> Option<Vec<u8>> {
     let (iv, ciphertext) = sealed.split_at(BYTES_OF_AN_IV);
     let mut bytes = ciphertext.to_vec();
     let key = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, key).unwrap());
@@ -196,7 +201,7 @@ pub fn key_agreed_with(
 }
 
 impl AskingDevice {
-    fn bytes_of_the_key_of_the_questions(&self) -> Vec<u8> {
+    pub fn bytes_of_the_key_of_the_questions(&self) -> Vec<u8> {
         URL_SAFE_NO_PAD.decode(&self.key_of_the_questions).unwrap()
     }
 
@@ -438,6 +443,12 @@ impl Kept {
                 &format!(r#"{{"reason":"not-recognized","time":{now}}}"#),
             );
         }
+        let reply = self
+            .reply_about_the_permissions(request)
+            .or_else(|| self.reply_about_the_offers(request));
+        if let Some(reply) = reply {
+            return reply;
+        }
         let id = request.target.strip_prefix("/api/approvals/");
         match (request.method.as_str(), id) {
             ("POST", None) if request.target == "/api/approvals" => self.asked(&request.body),
@@ -489,7 +500,9 @@ fn write_the_reply(connection: &mut TcpStream, reply: &Reply) {
     let length = reply.parts.iter().map(Vec::len).sum::<usize>();
     let mut headers = reply.headers.clone();
     headers.push((String::from("connection"), String::from("close")));
-    headers.push((String::from("content-length"), length.to_string()));
+    if length_in(&headers).unwrap().is_none() {
+        headers.push((String::from("content-length"), length.to_string()));
+    }
     let first_line = format!("HTTP/1.1 {} OK", reply.status);
     if write_head(connection, &first_line, &headers).is_ok() {
         for part in &reply.parts {
@@ -558,6 +571,8 @@ impl ServerOfTheTests {
                 clock: Box::new(clock),
                 refused_at: None,
                 device,
+                allowed: Vec::new(),
+                offers: Vec::new(),
             };
             serve(&listener, &mut kept, &to_do);
         });

@@ -16,7 +16,7 @@ In the scenarios D1 and D2 are connected devices of one person. D1 is the extens
 
 ### Requirement: The host says whether the commands of the Mac can be connected
 
-For `asking-device-status` the host SHALL give `installed` true on macOS, where the helper that makes the keys of a connection is a part of `vault`. On Linux it SHALL give it true when `vault-key-presence` is in the folder that holds the file of `vault` itself, and else false, and on Windows false. With `installed` true it SHALL give `server`, `person` and `device` as the connection that the Mac holds has them, or null for each without a connection, and with `installed` false null for each.
+For `asking-device-status` the host SHALL give `installed` true on macOS, where the helper that makes the keys of a connection is a part of `vault`. On Linux it SHALL give it true when `vault-key-presence` is in the folder that holds the file of `vault` itself, and else false. On Windows it SHALL give it true when the `vault` in WSL answers, and else false. With `installed` true it SHALL give `server`, `person` and `device` as the connection that the Mac holds has them, or null for each without a connection, and with `installed` false null for each.
 
 #### Scenario: A Mac that is connected and one that is not
 
@@ -25,8 +25,13 @@ For `asking-device-status` the host SHALL give `installed` true on macOS, where 
 
 #### Scenario: A computer whose commands cannot be connected
 
-- **WHEN** the folder of the settings file holds the file `vault-key-connection.json` of a connection, and the host gets `asking-device-status` on Windows, on Linux without `vault-key-presence` beside `vault`, and on Linux with a `vault-key-presence` in a folder of `PATH` alone
+- **WHEN** the folder of the settings file holds the file `vault-key-connection.json` of a connection, and the host gets `asking-device-status` on Linux without `vault-key-presence` beside `vault`, on Linux with a `vault-key-presence` in a folder of `PATH` alone, and on Windows without `vault\vault-in-wsl.json`, with one that is no JSON, with one whose `start` is empty, with one that names a program that is not there, and with one whose program ends with 1 or writes no JSON
 - **THEN** each answer has `installed` false, and null for `server`, `person` and `device`
+
+#### Scenario: A Windows whose `vault` in WSL answers
+
+- **WHEN** the program that `vault\vault-in-wsl.json` names writes a connection, and in another run null for its three values
+- **THEN** the first answer has `installed` true with the three values of that connection, and the second `installed` true and null for each
 
 #### Scenario: A connected Mac that lost its `vault-key-presence`
 
@@ -226,11 +231,11 @@ When the host does not answer `asking-device-connect` with `ok` true, the device
 #### Scenario: A host that fails at the second step
 
 - **WHEN** the server answers `POST /api/asking-devices` with 201, and the host then ends without an answer, and in another run answers `bad-request`
-- **THEN** each time the device sends `POST /api/asking-devices/<the new id>/end`, and the page shows the sentence, the button, and no new asking device in the list
+- **THEN** each time the device sends `POST /api/asking-devices/<the new id>:end`, and the page shows the sentence, the button, and no new asking device in the list
 
 ### Requirement: A device ends the asking devices that it added and that its Mac does not hold
 
-When the page of a connected device is opened and its host answers `asking-device-status` with `installed` true, the device SHALL send `POST /api/asking-devices/<id>/end` for each asking device of the list of the server that it added, that has not ended and whose id is not the `device` of that answer, and show the list as it stands after these ends. For another answer of the host, and for none, it SHALL send no such end.
+When the page of a connected device is opened and its host answers `asking-device-status` with `installed` true, the device SHALL send `POST /api/asking-devices/<id>:end` for each asking device of the list of the server that it added, that has not ended and whose id is not the `device` of that answer, and show the list as it stands after these ends. For another answer of the host, and for none, it SHALL send no such end.
 
 #### Scenario: An asking device whose answer was lost
 
@@ -375,7 +380,7 @@ An asking device whose seal does not hold, or whose description does not open, S
 
 ### Requirement: A person ends the connection of the commands of a Mac after a confirmation
 
-Each row of that list SHALL have the button `연결 끊기`. Pressing it SHALL ask `<name>의 명령 연결을 끊을까요? 다시 쓰려면 그 Mac에서 새로 연결해야 해요`, with the buttons `연결 끊기` and `취소`. Only `연결 끊기` of the question SHALL send `POST /api/asking-devices/<id>/end`. After the answer 200 the page SHALL show the list again with `<name>의 명령 연결을 끊었어요`.
+Each row of that list SHALL have the button `연결 끊기`. Pressing it SHALL ask `<name>의 명령 연결을 끊을까요? 다시 쓰려면 그 Mac에서 새로 연결해야 해요`, with the buttons `연결 끊기` and `취소`. Only `연결 끊기` of the question SHALL send `POST /api/asking-devices/<id>:end`. After the answer 200 the page SHALL show the list again with `<name>의 명령 연결을 끊었어요`.
 
 #### Scenario: An end from another device
 
@@ -389,12 +394,12 @@ Each row of that list SHALL have the button `연결 끊기`. Pressing it SHALL a
 
 ### Requirement: The page shows what the server lists after an end that was not answered with 200
 
-After an answer other than 200 to `POST /api/asking-devices/<id>/end` of a person, and after none, the page SHALL read the list again and show it. It SHALL show `지금 연결할 수 없어요. 잠시 뒤에 다시 시도해 주세요` only when that list holds the asking device as one that has not ended, or could not be read.
+After an answer other than 200 to `POST /api/asking-devices/<id>:end` of a person, and after none, the page SHALL read the list again and show it. It SHALL show `지금 연결할 수 없어요. 잠시 뒤에 다시 시도해 주세요` only when that list holds the asking device as one that has not ended, or could not be read.
 
 #### Scenario: An asking device that is gone
 
 - **WHEN** the person of D2 confirms the end of A, the server answers it with 404, and in another run took it and its answer was lost, and the list that is read after it holds A as ended or not at all
-- **THEN** each time the page shows the list without A, and no sentence of a failure
+- **THEN** each time one end was sent, and the page shows the list without A, and no sentence of a failure
 
 #### Scenario: An end that did not happen
 
@@ -568,3 +573,29 @@ What this spec says of the page of the account SHALL hold for the page of a furt
 
 - **WHEN** M holds the connection of a further file, the file was then connected to the account of another person, and that person presses the button and then `연결하기`
 - **THEN** the page asked `이 Mac의 명령을 이 계정에 연결할까요? 지금 연결된 다른 계정에서는 끊겨요` before the host got `asking-device-keys`, and the Mac then holds the connection to the new account for that file
+
+### Requirement: The host on Windows does an act on the connection by the `vault` in WSL
+
+On Windows the host SHALL do each of `asking-device-status`, `asking-device-keys`, `asking-device-connect`, `asking-device-settings` and `asking-device-forget` by a program that it starts with the words of `start` in `vault\vault-in-wsl.json`, which the spec `key-program-under-wsl` describes, then `part`, `asking-device` and the word of the act. It SHALL read that file anew for each request, in the folder that `%LOCALAPPDATA%` names, whatever folder that is, hand the program the same input as it hands its own file on a Mac, and answer from its output and its status as on a Mac. The connection, its keys and its settings stand in the Linux, and the host SHALL keep nothing of them on Windows. The program SHALL get no window.
+
+What this spec says of a connected Mac then holds for the Linux of that `vault`.
+
+#### Scenario: The five acts
+
+- **WHEN** `%LOCALAPPDATA%` names a folder of the test, the file there names a program with two words after it, one of them with a space, and the host on Windows gets `asking-device-status`, and each of the five requests for a further account of the page
+- **THEN** each time the program was started once with the two words, `part`, `asking-device` and `status`, `keys`, `connect`, `settings` or `forget`, its standard input held what the request gave, and the answer of the host holds what the program wrote, and no file was written on Windows
+
+#### Scenario: A refusal and a fault
+
+- **WHEN** the program of the file ends with 2 for each of the five requests, and in another run with 1
+- **THEN** the host answers each request with `bad-request` in the first run, and in the second `asking-device-status` with `installed` false and each other one with the error `asking-device`, which `asking-device-keys` also gives for a program that ends with 0 and writes no JSON
+
+#### Scenario: An install while the host goes on
+
+- **WHEN** the host on Windows gets `asking-device-status` without the file, again after an install wrote it, `asking-device-forget` after a second install wrote other words, and `asking-device-status` after the file was deleted
+- **THEN** the first and the last answer have `installed` false, and the two between them were done with the words of the first and of the second install
+
+#### Scenario: A connection of the commands in WSL
+
+- **WHEN** a person installed `vault` with `scripts/install-in-wsl.sh` on a computer with Windows 11 and a TPM, presses `이 Mac의 명령 연결하기` on the page of their account in Chrome on Windows, allows a key to that computer, and runs `vault key run` with the key in the Linux
+- **THEN** the page shows `이 Mac의 명령을 연결했어요`, the command is started without an approval, and no window of a console was shown

@@ -47,21 +47,24 @@ export interface PlaceOfAQuestion {
   device: string;
 }
 
-export interface PlaceOfAnAnswer {
-  approval: string;
-  question: string;
+export interface SecretsOfAMac {
   keyOfTheQuestions: Bytes;
   reader: StoredKeyPair;
 }
 
-export function questionSealedByNode(
+export interface PlaceOfAnAnswer extends SecretsOfAMac {
+  approval: string;
+  question: string;
+}
+
+export function sealedUnderTheQuestions(
   keyOfTheQuestions: Bytes,
-  { person, device }: PlaceOfAQuestion,
+  boundTo: string,
   plaintext: string,
 ) {
   const vector = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", keyOfTheQuestions, vector);
-  cipher.setAAD(Buffer.from([nameOfAQuestion, person, device].join("\n")));
+  cipher.setAAD(Buffer.from(boundTo));
   return textOf(
     Buffer.concat([
       versionOfALayout,
@@ -73,14 +76,23 @@ export function questionSealedByNode(
   );
 }
 
-export function answerOpenedByNode(
-  answer: string,
-  { approval, question, keyOfTheQuestions, reader }: PlaceOfAnAnswer,
+export const questionSealedByNode = (
+  keyOfTheQuestions: Bytes,
+  { person, device }: PlaceOfAQuestion,
+  plaintext: string,
+) =>
+  sealedUnderTheQuestions(
+    keyOfTheQuestions,
+    [nameOfAQuestion, person, device].join("\n"),
+    plaintext,
+  );
+
+export function openedByTheMac(
+  sealed: string,
+  { keyOfTheQuestions, reader }: SecretsOfAMac,
+  name: string,
 ) {
-  const bytes = bytesAskedAs(answer);
-  const digest = createHash("sha256")
-    .update(bytesAskedAs(question))
-    .digest("base64url");
+  const bytes = bytesAskedAs(sealed);
   const key = hkdfSync(
     "sha256",
     diffieHellman({
@@ -92,7 +104,7 @@ export function answerOpenedByNode(
       publicKey: publicKeyAt(bytes.slice(1, 1 + bytesOfAPoint)),
     }),
     keyOfTheQuestions,
-    [nameOfAnAnswer, approval, digest].join("\n"),
+    name,
     32,
   );
   return new TextDecoder().decode(
@@ -103,6 +115,20 @@ export function answerOpenedByNode(
       ),
       new Uint8Array(0),
     ),
+  );
+}
+
+export function answerOpenedByNode(
+  answer: string,
+  { approval, question, ...secrets }: PlaceOfAnAnswer,
+) {
+  const digest = createHash("sha256")
+    .update(bytesAskedAs(question))
+    .digest("base64url");
+  return openedByTheMac(
+    answer,
+    secrets,
+    [nameOfAnAnswer, approval, digest].join("\n"),
   );
 }
 
@@ -227,8 +253,7 @@ export class AskingMac {
     return {
       approval: id,
       question,
-      keyOfTheQuestions: this.keyOfTheQuestions,
-      reader: this.mac.reader,
+      ...this.secrets(),
     } satisfies PlaceOfAnAnswer;
   }
 
@@ -251,6 +276,13 @@ export class AskingMac {
 
   keysGivenTo(approval: ApprovalOfTheFake) {
     return onlyOneOf(Object.values(this.opened(approval)));
+  }
+
+  secrets() {
+    return {
+      keyOfTheQuestions: this.keyOfTheQuestions,
+      reader: this.mac.reader,
+    } satisfies SecretsOfAMac;
   }
 
   end() {

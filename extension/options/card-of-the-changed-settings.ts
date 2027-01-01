@@ -1,15 +1,17 @@
 import type { AccountWithSettings } from "chrome-vault/options/accounts-with-settings";
+import {
+  confirmedBy,
+  takesAPassword,
+  wayToConfirm,
+} from "chrome-vault/src/confirmation-of-a-person";
 import { connectedDeviceOf } from "chrome-vault/src/connection";
 import type { OpenVault } from "chrome-vault/src/connection";
-import { bytesToB64 } from "chrome-vault/src/crypto";
-import type { Bytes } from "chrome-vault/src/crypto";
 import {
   changeTheSettingsKeptBy,
   settingsOfTheKeysOn,
 } from "chrome-vault/src/kept-settings-of-the-keys";
 import { nameBesideOtherAccounts } from "chrome-vault/src/names-of-the-accounts";
-import { keyOfTheFileByAPasskey } from "chrome-vault/src/passkeys";
-import type { PageThatConfirms, Step } from "chrome-vault/src/passkeys";
+import type { PageThatConfirms } from "chrome-vault/src/passkeys";
 import {
   companiesOnThisDevice,
   nameOfTheCompany,
@@ -23,14 +25,6 @@ import {
 import type { PartsThatWait } from "chrome-vault/src/settings-of-the-keys";
 import { h, showMessage } from "chrome-vault/src/ui";
 import type { MessageKind } from "chrome-vault/src/ui";
-import {
-  WrongSecretError,
-  hasMasterPassword,
-  notTheMasterPassword,
-  unlockWithPassword,
-  usablePasskeysOf,
-} from "chrome-vault/src/vault";
-import type { Vault } from "chrome-vault/src/vault";
 import {
   followTheChangedSettings,
   keysOfThePerson,
@@ -66,9 +60,6 @@ const nameOfTheOwner = (
   companies: CompanyOnThisDevice[],
 ) =>
   company === null ? keysOfThePerson : nameOfTheCompany(company, companies);
-
-const isTheKeyOf = ({ keyOfTheFile }: OpenVault, given: Bytes) =>
-  bytesToB64(given) === bytesToB64(keyOfTheFile);
 
 interface WaitingOwner {
   vault: string;
@@ -151,7 +142,10 @@ export class CardOfTheChangedSettings {
     const vault = await this.page.vault();
     if (timesTakenAway !== this.timesTakenAway) return;
     this.drawTheOwners(owners);
-    this.fieldOfThePassword.hidden = !this.takesAPassword(vault);
+    this.fieldOfThePassword.hidden = !takesAPassword(
+      vault,
+      this.noPasskeyOpened,
+    );
     this.page.card.hidden = false;
   }
 
@@ -164,13 +158,6 @@ export class CardOfTheChangedSettings {
     this.noPasskeyOpened = false;
     this.fieldOfThePassword.hidden = true;
     showMessage(this.message, "");
-  }
-
-  private takesAPassword(vault: Vault) {
-    return (
-      hasMasterPassword(vault) &&
-      (this.noPasskeyOpened || usablePasskeysOf(vault).length === 0)
-    );
   }
 
   private drawTheOwners(owners: WaitingOwner[]) {
@@ -244,34 +231,21 @@ export class CardOfTheChangedSettings {
     holder: OpenVault,
     isStillOpen: PageThatConfirms["isStillOpen"],
   ) {
-    const vault = await this.page.vault();
-    const isFilled = !this.fieldOfThePassword.hidden && this.password.value;
-    if (isFilled || usablePasskeysOf(vault).length === 0)
-      return this.keyByThePassword(vault, holder);
-    const step = await keyOfTheFileByAPasskey(
-      { ...this.page, isStillOpen },
-      theSettingsStay,
+    const password = this.fieldOfThePassword.hidden ? "" : this.password.value;
+    const way = wayToConfirm(await this.page.vault(), password);
+    const step = await confirmedBy(
+      {
+        ...this.page,
+        isStillOpen,
+        holder,
+        reasonOfNoPasskey: theSettingsStay,
+      },
+      way,
+      password,
     );
-    this.noPasskeyOpened = step.isDone
-      ? !isTheKeyOf(holder, step.result)
-      : step.reason !== null;
-    return step.isDone && this.noPasskeyOpened
-      ? ({ isDone: false, reason: theSettingsStay } satisfies Step<Bytes>)
-      : step;
-  }
-
-  private async keyByThePassword(vault: Vault, holder: OpenVault) {
-    try {
-      const result = await unlockWithPassword(vault, this.password.value);
-      if (isTheKeyOf(holder, result))
-        return { isDone: true, result } satisfies Step<Bytes>;
-    } catch (error) {
-      if (!(error instanceof WrongSecretError)) throw error;
-    }
-    return {
-      isDone: false,
-      reason: notTheMasterPassword,
-    } satisfies Step<Bytes>;
+    if (way === "passkey")
+      this.noPasskeyOpened = !step.isDone && step.reason !== null;
+    return step;
   }
 
   private async follow(

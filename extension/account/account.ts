@@ -4,6 +4,7 @@ import {
   accountsBeside,
 } from "chrome-vault/account/account-of-the-page";
 import { partOfACompany } from "chrome-vault/account/companies";
+import { keysOfAMac } from "chrome-vault/account/keys-of-a-mac";
 import { partOfTheMacs } from "chrome-vault/account/macs";
 import { rowThatEnds } from "chrome-vault/account/row-that-ends";
 import { Account, hasEnded } from "chrome-vault/src/account";
@@ -25,6 +26,7 @@ import type {
 import * as words from "chrome-vault/src/account-words";
 import { authenticatorOfTheBrowser } from "chrome-vault/src/authenticator";
 import { nameOfTheConnectionOf } from "chrome-vault/src/connection";
+import type { KeysOfAMacScreen } from "chrome-vault/src/keys-of-a-mac";
 import { takeTheCompaniesLeft } from "chrome-vault/src/left-companies";
 import { nameOfThisDevice } from "chrome-vault/src/name-of-a-device";
 import {
@@ -79,7 +81,14 @@ async function startAMatch() {
   await chrome.runtime.sendMessage(messageThatStartsAMatch);
 }
 
+async function vaultOfTheFirstFile() {
+  const { vault } = await first.file();
+  if (vault === null) throw new Error("the first file holds no vault");
+  return vault;
+}
+
 const account = new Account({
+  firstFile: { holder: first.holder, vault: vaultOfTheFirstFile },
   way: wayToAServer,
   textOfTheLink: location.hash.slice(1),
   authenticator: authenticatorOfTheBrowser,
@@ -553,6 +562,7 @@ const macsOn = (screen: DevicesScreen) =>
         confirm: words.connectAfterTheQuestion,
         act: () => account.connectTheCommands(screen),
       }),
+    allow: (mac) => void press(() => account.allowKeysTo(screen, mac)),
     end: (mac) =>
       void ask({
         text: words.questionOfTheEndOfAMac(mac.name),
@@ -686,6 +696,14 @@ function listOfTheDevices(screen: DevicesScreen) {
   };
 }
 
+const stepOfTheKeysOfAMac = (screen: KeysOfAMacScreen) => ({
+  heading: words.headingOfTheKeysOfAMac(screen.mac.name),
+  ...keysOfAMac(screen, {
+    save: (chosen) => void press(() => account.saveTheKeysOf(screen, chosen)),
+    leave: () => void press(() => account.leaveTheKeysOfAMac()),
+  }),
+});
+
 function withoutAVault(screen: ScreenWithoutAVault) {
   return {
     heading: words.titleOfThePage,
@@ -743,6 +761,7 @@ function drawingOf(screen: Screen) {
   if (screen.kind === "one-time-key") return oneTimeKey(screen);
   if (screen.kind === "key-to-keep") return keyToKeep(screen);
   if (screen.kind === "devices") return listOfTheDevices(screen);
+  if (screen.kind === "keys-of-a-mac") return stepOfTheKeysOfAMac(screen);
   return endedConnection();
 }
 

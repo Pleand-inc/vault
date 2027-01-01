@@ -70,7 +70,7 @@ fn a_run_asks_at_the_mac_at_once_for_a_key_that_the_first_account_gave_the_last_
     mac.starts(&["second"]).ended().succeeded();
 
     assert_eq!(mac.world.prompts().len(), 1);
-    assert!(further.was_asked_nothing());
+    assert!(further.was_asked_for_no_approval());
 }
 
 #[test]
@@ -132,7 +132,7 @@ fn a_refused_presence_before_a_further_account_ends_the_run_and_asks_no_account(
     assert!(ended.status.is_err());
     assert!(!ended.started.exists());
     assert_eq!(mac.world.prompts().len(), 1);
-    assert!(further.was_asked_nothing());
+    assert!(further.was_asked_for_no_approval());
 }
 
 #[test]
@@ -146,7 +146,7 @@ fn a_signal_during_a_presence_that_a_further_account_may_follow_ends_the_run_and
     run.cut().failed_with(MESSAGE_OF_A_SIGNAL);
 
     mac.world.let_the_held_prompts_end();
-    assert!(further.was_asked_nothing());
+    assert!(further.was_asked_for_no_approval());
 }
 
 #[test]
@@ -204,7 +204,7 @@ fn a_key_of_the_first_account_is_opened_at_the_mac_after_the_end_of_its_connecti
     mac.starts(&["first"]).ended().succeeded();
 
     assert_eq!(mac.world.prompts().len(), 1);
-    assert!(further.was_asked_nothing());
+    assert!(further.was_asked_for_no_approval());
 }
 
 #[test]

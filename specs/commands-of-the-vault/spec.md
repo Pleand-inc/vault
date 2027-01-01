@@ -24,7 +24,7 @@ In the scenarios V is a vault with the master password `correct horse battery` t
 
 ### Requirement: `vault` prints its help
 
-`vault` SHALL print the list of its commands with their options on the standard output and end with 0 for no command, for `help` without the name of a group after it, and for a command that it does not know that is given `--help` or `-h`. For a group of commands without an act, and for a group with `--help` or `-h`, it SHALL print the lines of that group alone and end with 0. For the group `otp` that holds with or without an act and whatever other words follow. For the groups `file`, `login`, `master`, `chrome` and `update` it holds with or without an act and wherever `--help` or `-h` stands on the command line, before the group too, other than for `vault update` with an old option, which the requirement of the old words takes, and for a command line with `--key` or with an option that `vault` does not know, which their requirements take. For the group `key` it holds for `--help` or `-h` before `key`, as the first word after `key`, as the first word after an act of the group, and wherever it stands after `add`, `list` or `remove` when `--vault` stands there too: any other one is a word of the act, which gets it with the others. Below `key add` with `--vault` the help SHALL name the words that `--type` takes: the six types and `none`. It SHALL ask nothing then, send no request, and open neither the terminal nor the file of the vault.
+`vault` SHALL print the list of its commands with their options on the standard output and end with 0 for no command, for `help` without the name of a group after it, and for a command that it does not know that is given `--help` or `-h`. For a group of commands without an act, and for a group with `--help` or `-h`, it SHALL print the lines of that group alone and end with 0. For the group `otp` that holds with or without an act and whatever other words follow. For the groups `file`, `login`, `master`, `chrome` and `update` it holds with or without an act and wherever `--help` or `-h` stands on the command line, before the group too, other than for `vault update` with an old option, which the requirement of the old words takes, and for a command line with `--key` or with an option that `vault` does not know, which their requirements take. For the group `key` it holds for `--help` or `-h` before `key`, as the first word after `key`, as the first word after an act of the group, and wherever it stands after `add`, `list` or `remove` when `--vault` stands there too: any other one is a word of the act, which gets it with the others. Below `key add` with `--vault` the help SHALL name the words that `--type` takes: the six types and `none`. Below `key add` without `--vault` it SHALL say that the command also sends the key to the vault when the commands are connected to an account, and which keys stay on the computer: one with `--only-here`, one with `--until` and one of the scheme `variable`. It SHALL name `--only-here` at no other command. It SHALL ask nothing then, send no request, and open neither the terminal nor the file of the vault.
 
 #### Scenario: Each way to the help
 
@@ -34,12 +34,17 @@ In the scenarios V is a vault with the master password `correct horse battery` t
 #### Scenario: The options in the help
 
 - **WHEN** `vault help` is run
-- **THEN** it names `--url` at `login add`, `--scheme`, `--url`, `--environment`, `--type`, `--asked`, `--open` and `--maker` at `key add` with `--vault`, `--environment` at `key remove` with `--vault`, `--key-file` at `master recover`, `--dir` at `chrome connect` and at `chrome disconnect`, `--yes` at `update install`, `--token` at `update source`, `--scheme`, `--url`, `--environment`, `--until` and `--access-key-id` at `key add` without `--vault`, `--environment` at `key remove` without `--vault`, `--environment` and `--then` at `key run` and at `key stand`, and `--last` at `key record`
+- **THEN** it names `--url` at `login add`, `--scheme`, `--url`, `--environment`, `--type`, `--asked`, `--open` and `--maker` at `key add` with `--vault`, `--environment` at `key remove` with `--vault`, `--key-file` at `master recover`, `--dir` at `chrome connect` and at `chrome disconnect`, `--yes` at `update install`, `--token` at `update source`, `--scheme`, `--url`, `--environment`, `--until`, `--access-key-id` and `--only-here` at `key add` without `--vault`, `--environment` at `key remove` without `--vault`, `--environment` and `--then` at `key run` and at `key stand`, and `--last` at `key record`
 
 #### Scenario: The words of a type in the help
 
 - **WHEN** `vault help` and `vault key --help` are run
 - **THEN** each names `service-management`, `sending-and-malls`, `customer-data`, `server-secrets`, `usage-fees`, `team-internal` and `none` at `--type`, in the lines of `key add` with `--vault`
+
+#### Scenario: Where an added key goes
+
+- **WHEN** `vault`, `vault help`, `vault show --help`, `vault show -h` and `vault key --help` are run
+- **THEN** each says in the lines of `key add` without `--vault` that the key is also sent to the vault when the commands are connected, and that one with `--only-here`, one with `--until` and one of the scheme `variable` stay on the computer, and names `--only-here` in the lines of no other command
 
 #### Scenario: A group without an act
 

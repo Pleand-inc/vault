@@ -22,10 +22,10 @@
 | `POST /api/keys/passkeys` `{ credential, rpId, salt, wrappedKey }` | 기기 | 패스키로 감싼 키를 더한다. 201 `{ id }`. 그 사람에게 그 `credential` 의 것이 이미 있으면 바꾸지 않고 200 과 그 `id` |
 | `DELETE /api/keys/passkeys/<id>` | 기기 | 패스키로 감싼 키를 지운다. 그런 것이 없어도 200, `id` 가 UUID 가 아니면 404 |
 | `GET /api/devices` | 기기 | 기기 목록 |
-| `POST /api/devices/<id>/end` | 기기 | 기기를 끝낸다. 그 기기가 더한, 묻는 기기도 함께 끝난다 |
+| `POST /api/devices/<id>:end` | 기기 | 기기를 끝낸다. 그 기기가 더한, 묻는 기기도 함께 끝난다 |
 | `POST /api/asking-devices` `{ encryptionPublicKey, signaturePublicKey, description, seal }` | 기기 | 묻는 기기를 더한다. 201 `{ device }`. 끝나지 않은 것은 한 사람에게 10대까지다 |
 | `GET /api/asking-devices` | 기기 | 그 사람의 묻는 기기 목록. `{ devices: [{ id, encryptionPublicKey, signaturePublicKey, description, seal, addedBy, addedAt, endedAt }] }`. 끝난 것도 들어 있고, 끝나지 않은 것의 `endedAt` 은 `null` 이다 |
-| `POST /api/asking-devices/<id>/end` | 기기 | 묻는 기기를 끝낸다. 이미 끝난 것이어도 200, 그 사람에게 그런 것이 없으면 404 |
+| `POST /api/asking-devices/<id>:end` | 기기 | 묻는 기기를 끝낸다. 이미 끝난 것이어도 200, 그 사람에게 그런 것이 없으면 404 |
 | `GET /api/approvals` | 기기 | 그 사람의 기다리는 승인. `{ approvals: [{ id, askingDevice, question, askedAt, endsAt }] }` |
 | `PUT /api/approvals/<id>` `{ answer }` | 기기 | 승인에 답한다. `answer` 가 `null` 이면 거절이다. 기다리지 않는 승인이면 409 `another-state`, 그 사람에게 그런 것이 없으면 404 |
 | `GET /api/words-of-the-shops` | 기기 | `{ words }`. 비밀번호를 스스로 바꾸면 안 되는 쇼핑몰의 단어. 1000개까지이고, 비어 있을 수 있다. 단어는 1~200자이고 앞뒤 빈칸이 없다. 단어를 주지 않는 서버는 404 로 답하고, 그 서버의 기기는 비밀번호를 스스로 바꾸지 않는다 |
@@ -33,6 +33,15 @@
 | `POST /api/approvals` `{ question }` | 묻는 기기 | 승인을 청한다. 201 `{ id, endsAt }`. `endsAt` 은 10분 뒤다. `question` 은 1~4096바이트다 |
 | `GET /api/approvals/<id>` | 그 승인을 청한 묻는 기기 | `{ state, answer }`. `state` 는 `waits`, `given`, `refused`, `ended` 가운데 하나이고, `answer` 는 `given` 일 때만 있고 나머지는 `null` 이다. `endsAt` 이 지나면 답을 받은 승인도 `ended` 이고 답이 없다 |
 | `DELETE /api/approvals/<id>` | 그 승인을 청한 묻는 기기 | 기다리는 승인을 끝내고, 답을 받은 승인이면 질문과 답을 지운다. 끝내거나 지울 것이 없어도 200 |
+| `GET /api/allowed-keys` | 기기 | 그 사람의 묻는 기기들에 [허용한 키](#허용한-키)의 목록. `{ value: [{ id, askingDevice, entry, version, allowedAt, description }] }` |
+| `PUT /api/allowed-keys/<id>` `{ askingDevice, entry, version, description, sealedKey }` | 기기 | 키를 허용하거나, 허용한 키를 항목의 지금 버전으로 다시 잠근다. 처음이면 201, 이미 있으면 200. 답은 `{ id, askingDevice, entry, version, allowedAt }` |
+| `DELETE /api/allowed-keys/<id>` | 기기 | 허용을 끝내고 잠근 글 둘을 지운다. 204 |
+| `GET /api/asking-devices/<id>/allowed-keys` | 그 묻는 기기 | 그 묻는 기기에 허용한 키의 목록. `{ value: [{ id, entry, version, allowedAt, description }] }`. 이 요청을 모르는 서버는 404 로 답하고, 그 서버의 묻는 기기는 승인을 청한다 |
+| `GET /api/asking-devices/<id>/allowed-keys/<키>` | 그 묻는 기기 | 허용한 키 하나. `{ id, entry, version, allowedAt, description, sealedKey }` |
+| `PUT /api/asking-devices/<id>/offered-keys/<맡긴 키>` `{ sealedKey }` | 그 묻는 기기 | 키 하나를 그 사람의 금고에 [맡긴다](#맡긴-키). 처음이면 201, 이미 맡긴 `<맡긴 키>` 면 아무것도 바꾸지 않고 200. 답은 `{ id, offeredAt }` |
+| `DELETE /api/asking-devices/<id>/offered-keys/<맡긴 키>` | 그 묻는 기기 | 맡긴 키를 거두고 잠근 글을 지운다. 204 |
+| `GET /api/offered-keys` | 기기 | 그 사람의 묻는 기기들이 맡긴 키의 목록. `{ value: [{ id, askingDevice, offeredAt, sealedKey }] }`. 먼저 맡긴 것부터. 이 요청을 모르는 서버는 404 로 답하고, 기기는 더 묻지 않는다 |
+| `DELETE /api/offered-keys/<맡긴 키>` | 기기 | 맡긴 키를 끝내고 잠근 글을 지운다. 204 |
 
 서버의 설정은 넷이고, 그 가운데 `mailDomain` 은 없을 수 있다. 기기는 있는 값이 모두 맞는 200 만 받고, 다른 주소로 넘기는 답은 따라가지 않는다.
 
@@ -71,7 +80,7 @@
 묻는 기기는 한 Mac 의 명령이 그 사람의 기기들에게 물을 때의 신분이다. id 하나와 키 쌍 둘이고, 계정의 기기가 아니어서 `GET /api/devices` 에
 나오지 않는다. `addedBy` 는 그것을 더한 기기의 id 다.
 
-묻는 기기는 요청에 [기기의 서명](#티켓과-기기의-서명)을 붙이고, `vault-device` 에 자기 id 를 적는다. 승인을 청하는 세 요청만 부른다.
+묻는 기기는 요청에 [기기의 서명](#티켓과-기기의-서명)을 붙이고, `vault-device` 에 자기 id 를 적는다. 승인을 청하는 세 요청과, 허용한 키를 읽는 두 요청만 부른다.
 
 `description` 과 `seal` 은 계정의 키를 가진 기기가 만들고, 서버는 풀지 않는다. `seal` 은 32바이트다.
 
@@ -101,6 +110,49 @@
 | `question` | `1 ‖ 벡터 12 ‖ 암호문과 태그` |
 | `answer` | `1 ‖ 임시 공개 키 65 ‖ 벡터 12 ‖ 암호문과 태그`. 키나 로그인을 주는 승인과, 그것을 줄 수 없는 이유가 같은 모양이어서 서버는 둘을 길이로만 가늠한다 |
 
+## 허용한 키
+
+허용한 키는 한 묻는 기기가 승인 없이 쓸 수 있는, 그 사람의 항목 하나의 키다. 그 사람의 기기가 그 묻는 기기만 풀 수 있게 잠가서 두고, 서버는 글 둘을 풀지도 검사하지도 않는다.
+
+`<id>` 는 기기가 만든 UUID 이고, 한 번만 쓴다. `version` 은 잠글 때의 항목 버전이다. 항목에 새 버전이 생겨도 서버는 그 전에 잠근 키를 주고, 기기가 새 버전으로 다시 잠가 보내면 그때부터 새것을 준다. 허용은 기기가 끝낼 때, 그 묻는 기기가 끝날 때, 그 항목이 지워질 때 끝난다.
+
+| 바이트 | 자리 |
+| --- | --- |
+| `description` | `1 ‖ 벡터 12 ‖ 암호문과 태그`. 1~4096바이트 |
+| `sealedKey` | `1 ‖ 임시 공개 키 65 ‖ 벡터 12 ‖ 암호문과 태그`. 1~65,536바이트 |
+
+`description` 을 연 글은 `{ name, environment, seal }` 이다. `seal` 은 계정의 키에서 끌어낸 키로 만든 HMAC-SHA-256 이고, 사람, 묻는 기기, `<id>`, 항목을 덮는다. 기기는 이 `seal` 이 맞는 허용에만 바뀐 키를 다시 잠가 보낸다. 서버는 `seal` 을 만들 수 없다.
+
+`PUT /api/allowed-keys/<id>` 가 거부되는 것은 셋이다.
+
+| 상태 | 이유 | 언제 |
+| --- | --- | --- |
+| 404 | `not-found` | 그 사람에게 끝나지 않은 그 묻는 기기나, 지워지지 않은 그 항목이 없을 때 |
+| 409 | `another-version` 과 항목의 지금 `version` | 보낸 `version` 이 항목의 지금 버전이 아닐 때 |
+| 409 | `another-state` | 그 `<id>` 의 허용이 끝났거나, 다른 묻는 기기나 항목의 것이거나, 그 묻는 기기에 그 항목을 이미 다른 `<id>` 로 허용했을 때 |
+
+묻는 기기가 다른 묻는 기기의 주소로 물으면 404 다.
+
+## 맡긴 키
+
+맡긴 키는 묻는 기기가 그 사람의 금고에 넣어 달라고 서버에 둔 키 하나다. 그 사람의 기기가 맞출 때 풀어서 금고의 항목으로 넣고, 그 묻는 기기에 [허용](#허용한-키)한 뒤 끝낸다. 서버는 글을 풀지 못한다.
+
+`<맡긴 키>` 는 묻는 기기가 만든 UUID 이고, 한 번만 쓴다. 기기는 그 id 를 항목과 허용의 id 로 쓴다. 맡긴 키는 시간이 지나도 끝나지 않고, 그 묻는 기기가 끝나면 함께 끝난다.
+
+| 바이트 | 자리 |
+| --- | --- |
+| `sealedKey` | `1 ‖ 벡터 12 ‖ 암호문과 태그`. 1~16,384바이트 |
+
+`sealedKey` 는 그 묻는 기기의 질문의 키로 잠근 AES-256-GCM 이다. 추가 인증 데이터는 `pleand-vault/offered-key/v1`, 사람, 묻는 기기, `<맡긴 키>` 를 줄바꿈으로 이은 글이다. 연 글은 `{ name, environment, scheme, url, username, password }` 이고, `environment` 와 `username` 은 `null` 일 수 있다. `scheme` 이 `variable` 이면 `url` 은 빈 글이고 `username` 은 `null` 이다.
+
+`PUT` 이 거부되는 것은 셋이다.
+
+| 상태 | 이유 | 언제 |
+| --- | --- | --- |
+| 409 | `another-state` | 그 `<맡긴 키>` 가 끝났거나, 다른 묻는 기기의 것일 때 |
+| 409 | `too-many-offers` | 그 묻는 기기가 맡긴 키 16개가 아직 남아 있을 때 |
+| 429 | `asked-too-often` | 그 묻는 기기가 한 시간 안에 60개를 맡겼을 때 |
+
 ## 회사의 요청
 
 기기가 서명한 요청이고, `/api/companies` 를 뺀 나머지는 그 회사의 구성원만 부른다. 아래 표는 `/api/companies/<회사>` 뒤의 경로를 적는다. 회사, 기기, 권한, 항목의 id 는 UUID 이고, 서버는 소문자로 바꿔 읽는다. 서명하는 글의 id 도 소문자다.
@@ -109,9 +161,9 @@
 | --- | --- |
 | `GET /api/companies` | 그 사람이 구성원인 회사. `{ companies: [{ id, name, mayManage }] }`. `mayManage` 는 구성원을 관리하는 권한이 있는지 |
 | `GET` (회사 자체) | 회사의 상태. `{ devices, grants, newest, wrappings }` |
-| `POST root` `{ signature, grant: { id, signature }, wrapping }` | 이 기기가 승인하는 첫 기기가 된다. 회사에 승인하는 기기가 없어진 뒤에 새로 되는 것이면 `wrapping: null`. 201 |
+| `PUT roots/<권한>` `{ signature, grant: { signature }, wrapping }` | 이 기기가 승인하는 첫 기기가 된다. 회사에 승인하는 기기가 없어진 뒤에 새로 되는 것이면 `wrapping: null`. 201. 이 기기가 그 권한으로 이미 첫 기기이면 바꾸지 않고 200 |
 | `PUT devices/<기기>` `{ signature }` | `null` 이면 자기 기기를 서명 없이 기다리게 한다. 서명이면 그 기기의 지금 상태에 따라 다르고, 아래에 적는다 |
-| `POST devices/<기기>/end` | 그 회사에서 기기를 끝낸다 |
+| `POST devices/<기기>:end` | 그 회사에서 기기를 끝낸다 |
 | `PUT grants/<권한>` `{ device, signature }` | 관리하는 사람의 서명된 기기에 승인할 권한을 준다. 제삼의 기기가 준 권한이 그 기기에 있으면 그것을 끝내고 새것을 더한다 |
 | `POST wrappings` `{ generation, wrappings: [{ device, wrappedKey, signature }] }` | 가장 새 세대의 키를 감싼 것을 기기마다 하나씩 둔다 |
 | `POST generations` `{ generation, wrappings }` | 다음 세대의 키를 더한다. `wrappings` 에 보낸 기기의 것이 있어야 한다. 201 `{ addedAt }` |
@@ -142,15 +194,15 @@
 
 | 서명하는 것 | 글의 줄 |
 | --- | --- |
-| 기기 (`devices`, `root`) | `pleand-vault/company/enrollment/v1`, 회사, 사람, 기기, `encryptionPublicKey`, `signaturePublicKey`, 서명하는 사람, 서명하는 기기 |
-| 권한 (`grants`, `root`) | `pleand-vault/company/grant/v1`, 회사, 권한의 id, 사람, 기기, `encryptionPublicKey`, `signaturePublicKey`, 서명하는 사람, 서명하는 기기 |
-| 감싼 키 (`wrappings`, `generations`, `root`) | `pleand-vault/company/wrapping/v1`, 회사, 세대, 받는 사람, 받는 기기, 쓰는 사람, 쓰는 기기, `wrappedKey` 바이트의 SHA-256 을 base64url 로 |
+| 기기 (`devices`, `roots`) | `pleand-vault/company/enrollment/v1`, 회사, 사람, 기기, `encryptionPublicKey`, `signaturePublicKey`, 서명하는 사람, 서명하는 기기 |
+| 권한 (`grants`, `roots`) | `pleand-vault/company/grant/v1`, 회사, 권한의 id, 사람, 기기, `encryptionPublicKey`, `signaturePublicKey`, 서명하는 사람, 서명하는 기기 |
+| 감싼 키 (`wrappings`, `generations`, `roots`) | `pleand-vault/company/wrapping/v1`, 회사, 세대, 받는 사람, 받는 기기, 쓰는 사람, 쓰는 기기, `wrappedKey` 바이트의 SHA-256 을 base64url 로 |
 
 회사의 요청이 거부되는 차례는 413, 401, 회사가 UUID 가 아닌 400, 구성원이 아닌 404, 나머지 400 이다. 서명이 맞지 않는 400 만은 403, 404, 409 의 뒤에 온다.
 
 | 상태 | `reason` | 언제 |
 | --- | --- | --- |
-| 403 | `may-not-manage` | 관리하는 권한이 없는 사람의 `root`, 권한을 가진 기기가 아닌데 기다리거나 서명이 있는 기기에 서명하거나 권한을 줄 때, 남의 기기를 끝낼 때 |
+| 403 | `may-not-manage` | 관리하는 권한이 없는 사람의 `roots`, 권한을 가진 기기가 아닌데 기다리거나 서명이 있는 기기에 서명하거나 권한을 줄 때, 남의 기기를 끝낼 때 |
 | 403 | `not-signed` | 그 회사에 서명된 기기가 아닌데 항목을 읽거나 쓸 때 |
 | 403 | `has-no-key` | 서명된 기기인데 그 기기를 위해 감싼 가장 새 키가 없는데 `wrappings` 를 쓸 때 |
 | 404 | `not-found` | 구성원이 아니거나, 그런 회사나 기기가 없을 때 |
@@ -162,9 +214,19 @@
 
 ## 거부
 
-거부는 상태와 `reason` 으로 온다.
+거부는 상태와 이유로 온다. 이유는 `error` 의 `code` 나 `reason` 에 한 단어로 적고, 둘 다 적으면 같은 단어다. `error` 에는 사람이 읽을 `message` 도 있다. 함께 오는 값은 `error` 의 밖에 적는다.
 
-| 상태 | `reason` |
+```json
+{
+  "error": { "code": "another-state", "message": "…" },
+  "reason": "another-state",
+  "id": "…"
+}
+```
+
+Chrome 확장과 명령은 `error` 만 있는 답, `reason` 만 있는 답, 둘 다 있는 답을 모두 읽는다. 전에 받은 확장과 명령은 `reason` 만 읽는다.
+
+| 상태 | 이유 |
 | --- | --- |
 | 400 | `does-not-fit` |
 | 401 | `not-recognized`, 그리고 서버의 시각 `time` (유닉스 초) |
@@ -174,6 +236,17 @@
 | 413 | `too-large` (본문이 128 KiB 를 넘음) |
 | 429 | `asked-too-often` |
 | 503 | `a-service-is-away`. 쓰는 요청이면 쓰였을 수도 있으니 읽고 나서 다시 쓴다 |
+
+## 전의 주소
+
+넷은 전에 다른 주소였다. 전에 받은 확장은 이 주소로 묻고, 전에 설치한 iPhone 앱은 첫 줄의 것으로 묻는다. 하는 일과 거부는 지금의 주소와 같다. 지금의 확장과 iPhone 앱은 전의 주소로 묻지 않으므로, 서버는 지금의 주소에 답해야 한다.
+
+| 전의 주소 | 지금의 주소 |
+| --- | --- |
+| `POST /api/devices/<id>/end` | `POST /api/devices/<id>:end` |
+| `POST /api/asking-devices/<id>/end` | `POST /api/asking-devices/<id>:end` |
+| `POST /api/companies/<회사>/devices/<기기>/end` | `POST /api/companies/<회사>/devices/<기기>:end` |
+| `POST /api/companies/<회사>/root`, 권한의 id 는 본문의 `grant.id` | `PUT /api/companies/<회사>/roots/<권한>` |
 
 ## 티켓과 기기의 서명
 

@@ -6,7 +6,7 @@ use zeroize::Zeroizing;
 
 const STATUS_OF_A_CIPHERTEXT_THAT_DOES_NOT_OPEN: i32 = 4;
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AskingKey {
     pub key: String,

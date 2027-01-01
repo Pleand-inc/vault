@@ -1,5 +1,6 @@
 import { end } from "chrome-vault/src/account-words";
 import { h } from "chrome-vault/src/ui";
+import type { Child } from "chrome-vault/src/ui";
 
 export interface RowThatEnds {
   id: string;
@@ -8,9 +9,21 @@ export interface RowThatEnds {
   added: string;
 }
 
+interface ButtonOfARow extends Pick<RowThatEnds, "id"> {
+  text: string;
+}
+
+export const buttonOfARow = ({ id, text }: ButtonOfARow, press: () => void) =>
+  h(
+    "button",
+    { class: "btn", type: "button", "aria-describedby": id, onclick: press },
+    text,
+  );
+
 export const rowThatEnds = (
   { id, name, mark, added }: RowThatEnds,
   pressEnd: () => void,
+  further: Child = null,
 ) =>
   h(
     "li",
@@ -27,13 +40,9 @@ export const rowThatEnds = (
       h("p", { class: "added" }, added),
     ),
     h(
-      "button",
-      {
-        class: "btn",
-        type: "button",
-        "aria-describedby": id,
-        onclick: pressEnd,
-      },
-      end,
+      "div",
+      { class: "actions" },
+      further,
+      buttonOfARow({ id, text: end }, pressEnd),
     ),
   );

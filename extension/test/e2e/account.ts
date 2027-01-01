@@ -9,6 +9,7 @@ import path from "node:path";
 import type { Row } from "chrome-vault/src/account";
 import {
   accept,
+  allowKeys,
   connectAFurtherAccount,
   connectAfterTheQuestion,
   connectTheCommands,
@@ -82,6 +83,7 @@ import {
   endsTheDevice,
   firstDeviceAt,
   leaves,
+  rootsOf,
   setMember,
 } from "chrome-vault/test/company-devices";
 import type { MemberDevice } from "chrome-vault/test/company-devices";
@@ -148,9 +150,9 @@ const NAME_OF_A_SECOND_COMPANY_OF_40_CHARACTERS = "두번째로긴회사이름"
   .repeat(5)
   .slice(0, 40);
 const pathOfTheBackground =
-  /^\/api\/(?:(?:entries|companies)(?:[/?].*)?|devices|words-of-the-shops|approvals)$/u;
+  /^\/api\/(?:(?:entries|companies)(?:[/?].*)?|devices|words-of-the-shops|offered-keys|approvals)$/u;
 const pathOfTheBackgroundWithoutACompany =
-  /^\/api\/(?:entries(?:[/?].*)?|companies|words-of-the-shops|approvals)$/u;
+  /^\/api\/(?:entries(?:[/?].*)?|companies|words-of-the-shops|offered-keys|approvals)$/u;
 const LOGIN_FORM =
   '<form><input type="email" name="email"><input type="password" name="password"></form>';
 const SIZE_OF_THE_POPUP = { width: 360, height: 600 };
@@ -352,7 +354,10 @@ async function deviceOf(name: string) {
       return page;
     },
     connectTheHost: () => {
-      execFileSync(VAULT_BIN, ["chrome", "connect", "--dir", hosts], { env });
+      execFileSync(VAULT_BIN, ["chrome", "connect", "--dir", hosts], {
+        cwd: folder,
+        env,
+      });
       giveTheHostsAHome(hosts, VAULT_BIN, path.join(folder, "home"));
     },
     standsOn: (mac: MacWithCommands) => mac.answersTheBrowserOf(hosts),
@@ -843,7 +848,7 @@ const partsOfThePage = (page: Page) =>
   page.evaluate(() => {
     const parts = [
       ...document.querySelectorAll(
-        "main :is(.actions, .company, #entries):not(.company *)",
+        "main :is(.actions, .company, #entries):not(.company *, .devices *, .rows *)",
       ),
     ];
     const edges = parts.map((part) => part.getBoundingClientRect());
@@ -1277,7 +1282,7 @@ async function connectsTheCommandsOfAMac() {
     {
       heading: headingOfTheMacs,
       names: [`${NAME_OF_64_CHARACTERS}${thisMac}`],
-      buttons: ["연결 끊기"],
+      buttons: [allowKeys, "연결 끊기"],
     },
   ]);
   await fitsANarrowWindow(page, "macs");
@@ -2160,7 +2165,7 @@ try {
     page,
     () => document.querySelectorAll(".devices li").length === 1,
   );
-  assert.equal(countOf(`POST /api/devices/${person.devices[1]?.id}/end`), 1);
+  assert.equal(countOf(`POST /api/devices/${person.devices[1]?.id}:end`), 1);
   assert.equal((await rowsOf(page)).length, 1);
   assert.match(
     await textOf(page),
@@ -2604,8 +2609,8 @@ try {
   await untilTheCompaniesSay(pageOfTheThird, nobodyApprovesButThisDeviceMay);
   assert.deepEqual(await saidOfTheSignedDevicesIn(pageOfTheThird, led), []);
   await fitsANarrowWindow(pageOfTheThird, "company-approve-here");
-  const rootsBefore = countOf(`POST /api/companies/${led.id}/root`);
-  fake.next(`POST /api/companies/${led.id}/root`, answeredAfterActingWith(503));
+  const rootsBefore = countOf(rootsOf(led));
+  fake.next(rootsOf(led), answeredAfterActingWith(503));
   await pageOfTheThird
     .locator(`[id="approve-here-${led.id}"]` as const)
     .click();
@@ -2623,7 +2628,7 @@ try {
     pageOfTheThird,
     () => document.querySelector("dialog")?.open === false,
   );
-  assert.equal(countOf(`POST /api/companies/${led.id}/root`), rootsBefore);
+  assert.equal(countOf(rootsOf(led)), rootsBefore);
   await pageOfTheThird
     .locator(`[id="approve-here-${led.id}"]` as const)
     .click();
@@ -2640,7 +2645,7 @@ try {
     (said: string) => document.body.innerText.includes(said),
     "이제 이 기기에서 승인해요",
   );
-  assert.equal(countOf(`POST /api/companies/${led.id}/root`), rootsBefore + 1);
+  assert.equal(countOf(rootsOf(led)), rootsBefore + 1);
   assert.equal(await alertOf(pageOfTheThird), null);
   assert.equal(
     await pageOfTheThird.evaluate(() => document.activeElement?.id),
@@ -2754,7 +2759,7 @@ try {
   await fitsANarrowWindow(pageOfTheThird, "question-needed-by-a-company");
   await press(pageOfTheThird, "취소", "dialog");
   assert.equal(
-    countOf(`POST /api/companies/${turned.id}/devices/${await next.id()}/end`),
+    countOf(`POST /api/companies/${turned.id}/devices/${await next.id()}:end`),
     0,
   );
   log(

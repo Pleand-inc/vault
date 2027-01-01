@@ -50,6 +50,10 @@ fn without_a_variable_and_without_a_config_everything_is_in_the_folder_of_vault(
         folder.join("vault-key-settings-of-the-owners.json")
     );
     assert_eq!(
+        of_the_first.kept_copies_file,
+        folder.join("vault-key-allowed-keys.json")
+    );
+    assert_eq!(
         found.folder_of_the_further_accounts,
         folder.join("vault-key-accounts")
     );

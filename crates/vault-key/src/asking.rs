@@ -1,3 +1,5 @@
+use crate::added_keys::OpenedAddedKey;
+use crate::allowed_keys;
 use crate::answer_of_a_device::{
     answer_to_the_question, labels_of, AnswerOfADevice, NotGiven, Reason,
 };
@@ -180,6 +182,17 @@ impl Failure {
     }
 
     #[must_use]
+    pub fn is_of_a_locked_screen(&self) -> bool {
+        match self {
+            Self::Ended(EndOfTheAsking {
+                ending: Ending::OfTheApproval(asking_a_device::Ending::ScreenLocked),
+                ..
+            }) => true,
+            Self::Ended(_) | Self::Client(_) | Self::Fault(_) => false,
+        }
+    }
+
+    #[must_use]
     pub fn name_without_a_key_at_the_mac(&self) -> Option<&str> {
         match self {
             Self::Client(client::Failure::Refused(
@@ -211,6 +224,7 @@ enum Found {
 struct DueQuestion {
     account: ConnectedAccount,
     names: Vec<String>,
+    needed: Vec<NeededKey>,
 }
 
 enum Outcome {
@@ -243,6 +257,30 @@ impl ProgressOfARun {
         }
         self.not_given = not_given;
     }
+}
+
+enum Start {
+    Granted(GrantedRun),
+    OfItsOwnKeys(Order),
+    NamesAValue { key: String },
+}
+
+pub enum WayOfARun {
+    Ended(u8),
+    ServesItself(Order),
+    NamesAValue { key: String },
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum WithoutAnAccount {
+    AsksAtTheMac,
+    AsksNobody,
+}
+
+#[derive(Default)]
+pub struct AllowedKeys {
+    pub keys: Vec<OpenedAddedKey>,
+    pub server_was_away: bool,
 }
 
 pub struct AskerOfARun {
@@ -297,25 +335,54 @@ fn handed_and_kept_for_the_run(
     (handed, kept_for_the_run)
 }
 
+fn with_the_allowed_keys(order: Order, allowed: Vec<OpenedAddedKey>) -> Order {
+    let environment = order.names.environment.as_deref();
+    let brought: Vec<OpenedAddedKey> = order.added_keys.into_iter().chain(allowed).collect();
+    let added_keys = order
+        .names
+        .each()
+        .filter_map(|name| brought.iter().find(|key| key.is_named(name, environment)))
+        .cloned()
+        .collect();
+    Order {
+        added_keys,
+        ..order
+    }
+}
+
+fn has_each_of_its_keys(order: &Order) -> bool {
+    order.added_keys.len() == order.names.each().count()
+}
+
 fn program_of(order: &Order) -> String {
     let typed = order.command.first().cloned().unwrap_or_default();
     file_name_of(&typed).unwrap_or(typed)
 }
 
 impl AskerOfARun {
-    pub fn run(&self, order: &Order, surroundings: &dyn Surroundings) -> Result<u8, Failure> {
+    pub fn run(
+        &self,
+        order: &Order,
+        surroundings: &dyn Surroundings,
+    ) -> Result<WayOfARun, Failure> {
         if order.command.is_empty() {
             return Err(Failure::Client(client::Failure::NoCommand));
         }
-        let granted = self.granted((order, surroundings));
-        if let Err(Failure::Ended(end)) = &granted {
+        let started = self.started((order, surroundings));
+        if let Err(Failure::Ended(end)) = &started {
             if let Err(why) = self.write_a_refusal((&end.ending).into(), order) {
                 surroundings.tell(&News::RunNotRecorded {
                     message: why.to_string(),
                 });
             }
         }
-        client::status_of_the_command(order, granted?, surroundings).map_err(Failure::Client)
+        match started? {
+            Start::Granted(run) => client::status_of_the_command(order, run, surroundings)
+                .map(WayOfARun::Ended)
+                .map_err(Failure::Client),
+            Start::OfItsOwnKeys(order) => Ok(WayOfARun::ServesItself(order)),
+            Start::NamesAValue { key } => Ok(WayOfARun::NamesAValue { key }),
+        }
     }
 
     fn write_a_refusal(&self, refusal: Refusal, order: &Order) -> Result<(), Why> {
@@ -343,8 +410,98 @@ impl AskerOfARun {
         ))
     }
 
-    fn granted(&self, around: (&Order, &dyn Surroundings)) -> Result<GrantedRun, Failure> {
+    pub fn allowed_in_each_account(
+        &self,
+        (mut asked, without_an_account): (Vec<NamedKey>, WithoutAnAccount),
+        surroundings: &dyn Surroundings,
+    ) -> Result<AllowedKeys, Failure> {
+        let mut allowed = AllowedKeys::default();
+        for account in self.asker.accounts()? {
+            if asked.is_empty() {
+                break;
+            }
+            let address = account.connection.account.as_ref();
+            let look = self
+                .asker
+                .allowed_keys_of(&account, &asked)
+                .map_err(|failure| Failure::while_the_account_was_asked(failure, address))?;
+            match look {
+                allowed_keys::Look::Found(found) => {
+                    if !found.of_kept_copies.is_empty() {
+                        surroundings.tell(&News::KeptKeysUsed {
+                            account: address.cloned(),
+                            keys: labels_of(&found.of_kept_copies),
+                        });
+                    }
+                    asked.retain(|key| {
+                        !found
+                            .keys
+                            .iter()
+                            .any(|found| found.is_named(&key.name, key.environment.as_deref()))
+                    });
+                    allowed.server_was_away |= found.server_was_away;
+                    allowed.keys.extend(found.keys);
+                }
+                allowed_keys::Look::DeviceEnded => {
+                    surroundings.tell(&News::ConnectionEnded {
+                        account: address.cloned(),
+                        asks_at_the_mac: without_an_account == WithoutAnAccount::AsksAtTheMac
+                            && self.asker.accounts()?.is_empty(),
+                    });
+                }
+            }
+        }
+        Ok(allowed)
+    }
+
+    fn is_refused(&self, order: &Order) -> bool {
+        name_given_twice(&order.names).is_some()
+            || self.minutes_of_the_keys().is_err()
+            || record::check_that_it_can_be_written(&self.asker.places.record_file).is_err()
+    }
+
+    fn started(
+        &self,
+        (order, surroundings): (&Order, &dyn Surroundings),
+    ) -> Result<Start, Failure> {
         let mut progress = ProgressOfARun::default();
+        let needed = match self.found((order, surroundings), &mut progress)? {
+            Found::Granted(run) => return Ok(Start::Granted(run)),
+            Found::DueAtAnAccount(DueQuestion { needed, .. }) | Found::DueAtTheMac(needed)
+                if !self.is_refused(order) =>
+            {
+                needed
+            }
+            Found::DueAtAnAccount(_)
+            | Found::DueAtTheMac(_)
+            | Found::NotConnected
+            | Found::NobodyIsLeft => Vec::new(),
+        };
+        let asked = needed
+            .into_iter()
+            .map(|needed| NamedKey {
+                name: needed.name,
+                environment: order.names.environment.clone(),
+            })
+            .collect();
+        let allowed =
+            self.allowed_in_each_account((asked, WithoutAnAccount::AsksAtTheMac), surroundings)?;
+        if let Some(value) = allowed.keys.iter().find(|key| key.is_a_value()) {
+            return Ok(Start::NamesAValue { key: value.label() });
+        }
+        let order = with_the_allowed_keys(order.clone(), allowed.keys);
+        if has_each_of_its_keys(&order) {
+            return Ok(Start::OfItsOwnKeys(order));
+        }
+        self.granted((&order, surroundings), progress)
+            .map(Start::Granted)
+    }
+
+    fn granted(
+        &self,
+        around: (&Order, &dyn Surroundings),
+        mut progress: ProgressOfARun,
+    ) -> Result<GrantedRun, Failure> {
         let granted = self.granted_after_each_question(around, &mut progress);
         if let (
             Err(Failure::Ended(EndOfTheAsking {
@@ -453,6 +610,7 @@ impl AskerOfARun {
             Some(account) => Found::DueAtAnAccount(DueQuestion {
                 account,
                 names: due.names,
+                needed,
             }),
             None => Found::DueAtTheMac(needed),
         })
@@ -586,7 +744,7 @@ impl AskerOfARun {
 
     fn asked_of_a_device(
         &self,
-        (DueQuestion { account, names }, order): (DueQuestion, &Order),
+        (DueQuestion { account, names, .. }, order): (DueQuestion, &Order),
         (surroundings, progress): (&dyn Surroundings, &mut ProgressOfARun),
     ) -> Result<Outcome, Failure> {
         let asked = self.what_is_asked(order, names)?;
@@ -615,7 +773,7 @@ impl AskerOfARun {
             Reply::DeviceEnded => {
                 surroundings.tell(&News::ConnectionEnded {
                     account: address.cloned(),
-                    another_is_left: !self.asker.accounts()?.is_empty(),
+                    asks_at_the_mac: self.asker.accounts()?.is_empty(),
                 });
                 return Ok(Outcome::LooksAgain);
             }

@@ -64,6 +64,11 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 `kind`·`scheme`·`environment`·`level`·`type`·`confirmation` 이 그대로 있는 키로 저장됩니다. 받는 쪽 확장이 어떤 필드를 모르는 이전 버전이면
 그 필드가 빠진 채 저장됩니다. [발급용 키](#키-자동-변경)는 다른 기기로 보내지 않고, 편집 화면에 두 목록이 없습니다.
 
+**값**은 방식이 `variable` 이고 주소와 아이디가 없는 키입니다. DB 주소처럼 요청에 붙이지 않고 명령의 변수로만 주는 비밀값을 담습니다. 연결한
+컴퓨터가 맡긴 것을 확장이 금고에 넣고 그 컴퓨터에 허용합니다. 목록에는 이름만 나오고, 편집 화면에는 사이트 주소와 아이디가 없습니다. 허용한 컴퓨터만 값을 받고, 승인 카드는 값을
+`이 기기의 금고에 … 키가 없어요` 로 보여 주며 보내지 않습니다. 편집 화면의 **새 비밀번호** 는 한 줄만 받으므로 여러 줄인 값은 여기에서 바꿀 수 없습니다.
+이 방식을 모르는 이전 버전의 확장은 값을 읽지 못하고, 그동안 맡긴 키도 금고에 넣지 않습니다. 한 사람의 기기를 모두 올린 뒤에 씁니다.
+
 ### 회사 계정에 연결
 
 설정 페이지 맨 위의 **회사 계정** 링크가 여는 페이지에서, 이 기기를 [금고 서버](../README.md#금고-서버)의 회사 계정에 연결합니다. 금고를
@@ -85,6 +90,7 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 | 연결된 기기 보기·끊기 | 같은 페이지의 **연결된 기기** 목록에서 **연결 끊기** |
 | 연결 키를 잃었을 때 | 연결된 기기에서 **연결 키 새로 만들기**. 전에 보관한 키는 쓸 수 없게 됩니다 |
 | Mac 의 명령 연결하기·끊기 | Mac 의 같은 페이지에서 **이 Mac의 명령 연결하기**. **명령을 연결한 Mac** 목록의 **연결 끊기** 는 어느 기기에서나 누를 수 있음 |
+| Mac 의 명령이 승인 없이 쓸 키 고르기 | 어느 기기에서나 같은 목록의 **키 허용** → 키를 골라 **저장**. 새 키를 허용할 때만 패스키나 마스터 비밀번호로 확인 ([허용한 키](../README.md#승인-없이-쓸-키-허용하기)) |
 | 연결이 끊긴 기기 다시 연결 | **다시 연결** → **코드 받기** → 메일로 온 코드 입력. 서버가 옮겨 갔으면 코드를 받기 전에 **서버 주소 바꾸기** |
 | 예전 버전으로 연결한 기기 | 페이지가 **회사 서버 주소를 한 번 다시 넣어 주세요** 라고 하면 주소를 넣고 **서버 찾기** → **이 서버에 연결**. 연결과 항목은 그대로 |
 
@@ -246,9 +252,12 @@ vault 금고의 ID·비밀번호로 로그인 폼을 채워 넣는 Chrome 확장
 |---|---|---|
 | 회사 계정 페이지 | **서버 찾기** 를 누를 때 | `/api/settings` |
 | 회사 계정 페이지 | 서버를 찾은 뒤의 연결, 연결된 기기에서 연 페이지 | 연결, 기기 목록, 명령을 연결한 Mac(`/api/asking-devices` 와 그 아래 경로), 회사의 기기에 쓰는 나머지 요청 |
+| 회사 계정 페이지 | Mac 의 **키 허용** 을 누를 때와 그 화면의 **저장** 을 누를 때 | `/api/allowed-keys` 와 그 아래 경로, `/api/key-confirmation`, `/api/asking-devices` |
 | 설정 페이지 | **패스키로 금고 만들기** 의 **서버 찾기** 를 누를 때 | `/api/settings` |
 | 설정 페이지 | 연결된 기기에서 패스키를 계정에 놓고 지울 때 | `/api/keys` 와 그 아래 경로 |
 | 백그라운드 | 연결된 기기가 맞출 때 | `/api/entries`, `/api/companies`, 그 아래 경로, `/api/devices`, 끝까지 맞춘 뒤 `/api/words-of-the-shops` |
+| 백그라운드 | 자기 항목을 맞춘 뒤, 금고에 그 사람의 키 항목이 있을 때 | `/api/allowed-keys` 와 그 아래 경로, 허용한 키가 있으면 `/api/key-confirmation`, 다시 잠글 키가 있으면 `/api/asking-devices` |
+| 백그라운드 | 맞추기의 끝에 매번 한 번 | `/api/offered-keys`. 맡긴 키가 있으면 `/api/asking-devices`, 금고에 넣기 전에 `/api/entries`, 허용하기 전에 `/api/key-confirmation`, 허용하고 끝내는 `/api/allowed-keys` 와 `/api/offered-keys` 의 아래 경로 |
 | 백그라운드 | 연결된 기기의 금고를 열 때와 열려 있는 동안 30초마다, 팝업이 열려 있으면 5초마다, 카드의 버튼을 누를 때. 연결된 계정마다 그 계정의 서버에 | `/api/approvals` 와 그 아래 경로, 기다리는 승인이 있거나 Mac 의 연결을 끊을 때 `/api/asking-devices` 와 그 아래 경로, 팝업에 키를 묻는 카드가 있을 때와 그 카드의 **승인** 을 누를 때, 명령을 연결한 Mac 에서는 열린 금고의 팝업이 나올 때도 한 번 `/api/key-confirmation` |
 | 백그라운드 | [`VAULT_SERVER_ADDRESS` 를 준 빌드](../README.md#빌드가-받는-값)에서 예전 버전의 연결에 서버의 주소가 없을 때 | `/api/settings` |
 
@@ -573,7 +582,7 @@ npm run test:passkey # 가상 인증기로 패스키를 추가하고, 패스키�
 npm run test:change # 이 컴퓨터에 띄운 시험용 사이트(포트 47318)의 비밀번호를 바꾸고, 바꾸다 멈춘 로그인을 정함
 npm run test:change-of-a-key # 이 컴퓨터에 띄운 시험용 서비스(포트 47319)의 키를 바꾸고, 전의 키를 끝냄. PR 의 검사에서도 돎
 npm run test:uses-of-keys # 사용 기록이 든 금고로 아이콘의 수, 목록과 편집 화면의 표시, 사용 기록 화면을 360px 와 280px 에서 봄. PR 의 검사에서도 돎
-npm run test:screens-in-sight # 항목 폼의 취소·저장·메시지와 Tab 으로 오가는 칸이 팝업 안에 있는지, 설정 화면의 회사 계정 링크가 맨 위에 보이는지 잼. PR 의 검사에서도 돎
+npm run test:screens-in-sight # 항목 폼의 취소·저장·메시지와 Tab 으로 오가는 칸이 팝업 안에 있는지, 설정 화면의 회사 계정 링크가 맨 위에 보이고 백업 파일 칸이 320px 창 안에 있는지 잼. PR 의 검사에서도 돎
 npm run test:typed-login # 로그인 화면마다 저장할지 묻는지, 저장하고 바꾸고 닫는지, 물음이 언제 끝나는지 봄. PR 의 검사에서도 돎
 npm run test:made-password # 가입 화면의 새 비밀번호 칸에서 비밀번호를 만들고 저장하고 채우는지, 거절된 뒤와 저장하지 못했을 때를 봄. PR 의 검사에서도 돎
 npm run test:icon-in-a-field # 입력창 아이콘이 칸의 끝에 있는 사이트의 버튼을 가리지 않는지, 버튼이 생기고 없어질 때 따라 움직이는지 잼. PR 의 검사에서도 돎
@@ -631,6 +640,9 @@ src/passkey-domain.ts 새 패스키가 묶일 도메인 (이 기기의 연결에
 src/passkeys-of-the-account.ts 연결된 기기의 패스키를 계정에 놓고 지우기
 src/left-passkeys.ts  이 기기가 계정에 놓은 패스키의 목록
 src/connection-by-a-passkey.ts 회사 계정 페이지의 패스키로 연결
+src/match-of-the-permissions.ts Mac 에 허용한 키 맞추기: 바뀐 키를 다시 잠그고, 매번 묻는 키가 된 것의 허용을 끝내기
+src/match-of-the-offers.ts 컴퓨터가 맡긴 키를 금고에 넣고, 그 컴퓨터에 허용하고, 맡긴 것을 끝내기
+src/answers-about-keys.ts 맞추기 한 번이 허용과 맡긴 키에 함께 쓰는 서버의 답: 키 확인 설정과 묻는 기기
 src/company-match.ts  회사마다 한 번의 맞추기: 상태 읽기, 첫 기기 되기, 기다리기, 서명, 권한, 감싼 키, 새 키
 src/match-of-a-place.ts 한 곳(계정이나 한 회사)의 항목을 금고 파일과 맞추기
 src/company-entries.ts 회사의 항목을 맞추는 곳: 암호문, 세대, 바꿔야 한다는 표시
@@ -682,11 +694,18 @@ src/kept-companies.ts 이 기기가 회사마다 간직하는 것 (승인하는 
 src/server-of-companies.ts /api/companies 와 그 아래 요청
 src/parts-of-the-companies.ts 회사 계정 페이지가 회사마다 보이는 것
 src/connected-macs.ts 명령을 연결한 Mac 의 목록, 연결하기, 끊기, 남은 것 끝내기
+src/keys-of-a-mac.ts  한 Mac 에 허용할 수 있는 키를 고르고, 고른 것과 지금의 차이를 서버에 보내기
+src/confirmation-of-a-person.ts 패스키나 마스터 비밀번호로 사람을 확인하기 (키 허용과 설정 확인 카드가 함께 쓴다)
+src/reader-of-a-copy.ts 봉인이 맞는 Mac 의 공개 키를 주기 (키 허용과 맞추기가 함께 쓴다)
 src/commands-of-the-mac.ts 이 Mac 의 vault 가 간직하는 연결을 호스트로 묻고 맡기기, 봉인한 설정을 호스트로 보내기
 src/connected-accounts-of-the-mac.ts 이 Mac 의 명령이 첫 계정에, 또는 어느 계정에든 연결되어 있는지 (금고가 잠긴 동안에도)
 src/asking-device-keys.ts 묻는 기기의 질문의 키를 끌어내고 그 Mac 에게 감싸기
 src/wrapping-for-a-public-key.ts 공개 키 하나에게 키를 감싸고 여는 연산 (회사의 키와 질문의 키가 함께 쓴다)
 src/server-of-asking-devices.ts /api/asking-devices 와 그 아래 요청
+src/server-of-allowed-keys.ts /api/allowed-keys 와 그 아래 요청
+src/server-of-offered-keys.ts /api/offered-keys 와 그 아래 요청
+src/offered-key.ts    맡긴 키를 열어 금고의 항목으로 만들기, 같은 키인지 견주기
+src/copy-for-an-asking-device.ts 허용한 키와 그 설명을 한 Mac 만 열 수 있게 잠그기 (seal-of-a-permission.ts 는 계정의 기기가 한 허용인지 보이는 봉인)
 src/approvals-of-this-device.ts 알람과 잠금에 맞춰 계정마다 승인을 묻고, 팝업의 메시지에 그 계정으로 답하기 (서비스 워커)
 src/approvals.ts      한 계정의 승인을 한 번 묻기, 카드의 내용 만들기, 누른 것을 서버에 보내기
 src/number-of-those-that-wait.ts 한 계정에서 기다리는 승인의 수: 늦게 온 답이 새 수를 덮지 않게 하기
@@ -760,7 +779,7 @@ popup/uses.ts         팝업의 행 표시, 편집 화면의 사용, 사용 기�
 popup/files-in-the-popup.ts 팝업이 항목을 그 항목의 파일과 함께 들고 있기
 popup/places-on-the-edit-screen.ts 편집 화면의 보관할 곳: 계정마다의 개인과 회사
 options/              설정: 금고 생성, 패스키, 복구, 백업·복원, 비밀번호 변경, 다른 기기(이름·연결된 기기·기기 연결), 묻지 않는 사이트
-account/              회사 계정 페이지 (account-of-the-page.ts 는 페이지가 어느 계정의 것인지, companies.ts 는 회사마다의 부분, macs.ts 는 명령을 연결한 Mac, row-that-ends.ts 는 끊을 수 있는 한 줄)
+account/              회사 계정 페이지 (account-of-the-page.ts 는 페이지가 어느 계정의 것인지, companies.ts 는 회사마다의 부분, macs.ts 는 명령을 연결한 Mac, keys-of-a-mac.ts 는 한 Mac 에 허용할 키를 고르는 화면, row-that-ends.ts 는 끊을 수 있는 한 줄)
 recipes/              비밀번호를 바꾸는 레시피
 public_suffix_list.dat 공용 접미사 목록 (publicsuffix.org)
 scripts/public-suffixes.ts 그 목록을 새로 받기

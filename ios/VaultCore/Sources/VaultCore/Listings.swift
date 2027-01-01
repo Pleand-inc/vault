@@ -126,7 +126,7 @@ extension Request where Body == Void {
 
   static func end(ofDevice id: String) -> Request {
     .init(
-      method: .post, path: "/api/devices/\(id.asAPartOfAnAddress)/end",
+      method: .post, path: "/api/devices/\(id.asAPartOfAnAddress):end",
       statuses: .init(refused: [404]))
   }
 }

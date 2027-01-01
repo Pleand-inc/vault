@@ -3,6 +3,7 @@ use crate::asking_keys::AskingKeys;
 use crate::enclave::{self, HelperProgram};
 use crate::places::{Places, PlacesOfAConnection};
 use crate::question_key::{ciphertext_of, AskingDevice, BYTES_OF_THE_KEY};
+use crate::sealed;
 use ::vault_file::further::Identifier;
 use ::vault_file::lock;
 use ::vault_file::sealed::Sealed;
@@ -42,6 +43,7 @@ pub enum Failure {
     NotAPublicKey(p256::elliptic_curve::Error),
     NotRead(io::Error),
     NotWrittenAsJson(serde_json::Error),
+    CopiesNotSealed(sealed::Failure),
     NotWritten(write::Failure),
     NotRemoved(io::Error),
     NotLocked(lock::Failure),
@@ -65,6 +67,7 @@ impl Failure {
             | Self::NotAPublicKey(_)
             | Self::NotRead(_)
             | Self::NotWrittenAsJson(_)
+            | Self::CopiesNotSealed(_)
             | Self::NotWritten(_)
             | Self::NotRemoved(_)
             | Self::NotLocked(_) => false,
@@ -102,6 +105,9 @@ impl fmt::Display for Failure {
             Self::NotRead(cause) => write!(formatter, "연결 파일을 읽지 못했습니다: {cause}"),
             Self::NotWrittenAsJson(cause) => {
                 write!(formatter, "연결 파일의 내용을 만들지 못했습니다: {cause}")
+            }
+            Self::CopiesNotSealed(cause) => {
+                write!(formatter, "허용한 키의 사본을 잠그지 못했습니다: {cause}")
             }
             Self::NotWritten(cause) => write!(formatter, "연결 파일을 쓰지 못했습니다: {cause:?}"),
             Self::NotRemoved(cause) => write!(formatter, "연결 파일을 지우지 못했습니다: {cause}"),
@@ -169,7 +175,7 @@ struct HandedSettings {
     settings: Sealed,
 }
 
-fn kept_in<Kept: DeserializeOwned>(file: &Path) -> Result<Option<Kept>, Failure> {
+pub(crate) fn kept_in<Kept: DeserializeOwned>(file: &Path) -> Result<Option<Kept>, Failure> {
     match fs::read(file) {
         Ok(text) => match serde_json::from_slice(&text) {
             Ok(kept) => Ok(Some(kept)),
@@ -180,7 +186,7 @@ fn kept_in<Kept: DeserializeOwned>(file: &Path) -> Result<Option<Kept>, Failure>
     }
 }
 
-fn keep(file: &Path, kept: &impl Serialize) -> Result<(), Failure> {
+pub(crate) fn keep(file: &Path, kept: &impl Serialize) -> Result<(), Failure> {
     let text = serde_json::to_vec_pretty(kept).map_err(Failure::NotWrittenAsJson)?;
     write_whole(file, &text).map_err(Failure::NotWritten)
 }
@@ -232,7 +238,7 @@ pub fn of_each_account(places: &Places) -> Result<Vec<ConnectedAccount>, Failure
     connected.filter_map(Result::transpose).collect()
 }
 
-fn alone_with_the_connection<Done>(
+pub(crate) fn alone_with_the_connection<Done>(
     places: &PlacesOfAConnection,
     work: impl FnOnce() -> Result<Done, Failure>,
 ) -> Result<Done, Failure> {
@@ -361,17 +367,22 @@ pub fn connect(
         let connection = connection_offered_by(request, places)?;
         drop(key_of_the_questions(&connection, helper)?);
         fs::remove_file(&places.waiting_keys_file).map_err(Failure::NotRemoved)?;
-        take_away_the_settings(places)?;
+        take_away_what_stands_beside(places)?;
         keep(&places.connection_file, &connection)
     })
 }
 
-fn take_away_the_settings(places: &PlacesOfAConnection) -> Result<(), Failure> {
-    match fs::remove_file(&places.settings_of_the_owners_file) {
+pub(crate) fn take_away(file: &Path) -> Result<(), Failure> {
+    match fs::remove_file(file) {
         Ok(()) => Ok(()),
         Err(cause) if cause.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(cause) => Err(Failure::NotRemoved(cause)),
     }
+}
+
+fn take_away_what_stands_beside(places: &PlacesOfAConnection) -> Result<(), Failure> {
+    take_away(&places.settings_of_the_owners_file)?;
+    take_away(&places.kept_copies_file)
 }
 
 pub fn keep_the_settings(places: &PlacesOfAConnection, request: &[u8]) -> Result<(), Failure> {
@@ -409,7 +420,7 @@ pub fn forget(places: &PlacesOfAConnection, request: &[u8]) -> Result<(), Failur
 pub fn take_away_that_of(device: &str, places: &PlacesOfAConnection) -> Result<(), Failure> {
     alone_with_the_connection(places, || {
         if of_the_commands(places)?.is_some_and(|connection| connection.device == device) {
-            take_away_the_settings(places)?;
+            take_away_what_stands_beside(places)?;
             fs::remove_file(&places.connection_file).map_err(Failure::NotRemoved)?;
         }
         Ok(())

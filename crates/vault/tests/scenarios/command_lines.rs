@@ -353,6 +353,7 @@ fn the_help_names_the_options_at_their_commands() {
                 "--environment",
                 "--until",
                 "--access-key-id",
+                "--only-here",
             ],
         ),
         ("key remove", &["--environment"]),
@@ -366,6 +367,33 @@ fn the_help_names_the_options_at_their_commands() {
                 "{command} {option}"
             );
         }
+    }
+}
+
+#[test]
+fn the_help_says_where_an_added_key_goes() {
+    let world = World::new();
+    for line in [
+        &[][..],
+        &["help"],
+        &["show", "--help"],
+        &["show", "-h"],
+        &["key", "--help"],
+    ] {
+        let help = said_by(&mut world.command(line)).output;
+
+        let of_an_add = text_at("key add", &help);
+        for sentence in [
+            "명령이 계정에 연결되어 있으면 금고로도 보냅니다.",
+            "--only-here 를 적은 키와 --until 을 적은 키는 이 Mac 에만 둡니다.",
+        ] {
+            assert!(of_an_add.contains(sentence), "{line:?}: {of_an_add}");
+        }
+        assert_eq!(
+            help.matches("--only-here").count(),
+            of_an_add.matches("--only-here").count(),
+            "{line:?}"
+        );
     }
 }
 

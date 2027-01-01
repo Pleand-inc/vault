@@ -19,13 +19,14 @@ use vault_key::added_keys::{
     self, day_in_utc_of, day_of, text_of_a_day, Fields, SchemeOfAnAddedKey,
 };
 use vault_key::added_run::{self, OrderOfAValue, Runner};
-use vault_key::adding::{self, lines_of_the_added_keys, AddedKeysHere, Adder, Named};
+use vault_key::adding::{self, lines_of_the_keys, AddedKeysHere, Adder, Named};
 use vault_key::asking::AskerOfARun;
 use vault_key::asking_a_device::Asker;
 use vault_key::client::{Order, Stand, Surroundings};
 use vault_key::enclave::HelperProgram;
 use vault_key::escapes::hex_of;
 use vault_key::news::News;
+use vault_key::offers::Sent;
 use vault_key::protocol::Names;
 use vault_key::record::LineOfAnAddedKey;
 use vault_key::sealed::random_bytes;
@@ -269,6 +270,7 @@ impl Mac {
                 program: program.map(str::to_owned),
             },
             helper: self.helper(),
+            offer: None,
         }
     }
 
@@ -277,7 +279,9 @@ impl Mac {
         fields: &Fields,
         mut value: &[u8],
     ) -> Result<String, adding::Failure> {
-        self.adder_started_by(None).add(fields, &mut value)
+        self.adder_started_by(None)
+            .add(fields, &mut value)
+            .map(|added| added.line((None, &Sent::default())))
     }
 
     pub fn add(&self, fields: &Fields, value: &str) -> Result<String, adding::Failure> {
@@ -307,10 +311,14 @@ impl Mac {
     }
 
     pub fn remove(&self, name: &str, environment: Option<&str>) -> Result<String, adding::Failure> {
-        self.adder_started_by(None).keys.remove(&Named {
+        let named = Named {
             name: name.to_owned(),
             environment: environment.map(str::to_owned),
-        })
+        };
+        self.adder_started_by(None)
+            .keys
+            .remove(&named)
+            .map(|removed| removed.line(&Sent::default()))
     }
 
     pub fn labels_in_the_file(&self) -> Vec<String> {
@@ -322,7 +330,7 @@ impl Mac {
     }
 
     pub fn lines_of_the_added_keys(&self, now: SystemTime) -> Vec<String> {
-        lines_of_the_added_keys(&added_keys::of_the_form_in(&self.file()), now)
+        lines_of_the_keys(&added_keys::of_the_form_in(&self.file()), Vec::new(), now)
     }
 
     fn surroundings(&self) -> (SurroundingsOfAMac, Receiver<String>) {

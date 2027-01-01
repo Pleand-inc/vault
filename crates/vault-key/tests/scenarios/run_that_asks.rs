@@ -6,8 +6,8 @@ use crate::connected_mac::{connect_the_commands, ScreenOfAMac};
 use crate::device_that_answers::{vault_of_a_device, vault_of_the_mac};
 use crate::server_of_the_tests::{Approval, Doing, Kept, ServerOfTheTests};
 use crate::support::{
-    asker_in, names_in, names_of, order_of, start_agent_in, time_in, when, Recorded, Service,
-    SurroundingsOfARun, ToldOfARun, World,
+    asker_in, names_in, names_of, order_of, parts_in, start_agent_in, time_in, when, Recorded,
+    Service, SurroundingsOfARun, ToldOfARun, World,
 };
 use rustls::pki_types::CertificateDer;
 use std::fs;
@@ -16,6 +16,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
+use vault_key::added_run::Runner;
 use vault_key::asking::AskerOfARun;
 use vault_key::asking_a_device::Asker;
 use vault_key::client::{self, Order};
@@ -174,15 +175,18 @@ impl ConnectedMac {
                 start_agent_in(folder.clone(), Sender::with_roots(roots.clone()).unwrap());
                 Ok(())
             };
-            let asker = AskerOfARun {
-                asker: Asker {
-                    helper,
-                    ..asker_in(&folder)
+            let runner = Runner {
+                asker: AskerOfARun {
+                    asker: Asker {
+                        helper,
+                        ..asker_in(&folder)
+                    },
+                    hear_signals: Box::new(hear),
                 },
-                hear_signals: Box::new(hear),
+                parts: parts_in(folder.clone(), Sender::with_roots(roots.clone()).unwrap()),
             };
-            asker
-                .run(&order, &SurroundingsOfARun { start, told: tells })
+            runner
+                .run(order, &SurroundingsOfARun { start, told: tells })
                 .map_err(|failure| failure.to_string())
         });
         RunThatGoesOn {

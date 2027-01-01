@@ -1,9 +1,11 @@
 #![cfg(test)]
 
+use crate::permissions_that_are_kept::is_of_a_look;
 use crate::run_that_asks::{
     as_always, ConnectedMac, EndedRun, LINE_OF_AN_ENDED_CONNECTION, LINE_OF_THE_SERVER,
 };
-use crate::server_of_the_tests::{Doing, ServerOfTheTests};
+use crate::server_of_approvals::Received;
+use crate::server_of_the_tests::{Doing, Kept, ServerOfTheTests};
 use crate::support::{names_of, when, Recorded, Reply};
 use std::fs;
 use std::mem;
@@ -22,12 +24,29 @@ fn assert_it_asked_at_the_mac(mac: &ConnectedMac, ended: &EndedRun) {
 fn first_question_of(mac: &ConnectedMac, does: impl Fn() -> Doing + Send + 'static) {
     let mut has_asked = false;
     mac.server.does(move |request| {
-        if mem::replace(&mut has_asked, true) {
+        if is_of_a_look(request) || mem::replace(&mut has_asked, true) {
             as_always(request)
         } else {
             does()
         }
     });
+}
+
+fn each_request_about_an_approval(mac: &ConnectedMac, does: impl Fn() -> Doing + Send + 'static) {
+    mac.server.does(move |request| {
+        if is_of_a_look(request) {
+            as_always(request)
+        } else {
+            does()
+        }
+    });
+}
+
+fn first_about_an_approval(kept: &Kept) -> &Received {
+    kept.received
+        .iter()
+        .find(|received| !is_of_a_look(&received.request))
+        .unwrap()
 }
 
 fn nonces_of(mac: &ConnectedMac) -> Vec<String> {
@@ -57,6 +76,79 @@ fn a_run_withdraws_the_approval_that_a_run_before_it_left() {
     assert_eq!(nonces.len(), 3);
 }
 
+fn refusals_for(reason: &str, beside: &str) -> [String; 3] {
+    let error = format!(r#""error":{{"code":"{reason}","message":"The request is refused."}}"#);
+    let reason = format!(r#""reason":"{reason}""#);
+    [
+        format!("{{{reason},{beside}}}"),
+        format!("{{{error},{beside}}}"),
+        format!("{{{error},{reason},{beside}}}"),
+    ]
+}
+
+#[test]
+fn a_run_withdraws_the_approval_that_a_refusal_names_in_each_of_its_forms() {
+    for refusal in refusals_for("another-state", r#""id":"one-that-waits""#) {
+        let mac = ConnectedMac::new();
+        let body = refusal.clone();
+        first_question_of(&mac, move || Doing::Instead(Reply::of(409, &body)));
+
+        mac.is_given(&["first"]);
+
+        let requests = mac.server.requests_about_approvals();
+        assert_eq!(
+            requests[..3],
+            [
+                "POST /api/approvals",
+                "DELETE /api/approvals/one-that-waits",
+                "POST /api/approvals",
+            ],
+            "{refusal}"
+        );
+        assert_eq!(mac.world.prompts(), Vec::<String>::new());
+    }
+}
+
+#[test]
+fn a_run_withdraws_nothing_after_a_refusal_for_another_reason_in_each_of_its_forms() {
+    for refusal in refusals_for("keys-are-taken", r#""id":"one-that-waits""#) {
+        let mac = ConnectedMac::new();
+        let body = refusal.clone();
+        first_question_of(&mac, move || Doing::Instead(Reply::of(409, &body)));
+
+        let ended = mac.starts(&["first"]).ended();
+
+        assert_it_asked_at_the_mac(&mac, &ended);
+        assert_eq!(
+            mac.server.requests_about_approvals(),
+            ["POST /api/approvals"],
+            "{refusal}"
+        );
+    }
+}
+
+#[test]
+fn a_run_signs_once_more_with_the_time_that_a_refusal_gives_in_each_of_its_forms() {
+    let ten_minutes = Duration::from_secs(600);
+    let time = {
+        let mac = ConnectedMac::new();
+        mac.server.with(move |kept| kept.is_behind_by = ten_minutes);
+        time_of_the_server(&mac)
+    };
+    for refusal in refusals_for("not-recognized", &format!(r#""time":{time}"#)) {
+        let mac = ConnectedMac::new();
+        mac.server.with(move |kept| kept.is_behind_by = ten_minutes);
+        let body = refusal.clone();
+        first_question_of(&mac, move || Doing::Instead(Reply::of(401, &body)));
+
+        mac.is_given(&["first"]);
+
+        let requests = times_of_the_requests(&mac, |request| !is_of_a_look(request));
+        assert_eq!(requests[1].0, time.to_string(), "{refusal}");
+        assert_eq!(mac.server.count_of("POST"), 2);
+    }
+}
+
 #[test]
 fn a_run_asks_at_the_mac_when_a_withdrawal_is_not_answered() {
     let mac = ConnectedMac::new();
@@ -77,13 +169,13 @@ fn a_run_asks_at_the_mac_when_a_withdrawal_is_not_answered() {
 #[test]
 fn a_run_asks_twice_with_two_questions_when_no_answer_comes_and_then_at_the_mac() {
     let mac = ConnectedMac::new();
-    mac.server.does(|_request| Doing::Held);
+    each_request_about_an_approval(&mac, || Doing::Held);
     let started_at = Instant::now();
 
     let ended = mac.starts(&["first"]).ended();
 
     let since_the_start = started_at.elapsed();
-    let first_at = mac.server.with(|kept| kept.received[0].at);
+    let first_at = mac.server.with(|kept| first_about_an_approval(kept).at);
     let passed = first_at.elapsed();
     assert_it_asked_at_the_mac(&mac, &ended);
     assert!(
@@ -184,6 +276,7 @@ fn a_run_asks_at_the_mac_after_an_answer_that_it_has_no_behavior_for() {
         let methods: Vec<String> = mac.server.with(|kept| {
             kept.received
                 .iter()
+                .filter(|received| !is_of_a_look(&received.request))
                 .map(|received| received.request.method.clone())
                 .collect()
         });
@@ -230,16 +323,20 @@ fn a_run_whose_asking_device_ended_asks_at_the_mac_and_the_next_one_asks_no_serv
     ended.succeeded();
     assert_eq!(ended.lines, [LINE_OF_AN_ENDED_CONNECTION]);
     assert_eq!(mac.world.prompts().len(), 1);
-    assert_eq!(mac.server.count_of("POST"), 1);
+    assert_eq!(mac.server.looks_for_permissions(), 1);
     mac.lock();
     mac.starts(&["first"]).ended().succeeded();
     assert_eq!(mac.server.requests().len(), 1);
 }
 
-fn times_of_the_requests(mac: &ConnectedMac) -> Vec<(String, Option<u16>)> {
-    mac.server.with(|kept| {
+fn times_of_the_requests(
+    mac: &ConnectedMac,
+    counts: fn(&Recorded) -> bool,
+) -> Vec<(String, Option<u16>)> {
+    mac.server.with(move |kept| {
         kept.received
             .iter()
+            .filter(|received| counts(&received.request))
             .map(|received| (received.request.header("vault-time"), received.status))
             .collect()
     })
@@ -265,10 +362,10 @@ fn a_run_with_a_wrong_clock_learns_that_its_asking_device_ended_from_the_second_
 
     ended.succeeded();
     assert_eq!(ended.lines, [LINE_OF_AN_ENDED_CONNECTION]);
-    let requests = times_of_the_requests(&mac);
+    let requests = times_of_the_requests(&mac, is_of_a_look);
     assert_eq!(requests.len(), 2);
     assert_eq!(requests[1].0, time_of_the_server(&mac).to_string());
-    assert_eq!(mac.server.count_of("POST"), 2);
+    assert_eq!(mac.server.looks_for_permissions(), 2);
     assert_eq!(mac.world.prompts().len(), 1);
     assert!(!mac.is_connected());
 }
@@ -281,7 +378,7 @@ fn a_run_with_a_wrong_clock_signs_once_more_and_then_always_with_the_time_of_the
 
     mac.is_given(&["first"]);
 
-    let requests = times_of_the_requests(&mac);
+    let requests = times_of_the_requests(&mac, |request| !is_of_a_look(request));
     let time = time_of_the_server(&mac).to_string();
     assert_eq!(requests[0].1, Some(401));
     assert!(requests.len() >= 4);
@@ -307,7 +404,7 @@ fn a_run_whose_asking_device_ends_while_it_waits_ends() {
 #[test]
 fn a_signal_before_the_approval_is_known_ends_the_run_and_the_next_one_withdraws_it() {
     let mac = ConnectedMac::new();
-    mac.server.does(|_request| Doing::DoneAndHeld);
+    each_request_about_an_approval(&mac, || Doing::DoneAndHeld);
     let run = mac.starts(&["first"]);
     mac.until_an_approval_of(&["first"]);
     let signaled_at = Instant::now();
@@ -317,7 +414,10 @@ fn a_signal_before_the_approval_is_known_ends_the_run_and_the_next_one_withdraws
     assert!(signaled_at.elapsed() < Duration::from_secs(5));
     assert!(ended.status.is_err());
     assert!(!ended.started.exists());
-    assert_eq!(mac.server.requests(), ["POST /api/approvals"]);
+    assert_eq!(
+        mac.server.requests_about_approvals(),
+        ["POST /api/approvals"]
+    );
     mac.server.does(as_always);
     mac.ask_and_withdraw(names_of(&["second"]));
     assert!(mac.approvals()[0].is_withdrawn);

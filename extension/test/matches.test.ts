@@ -53,6 +53,8 @@ import {
   entryOf,
   identifiersOf,
 } from "chrome-vault/test/match-devices";
+import { offeredBy, valuesAllowedTo } from "chrome-vault/test/offers-of-a-mac";
+import { macBeside } from "chrome-vault/test/popup-of-a-device";
 
 const company = fake.companies.add("보기 회사", randomUUID());
 
@@ -105,6 +107,7 @@ test("a match that the background script runs takes an entry of the account into
       "/api/entries",
       `/api/entries/${own.id}`,
       "/api/companies",
+      "/api/offered-keys",
       "/api/words-of-the-shops",
     ],
   );
@@ -148,7 +151,12 @@ for (const [name, start] of [
 
     assert.deepEqual(
       asked.filter((path) => path !== "/api/approvals"),
-      ["/api/entries", "/api/companies", "/api/words-of-the-shops"],
+      [
+        "/api/entries",
+        "/api/companies",
+        "/api/offered-keys",
+        "/api/words-of-the-shops",
+      ],
     );
   });
 
@@ -178,9 +186,9 @@ for (const [name, start] of [
   });
 
 const pathsOfAMemberOfACompany =
-  /^\/api\/(?:(?:entries|companies)(?:[/?].*)?|devices|words-of-the-shops)$/u;
+  /^\/api\/(?:(?:entries|companies)(?:[/?].*)?|devices|offered-keys|words-of-the-shops)$/u;
 
-test("a company match that the background script runs takes an entry of the company into the file and sends another, asks for the entries, the companies, the devices and the words alone, and touches no time of the automatic lock", async () => {
+test("a company match that the background script runs takes an entry of the company into the file and sends another, asks for the entries, the companies, the devices, the offered keys and the words alone, and touches no time of the automatic lock", async () => {
   setMember(fake, company, { address: addressOfTheTests, mayManage: true });
   unlock();
   await requestsAfter(ring(MATCH_ALARM));
@@ -205,6 +213,29 @@ test("a company match that the background script runs takes an entry of the comp
   assert.equal(device.session.data.has(MARK_OF_A_WRITE), false);
   assert.deepEqual(alarmsMade, []);
   assert.deepEqual(alarmsCleared, []);
+});
+
+test("the background script takes an offered key into the vault and allows it to its computer with the requests of a match and of the keys alone", async () => {
+  unlock();
+  await requestsAfter(ring(MATCH_ALARM));
+  const mac = await macBeside(device);
+  const { id } = offeredBy(mac);
+
+  const asked = await requestsAfter(ring(MATCH_ALARM));
+
+  assert.deepEqual(
+    asked.filter((path) => !pathsOfAMemberOfACompany.test(path)).toSorted(),
+    [
+      "/api/asking-devices",
+      "/api/asking-devices",
+      "/api/key-confirmation",
+      `/api/allowed-keys/${id}`,
+      "/api/allowed-keys",
+      `/api/offered-keys/${id}`,
+    ].toSorted(),
+  );
+  assert.deepEqual(valuesAllowedTo(mac), ["offered value"]);
+  assert.equal(device.session.data.has(MARK_OF_A_WRITE), false);
 });
 
 const eachWayToGiveTheServerAgain = {

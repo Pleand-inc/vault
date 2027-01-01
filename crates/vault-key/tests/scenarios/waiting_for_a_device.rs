@@ -2,6 +2,7 @@
 
 use crate::connected_mac::asking_device;
 use crate::key_of_a_device::{handed, key_from_a_device};
+use crate::permissions_that_are_kept::is_of_a_look;
 use crate::run_that_asks::{ConnectedMac, AN_ADDRESS, LINE_OF_ANOTHER_RUN};
 use crate::server_of_the_tests::{answer_from_a_vault, Doing, StateOfAnApproval};
 use crate::support::{
@@ -21,7 +22,16 @@ const MESSAGE_OF_NO_ANSWER: &str =
     "키를 열지 못했습니다. 10분 안에 승인을 받지 못했습니다. 확장을 열어 둔 뒤 다시 실행하세요.";
 
 fn is_for_the_state(request: &Recorded) -> bool {
-    request.method == "GET"
+    request.method == "GET" && !is_of_a_look(request)
+}
+
+fn requests_for_the_state(mac: &ConnectedMac) -> usize {
+    mac.server.with(|kept| {
+        kept.received
+            .iter()
+            .filter(|received| is_for_the_state(&received.request))
+            .count()
+    })
 }
 
 #[test]
@@ -86,7 +96,7 @@ fn a_run_waits_on_through_answers_that_say_nothing_of_its_approval() {
     mac.press_yes_at(&["first"]);
 
     run.ended().succeeded();
-    assert!(mac.server.count_of("GET") >= 7);
+    assert!(requests_for_the_state(&mac) >= 7);
     assert_eq!(mac.world.prompts(), Vec::<String>::new());
 }
 
@@ -94,7 +104,7 @@ fn a_run_waits_on_through_answers_that_say_nothing_of_its_approval() {
 fn a_run_whose_server_stays_away_ends_after_10_minutes() {
     let mac = ConnectedMac::new();
     let run = mac.starts(&["first"]);
-    when(|| mac.server.count_of("GET") > 0);
+    when(|| requests_for_the_state(&mac) > 0);
     mac.server.does(|_request| Doing::NotReached);
     mac.world.set_seconds_after_the_start(599);
     thread::sleep(TIME_IN_WHICH_NOTHING_HAPPENS);
@@ -123,13 +133,15 @@ fn a_run_takes_an_answer_that_its_last_request_brings() {
     let folder = mac.world.folder.clone();
     let end = SystemTime::UNIX_EPOCH + Duration::from_secs(SECONDS_AT_THE_START + 600);
     mac.server.does(move |request| {
-        if is_for_the_state(request) && time_in(&folder) >= end {
+        if !is_for_the_state(request) {
+            Doing::AsAlways
+        } else if time_in(&folder) >= end {
             Doing::Instead(Reply::of(
                 200,
                 &format!(r#"{{"state":"given","answer":"{given}"}}"#),
             ))
         } else {
-            Doing::AsAlways
+            Doing::Instead(Reply::of(200, r#"{"state":"waits","answer":null}"#))
         }
     });
 
@@ -181,7 +193,7 @@ fn a_request_that_the_mac_signed_before_it_slept_ends_neither_the_run_nor_the_co
         Doing::AsAlways
     });
     let run = mac.starts(&["first"]);
-    when(|| mac.server.count_of("GET") > 1);
+    when(|| requests_for_the_state(&mac) > 1);
 
     mac.press_yes();
 
@@ -251,7 +263,7 @@ fn a_signal_withdraws_the_approval_of_a_run_and_ends_it_soon_when_the_server_is_
         let mac = ConnectedMac::new();
         let run = mac.starts(&["first"]);
         mac.until_an_approval_of(&["first"]);
-        when(|| mac.server.count_of("GET") > 0);
+        when(|| requests_for_the_state(&mac) > 0);
         if is_away {
             mac.server.does(|_request| Doing::Held);
         }

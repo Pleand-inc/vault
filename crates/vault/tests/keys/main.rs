@@ -26,11 +26,16 @@ mod host_that_is_asked;
 mod keeping_the_record;
 mod mac_with_added_keys;
 mod naming_an_environment;
+mod offering_an_added_key;
+#[path = "../../../vault-key/tests/scenarios/offers_at_the_server.rs"]
+mod offers_at_the_server;
 mod old_options;
 #[path = "../../../vault-key/tests/scenarios/older_process.rs"]
 mod older_process;
 mod outputs_of_the_parts;
 mod parts_of_an_ordinary_user;
+#[path = "../../../vault-key/tests/scenarios/permissions_that_are_kept.rs"]
+mod permissions_that_are_kept;
 #[path = "../../../vault-key/tests/scenarios/ports.rs"]
 mod ports;
 mod presence_of_the_helper;

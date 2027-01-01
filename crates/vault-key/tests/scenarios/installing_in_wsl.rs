@@ -2,6 +2,7 @@
 
 use crate::folder_of_a_test::{new_folder_in, remove};
 use crate::written_program;
+use serde::Deserialize;
 use std::env;
 use std::fs::{self, Permissions};
 use std::io::Write;
@@ -16,6 +17,9 @@ const INSTALL_SCRIPT: &str = concat!(
 const HELPER_OF_WINDOWS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../vault/presence/main.ps1");
 const FOLDER_OF_POWERSHELL: &str = "windows/System32/WindowsPowerShell/v1.0";
 const HELPER_AS_INSTALLED: &str = "local app's data/vault/vault-key-presence.ps1";
+const START_FROM_WINDOWS: &str = "local app's data/vault/vault-in-wsl.json";
+const DISTRIBUTION: &str = "Ubuntu-26.04";
+const START_OF_AN_EARLIER_INSTALL: &str = r#"{"start":["of an earlier install"]}"#;
 const PROGRAMS_OF_AN_EARLIER_INSTALL: [&str; 3] = ["vault", "vault-key", "vault-key-presence"];
 const WAITS_FOR_ITS_INPUT_TO_END: &str = "cat > /dev/null";
 const ANSWERS_THE_FOLDERS_OF_WINDOWS: &str = r#"cat > /dev/null
@@ -42,6 +46,11 @@ const NOTES_WHAT_POWERSHELL_GETS: &str = r#"printf '%s\n' "$@" > "$ROOT/argument
 cat > "$ROOT/input-of-powershell"
 exit 7
 "#;
+
+#[derive(Deserialize)]
+struct Start {
+    start: Vec<String>,
+}
 
 struct LinuxUnderWsl {
     root: PathBuf,
@@ -94,6 +103,7 @@ impl LinuxUnderWsl {
             .env_clear()
             .env("ROOT", &self.root)
             .env("HOME", self.root.join("home"))
+            .env("WSL_DISTRO_NAME", DISTRIBUTION)
             .env(
                 "PATH",
                 format!("{}:/usr/bin:/bin", self.root.join("bin").display()),
@@ -118,6 +128,25 @@ impl LinuxUnderWsl {
         fs::read_to_string(self.root.join(file)).unwrap()
     }
 
+    fn start_from_windows(&self) -> Vec<String> {
+        let written: Start = serde_json::from_str(&self.text_of(START_FROM_WINDOWS)).unwrap();
+        written.start
+    }
+
+    fn start_of(&self, vault: &Path) -> Vec<String> {
+        let user = Command::new("/usr/bin/id").arg("-un").output().unwrap();
+        let wsl = self.root.join("windows/System32/wsl.exe");
+        vec![
+            format!("W:{}", wsl.display()),
+            String::from("-d"),
+            String::from(DISTRIBUTION),
+            String::from("-u"),
+            said(&user).trim().to_owned(),
+            String::from("--exec"),
+            vault.display().to_string(),
+        ]
+    }
+
     fn folder_of_an_earlier_install(&self) -> PathBuf {
         let folder = self.root.join("programs");
         for name in PROGRAMS_OF_AN_EARLIER_INSTALL {
@@ -126,6 +155,11 @@ impl LinuxUnderWsl {
         let helper = self.root.join(HELPER_AS_INSTALLED);
         fs::create_dir_all(helper.parent().unwrap()).unwrap();
         fs::write(helper, "the earlier helper").unwrap();
+        fs::write(
+            self.root.join(START_FROM_WINDOWS),
+            START_OF_AN_EARLIER_INSTALL,
+        )
+        .unwrap();
         folder
     }
 
@@ -133,7 +167,10 @@ impl LinuxUnderWsl {
         PROGRAMS_OF_AN_EARLIER_INSTALL
             .map(|name| folder.join(name))
             .into_iter()
-            .chain([self.root.join(HELPER_AS_INSTALLED)])
+            .chain([
+                self.root.join(HELPER_AS_INSTALLED),
+                self.root.join(START_FROM_WINDOWS),
+            ])
             .map(|file| fs::read_to_string(file).ok())
             .collect()
     }
@@ -292,6 +329,58 @@ fn a_link_named_vault_key_is_deleted_and_the_program_that_it_leads_to_stays() {
         fs::read_to_string(&of_somebody_else).unwrap(),
         program_before
     );
+}
+
+#[test]
+fn windows_starts_the_installed_vault_by_the_words_that_the_install_writes() {
+    let linux = LinuxUnderWsl::new();
+    let absolute = linux.root.join(r#"a "quoted" home\of sb's/programs"#);
+    for (named, folder) in [
+        (absolute.clone(), absolute),
+        (
+            PathBuf::from("the programs"),
+            linux.root.join("checkout/the programs"),
+        ),
+    ] {
+        let installed = linux.installed_into(Some(&named));
+
+        assert_eq!(installed.status.code(), Some(0));
+        let vault = folder.join("vault");
+        assert_eq!(linux.start_from_windows(), linux.start_of(&vault));
+    }
+}
+
+#[test]
+fn a_second_install_writes_its_own_words_over_those_of_the_first() {
+    let linux = LinuxUnderWsl::new();
+    let folder = linux.folder_of_an_earlier_install();
+
+    linux.installed_into(Some(&folder));
+
+    assert_eq!(
+        linux.start_from_windows(),
+        linux.start_of(&folder.join("vault"))
+    );
+}
+
+#[test]
+fn a_shell_without_the_name_of_its_distribution_leaves_no_words_and_says_so() {
+    for name in [None, Some("")] {
+        let linux = LinuxUnderWsl::new();
+        let folder = linux.folder_of_an_earlier_install();
+        let mut install = linux.install_into(Some(&folder));
+        match name {
+            Some(name) => install.env("WSL_DISTRO_NAME", name),
+            None => install.env_remove("WSL_DISTRO_NAME"),
+        };
+
+        let installed = install.output().unwrap();
+
+        assert_eq!(installed.status.code(), Some(0), "{name:?}");
+        assert_holds_the_built_vault(&folder);
+        assert!(!linux.root.join(START_FROM_WINDOWS).exists(), "{name:?}");
+        assert!(said(&installed).contains("회사 계정 페이지가 이 vault 를 찾지 못합니다"));
+    }
 }
 
 #[test]

@@ -261,7 +261,7 @@ test("연결 끊기 at this device takes the entries of each company out of the 
 test("연결 끊기 at this device that the server answers with 503 leaves the entries of a company in the file", async () => {
   const { fake, e1 } = await sharedWith("1", "2");
   const at = await e1.atTheRowOf(e1);
-  fake.next(`POST /api/devices/${await e1.id()}/end`, answeredWith(503));
+  fake.next(`POST /api/devices/${await e1.id()}:end`, answeredWith(503));
 
   await at.end();
 

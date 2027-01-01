@@ -71,9 +71,6 @@ impl OwnFile {
     }
 
     pub fn as_the_part(&self, words: &[&str]) -> io::Result<Command> {
-        if !cfg!(unix) {
-            return Err(io::ErrorKind::Unsupported.into());
-        }
         let path = self
             .path()
             .map_err(|no_place| io::Error::other(no_place.to_string()))?;

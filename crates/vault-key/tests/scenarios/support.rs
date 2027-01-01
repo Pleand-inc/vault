@@ -23,7 +23,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 use time::OffsetDateTime;
 use vault_key::agent;
-use vault_key::asking::{self, AskerOfARun};
+use vault_key::asking::{self, AskerOfARun, WayOfARun};
 use vault_key::asking_a_device::Asker;
 use vault_key::client::{self, Failure, Look, Order, Surroundings};
 use vault_key::enclave::HelperProgram;
@@ -109,6 +109,10 @@ impl<Start: Fn() -> io::Result<()> + Sync> Surroundings for SurroundingsOfARun<S
             | News::LoginWaitsForAnApproval
             | News::ServerNotReached { .. }
             | News::ConnectionEnded { .. }
+            | News::KeptKeysUsed { .. }
+            | News::KeyHandedOver { .. }
+            | News::KeptKeysNamed { .. }
+            | News::AllowedKeysNotSeen
             | News::RunNotRecorded { .. } => ToldOfARun::OfAnotherDevice(news.to_string()),
             News::Stands { .. }
             | News::KeysClosed { .. }
@@ -124,6 +128,15 @@ impl<Start: Fn() -> io::Result<()> + Sync> Surroundings for SurroundingsOfARun<S
 
     fn is_told_to_end(&self) -> bool {
         false
+    }
+}
+
+fn status_of_a_run_of_open_keys(way: &WayOfARun) -> u8 {
+    match way {
+        WayOfARun::Ended(status) => *status,
+        WayOfARun::ServesItself(_) | WayOfARun::NamesAValue { .. } => {
+            panic!("a run of no added key served itself or named a value")
+        }
     }
 }
 
@@ -229,6 +242,7 @@ impl World {
         };
         let status = asker
             .run(order, &SurroundingsOfARun { start, told })
+            .map(|way| status_of_a_run_of_open_keys(&way))
             .map_err(|failure| match failure {
                 asking::Failure::Client(failure) => failure,
                 asking::Failure::Ended(_) | asking::Failure::Fault(_) => {
@@ -484,7 +498,7 @@ pub fn send(address: &str, request: &[u8]) -> Option<Got> {
     let mut connection = TcpStream::connect(address).ok()?;
     connection
         .set_read_timeout(Some(MOST_TIME_WITHOUT_A_PART_OF_AN_ANSWER))
-        .unwrap();
+        .ok()?;
     connection.write_all(request).ok()?;
     let sent_at = Instant::now();
     let answer = answer_on(connection);

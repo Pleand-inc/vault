@@ -15,6 +15,8 @@ import type {
 } from "chrome-vault/src/kinds-of-numbers";
 import { z } from "chrome-vault/src/schemas";
 import type { SettingsOfTheServer } from "chrome-vault/src/server-settings";
+import { permissionsOfTheTests } from "chrome-vault/test/fake-allowed-keys";
+import type { PermissionOfTheFake } from "chrome-vault/test/fake-allowed-keys";
 import { approvalsOfTheTests } from "chrome-vault/test/fake-approvals";
 import type { ApprovalOfTheFake } from "chrome-vault/test/fake-approvals";
 import { askingDevicesOfTheTests } from "chrome-vault/test/fake-asking-devices";
@@ -23,6 +25,8 @@ import {
   companiesOfTheTests,
   isTooLargeForACompany,
 } from "chrome-vault/test/fake-companies";
+import { toldOfTheOffers } from "chrome-vault/test/fake-offered-keys";
+import type { OfferOfTheFake } from "chrome-vault/test/fake-offered-keys";
 import { settingsOfTheKeysOfTheTests } from "chrome-vault/test/fake-settings-of-the-keys";
 import { kindOf, plain } from "code-checks/values/kind";
 import type { Kind } from "code-checks/values/kind";
@@ -72,6 +76,8 @@ export interface PersonOfTheFake {
   devices: DeviceOfTheFake[];
   askingDevices: AskingDeviceOfTheFake[];
   approvals: ApprovalOfTheFake[];
+  permissions: PermissionOfTheFake[];
+  offers: OfferOfTheFake[];
   wrappings: WrappingOfTheFake[];
   oneTimeWrappings: Map<DeviceOfTheFake["id"], OneTimeWrappingOfTheFake>;
   entries: Map<string, EntryOfTheFake>;
@@ -89,6 +95,7 @@ export type StatusOfTheTests =
   | 200
   | 201
   | 202
+  | 204
   | 302
   | 400
   | 401
@@ -188,6 +195,29 @@ export const settingsOfTheTests = {
 
 export const secondAddressOfTheTests = "https://vault-2.company.example";
 
+export const fitsTheLine = (named: string, line: string) =>
+  named.endsWith("*") ? line.startsWith(named.slice(0, -1)) : line === named;
+
+const refusedForAReason = z.looseObject({ reason: z.string() });
+
+const errorOf = (code: string) => ({
+  code,
+  message: "The server refused the request.",
+});
+
+export const refusalsFor = (reason: string) => [
+  { reason },
+  { error: errorOf(reason) },
+  { error: errorOf(reason), reason },
+];
+
+function withAnError(body: unknown) {
+  const refused = refusedForAReason.safeParse(body);
+  return refused.success
+    ? { error: errorOf(refused.data.reason), ...refused.data }
+    : body;
+}
+
 const isMailedAt = (email: string, domain?: string) =>
   domain === undefined || email.endsWith(`@${domain}`);
 
@@ -227,6 +257,8 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
 
   const approvals = approvalsOfTheTests({ now: () => new Date(time) });
 
+  const permissions = permissionsOfTheTests(() => new Date(time));
+
   const notRecognized = () =>
     ({
       status: 401,
@@ -244,6 +276,8 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
       devices: [],
       askingDevices: [],
       approvals: [],
+      permissions: [],
+      offers: [],
       wrappings: [],
       oneTimeWrappings: new Map<
         DeviceOfTheFake["id"],
@@ -593,6 +627,8 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
     const askedForTheCommands = { person, device, line, text: request.text };
     const toldOfTheCommands =
       askingDevices.told(askedForTheCommands) ??
+      permissions.told(askedForTheCommands) ??
+      toldOfTheOffers(askedForTheCommands) ??
       approvals.told(askedForTheCommands);
     if (toldOfTheCommands !== null) return toldOfTheCommands;
     const [path = "", query] = request.path.split("?");
@@ -618,7 +654,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
       line,
     )?.[1];
     if (takenAway !== undefined) return takeAPasskeyAway(person, takenAway);
-    const ended = /^POST \/api\/devices\/([^/]+)\/end$/u.exec(line)?.[1];
+    const ended = /^POST \/api\/devices\/([^/:]+):end$/u.exec(line)?.[1];
     if (ended !== undefined) return endADevice(person, ended);
     return { status: 404, body: { reason: "not-found" } };
   }
@@ -640,11 +676,7 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
 
   function planFor(request: AskedOfTheFake) {
     const line = `${request.method} ${request.path}` as const;
-    const index = plans.findIndex((each) =>
-      each.request.endsWith("*")
-        ? line.startsWith(each.request.slice(0, -1))
-        : each.request === line,
-    );
+    const index = plans.findIndex((each) => fitsTheLine(each.request, line));
     return index === -1 ? undefined : plans.splice(index, 1)[0]?.plan;
   }
 
@@ -652,7 +684,9 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
     const plan = planFor(request);
     const acted = plan?.acting === false ? undefined : await told(request);
     if (plan?.kind === "lost") throw new TypeError("fetch failed");
-    return plan ?? acted ?? doesNotFit;
+    if (plan) return plan;
+    const { status, body } = acted ?? doesNotFit;
+    return { status, body: withAnError(body) };
   }
 
   return {
@@ -678,7 +712,9 @@ export function serverOfTheTests(given: Partial<SettingsOfTheServer> = {}) {
       tickets.clear();
     },
     askedOf: (request: string) =>
-      asked.filter((each) => `${each.method} ${each.path}` === request),
+      asked.filter((each) =>
+        fitsTheLine(request, `${each.method} ${each.path}`),
+      ),
     fetch: async (...sent: Parameters<typeof fetch>) => {
       const request = new Request(...sent);
       const url = new URL(request.url);

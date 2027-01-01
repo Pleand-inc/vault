@@ -18,7 +18,7 @@ In the scenarios the server stands at `https://vault.company.example`, has the n
 
 ### Requirement: The extension asks the server from the page of the account, from the options page for a passkey, and for a match of the entries and the approvals alone
 
-The extension SHALL send a request to the server from the page of the account, from the options page for the settings of the server that a person names at `패스키로 금고 만들기` and for a passkey that a connected device adds, opens the vault with or takes out, as the spec `passkey-of-a-vault` gives the two, and from its background script for a match of the entries as the spec `entries-of-an-account` gives it, for the company matches that follow it as the spec `entries-of-a-company` gives them, for the words of the shops as the spec `passwords-that-the-vault-changes` gives them, for the approvals and the asking devices as the spec `approvals-in-the-extension` gives them, for the settings of the keys as the spec `settings-of-the-keys` gives them, and for the server of a connection without one, and from no other part of it. On a device that is not connected, no part but the page of the account SHALL send one, except the request for the settings at `패스키로 금고 만들기` and the one for the server of a connection without one.
+The extension SHALL send a request to the server from the page of the account, from the options page for the settings of the server that a person names at `패스키로 금고 만들기` and for a passkey that a connected device adds, opens the vault with or takes out, as the spec `passkey-of-a-vault` gives the two, and from its background script for a match of the entries as the spec `entries-of-an-account` gives it, for the company matches that follow it as the spec `entries-of-a-company` gives them, for the words of the shops as the spec `passwords-that-the-vault-changes` gives them, for the approvals and the asking devices as the spec `approvals-in-the-extension` gives them, for the settings of the keys as the spec `settings-of-the-keys` gives them, for the keys that are allowed to a Mac as the spec `permissions-of-the-extension` gives them, for the keys that a computer offers as the spec `keys-offered-by-a-computer` gives them, and for the server of a connection without one, and from no other part of it. On a device that is not connected, no part but the page of the account SHALL send one, except the request for the settings at `패스키로 금고 만들기` and the one for the server of a connection without one.
 
 #### Scenario: A vault that a passkey makes
 
@@ -33,7 +33,7 @@ The extension SHALL send a request to the server from the page of the account, f
 #### Scenario: A connected device away from the page
 
 - **WHEN** a vault is unlocked with the master password, filled into a form, changed, shared with a paired device and locked, and the options page and the popup are opened, on a connected device whose page of the account is closed and whose person is in no company
-- **THEN** each request that went to the address of the server came from the background script, to `/api/entries`, to a path below it, to `/api/companies`, to `/api/words-of-the-shops` or to `/api/approvals`, and none came from the popup, from the options page or from a script of a web page
+- **THEN** each request that went to the address of the server came from the background script, to `/api/entries`, to a path below it, to `/api/companies`, to `/api/words-of-the-shops`, to `/api/offered-keys` or to `/api/approvals`, and none came from the popup, from the options page or from a script of a web page
 
 #### Scenario: An approval that is answered in the popup
 
@@ -53,12 +53,22 @@ The extension SHALL send a request to the server from the page of the account, f
 #### Scenario: A member of a company away from the page
 
 - **WHEN** an entry of a company is added in the popup and matched, on a connected device that shares the entries of that company and whose page of the account is closed
-- **THEN** each request that went to the address of the server came from the background script, to `/api/entries`, to `/api/companies`, to a path below one of the two, to `/api/devices`, to `/api/words-of-the-shops` or to `/api/approvals`
+- **THEN** each request that went to the address of the server came from the background script, to `/api/entries`, to `/api/companies`, to a path below one of the two, to `/api/devices`, to `/api/words-of-the-shops`, to `/api/offered-keys` or to `/api/approvals`
 
 #### Scenario: A passkey on a connected device away from the page
 
 - **WHEN** a passkey is added, opens the vault and is taken out on a connected device whose page of the account is closed and whose person is in no company
-- **THEN** each request that went to the address of the server came from the options page, to `/api/keys` or to a path below it, or from the background script, to `/api/entries`, to a path below it, to `/api/companies`, to `/api/words-of-the-shops` or to `/api/approvals`
+- **THEN** each request that went to the address of the server came from the options page, to `/api/keys` or to a path below it, or from the background script, to `/api/entries`, to a path below it, to `/api/companies`, to `/api/words-of-the-shops`, to `/api/offered-keys` or to `/api/approvals`
+
+#### Scenario: A vault that holds a key, away from the page
+
+- **WHEN** a key of the person is changed and matched, on a connected device whose page of the account is closed and whose person is in no company, and the key is allowed to a Mac
+- **THEN** the requests to `/api/allowed-keys`, to a path below it, to `/api/key-confirmation` and to `/api/asking-devices` came from the background script, and none came from the popup or from the options page
+
+#### Scenario: An offered key, away from the page
+
+- **WHEN** a Mac offered a key, and a connected device whose page of the account is closed and whose person is in no company takes it into the vault and allows it to that Mac
+- **THEN** the requests to `/api/offered-keys`, to a path below it, to `/api/asking-devices`, to `/api/key-confirmation`, to `/api/allowed-keys/<id>` and to `/api/entries` came from the background script, and none came from the popup or from the options page
 
 ### Requirement: The page asks nothing before its person asks on a device that is not connected
 
@@ -623,6 +633,11 @@ A connected device SHALL send each request that is not made with a ticket with t
 - **WHEN** a signed request goes to a path with a query
 - **THEN** the third line is the path with the question mark and the query, as the request line holds them
 
+#### Scenario: A path that ends with an act
+
+- **WHEN** a connected device ends a device whose identifier holds a slash and a space
+- **THEN** the second line is `POST`, the third the path with the identifier percent-encoded and then `:end`, as the request line holds it, and the fifth the SHA-256 of no byte
+
 ### Requirement: A device whose clock is off signs once more with the time of the server
 
 When the server answers a signed request with 401 and a `time` that differs from the `vault-time` of that request by more than 60 seconds, the device SHALL send the request once more, signed with the time of the server, and SHALL sign its later requests of that page with its clock moved by the same difference. An answer 401 to that second request, or with a `time` within 60 seconds of the `vault-time` of its request, SHALL count as the answer of a server that does not recognize the device.
@@ -673,12 +688,12 @@ On a connected device the page SHALL show the heading `연결된 기기` and, fr
 
 ### Requirement: A person ends a device of the account after a confirmation
 
-Each row of the list SHALL have the button `연결 끊기`. Pressing it at another device SHALL ask `<name>의 연결을 끊을까요? 끊으면 되돌릴 수 없어요`, with the name under which the list shows the device, followed by the sentences that the spec `entries-of-a-company` gives for a device that a company needs, by the sentence that the spec `connection-of-the-commands` gives for a device that connected the commands of a Mac, and the buttons `연결 끊기` and `취소`. Only the button `연결 끊기` of the question SHALL send `POST /api/devices/<identifier>/end`. After the answer 200 the page SHALL show the list again with `<name>의 연결을 끊었어요`, and after the answer 404 the list again without a sentence.
+Each row of the list SHALL have the button `연결 끊기`. Pressing it at another device SHALL ask `<name>의 연결을 끊을까요? 끊으면 되돌릴 수 없어요`, with the name under which the list shows the device, followed by the sentences that the spec `entries-of-a-company` gives for a device that a company needs, by the sentence that the spec `connection-of-the-commands` gives for a device that connected the commands of a Mac, and the buttons `연결 끊기` and `취소`. Only the button `연결 끊기` of the question SHALL send `POST /api/devices/<identifier>:end`. The end that a device sends of itself SHALL go to the same address with its own identifier. After the answer 200 the page SHALL show the list again with `<name>의 연결을 끊었어요`, and after the answer 404 the list again without a sentence.
 
 #### Scenario: Another device
 
 - **WHEN** the person of D1 presses `연결 끊기` at D2, which the list names `사무실 PC`, and confirms
-- **THEN** the question reads `사무실 PC의 연결을 끊을까요? 끊으면 되돌릴 수 없어요`, one `POST /api/devices/<D2>/end` is sent, and the page shows the list without D2 and `사무실 PC의 연결을 끊었어요`
+- **THEN** the question reads `사무실 PC의 연결을 끊을까요? 끊으면 되돌릴 수 없어요`, one `POST /api/devices/<D2>:end` is sent, and the page shows the list without D2 and `사무실 PC의 연결을 끊었어요`
 
 #### Scenario: A device that was not sealed
 
@@ -693,7 +708,12 @@ Each row of the list SHALL have the button `연결 끊기`. Pressing it at anoth
 #### Scenario: A device that is gone
 
 - **WHEN** the server answers the end of D2 with 404
-- **THEN** the page reads the list again and shows no sentence of an end
+- **THEN** the page sends no second end, reads the list again and shows no sentence of an end
+
+#### Scenario: The end of the device itself
+
+- **WHEN** the person of D1 presses `연결 끊기` at D1, and confirms
+- **THEN** one `POST /api/devices/<D1>:end` is sent, and no other end
 
 #### Scenario: A device that a company needs
 
@@ -1247,3 +1267,17 @@ At the step of the address of a device that holds no connection, when the settin
 
 - **WHEN** a person of an open server sends `other.example`, `lee other@other.example`, `lee@`, `@other.example`, `lee@@other.example`, `lee..kim@other.example`, `lee@other`, `이영희@other.example`, nothing, and an address of `other.example` of 255 characters
 - **THEN** no request went to the server, and each time the field keeps what was typed and shows the message `메일 주소를 확인해 주세요`
+
+### Requirement: The extension reads the reason of a refusal in both forms
+
+A refusal of the server SHALL have the same effect in the extension when its body holds `error` with `code` and `message`, when it holds `reason`, and when it holds both, with `code` and `reason` the same word. A value that the server gives beside them, such as `time`, SHALL be read beside each of the three.
+
+#### Scenario: Ten Macs and keys that are taken
+
+- **WHEN** `POST /api/asking-devices` is answered 409 with `another-state`, and in another run with `keys-are-taken`, each in each of the three forms
+- **THEN** each time with `another-state` the page shows `명령을 연결한 Mac이 이미 10대예요. 쓰지 않는 Mac의 연결을 끊고 다시 시도해 주세요`, and each time with `keys-are-taken` `이 Mac의 명령을 연결하지 못했어요. 잠시 뒤에 다시 시도해 주세요`
+
+#### Scenario: The time of the server
+
+- **WHEN** `PUT /api/keys/recovery`, `PUT /api/keys/admission`, `DELETE /api/keys/admission` and the end of a device are each answered 401 with a `time` in each of the three forms
+- **THEN** each answer is read as a refusal with the status 401 and that `time`

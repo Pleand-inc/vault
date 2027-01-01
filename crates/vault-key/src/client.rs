@@ -138,6 +138,7 @@ impl fmt::Display for Failure {
     }
 }
 
+#[derive(Clone)]
 pub struct Order {
     pub names: Names,
     pub variable_of_the_address: String,

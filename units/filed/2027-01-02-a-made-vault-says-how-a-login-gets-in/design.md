@@ -62,7 +62,7 @@ Where another program makes a file while the recovery key of a vault with a mast
 ## Risks / Trade-offs
 
 - A person whose sites are in `묻지 않는 사이트`, who is signed in at a site already, or who signs in at a page that the extension does not read, is not asked. The sentence says `물어요` without those cases.
-- The sentence stands until the page shows another message, and no other place of the page holds it. A person who does not read it then has no text that names the question before it comes.
+- The sentence stands until the page shows another message, and no other place of the page holds it. A person who does not read it then has no text on the options page or in the popup that names the question before it comes. The text of the extension for its user names it.
 - The workflow of the repository runs neither `test:passkey` nor `test:without-a-server`, which read the sentence.
 
 ## Scenario review
@@ -144,6 +144,7 @@ It saw the whole sentence at the top of the page, in a window 1280 points wide a
 | It found no way to bring in the logins that it has already, on the options page, in the text for a user or in the help of the command | Not of what this unit changes. A sighting was added to the finding `The logins that a person keeps elsewhere come into the vault at once` |
 | The sentence does not say what to do at a site at which the person is signed in already | Left. The Risks name the case |
 | On a second visit of the options page the sentence is gone, and nothing on the first screen says it | Left. The Risks name it |
+| After the start of the browser the vault was locked, while the card `자동 잠금` showed `24시간` and named the lock of the screen as the one other cause | Not of what this unit changes. The finding `The card of the automatic lock names each thing that locks the vault` |
 | The text of the extension for its user sends the reader to another file for the install, which the copy did not hold | The copy of the look held the text of the extension alone, and the repository holds the other file |
 
 A mend of what a user meets that no run looked at: the sentence as it is worded now, with `금고를 연 채` and `그 사이트에서`. The browser tests read it on the page.

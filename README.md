@@ -93,8 +93,8 @@ git pull; .\scripts\install.ps1   # 새 소스로 업데이트
 
 ### WSL
 
-Windows 에 설치한 금고와 별도로, WSL 안에서 도는 명령이 키를 쓰게 하려면 그 WSL 에도 `vault` 를 설치한다. Windows 11 과 TPM 이 있는
-컴퓨터라야 한다. WSL 의 셸에서 한다.
+Windows 에 설치한 금고와 별도로, WSL 안에서 도는 명령이 키를 쓰게 하려면 그 WSL 에도 `vault` 를 설치한다. Windows 11 을 기준으로
+만들었고, 컴퓨터에 TPM 이 있어야 한다. WSL 의 셸에서 한다.
 
 ```sh
 git clone https://github.com/Pleand-inc/vault.git

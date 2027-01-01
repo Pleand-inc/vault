@@ -38,6 +38,7 @@ Non-Goals:
 
 - Decision: `Touch ID 나 Mac 비밀번호`, the Secure Enclave, and the sections of `README.md` on opening the keys away from a Mac keep the word.
 - Reason: a PC has none of these.
+- The help and the messages of `vault otp`, which runs on macOS alone, say `컴퓨터` all the same. They stand beside those of the other commands in one help text, and the word is true there too.
 
 ### The names in the code stay
 

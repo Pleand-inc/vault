@@ -143,7 +143,7 @@ Dropped:
 
 - Second run. With one login of the site whose password is not unsure, a press in a form whose field for the password holds a character writes the login over it and opens no menu. The sentence "At a site of which the vault holds one login, a press SHALL fill that login" allows it, as the main spec does today, and the line of the proposal under Not changed now names several logins.
 
-Not searched: the scenarios and the sentences that the two sortings added, and the sentences that the second sorting changed in the requirements "A fill starts at the field that asked for it" and "A made login is filled as a kept one where it can sign in". After the third run: the three scenarios and the sentences that its sorting added or changed in the two requirements that it searched, and the mark `current-password` in the two scenarios "Two pairs of fields in no form".
+Not searched: the scenarios and the sentences that the second sorting added, and the sentences that it changed in the requirements "A fill starts at the field that asked for it" and "A made login is filled as a kept one where it can sign in". After the third run: the three scenarios and the sentences that its sorting added or changed in the two requirements that it searched, and the mark `current-password` in the two scenarios "Two pairs of fields in no form".
 
 ## Use as the user
 

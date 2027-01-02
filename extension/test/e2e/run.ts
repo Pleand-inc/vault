@@ -879,10 +879,11 @@ try {
   ]);
   const lockedPopup = watch(await lockedPopupTarget.asPage());
   await lockedPopup.waitForSelector("#screen-locked:not([hidden])");
+  const theLockedPopupCloses = new Promise((resolve) => {
+    lockedPopup.once("close", resolve);
+  });
   await unlockPopup(lockedPopup, PW1);
-  await lockedPopup.waitForSelector("#screen-list:not([hidden])");
-  await lockedPopup.close();
-  await clickHost(pwPage, "vault-inline-icon");
+  await theLockedPopupCloses;
   await until(
     pwPage,
     (v: string) =>
@@ -891,7 +892,7 @@ try {
     CLI_CRED.password,
   );
   await pwPage.close();
-  log("잠겨 있을 때 아이콘 → 툴바 팝업이 열려 잠금 해제 → 다시 아이콘 → 채움");
+  log("잠겨 있을 때 아이콘 → 툴바 팝업이 열려 잠금 해제 → 팝업이 닫히고 채움");
 
   await sw.evaluate(() =>
     chrome.alarms.create("auto-lock", { when: Date.now() + 200 }),

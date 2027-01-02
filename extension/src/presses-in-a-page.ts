@@ -43,6 +43,8 @@ const pressesOfTheMouse = [
   "dblclick",
 ] as const;
 
+const returnKeys = ["Enter", "NumpadEnter"] as const;
+
 const keysKeptUntilTheirRelease = new Set<string>();
 let returnKeyThatIsDown: string | undefined;
 let keepsTheCountedPresses = false;
@@ -54,6 +56,10 @@ export function keepFromThePage(event: Event) {
 
 export function keepTheRepeatsOfItsKey({ code }: KeyboardEvent) {
   keysKeptUntilTheirRelease.add(code);
+}
+
+export function keepTheRepeatsOfAReturnKeyPressedElsewhere() {
+  for (const key of returnKeys) keysKeptUntilTheirRelease.add(key);
 }
 
 export function keepWhatFollowsThePress(event: MouseEvent) {

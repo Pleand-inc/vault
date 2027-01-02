@@ -227,6 +227,10 @@ class InputOfTheTests extends ElementOfTheTests {
     if (name === "checked") this.checked = true;
   }
 
+  select() {
+    this.focus();
+  }
+
   override click() {
     if (this.getAttribute("type") !== "radio") {
       super.click();

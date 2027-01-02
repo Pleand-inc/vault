@@ -7,6 +7,7 @@ import type {
 import { fillCredentials } from "chrome-vault/src/autofill";
 import { isTheFirstAccountConnected } from "chrome-vault/src/connected-accounts-of-the-mac";
 import type { Tab } from "chrome-vault/src/kinds-of-numbers";
+import { openThePopupForAPressIn } from "chrome-vault/src/press-that-opened-the-popup";
 import { withoutAReload } from "chrome-vault/src/update";
 import {
   noLoginCame,
@@ -163,7 +164,7 @@ class AskingOfATab {
         : message,
     );
     if (await opensThePopup(error))
-      chrome.action.openPopup().catch(() => undefined);
+      openThePopupForAPressIn(this.page.tab).catch(() => undefined);
   }
 
   private async fillWith(login: LoginOfAnotherDevice) {

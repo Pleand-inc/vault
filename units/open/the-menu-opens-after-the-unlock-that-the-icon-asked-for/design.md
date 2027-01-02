@@ -60,7 +60,15 @@ The popup asks the page to go on and waits for its answer. It closes when the pa
 
 - Reason: a popup that closed over a page where nothing happened would leave the person without a sign of the unlock. The list of the popup is where a site without a login is told.
 - The popup shows its list only when it stays open, so the list is not seen for a moment before the popup closes.
-- A page whose script is older than this change, in a tab that was open before the extension was updated, does not answer, and the popup shows its list.
+- A page whose script is older than this change, in a tab that was open before the extension was updated, does not answer, and the popup shows its list. So does a page that gives no answer within five seconds.
+- The popup asks once: the first master password that opens the vault in it. A vault that locks again while that popup is open, and is opened in it once more, shows the list.
+
+### The return key that sent the master password presses nothing in the page
+
+The popup closes while the return key that sent the master password may still be down, and the focus of the keyboard is then in the page, on a row of the menu or in the filled form. The page keeps the repeats of that key from itself until the key is let go, as it keeps the repeats of a key that pressed a button of a part.
+
+- Reason: a repeat of the return key presses the row with the focus and sends a form. The person would have a login chosen, or a form sent, by the key that opened the vault.
+- The run that built the unit returned it, and the spec `look-of-the-parts-in-a-page` has the same for a key that is held on a part.
 
 ### The passkey and the settings page go on to nothing
 
@@ -80,7 +88,7 @@ On a computer with connected commands a press of the icon asks another device, a
 
 ### A popup with a message stays open
 
-Where the list of the popup has a message above it when the page went on, the popup shows its list with that message and does not close. The places of such a message are those above the list: the cards of the approvals, that the settings of the key check changed, that an account does not open, and that a moved entry is left.
+Where the list of the popup has a message above it when the page went on, the popup shows its list with that message and does not close. The places of such a message are those above the list: the cards of the approvals, that the settings of the key check changed, and that an account does not open. The fourth place there, that a moved entry is left, is emptied by the screen of a locked vault and holds nothing after an unlock.
 
 - Reason: a person who opens the vault by the icon each day would not meet what the popup alone tells.
 - A message that comes later, such as a card that the server tells after the popup asked it, is not waited for. A waiting approval has the number on the icon of the toolbar, and the band of a new version stands above each screen of the popup, the one with the master password among them (`extension/popup/popup.html`).
@@ -105,11 +113,16 @@ A popup that the person opened from the toolbar shows its list after the master 
 
 One run searched 1 requirement with 5 scenarios: 9 clauses, 1 shown in part, and 2 behaviors, with a third that it named beside its limit of two.
 
+A second run searched the same requirement with 7 scenarios, after the look before the build and the build had changed it: 16 clauses, 5 shown in part, and 2 behaviors.
+
 Ended: 2027-01-02T00:00:19Z
+
+Ended: 2027-01-02T00:57:21Z
 
 Cut:
 
 - Requirement "An unlock that a press of the icon asked for goes on to what the press was for" was written with five scenarios, one for each alternative: the press fills, it opens the menu of the logins, it opens the menu that offers a new password, it has nothing to go on to, and the vault is opened elsewhere. Nothing was split and nothing was taken out.
+- After the look before the build and after the build, before the second search: the requirement got the popup that the extension opens after an asking of another device ended, with the scenario "An asking of another device that ended", as the first search and the look returned it; the sentence that a popup with a message above its list stays open, with the scenario "A popup with a message", as the look returned it; and the sentence on the repeats of the return key that sent the master password, with three repeats in two scenarios, as the run that built the unit returned it. The scenario "A vault that is opened elsewhere" no longer names the Escape key, as how the popup is closed is no condition of the requirement.
 
 Added:
 
@@ -118,6 +131,13 @@ Added:
 | The keyboard is where such a press leaves it, shown for the menu of the logins alone | | The scenarios `One login of the site` and `A field for a new password` name the focus of the keyboard |
 | After a vault was opened from the toolbar or on the settings page, the icon stays gray with the title of a locked vault | The proposal: "Back in the page the icon has its title of an open vault, and one press does what it does today". The requirement holds the sentence now | The scenario `A vault that is opened elsewhere` names the title and the press |
 | With one login the popup shows its list for a moment before it closes | The proposal: "the person does not see the list of the popup". The requirement says "without having shown its list" now | The scenario `One login of the site` |
+| Second run. The page fills where such a press fills, shown for one login alone: at a site with two logins of which the page names one, the menu opens | | The scenario `Several logins of which the page names one` |
+| Second run. The page goes on after an asking that ended, shown for a fill in the tab in front alone | | The scenario `An asking of another device that ended` has a run in which the menu opens, and one with another tab in front when the asking ends. The requirement says "while the tab of that page is the active one of its window" now, as the decision "Only the popup that the press opened goes on" has it |
+| Second run. The repeats of the held return key press nothing, not shown for the menu with `새 비밀번호 만들기`, where a repeat would make a password | | The scenario `A field for a new password` has three repeats, and the vault holds no login of the site after them |
+| Second run. The popup with a message stays open, shown for an account that does not open alone | | The scenario `A popup with a message` has a run for each of the three messages, and the requirement and the proposal name the three in place of "such as" |
+| Second run. The page stays as it is where nothing goes on, not shown for the box after an asking that ended | | The scenario `Nothing to go on to` has a fourth run, in which the box still says its sentence |
+| Second run. The person lets the return key go before the popup closes, and the first press of the return key in the page is kept from the page as if it were a repeat | The spec `look-of-the-parts-in-a-page`, requirement "A key that is held on a part is one press": a key is kept "until that key is let go". The requirement says it for this key now | The scenario `A return key that was let go in the popup` |
+| Second run. The extension keeps the address of the page beside the tab in its session storage | The proposal: "It holds no login and no address." The requirement holds the sentence now | The scenario `What is kept for the popup` |
 
 Asked:
 
@@ -127,7 +147,7 @@ Dropped:
 
 - none
 
-Not searched: the sentences and the scenarios that this review and the look before the build added: the popup after an asking that ended, the box that goes, the popup with a message, the title of the icon back in the page, the list that is not shown, and the focus of the keyboard after a fill and in the menu with `새 비밀번호 만들기`.
+Not searched: the sentences and the scenarios that this review and the look before the build added: the popup after an asking that ended, the box that goes, the popup with a message, the title of the icon back in the page, the list that is not shown, and the focus of the keyboard after a fill and in the menu with `새 비밀번호 만들기`. The second run searched those. What it added is not searched: the scenarios `Several logins of which the page names one`, `A return key that was let go in the popup` and `What is kept for the popup`, the runs that four scenarios got, and the sentences on the active tab, on the press after the key was let go and on what is kept for the popup.
 
 ## Use as the user
 

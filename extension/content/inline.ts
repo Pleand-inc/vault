@@ -9,6 +9,7 @@ import {
   isInSight,
   keepFromThePage,
   keepTheFocusInThePage,
+  keepTheRepeatsOfAReturnKeyPressedElsewhere,
   keepTheRepeatsOfItsKey,
   keepWhatFollowsThePress,
   pressedByKeyboard,
@@ -112,6 +113,10 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
     );
   }
 
+  function isMessageToGoOn(message: unknown): message is VaultMessageToGoOn {
+    return isRecord(message) && message.type === "go-on-after-the-unlock";
+  }
+
   async function send<Answer>(
     message: VaultInlineMessage,
     isAnswer: (answer: unknown) => answer is Answer,
@@ -156,6 +161,7 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
   let box: ReturnType<typeof makeBox> | undefined;
   let fieldOfTheBox: HTMLInputElement | undefined;
   let fieldToPressAgain: HTMLInputElement | undefined;
+  let fieldPressedWhileLocked: HTMLInputElement | undefined;
   let nextBoxTakesTheFocus = false;
   let hasTakenTheAsking = false;
   let status: VaultInlineStatus | undefined;
@@ -346,26 +352,45 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
     closeMenu();
     const s = await getStatus(true);
     if (s.state === "locked") {
+      fieldPressedWhileLocked = input;
       await send({ type: "inline-unlock" }, isInlineResult);
       return;
     }
     if (s.state === "asks-a-device") {
+      fieldPressedWhileLocked = input;
       fieldOfTheBox = input;
       hasTakenTheAsking = true;
       const result = await send({ type: "inline-ask" }, isInlineResult);
       if (!result.ok) forgetStatus();
       return;
     }
+    await fillOrOpenTheMenu(input, s);
+  }
+
+  async function goOnAfterTheUnlock() {
+    const input = fieldPressedWhileLocked;
+    fieldPressedWhileLocked = undefined;
+    if (input === undefined) return false;
+    const s = await getStatus(true);
+    if (!loginFields().some(([field]) => field === input)) return false;
+    keepTheRepeatsOfAReturnKeyPressedElsewhere();
+    return fillOrOpenTheMenu(input, s);
+  }
+
+  async function fillOrOpenTheMenu(
+    input: HTMLInputElement,
+    s: VaultInlineStatus,
+  ) {
     const candidates = s.candidates ?? [];
     const offer = offerAt(input, s);
     if (offer !== undefined) {
       const current = candidateTypedInAField(candidates);
       openMenu(input, { candidates, current, offer });
-      return;
+      return true;
     }
     if (s.state !== "ready" || !candidates.length) {
       await scan();
-      return;
+      return false;
     }
     const switchingAccount = candidates.length > 1 && anyFieldFilled();
     if (switchingAccount) {
@@ -373,14 +398,12 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
         candidates,
         current: candidateTypedInAField(candidates),
       });
-      return;
+      return true;
     }
     const chosen = vaultChooseCandidate(candidates, pageText());
-    if (chosen) {
-      await fill(chosen);
-      return;
-    }
+    if (chosen) return fill(chosen);
     openMenu(input, { candidates });
+    return true;
   }
 
   function writeAsTyped(field: HTMLInputElement, value: string) {
@@ -441,6 +464,7 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
       isInlineResult,
     );
     if (!result.ok) forgetStatus();
+    return result.ok;
   }
 
   function hasMoved({ movementX, movementY }: MouseEvent) {
@@ -689,8 +713,11 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
   }
 
   chrome.runtime.onMessage.addListener(
-    (message: unknown, _sender, reply: (stands: boolean) => void) => {
+    (message: unknown, _sender, reply: (isTaken: boolean) => void) => {
       if (isMessageToTheIcon(message)) reply(takeTheBox(message.box));
+      if (!isMessageToGoOn(message)) return false;
+      goOnAfterTheUnlock().then(reply, () => reply(false));
+      return true;
     },
   );
   addEventListener("pagehide", () => {

@@ -44,6 +44,10 @@ interface VaultMessageToTheIcon {
   box: VaultBox | null;
 }
 
+interface VaultMessageToGoOn {
+  type: "go-on-after-the-unlock";
+}
+
 interface VaultInlineStatus {
   ok: boolean;
   state: VaultInlineState;

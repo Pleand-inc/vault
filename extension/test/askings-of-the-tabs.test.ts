@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
 import type { HostResponse } from "chrome-vault/src/host";
+import { takeTheTabOfThePress } from "chrome-vault/src/press-that-opened-the-popup";
 import {
   TabOfTheTests,
   closeEachTab,
@@ -40,6 +41,7 @@ beforeEach(async () => {
   await closeEachTab();
   session.data.clear();
   computer.popupsOpened = 0;
+  computer.opensNoPopup = false;
   connection.startAgain();
 });
 
@@ -317,6 +319,48 @@ test("사람이 이 컴퓨터에서 풀어야 하는 끝에서는 상자가 이�
 
     assert.deepEqual(tab.box, ended(text), error);
     assert.equal(computer.popupsOpened, 1, error);
+  }
+});
+
+const pressesThatOpenThePopup = {
+  "잠긴 금고의 아이콘": async () => {
+    const tab = new TabOfTheTests(`${shop}/login`);
+    await tab.sends({ type: "inline-unlock" });
+    return tab;
+  },
+  "팝업을 여는 끝으로 끝난 물음": async () => {
+    const { tab } = await tabThatWaitsForAnApproval();
+    const [, [error, message]] = endsThatOpenThePopup;
+    await computer.says({ ok: false, error, message });
+    return tab;
+  },
+};
+
+test("누름이 연 팝업은 누른 탭을 한 번만 가져간다", async () => {
+  for (const [name, press] of Object.entries(pressesThatOpenThePopup)) {
+    const { id } = await press();
+
+    assert.equal(await takeTheTabOfThePress(), id, name);
+    assert.equal(await takeTheTabOfThePress(), null, name);
+  }
+});
+
+test("누름과 팝업 사이에 남는 것은 누른 탭의 번호뿐이고, 페이지의 주소와 로그인은 없다", async () => {
+  for (const [name, press] of Object.entries(pressesThatOpenThePopup)) {
+    session.data.clear();
+
+    const { id } = await press();
+
+    assert.deepEqual([...session.data.values()], [id], name);
+  }
+});
+
+test("팝업이 열리지 않은 누름은 다음 팝업에 탭을 남기지 않는다", async () => {
+  computer.opensNoPopup = true;
+  for (const [name, press] of Object.entries(pressesThatOpenThePopup)) {
+    await press();
+
+    assert.equal(await takeTheTabOfThePress(), null, name);
   }
 });
 

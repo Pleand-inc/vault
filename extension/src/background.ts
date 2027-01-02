@@ -57,6 +57,7 @@ import {
   closeTheTabsOfTheChanges,
   minutesBetweenChanges,
 } from "chrome-vault/src/password-changes";
+import { openThePopupForAPressIn } from "chrome-vault/src/press-that-opened-the-popup";
 import {
   SHARE_ALARM,
   ensureListening,
@@ -383,7 +384,9 @@ async function handleInline(
       );
     }
     case "inline-unlock":
-      await chrome.action.openPopup();
+      if (sender.tab?.id === undefined)
+        return { ok: false, reason: "no-tab" } satisfies VaultInlineResult;
+      await openThePopupForAPressIn(tabKind.of(sender.tab.id));
       return { ok: true } satisfies VaultInlineResult;
     case "inline-ask":
     case "inline-withdraw":

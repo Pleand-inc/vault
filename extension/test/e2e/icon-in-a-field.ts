@@ -16,6 +16,7 @@ import {
   SitesOfATab,
   siteOfTheLogin,
 } from "chrome-vault/test/e2e/sites-of-a-tab";
+import { UnlocksAfterAPress } from "chrome-vault/test/e2e/unlocks-after-a-press";
 import { entryOf } from "chrome-vault/test/match-devices";
 import { plain } from "code-checks/values/kind";
 import { milliseconds } from "code-checks/values/time";
@@ -302,6 +303,32 @@ async function keepsItsColors(state: keyof typeof wordsOfTheStates) {
   );
 }
 
+async function goesOnAfterTheUnlockThatItAskedFor() {
+  const unlocks = new UnlocksAfterAPress(chromium, sites);
+  await unlocks.fillTheOneLoginOfASite();
+  log("아이콘이 연 팝업에서 금고를 열면 하나뿐인 로그인이 채워짐");
+  await unlocks.fillTheLoginThatThePageNames();
+  log("로그인이 여럿이어도 화면에 아이디가 보이는 로그인이 목록 없이 채워짐");
+  await unlocks.openTheMenuOfSeveralLogins();
+  log("로그인이 여럿이면 목록이 뜨고, 다음 Enter 가 첫 줄을 채움");
+  await unlocks.pressTheFirstRowWithAKeyLetGoBefore();
+  log("팝업에서 이미 뗀 Enter 는 페이지의 첫 누름부터 첫 줄을 채움");
+  await unlocks.openTheMenuThatOffersANewPassword();
+  log("새 비밀번호 칸에서는 만들기를 내놓는 목록이 뜨고 아무것도 만들지 않음");
+  await unlocks.leaveAPopupWithAMessageOpen();
+  log("목록 위에 알릴 것이 있는 팝업은 채운 뒤에도 남음");
+  await unlocks.showTheListWhereThePageHasNothingToGoOnTo();
+  log("이어서 할 것이 없으면 팝업의 목록이 나오고 페이지는 그대로임");
+  await unlocks.leaveThePageAfterAnUnlockElsewhere();
+  log("다른 곳에서 연 금고는 페이지를 그대로 두고, 아이콘을 다시 누르면 채움");
+  await unlocks.goOnAfterAnAskingThatEnded();
+  log(
+    "다른 기기에 묻다 끝나 열린 팝업도 이어서 채우거나 목록을 띄우고 상자가 없어짐. 다른 탭 위에 열린 팝업은 물은 페이지를 그대로 둠",
+  );
+  await unlocks.keepTheBoxOfAnAskingWithNothingToGoOnTo();
+  log("묻다 끝난 뒤에 이어서 할 것이 없으면 팝업의 목록이 나오고 상자가 남음");
+}
+
 chromium.prepare();
 try {
   await chromium.start();
@@ -313,6 +340,7 @@ try {
   await keepsItsColors("fills");
   await standsBesideTheButtonsWhileLocked();
   await keepsItsColors("is locked");
+  await goesOnAfterTheUnlockThatItAskedFor();
   assert.deepEqual(chromium.errors, []);
   console.log("icon in a field: ok");
 } finally {

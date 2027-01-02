@@ -211,3 +211,5 @@ The run was handed the same user, a copy of the built extension of the commit `b
 Went as a user expects, in the words of the run: a whole name typed and either icon pressed, with capitals or spaces too; another login taken in a filled form with the keys or the pointer; eight sign-ins in a row with the right password; a site with one login; and each of these after a lock, with a wrong master password first too.
 
 Not tried: the install by its text and the update, as the folder held no earlier version and the browser was started with the extension loaded; where the popup stands on the screen; a fill from another device. Not certain, by the run: the icons of an open page were still grey about 3 seconds after an unlock from the popup of the toolbar, in a browser without a window. The run looked at the build before the rows of several logins of one user name lost their mark, and no run looked at the extension after that change.
+
+Ended: 2027-01-02T03:34:04Z

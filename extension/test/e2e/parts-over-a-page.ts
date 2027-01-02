@@ -58,11 +58,12 @@ export class PartsOverAPage {
     return this.sites.tabAt(`${siteOfTheLogin}/parts`);
   }
 
-  private async withTheMenu(styleOfThePage: string) {
+  private async withTheMenuOnTheRowThatIsNotTyped(styleOfThePage: string) {
     await this.chromium.hold(this.loginsOfTheMenu);
     const page = await this.pageWith(styleOfThePage + signUp);
     await page.type("#user", "kim");
     await openTheListIn(page, "#again");
+    await page.keyboard.press("ArrowDown");
     return page;
   }
 
@@ -87,7 +88,8 @@ export class PartsOverAPage {
   }
 
   pageWithThe(part: PartOverAPage, styleOfThePage = "") {
-    if (part === "menu") return this.withTheMenu(styleOfThePage);
+    if (part === "menu")
+      return this.withTheMenuOnTheRowThatIsNotTyped(styleOfThePage);
     if (part === "box") return this.withTheBox(styleOfThePage);
     const held = part === "question-that-keeps" ? [] : [loginBefore];
     return this.withTheQuestion(styleOfThePage, held);

@@ -16,6 +16,7 @@ import {
   trustworthyClick,
 } from "chrome-vault/src/presses-in-a-page";
 import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
+import { isOneUserName } from "chrome-vault/src/user-names";
 
 (() => {
   if (globalThis.vaultInlineStarted) return;
@@ -147,7 +148,7 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
   }
   interface Choices {
     candidates: VaultCandidate[];
-    current?: VaultCandidate;
+    typed: VaultCandidate[];
     offer?: Offer;
   }
 
@@ -336,17 +337,26 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
 
   const anyFieldFilled = () => [...icons.keys()].some((el) => el.value !== "");
 
-  const candidateTypedInAField = (candidates: VaultCandidate[]) => {
-    const typed = [...icons.keys()]
-      .filter((el) => el.type !== "password")
-      .map((el) => el.value.trim().toLowerCase());
-    const found = candidates.find(
-      (c) => c.username && typed.includes(c.username.toLowerCase()),
+  function candidatesTypedBeside(
+    { form }: HTMLInputElement,
+    candidates: VaultCandidate[],
+  ) {
+    const typed = loginFields()
+      .filter(([field, kind]) => kind === "username" && field.form === form)
+      .map(([field]) => field.value)
+      .filter((userName) => userName.trim() !== "");
+    return candidates.filter(({ username }) =>
+      typed.some((userName) => isOneUserName(username, userName)),
     );
-    const isOfferedTwice =
-      candidates.filter((c) => c.id === found?.id).length > 1;
-    return isOfferedTwice ? undefined : found;
-  };
+  }
+
+  const fieldThatAFillGivesThePassword = () =>
+    loginFields().find(([, kind]) => kind === "password")?.[0];
+
+  function lacksAPasswordBeside({ form }: HTMLInputElement) {
+    const password = fieldThatAFillGivesThePassword();
+    return password?.form === form && password.value === "";
+  }
 
   async function onIconClick(input: HTMLInputElement) {
     closeMenu();
@@ -383,27 +393,30 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
     s: VaultInlineStatus,
   ) {
     const candidates = s.candidates ?? [];
+    const typed = candidatesTypedBeside(input, candidates);
     const offer = offerAt(input, s);
     if (offer !== undefined) {
-      const current = candidateTypedInAField(candidates);
-      openMenu(input, { candidates, current, offer });
+      openMenu(input, { candidates, typed, offer });
       return true;
     }
     if (s.state !== "ready" || !candidates.length) {
       await scan();
       return false;
     }
-    const switchingAccount = candidates.length > 1 && anyFieldFilled();
-    if (switchingAccount) {
-      openMenu(input, {
-        candidates,
-        current: candidateTypedInAField(candidates),
-      });
+    const [onlyTyped, ...furtherTyped] = typed;
+    if (candidates.length > 1 && anyFieldFilled()) {
+      if (
+        onlyTyped !== undefined &&
+        furtherTyped.length === 0 &&
+        lacksAPasswordBeside(input)
+      )
+        return fill(onlyTyped);
+      openMenu(input, { candidates, typed });
       return true;
     }
     const chosen = vaultChooseCandidate(candidates, pageText());
     if (chosen) return fill(chosen);
-    openMenu(input, { candidates });
+    openMenu(input, { candidates, typed });
     return true;
   }
 
@@ -479,9 +492,12 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
 
   function openMenu(
     input: HTMLInputElement,
-    { candidates, current, offer }: Choices,
+    { candidates, typed: [firstTyped], offer }: Choices,
   ) {
     closeTheBoxThatWaitsForNothing();
+    const isOfferedTwice =
+      candidates.filter(({ id }) => id === firstTyped?.id).length > 1;
+    const current = isOfferedTwice ? undefined : firstTyped;
     const host = document.createElement("vault-inline-menu");
     host.style.cssText = "all:initial;position:absolute;z-index:2147483647;";
     const root = host.attachShadow({ mode: "closed" });
@@ -509,7 +525,7 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
       const item = document.createElement("button");
       item.type = "button";
       item.setAttribute("role", "menuitemradio");
-      item.setAttribute("aria-checked", String(c.id === current?.id));
+      item.setAttribute("aria-checked", String(c === current));
       const title = document.createElement("div");
       title.className = "title";
       title.textContent = c.title || c.username || "(이름 없음)";
@@ -552,10 +568,9 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
     document.documentElement.append(host);
     menu = { host, root, input };
     placeMenu();
-    const firstOtherAccount =
-      list.querySelector<HTMLButtonElement>("button[aria-checked=false]") ??
-      list.querySelector("button");
-    firstOtherAccount?.focus();
+    const rowToStartOn =
+      firstTyped === undefined ? 0 : candidates.indexOf(firstTyped);
+    list.querySelectorAll("button")[rowToStartOn]?.focus();
   }
 
   function placeMenu() {

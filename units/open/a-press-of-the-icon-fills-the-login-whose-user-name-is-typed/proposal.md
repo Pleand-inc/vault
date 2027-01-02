@@ -14,6 +14,7 @@ Three looks at the built extension met it, and it stands as the finding `A press
 - The typed user name goes before a user name that the page shows in its text.
 - Where the field for the password holds a character, where the typed name is the user name of no login of the site or of more than one, and where the form has no field for a password, the press opens the menu, as today.
 - The menu of a field opens with the focus of the keyboard on the row with the mark `✓ 현재`, the row of the login that the fields name, so that the return key takes that login. Today the focus is on the first row without the mark. Where no row has the mark, the focus is on the first row, as today.
+- On a page with more than one sign-in form, a fill writes into the first of them, as today. A press in another form, whose typed name the fill would carry into the first, opens the menu.
 - After the fill the focus of the keyboard is in a field of the form, as after each fill.
 - A login whose password is unsure is filled by no press, as today: where the typed name is that of such a login, the menu opens with its two rows, with the focus on the first of them.
 - After the unlock that a press of the icon asked for, the page goes on to the same: the fill of the typed name, or the menu with its focus on the row of that name.

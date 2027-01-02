@@ -4,7 +4,7 @@
 
 With an open vault that holds several logins of the site of a page, a press of the icon of a field of a sign-in form SHALL fill one login into that form and open no menu, where the field for the user name holds the user name of exactly one of those logins and the field for the password holds no character. A typed name and the user name of a login are the same where they differ by capital letters and by spaces around either of them alone. The login SHALL be the one of the typed name also where the page shows the user name of another login in its text. The fill SHALL send no form, and SHALL leave the focus of the keyboard in a field of the form.
 
-With several logins of the site, the press SHALL fill nothing and open the menu of the field where the field for the password holds a character, where the typed name is the user name of no login of the site or of more than one, and where the form has no field for a password.
+With several logins of the site, the press SHALL fill nothing and open the menu of the field where the field for the password holds a character, where the typed name is the user name of no login of the site or of more than one, where the form has no field for a password, and where a fill would write into another form of the page than the one of the pressed field. The typed name SHALL be the one that stands in the form of the pressed field.
 
 A menu that opens SHALL have the focus of the keyboard on the first row of a login of the typed name, so that the return key takes a login that the fields name, and on its first row where the typed name is that of no login. The row with the focus SHALL have the mark `✓ 현재` where it is the row of a login of the typed name, other than of a login whose password is unsure, and no other row SHALL have the mark.
 
@@ -35,6 +35,11 @@ In the scenarios the vault is open and holds two logins of the site, `kim` and `
 
 - **WHEN** the person types `le` into the field for the user name and presses the icon; in another run the vault holds a third login of the site whose user name is `lee` too, and the person types `lee`; and in a third the form has a field for the user name and none for a password, and the person types `lee` into it
 - **THEN** each time the menu is open with a row for each login of the site, and the fields hold what they held before the press; in the first run no row has the mark `✓ 현재` and the row of `kim` has the focus; in the second the first of the two rows of `lee` has the mark and the focus, and the other has no mark; and in the third the row of `lee` has both
+
+#### Scenario: A form that a fill does not reach
+
+- **WHEN** the page shows a second sign-in form after the first, the field for the user name of the first holds `kim`, and the person types `lee` into the field for the user name of the second and presses the icon of that field
+- **THEN** the menu is open with a row for each login, the row of `lee` has the mark `✓ 현재` and the row of `kim` has none, and the fields of both forms hold what they held before the press
 
 #### Scenario: A typed name of a login whose password is unsure
 

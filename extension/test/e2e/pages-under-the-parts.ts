@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 
 import type { Entry } from "chrome-vault/src/vault";
 import { sleep, waitUntil } from "chrome-vault/test/e2e/changing-browser";
@@ -17,6 +18,7 @@ import { entryOf } from "chrome-vault/test/match-devices";
 import { milliseconds } from "code-checks/values/time";
 import type { Page } from "puppeteer-core";
 
+const folderOfTheScreens = process.env.SHOTS_DIR;
 const longerThanAFormTakesToBeSent = milliseconds.of(400);
 const addressUnderTheParts = `${siteOfTheLogin}/under` as const;
 
@@ -73,6 +75,20 @@ export const untilTheLoginIsFilled = (page: Page, name: string) =>
     `the login of ${name} is filled`,
     async () => (await valueOf(page, "#password")) === passwordOf(name),
   );
+
+export const valuesIn = (page: Page) =>
+  page.$$eval("input", (fields) => fields.map(({ value }) => value));
+
+export const untilTheFormHolds = (page: Page, ...values: string[]) =>
+  waitUntil(
+    `the form holds ${JSON.stringify(values)}`,
+    async () => JSON.stringify(await valuesIn(page)) === JSON.stringify(values),
+  );
+
+export async function capture(page: Page, name: string) {
+  if (folderOfTheScreens === undefined) return;
+  await page.screenshot({ path: path.join(folderOfTheScreens, `${name}.png`) });
+}
 
 const isSent = (page: Page) => new URL(page.url()).pathname === "/home";
 

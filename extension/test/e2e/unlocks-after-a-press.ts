@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import path from "node:path";
 
 import { anAccountDoesNotOpen } from "chrome-vault/src/account-words";
 import type { HostRequest } from "chrome-vault/src/host";
@@ -12,9 +11,12 @@ import { offer } from "chrome-vault/test/e2e/making-a-password";
 import { formOfALogin } from "chrome-vault/test/e2e/pages-that-sign-in";
 import { signUp } from "chrome-vault/test/e2e/pages-that-sign-up";
 import {
+  capture,
   loginsOf,
   noFormIsSent,
   passwordOf,
+  untilTheFormHolds,
+  valuesIn,
 } from "chrome-vault/test/e2e/pages-under-the-parts";
 import {
   boxOf,
@@ -25,10 +27,14 @@ import {
 import { rowWithTheFocus } from "chrome-vault/test/e2e/rows-of-the-menu";
 import { siteOfTheLogin } from "chrome-vault/test/e2e/sites-of-a-tab";
 import type { SitesOfATab } from "chrome-vault/test/e2e/sites-of-a-tab";
+import {
+  plainRow,
+  rowOfTheTypedName,
+  theRowsAre,
+} from "chrome-vault/test/e2e/typed-names-at-a-press";
 import { milliseconds } from "code-checks/values/time";
 import type { Page } from "puppeteer-core";
 
-const folderOfTheScreens = process.env.SHOTS_DIR;
 const aMoment = milliseconds.of(400);
 const fieldOfTheSettings = "#unlock-pw";
 const titleThatAsks = "vault: 눌러서 다른 기기의 계정으로 채우기";
@@ -59,6 +65,7 @@ interface PageToPress {
   body: string;
   names: string[];
   field: string;
+  typed?: Record<string, string>;
 }
 
 const signInOf = (...names: string[]) =>
@@ -75,15 +82,8 @@ const signUpWithoutALogin = {
   field: "#password",
 } satisfies PageToPress;
 
-const valuesIn = (page: Page) =>
-  page.$$eval("input", (fields) => fields.map(({ value }) => value));
-
 const untilTheFormHoldsTheLoginOf = (page: Page, name: string) =>
-  waitUntil(
-    `the form holds the login of ${name}`,
-    async () =>
-      (await valuesIn(page)).join("\n") === [name, passwordOf(name)].join("\n"),
-  );
+  untilTheFormHolds(page, name, passwordOf(name));
 
 async function bothIconsAreOfAnOpenVault(page: Page, title = titleThatFills) {
   await sleep(aMoment);
@@ -122,11 +122,6 @@ async function theHeldReturnKeyOfThePopupRepeats(page: Page) {
   await session.detach();
 }
 
-async function capture(page: Page, name: string) {
-  if (folderOfTheScreens === undefined) return;
-  await page.screenshot({ path: path.join(folderOfTheScreens, `${name}.png`) });
-}
-
 export class UnlocksAfterAPress {
   private readonly chromium: ChangingBrowser;
   private readonly sites: SitesOfATab;
@@ -136,10 +131,13 @@ export class UnlocksAfterAPress {
     this.sites = sites;
   }
 
-  private async pageOf({ body, names }: PageToPress) {
+  private async pageOf({ body, names, typed = {} }: PageToPress) {
     await this.chromium.hold(loginsOf(names));
     this.sites.give("/unlock", body);
-    return this.sites.tabAt(`${siteOfTheLogin}/unlock`);
+    const page = await this.sites.tabAt(`${siteOfTheLogin}/unlock`);
+    for (const [field, text] of Object.entries(typed))
+      await page.type(field, text);
+    return page;
   }
 
   private async pressedWhileLocked(pressed: PageToPress) {
@@ -211,6 +209,25 @@ export class UnlocksAfterAPress {
     assert.equal(await rowsOn(page), null);
     await bothIconsAreOfAnOpenVault(page);
     await page.close();
+  }
+
+  async followTheTypedName() {
+    const filled = await this.unlockedForAPressIn({
+      ...signInOf("kim", "lee"),
+      typed: { "#user": "lee" },
+    });
+    await untilTheFormHoldsTheLoginOf(filled, "lee");
+    await noFormIsSent(filled);
+    assert.equal(await rowsOn(filled), null);
+    await filled.close();
+
+    const withAPassword = await this.unlockedForAPressIn({
+      ...signInOf("kim", "lee"),
+      typed: { "#user": "lee", "#password": "x" },
+    });
+    await theRowsAre(withAPassword, plainRow("kim"), rowOfTheTypedName("lee"));
+    assert.deepEqual(await valuesIn(withAPassword), ["lee", "x"]);
+    await withAPassword.close();
   }
 
   async pressTheFirstRowWithAKeyLetGoBefore() {

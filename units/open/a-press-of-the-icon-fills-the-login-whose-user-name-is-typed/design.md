@@ -87,6 +87,14 @@ The typed name is compared with the user name of a login without regard to capit
 
 - Reason: a fill there writes the user name alone, which already stands in the field, so the press would change nothing that a person sees. The menu is what such a press gives today.
 
+### A fill that would not reach the form of the press is not made
+
+A fill writes the password into the first field for a password that is in sight on the page, and the user name into the field before it. Where that is another form than the one of the pressed field, the press opens the menu and fills nothing, and the typed name is read in the form of the pressed field alone.
+
+- Reason: the fill of a typed name would otherwise write over another form than the one in which the person named the login. The menu is what such a press gave before the unit, as a field holds a character there.
+- A row that is chosen in that menu fills the first form, as before the unit. The unit does not change where a fill writes.
+- The build took this reading where the requirement said "into that form", and the requirement says it now.
+
 ### The finding is taken out
 
 The unit adds the requirement under the name of the finding, and takes the finding out with its three sightings: the first and the third are the fill of the typed name, and the second, the return key in the menu of a form that holds a filled login, is the focus on the named row.

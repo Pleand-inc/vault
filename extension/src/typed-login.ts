@@ -5,6 +5,7 @@ import {
 import type { LoginOfAPage } from "chrome-vault/src/logins-of-a-page";
 import { z } from "chrome-vault/src/schemas";
 import { siteLabel } from "chrome-vault/src/site";
+import { isOneUserName } from "chrome-vault/src/user-names";
 import type { Entry } from "chrome-vault/src/vault";
 
 export const whatIsAsked = z.discriminatedUnion("kind", [
@@ -47,9 +48,6 @@ export function passwordMeantBy(fields: VaultPasswordInAField[]) {
   const isRepeated = more.length === 1 && more[0] === second;
   return more.length === 0 || isRepeated ? meant(second, first) : null;
 }
-
-export const isOneUserName = (one: string | undefined, other: string) =>
-  one?.trim().toLowerCase() === other.trim().toLowerCase();
 
 const isNamedAs = ({ username }: TypedLogin, { entry }: LoginOfAPage) =>
   username !== "" && isOneUserName(entry.username, username);

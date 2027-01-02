@@ -1,0 +1,52 @@
+## ADDED Requirements
+
+### Requirement: A press of the icon follows the user name that is typed in the form
+
+With an open vault that holds several logins of the site of a page, a press of the icon of a field of a sign-in form SHALL fill one login into that form and open no menu, where the field for the user name holds the user name of exactly one of those logins and the field for the password holds no character. A typed name and the user name of a login are the same where they differ by capital letters and by spaces around either of them alone. The login SHALL be the one of the typed name also where the page shows the user name of another login in its text. The fill SHALL send no form, and SHALL leave the focus of the keyboard in a field of the form.
+
+With several logins of the site, the press SHALL fill nothing and open the menu of the field where the field for the password holds a character, where the typed name is the user name of no login of the site or of more than one, and where the form has no field for a password.
+
+A menu that opens SHALL have the focus of the keyboard on the first row of a login of the typed name, so that the return key takes a login that the fields name, and on its first row where the typed name is that of no login. The row with the focus SHALL have the mark `✓ 현재` where it is the row of a login of the typed name, other than of a login whose password is unsure, and no other row SHALL have the mark.
+
+At a site of which the vault holds one login, a press SHALL fill that login, also where the field for the user name holds another name.
+
+A login whose password is unsure SHALL be filled by no press before the person chose one of its two rows, as the requirement `The icon in a sign-in field offers both passwords of an unsure login` of the spec `passwords-that-the-vault-changes` says: where the typed name is that of such a login, also where it is the one login of the site, the press SHALL open the menu.
+
+After the unlock that a press of the icon asked for, the page SHALL go on to what this requirement says of a press with an open vault.
+
+In the scenarios the vault is open and holds two logins of the site, `kim` and `lee` in that order, no commands are connected, and a tab shows the sign-in form of the site with a field for the user name and one for the password, both empty, unless a scenario says otherwise.
+
+#### Scenario: A typed user name and an empty field for the password
+
+- **WHEN** the person types `lee` into the field for the user name and presses the icon of that field; in another run presses the icon of the field for the password; in a third types ` LEE ` with a space before and after it; and in a fourth the vault keeps the user name of the second login as `Lee ` with a space after it, and the person types `lee`
+- **THEN** each time the field for the user name holds the user name as the vault keeps it, the field for the password holds the password of that login, the page has no menu, the focus of the keyboard is in a field of the form, and the form was not sent
+
+#### Scenario: A page that shows the user name of another login
+
+- **WHEN** the page shows `kim` in its text, and the person types `lee` into the field for the user name and presses the icon
+- **THEN** both fields hold the login `lee`, and the page has no menu
+
+#### Scenario: A form that holds a password
+
+- **WHEN** the extension filled the login `lee` into the form, and the person presses the icon; in another run the person typed `lee` into the field for the user name and `x` into the field for the password; in a third `le` and `x`; and in a fourth `x` into the field for the password alone
+- **THEN** each time the menu is open with a row for each login, and the fields hold what they held before the press; in the first two runs the row of `lee` has the mark `✓ 현재` and the focus of the keyboard, and a press of the return key fills the login `lee`; and in the other two no row has the mark, and the row of `kim` has the focus
+
+#### Scenario: A typed name that no fill follows
+
+- **WHEN** the person types `le` into the field for the user name and presses the icon; in another run the vault holds a third login of the site whose user name is `lee` too, and the person types `lee`; and in a third the form has a field for the user name and none for a password, and the person types `lee` into it
+- **THEN** each time the menu is open with a row for each login of the site, and the fields hold what they held before the press; in the first run no row has the mark `✓ 현재` and the row of `kim` has the focus; in the second the first of the two rows of `lee` has the mark and the focus, and the other has no mark; and in the third the row of `lee` has both
+
+#### Scenario: A typed name of a login whose password is unsure
+
+- **WHEN** the password of the login `lee` is unsure, and the person types `lee` into the field for the user name and presses the icon; and in another run `lee` is unsure and the one login of the site
+- **THEN** each time the field for the password is empty, the menu is open with the two rows of `lee`, the second with ` (새 비밀번호)` after its title, the first of them has the focus of the keyboard, and no row has the mark `✓ 현재`
+
+#### Scenario: One login of the site and another typed name
+
+- **WHEN** the vault holds the login `kim` of the site alone, and the person types `lee` into the field for the user name and presses the icon
+- **THEN** both fields hold the login `kim`, and the page has no menu
+
+#### Scenario: The unlock goes on to what a press does with the typed name
+
+- **WHEN** the vault is locked, and the person types `lee` into the field for the user name, presses the icon, types the master password into the popup and presses the return key; and in another run the person typed `x` into the field for the password too
+- **THEN** in the first run the popup is closed, both fields hold the login `lee`, the page has no menu, and the form was not sent; and in the other the popup is closed, the menu is open with the mark and the focus on the row of `lee`, and the fields hold what they held

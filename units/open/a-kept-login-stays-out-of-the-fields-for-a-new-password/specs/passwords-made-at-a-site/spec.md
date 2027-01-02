@@ -73,7 +73,7 @@ The fill of a made login of the page SHALL write its password into the first pas
 
 ### Requirement: A fill that writes nothing for want of a field for the present password says so
 
-Where `채우기` in the popup wrote nothing because each password field in sight of the page is a field for a new password, the popup SHALL say `새 비밀번호를 받는 입력란이라 채우지 않았어요. 로그인 화면에서 다시 눌러 주세요`. It SHALL say that sentence for that reason alone: a fill that wrote nothing for want of any field keeps the sentence that it has. Where a login that another device gave wrote nothing for that reason, the box SHALL show `이 페이지에 채울 입력창이 없어요. 로그인 화면에서 다시 눌러 주세요` and `닫기`, as the requirement `The box says when the page has nothing to fill` of the spec `logins-that-ask-another-device` says of a page without a field.
+Where `채우기` in the popup wrote nothing because each password field in sight of the page is a field for a new password, the popup SHALL say `새 비밀번호를 받는 입력란이라 채우지 않았어요. 로그인 화면에서 다시 눌러 주세요`. It SHALL say that sentence for that reason alone: a fill that wrote nothing for want of any field keeps the sentence that it has. The popup SHALL show that sentence for 5 seconds, also where it says it after an unlock, as the requirement `An unlock from a field that takes no kept login says so in the popup` has it. Each other sentence that the popup says after `채우기` SHALL show for less than 3 seconds. Where a login that another device gave wrote nothing for that reason, the box SHALL show `이 페이지에 채울 입력창이 없어요. 로그인 화면에서 다시 눌러 주세요` and `닫기`, as the requirement `The box says when the page has nothing to fill` of the spec `logins-that-ask-another-device` says of a page without a field.
 
 #### Scenario: `채우기` at a form for a second account
 
@@ -81,11 +81,23 @@ Where `채우기` in the popup wrote nothing because each password field in sigh
 - **WHEN** the person presses `채우기` of L in the popup
 - **THEN** the popup says `새 비밀번호를 받는 입력란이라 채우지 않았어요. 로그인 화면에서 다시 눌러 주세요`
 
+#### Scenario: The sentence stands long enough to be read
+
+- **GIVEN** the vault holds the one login L of the site, and a page holds one form with a field for a user name and two unmarked password fields
+- **WHEN** in one run the person presses `채우기` of L in the popup of an open vault, and in a second presses the grey icon of the field for the user name and gives the master password in the popup
+- **THEN** in each run the popup shows `새 비밀번호를 받는 입력란이라 채우지 않았어요. 로그인 화면에서 다시 눌러 주세요` for at least 4 and at most 7 seconds
+
 #### Scenario: `채우기` at a page without a field
 
 - **GIVEN** the vault is open and holds the one login L of the site, and a page of the site shows a text and no field
 - **WHEN** the person presses `채우기` of L in the popup
-- **THEN** the popup says `이 페이지에서 아이디와 비밀번호 입력란을 찾지 못했어요`
+- **THEN** the popup says `이 페이지에서 아이디와 비밀번호 입력란을 찾지 못했어요`, and shows it for less than 3 seconds
+
+#### Scenario: `채우기` at a form that signs in
+
+- **GIVEN** the vault is open and holds the one login L of the site, and a page holds one form with a field for a user name and one password field
+- **WHEN** the person presses `채우기` of L in the popup
+- **THEN** the form holds the user name and the password of L, and the popup did not say `새 비밀번호를 받는 입력란이라 채우지 않았어요. 로그인 화면에서 다시 눌러 주세요`
 
 #### Scenario: The box after a login of another device
 
@@ -143,9 +155,9 @@ Where a fill of a kept login would write nothing into the page, because each pas
 
 With a locked vault, the fields of a form that takes a new password alone, the one for a user name included, and each field for a new password of another form SHALL have the icon as the fields of a form that signs in have it.
 
-After an unlock that a press of the icon of a field for a new password asked for, where the form of that field has a field for the present password in sight, the page SHALL go on as a press of the icon of the field for the present password goes on with an open vault.
+After an unlock that a press of the icon of a field for a new password asked for, where the form of that field has a field for the present password in sight and the pressed field would not offer `새 비밀번호 만들기` with an open vault, the page SHALL go on as a press of the icon of the field for the present password goes on with an open vault: it SHALL fill where that press fills, and open the menu of that field where that press opens it. Where the pressed field offers `새 비밀번호 만들기` with an open vault, the page SHALL go on as a press of the pressed field does.
 
-After an unlock that a press of an icon of a form that takes a new password alone asked for, where a press of that icon with an open vault would neither fill nor show a list, the page SHALL fill nothing and open no menu, the popup SHALL stay open and show its list, as the requirement `An unlock that a press of the icon asked for goes on to what the press was for` of the spec `icon-in-a-field` says, and the field SHALL have no icon. Where the vault holds a kept login that fits the page, the popup SHALL then say `새 비밀번호를 받는 입력란이라 채우지 않았어요. 로그인 화면에서 다시 눌러 주세요`. It SHALL say no such sentence where the vault holds no login that fits the page, and where the page was loaded again or holds the pressed field no longer.
+After an unlock that a press of the icon of a field asked for which has no icon for a kept login with an open vault, in a form that takes a new password alone or on a page into which a fill of a kept login would write nothing, and where a press of that icon with an open vault would neither fill nor show a list, the page SHALL fill nothing and open no menu, the popup SHALL stay open and show its list, as the requirement `An unlock that a press of the icon asked for goes on to what the press was for` of the spec `icon-in-a-field` says, and the field SHALL have no icon, other than beside a box that asks for another press, which stays with its icon as that requirement says of a box. Where the vault holds a kept login that fits the page, the popup SHALL then say `새 비밀번호를 받는 입력란이라 채우지 않았어요. 로그인 화면에서 다시 눌러 주세요`. It SHALL say no such sentence where the vault holds no login that fits the page, and where the page was loaded again or holds the pressed field no longer.
 
 #### Scenario: An unlock from a form for a second account
 
@@ -165,11 +177,35 @@ After an unlock that a press of an icon of a form that takes a new password alon
 - **WHEN** the person presses the icon of the second password field and gives the master password in the popup
 - **THEN** each password field had the icon before the press, and after the unlock the first password field holds the password of L, the two others are empty and have no icon, and the popup closed without having shown its list
 
+#### Scenario: An unlock from a form that changes a password at a site with two logins
+
+- **GIVEN** the vault is locked and holds two logins of the site, and a page shows one form whose password fields are marked `current-password`, `new-password` and `new-password`
+- **WHEN** the person presses the icon of the second password field and gives the master password in the popup
+- **THEN** the menu of the first password field is open with a row for each of the two logins, no field is filled, and the popup closed without having shown its list
+
+#### Scenario: An unlock from a field that offers a new password
+
+- **GIVEN** the vault is locked and holds no login of the site, and a page shows one form with three unmarked password fields
+- **WHEN** the person presses the icon of the second password field and gives the master password in the popup
+- **THEN** the list of that field is open with `새 비밀번호 만들기`, no field is filled, and the popup closed without having shown its list
+
+#### Scenario: An unlock from a field for a user name beside a form for a new account
+
+- **GIVEN** the vault is locked and holds the one login L of the site, and a page shows a form with a field for a user name alone and a form with two unmarked password fields
+- **WHEN** the person presses the icon of the field for the user name of the first form and gives the master password in the popup
+- **THEN** no field is filled, no menu is open in the page, the popup shows its list and says `새 비밀번호를 받는 입력란이라 채우지 않았어요. 로그인 화면에서 다시 눌러 주세요`, and no field of the page has the icon
+
 #### Scenario: An unlock after the form for a second account went
 
 - **GIVEN** the vault is locked and holds the one login L of the site, and a page shows one form with a field for a user name and two unmarked password fields
-- **WHEN** the person presses the icon of a password field, the page takes the form away, and the person gives the master password in the popup
-- **THEN** the popup shows its list and does not say `새 비밀번호를 받는 입력란이라 채우지 않았어요. 로그인 화면에서 다시 눌러 주세요`
+- **WHEN** the person presses the icon of a password field, the page takes the form away, and in another run the page is loaded again, and the person gives the master password in the popup
+- **THEN** in each run the popup shows its list and does not say `새 비밀번호를 받는 입력란이라 채우지 않았어요. 로그인 화면에서 다시 눌러 주세요`
+
+#### Scenario: An unlock beside a box that asks for another press
+
+- **GIVEN** a form for a new account under whose field the box `비밀번호를 만들지 못했어요. 다시 눌러 주세요` stands, a login of the site that another device wrote since, and a vault that was locked after that
+- **WHEN** the person presses the icon beside the box, gives the master password in the popup, and then presses that icon again
+- **THEN** after the unlock the box and its icon stand and the popup shows its list, and after the further press the box and the icon are gone
 
 ## MODIFIED Requirements
 

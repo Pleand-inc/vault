@@ -44,6 +44,7 @@ The findings `A form for a new login has its icons at a site of which the vault 
 - Reason: the page has no field that the kept password belongs in.
 - The popup says so in the place of the sentences that it has for a fill that wrote nothing, and for that reason alone: a page without any field keeps its sentence.
 - The sentence ends with `로그인 화면에서 다시 눌러 주세요`. A person who came to sign in, and whose form that signs in is behind a tab of the page, is sent to it, and a person who makes a second account reads that the kept login belongs to the sign-in. The first wording, `새 비밀번호는 직접 적어 주세요`, told the person who came to sign in to type a new password.
+- The popup shows the sentence for 5 seconds, after `채우기` and after an unlock, while its other messages keep their 1.6 seconds. Reason: the sentence says what happened and what to do in two clauses, and after an unlock it is the one thing that tells why the popup did not close. Set after the build, whose pictures showed the sentence at the time of a short word such as `저장했어요`. While it shows, it covers a part of the first row of the list, as each message of the popup does.
 - The box of a login that another device gave keeps the sentence that it has for a page with nothing to fill, which ends in the same words.
 - Not asked of a person: whether the new sentence comes for other reasons too. Nothing written answered it, and the answer follows from what the sentence says.
 
@@ -62,13 +63,16 @@ The findings `A form for a new login has its icons at a site of which the vault 
 
 - Reason: a person who pressed a grey icon and gave the master password gets neither a fill nor a menu, and the icons go. Without a word they unlocked for nothing, at each lock again.
 - The popup stays open with its list, as the requirement `An unlock that a press of the icon asked for goes on to what the press was for` has it where nothing follows, and says the sentence of a fill that wrote nothing. It says it only where the vault holds a login that fits the page, because where it holds none there is nothing that was not filled, and only where the pressed field still stands, because on another page the sentence would give a reason that is not the reason.
-- In a form that has a field for the present password too, the press of a grey icon in a field for a new password goes on as a press in the field for the present password does. Reason: the sentence would send a person who changes a password to the page that signs in, while the field that takes the kept password stands in the same form. It is also what the extension does there today.
+- In a form that has a field for the present password too, the press of a grey icon in a field for a new password goes on as a press in the field for the present password does. Reason: the sentence would send a person who changes a password to the page that signs in, while the field that takes the kept password stands in the same form. It is also what the extension does there today. Where the pressed field offers `새 비밀번호 만들기`, its list opens, as the offer is not changed.
+- The sentence comes too after an unlock from the field for a user name of a form of its own, on a page whose password fields all take a new password: the reason that nothing was filled is the same.
 - Settled without a question to a person.
 
 ### A box that asks for another press goes where the press has nothing to do
 
 - Reason: the box stands for a press that made no password. Where another device wrote a login of the site in the meantime, the offer is gone, and the kept login is not filled into the field. The press then takes the box and the icon away, so that nothing asks for a press that does nothing.
 - Today that press fills the login of the other device into the form for the new account, which is the fill that this unit ends.
+- The sentence speaks of a press on an icon with an open vault. A going on after an unlock is no such press: the requirement `An unlock that a press of the icon asked for goes on to what the press was for` of the spec `icon-in-a-field` says that a box stays where the going on neither fills nor opens a menu, and it holds here too, so that the box and its icon stand after such an unlock and go at the next press. The first build took the box away at the going on; it was mended after the build run named the two sentences.
+- The requirement `A press of the icon follows the user name that is typed in the form` of the spec `icon-in-a-field` says that a press fills the one login of a site. It speaks of a press of an icon, and this unit changes which field has one: a field that takes no kept login has no icon for it, so that no press is left that would fill against that sentence. A reading of the two texts; no run compared them.
 - Not asked of a person: nothing written answered what that press does, and it is a press that a person meets only where another device writes a login of the site while the list of a form for a new account is open.
 
 ### The offer of a made password stays where it is
@@ -93,9 +97,13 @@ The first run searched 4 requirements with 13 scenarios and returned 19 clauses,
 
 A second run searched the three requirements that the look before the build changed, "The field for a user name of a form that takes a new password alone has the icon for a made login alone", "An unlock from a field that takes no kept login says so in the popup" and "The offer stands where the vault holds no login", and returned 24 clauses, 12 of them not shown or shown in part, and 3 behaviors.
 
+A third run searched the two requirements that changed after the build, "A fill that writes nothing for want of a field for the present password says so" and "An unlock from a field that takes no kept login says so in the popup", and returned 13 clauses, 3 of them shown in part, and 3 behaviors.
+
 Ended: 2027-01-02T06:06:58Z
 
 Ended: 2027-01-02T06:09:41Z
+
+Ended: 2027-01-02T07:56:21Z
 
 Cut:
 
@@ -106,6 +114,8 @@ Cut:
 - Before the second search, the requirement on the icon of a form that takes a new password alone was rewritten as "The field for a user name of a form that takes a new password alone has the icon for a made login alone", and the icon of a field for a new password went into the modified requirement "The offer stands where the vault holds no login", which says that a kept login is no row of its list. Reason: the look returned that the icon of a field for a new password of a form that changes a password writes the old password into another field, and the search returned that the main requirement said "The icon as before" of a sign-up at a site with a login.
 - Before the second search, the requirement on the unlock was renamed "An unlock from a field that takes no kept login says so in the popup" and got the sentence of the popup, with the scenario "An unlock at a site whose login does not fit the page". Reason: the look returned that a person unlocks for nothing without a word.
 - Before the second search, the sentence of the popup got the end `로그인 화면에서 다시 눌러 주세요` in place of `새 비밀번호는 직접 적어 주세요`. Reason: the look returned that a person who came to sign in is told to type a new password.
+- Before the third search, the requirement "A fill that writes nothing for want of a field for the present password says so" got the sentence that the popup shows its sentence for 5 seconds, with the scenario "The sentence stands long enough to be read". Reason: the run that built the unit named that the sentence showed for 1.6 seconds.
+- Before the third search, the requirement "An unlock from a field that takes no kept login says so in the popup" got the exception of a box that asks for another press in its sentence on the icon after an unlock, with the scenario "An unlock beside a box that asks for another press". Reason: the run that built the unit named that the spec `icon-in-a-field` has a box stay across a going on after an unlock.
 
 Added:
 
@@ -127,10 +137,16 @@ Added:
 | Second run. With a locked vault, the icon of a field for a new password of another form, and the unlock from it | | The sentence on an unlock from a form that has a field for the present password, and the scenario "An unlock from a field for a new password of a form that changes a password" |
 | Second run. "where it holds none it SHALL say no such sentence": the field for the user name not named | | The second run of the scenario "An unlock at a site whose login does not fit the page" |
 | Second run. A login that was made before the browser was closed keeps the icon of the sign-up, by the words "not made on the page" | The spec `passwords-made-at-a-site`: "A made login is a login that a press on `새 비밀번호 만들기` wrote since the browser was opened" | The requirement and the proposal tell a kept login by that term; the row "The sign-up, and a login of the page from before" of "Pages and the offer" |
+| Third run. "for that reason alone": no scenario names a fill that wrote a login | | The scenario "`채우기` at a form that signs in" |
+| Third run. Each message of the popup shown for 5 seconds | The proposal: "shows that sentence for 5 seconds, where its other messages show for 1.6" | The sentence that each other sentence after `채우기` shows for less than 3 seconds, and the THEN of the scenario "`채우기` at a page without a field" |
+| Third run. "go on as a press of the icon of the field for the present password": the menu with several logins not shown | | The scenario "An unlock from a form that changes a password at a site with two logins" |
+| Third run. "where the page was loaded again" not shown | | The second run of the scenario "An unlock after the form for a second account went" |
+| Third run. After an unlock from a field for a new password that offers `새 비밀번호 만들기`, in a form with three unmarked password fields and no login, no list opens, by the sentence on the field for the present password read to the letter | The proposal, Not changed: "Where `새 비밀번호 만들기` is offered"; the spec `icon-in-a-field`: the page goes on as a press of that icon goes on with an open vault | The sentence that the page goes on as a press of the pressed field where that field offers `새 비밀번호 만들기`, and the scenario "An unlock from a field that offers a new password" |
 
 Asked:
 
 - Not asked of a person, second run: what a field for a user name in a form of its own does beside a form for a new account, where a press would write nothing and say nothing. The field has no icon: the decision "A field for a new password has the icon only where its list holds a row", the sentence on a page into which a fill would write nothing, and the scenario "A field for a user name beside a form for a new account".
+- Not asked of a person, third run: what the popup says after an unlock from the field for a user name of a form of its own, beside a form for a new account, at a site with a kept login. It says the sentence, as the reason is the same: a fill of the kept login would write nothing into the page. The decision "An unlock that such a field asked for says why nothing follows", the sentence of the requirement on a page into which a fill of a kept login would write nothing, and the scenario "An unlock from a field for a user name beside a form for a new account".
 - Not asked of a person, second run: what the popup says where the form went before the master password was given. It says no such sentence: the decision "An unlock that such a field asked for says why nothing follows", and the scenario "An unlock after the form for a second account went".
 - Not asked of a person: the new sentence of the popup comes where each password field in sight takes a new password, and for no other reason. The decision "Nothing is written where each password field takes a new password" holds it, with the scenario "`채우기` at a page without a field".
 - Not asked of a person: what a press of the icon beside a box does where another device wrote a login of the site. The decision "A box that asks for another press goes where the press has nothing to do" holds it.
@@ -139,7 +155,7 @@ Dropped:
 
 - Second run. "other than beside a box that asks for another press" of the requirement "The offer stands where the vault holds no login": the scenarios "A host that runs again" and "A box that is closed" of the requirement "A press that filled nothing can be made again" show the icon beside the box.
 
-Not searched: the scenarios and the sentences that the two sortings added, and the requirements "A kept login is filled into a field for the present password alone", "A fill that writes nothing for want of a field for the present password says so" and "A press that filled nothing can be made again" as they stand after the first sorting.
+Not searched: the scenarios and the sentences that the three sortings added, and the requirements "A kept login is filled into a field for the present password alone" and "A press that filled nothing can be made again" as they stand after the first sorting.
 
 ## Use as the user
 
@@ -169,3 +185,30 @@ The run was handed the user as a person who keeps the logins of sites in a vault
 | The grey icon looks the same where it leads to something and where it does not | Left, as Accepted says; the popup now says the sentence at each such unlock |
 
 The run could try no act on a page, no update and no unlock, as there was no product, and made no comparison with what the person uses today, which is not recorded. It could not read what the box of a login of another device says, whose words the brief did not give, and how fields in no form are counted.
+
+### After the build
+
+The run was handed a copy of the built extension with its text for the user and the program of the vault, in a folder of its own, started in a Chrome for Testing without a window, and the acts of the look: to sign in, to make a second account, to change a password, a page with both forms, `채우기` in the popup, a sign-up with `새 비밀번호 만들기` and a sign-in after it, each also after the vault was locked, and several times in a row. What the person uses today and what they came for beyond the text of the extension are not recorded.
+
+| What the run returned | What was done with it |
+| --- | --- |
+| The table of the text for the user says that a sign-up of a site with a login has no icon, while a locked vault shows grey icons there and a login that was made since the browser was opened brings the icon | The row of the table says both |
+| After a login was made with `새 비밀번호 만들기`, on a page whose form for a new account stands before the form that signs in, a press of the icon in the form that signs in fills the form for the new account, and so does `채우기`; the site refuses the sign-in. Not so with a login that was added by hand, and not after the browser was started again | Left: the unit fills a kept login into a field for the present password and does not change the fill of a made login. A sighting of the finding `A fill of the icon writes into the form of the pressed field`, and a line of Accepted |
+| At the form for a further account of a site with a made login, with another user name typed, the list of the field for the new password opens on the made login, and the return key writes its user name and password | Left: which row a list opens on is not changed. A sighting of the finding `The menu of a field says that the typed name is that of no login` |
+| At the form for a second account of a site with a kept login, no icon and no word in the page, and the sentence of the popup names the page that signs in and not what to do here | Left, as Accepted says. A sighting of the finding `A form for a second account offers to make its password` |
+| With a locked vault each field of that form has the grey icon, and after the master password the icons go, nothing is filled and the popup says the sentence | Left: a locked vault does not tell the page which logins it holds, so that the icon stands in each field for a login, as the spec `icon-in-a-field` has it. In the same sighting |
+| A login that is added with `+ 추가` while the page of its site is open brings no icon there before the page is loaded again | Left, not of this unit. A sighting of the finding `A login that is added while the page of its site is open gets its icon there` |
+| At a form that changes a password with three logins of the site, the list opens on another login than the one that is signed in | Left, not of this unit. A sighting of the finding `The menu of a field opens on the login that was filled there last` |
+| At a form that changes a password of a site with a made login, the fields for the new password have the icon, and a press fills the field for the present password or nothing that is seen | Left: the row of a made login is not changed. The finding `A form that changes a password offers to make the new one`, and a line of Accepted |
+| A sign-up with a typed password while the vault is locked brings no question | Left: the requirement `A locked vault keeps nothing of a page` of the spec `logins-typed-at-a-site`. A sighting of the finding `A sign-in while the vault is locked says that nothing was kept` |
+| A login of a sign-up that the site refused stays in the vault and is offered beside the one that was made after it | Left, not of this unit. The finding `A login of a sign-up that the site refused is told from the logins that sign in` |
+
+Mends of what a user meets that no run looked at: the row of the text for the user that the first line of the table names.
+
+The run used the extension after the two mends that followed the build: the sentence of the popup for 5 seconds, and the box that stays across an unlock.
+
+Parts that got no look after the build: an update from the version before, which needs an installed copy of it; a login that another device gives, which needs a second device (the settings page of the copy said `발견 포트 47133 를 열 수 없어요`); a Chrome with a window and a real site.
+
+The run could not try the install from the installer, a third site, and the comparison with what the person uses today.
+
+Ended: 2027-01-02T07:53:34Z

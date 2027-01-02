@@ -691,8 +691,12 @@ async function fill({ file, entry }: EntryInAFile, password: string) {
       func: fillCredentials,
       args: [
         new URL(tab.url).origin,
-        { username: entry.username ?? "", password },
-        kindOf({ vault: file.isTheFirst ? null : file.vault, entry }),
+        {
+          username: entry.username ?? "",
+          password,
+          kind: kindOf({ vault: file.isTheFirst ? null : file.vault, entry }),
+        },
+        "popup",
       ],
     });
     const result = injection?.result;

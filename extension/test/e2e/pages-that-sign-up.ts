@@ -11,7 +11,7 @@ interface PageWithFields {
 
 const button = '<button id="send">가입</button>';
 
-const passwordNamed = (id: string, attributes = "") =>
+export const passwordNamed = (id: string, attributes = "") =>
   `<input id="${id}" type="password" ${attributes}>` as const;
 
 const again = passwordNamed("again");
@@ -21,7 +21,7 @@ export const signUp = formWith(nameField, passwordField, again, button);
 
 export const signUpWithoutAForm = nameField + passwordField + again + button;
 
-const signInBelow = formWith(
+export const signInBelow = formWith(
   '<input id="second-user" type="text">',
   passwordNamed("second-password"),
 );
@@ -41,7 +41,7 @@ export const signUpWithAPresentPasswordOutOfSight = formWith(
 export const signInBelowAPasswordOutOfSight =
   formWith(passwordNamed("password", 'style="display:none"')) + signInBelow;
 
-const userNameAlone = formWith(
+export const userNameAlone = formWith(
   '<input id="first-user" type="text" autocomplete="username">',
 );
 

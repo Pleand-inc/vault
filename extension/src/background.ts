@@ -397,8 +397,12 @@ async function handleInline(
         func: fillCredentials,
         args: [
           new URL(pageUrl).origin,
-          { username: login.entry.username ?? "", password },
-          login.kind,
+          {
+            username: login.entry.username ?? "",
+            password,
+            kind: login.kind,
+          },
+          "icon",
         ],
       });
       await touch();

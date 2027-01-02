@@ -15,6 +15,7 @@ import {
 } from "chrome-vault/test/e2e/changing-browser";
 import { idOfTheFocus } from "chrome-vault/test/e2e/events-of-a-page";
 import { FillsBesideNewPasswords } from "chrome-vault/test/e2e/fills-beside-new-passwords";
+import { FillsOfAMadeLogin } from "chrome-vault/test/e2e/fills-of-a-made-login";
 import { IconsBesideNewPasswords } from "chrome-vault/test/e2e/icons-beside-new-passwords";
 import { KeysHeldOnTheParts } from "chrome-vault/test/e2e/keys-held-on-the-parts";
 import { KeysThatLeaveTheMenu } from "chrome-vault/test/e2e/keys-that-leave-the-menu";
@@ -161,8 +162,8 @@ async function keepsAKeptLoginFromTheFieldsForANewPassword() {
   log("비밀번호 칸이 없는 화면에는 아이디를 채움");
   await fills.sayThatAPageHasNoField();
   log("칸이 없는 화면에서는 팝업이 칸을 찾지 못했다고 잠깐 말함");
-  await fills.writeAMadeLoginIntoTheFirstField();
-  log("가입이 거절된 뒤에는 만든 로그인이 첫 비밀번호 칸에 채워짐");
+  await fills.writeAMadeLoginIntoTheFormThatIsShownAgain();
+  log("가입이 거절된 뒤에는 만든 로그인이 두 비밀번호 칸에 다 채워짐");
 
   const icons = new IconsBesideNewPasswords(chromium, sites);
   await icons.standWhereAKeptLoginGoes();
@@ -171,6 +172,25 @@ async function keepsAKeptLoginFromTheFieldsForANewPassword() {
   log("만든 로그인 곁에 금고의 로그인이 있으면 가입 양식은 만든 것만 채움");
   await icons.listTheMadeLoginsAlone();
   log("만든 로그인이 둘이면 목록에 그 둘만 있음");
+}
+
+async function fillsAMadeLoginWhereItSignsIn() {
+  const fills = new FillsOfAMadeLogin(chromium, sites);
+  await fills.prepare();
+  await fills.goIntoTheFormOfThePressedField();
+  log("만든 로그인은 로그인 양식에서 누르면 거기에, 가입 양식이면 거기에 채움");
+  await fills.goIntoTheFormThatSignsInFromThePopup();
+  log("두 양식이 있는 화면에서 팝업은 만든 로그인을 로그인 양식에 채움");
+  await fills.goIntoAFormForANewAccountThatStandsAlone();
+  log(
+    "가입 양식만 있으면 팝업이 만든 로그인을 첫 가입 양식의 새 비밀번호 칸에 모두 채움",
+  );
+  await fills.goIntoThePresentPasswordOfAChange();
+  log("비밀번호를 바꾸는 양식에서는 만든 로그인이 지금 비밀번호 칸에만 채워짐");
+  await fills.writeTheUserNameWhereItIsAskedForAlone();
+  log("아이디만 받는 양식에는 만든 로그인의 아이디만 채움");
+  await fills.goIntoTheSecondOfTwoForms();
+  log("로그인 양식이 둘이면 만든 로그인도 누른 양식, 커서가 있는 양식에 채움");
 }
 
 async function keepsThePasswordAndFillsIt() {
@@ -523,6 +543,10 @@ async function offersNothingAfterTheBrowserWasClosed() {
   const page = await tabWith(signUp);
   assert.deepEqual(await namesOfTheIcons(page), {});
   await page.close();
+  await new FillsOfAMadeLogin(
+    chromium,
+    sites,
+  ).leaveAFormForANewAccountOnceTheBrowserWasClosed();
   log("브라우저를 닫았다 열면 만든 로그인도 다른 로그인과 같음");
 }
 
@@ -556,6 +580,7 @@ try {
   await fillsAsTypingDoes();
   await takesTheUserNameThatIsSent();
   await keepsAKeptLoginFromTheFieldsForANewPassword();
+  await fillsAMadeLoginWhereItSignsIn();
   await saysThatNothingWasMade();
   await countsThePressesOfAPersonAlone();
   await standsAwayFromTheForm();

@@ -1,0 +1,3 @@
+# A fill tells a field for a code from a field for a password
+
+- waiting 2027-01-02: The spec does not say what a fill does with a field of the type password that takes at most 7 characters or is marked `one-time-code`, `cc-csc` or `cc-number`. The code counts such a field as no password field, and where the page has no password field in sight it writes the password of the login into the first such field among the fields that the fill chooses among, as it did before the fill started at a field. Read in `extension/src/fields-of-a-fill.ts` and `extension/src/login-in-the-fields.ts`; no run looked at a page with such a field.

@@ -158,6 +158,10 @@ import { isOneUserName } from "chrome-vault/src/user-names";
   const timeOfTheBoxAfterAPassword = 4000;
   const fieldsOfThePage = new FieldsOfThePage();
   const fieldsOfAFill = new FieldsOfAFill(fieldsOfThePage);
+  const fieldsThatAsked = new Map<
+    Exclude<VaultAskerOfAFill, "popup">,
+    HTMLInputElement
+  >();
   let fieldsToFill = new Array<HTMLInputElement>();
   let endOfTheBox: ReturnType<typeof setTimeout> | undefined;
 
@@ -347,39 +351,33 @@ import { isOneUserName } from "chrome-vault/src/user-names";
     }
   }
 
-  function pageText() {
-    const typed = [...icons.keys()]
-      .filter((el) => el.type !== "password")
-      .map((el) => el.value);
-    return `${document.body?.innerText.slice(0, 20000) ?? ""}\n${typed.join("\n")}` as const;
-  }
-
-  const anyFieldFilled = () => [...icons.keys()].some((el) => el.value !== "");
-
-  function candidatesTypedBeside(
-    { form }: HTMLInputElement,
-    candidates: VaultCandidate[],
+  function fieldsForALogin(
+    kind: VaultKindOfALogin,
+    askedBy: VaultAskerOfAFill,
   ) {
-    const typed = loginFields()
-      .filter(([field, kind]) => kind === "username" && field.form === form)
-      .map(([field]) => field.value)
-      .filter((userName) => userName.trim() !== "");
-    return candidates.filter(({ username }) =>
-      typed.some((userName) => isOneUserName(username, userName)),
+    return fieldsOfAFill.of(
+      kind,
+      askedBy === "popup" ? undefined : fieldsThatAsked.get(askedBy),
     );
   }
 
-  function fieldsForALogin(kind: VaultKindOfALogin) {
-    return fieldsOfAFill.of(kind);
+  function valuesOfThePress(
+    input: HTMLInputElement,
+    candidates: VaultCandidate[],
+  ) {
+    const areMade = candidates.every(({ isMade }) => isMade);
+    const fields = fieldsOfAFill.of(areMade ? "made" : "kept", input);
+    if (fields === "new-password-alone") return { passwords: [] };
+    return {
+      username: fields.username?.value,
+      passwords: fields.passwords.map(({ value }) => value),
+    };
   }
 
-  function lacksAPasswordBeside(
-    { form }: HTMLInputElement,
-    { isMade }: VaultCandidate,
-  ) {
-    const fields = fieldsForALogin(isMade ? "made" : "kept");
-    if (fields === "new-password-alone") return false;
-    return fields.password?.form === form && fields.password.value === "";
+  function candidatesNamed(typed: string, candidates: VaultCandidate[]) {
+    return typed.trim() === ""
+      ? []
+      : candidates.filter(({ username }) => isOneUserName(username, typed));
   }
 
   async function onIconClick(input: HTMLInputElement) {
@@ -393,6 +391,7 @@ import { isOneUserName } from "chrome-vault/src/user-names";
     if (s.state === "asks-a-device") {
       fieldPressedWhileLocked = input;
       fieldOfTheBox = input;
+      fieldsThatAsked.set("another-device", input);
       hasTakenTheAsking = true;
       const result = await send({ type: "inline-ask" }, isInlineResult);
       if (!result.ok) forgetStatus();
@@ -433,7 +432,8 @@ import { isOneUserName } from "chrome-vault/src/user-names";
     s: VaultInlineStatus,
   ) {
     const candidates = candidatesAt(input, s);
-    const typed = candidatesTypedBeside(input, candidates);
+    const { username = "", passwords } = valuesOfThePress(input, candidates);
+    const typed = candidatesNamed(username, candidates);
     const offer = offerAt(input, s);
     if (offer !== undefined) {
       openMenu(input, { candidates, typed, offer });
@@ -444,18 +444,23 @@ import { isOneUserName } from "chrome-vault/src/user-names";
       return false;
     }
     const [onlyTyped, ...furtherTyped] = typed;
-    if (candidates.length > 1 && anyFieldFilled()) {
+    if (
+      candidates.length > 1 &&
+      [username, ...passwords].some((value) => value !== "")
+    ) {
       if (
         onlyTyped !== undefined &&
         furtherTyped.length === 0 &&
-        lacksAPasswordBeside(input, onlyTyped)
+        passwords.length > 0 &&
+        passwords.every((value) => value === "")
       )
-        return fill(onlyTyped);
+        return fill(onlyTyped, input);
       openMenu(input, { candidates, typed });
       return true;
     }
-    const chosen = vaultChooseCandidate(candidates, pageText());
-    if (chosen) return fill(chosen);
+    const pageText = document.body?.innerText.slice(0, 20000) ?? "";
+    const chosen = vaultChooseCandidate(candidates, pageText);
+    if (chosen) return fill(chosen, input);
     openMenu(input, { candidates, typed });
     return true;
   }
@@ -506,9 +511,13 @@ import { isOneUserName } from "chrome-vault/src/user-names";
     if (box?.isOfAMadePassword === true) closeBox();
   }
 
-  async function fill({ id, fillsTheNewPassword }: VaultCandidate) {
+  async function fill(
+    { id, fillsTheNewPassword }: VaultCandidate,
+    input: HTMLInputElement,
+  ) {
     closeMenu();
     closeTheBoxThatWaitsForNothing();
+    fieldsThatAsked.set("icon", input);
     const result = await send(
       {
         type: "inline-fill",
@@ -574,7 +583,7 @@ import { isOneUserName } from "chrome-vault/src/user-names";
       item.addEventListener("mousedown", keepTheFocusInThePage);
       item.addEventListener("click", (event) => {
         keepWhatFollowsThePress(event);
-        if (trustworthyClick(host, event)) void fill(c);
+        if (trustworthyClick(host, event)) void fill(c, input);
       });
       list.append(item);
     }

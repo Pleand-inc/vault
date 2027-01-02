@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { anAccountDoesNotOpen } from "chrome-vault/src/account-words";
 import type { RefusalOfALogin } from "chrome-vault/src/asking-of-a-login";
+import type { Entry } from "chrome-vault/src/vault";
 import {
   connectCommandsWhoseAskingEndsWith,
   endTheAskingIn,
@@ -42,6 +43,7 @@ import {
   untilTheFormHolds,
   valuesIn,
 } from "chrome-vault/test/e2e/pages-under-the-parts";
+import { twoSignIns } from "chrome-vault/test/e2e/pages-with-several-forms";
 import {
   boxOf,
   iconsOf,
@@ -55,7 +57,9 @@ import type { SitesOfATab } from "chrome-vault/test/e2e/sites-of-a-tab";
 import {
   plainRow,
   rowOfTheTypedName,
+  rowsOfAnUnsureLogin,
   theRowsAre,
+  unsureLoginOf,
 } from "chrome-vault/test/e2e/typed-names-at-a-press";
 import { milliseconds } from "code-checks/values/time";
 import type { Page } from "puppeteer-core";
@@ -93,6 +97,7 @@ const noLoginOnTheDevice = {
 interface PageToPress {
   body: string;
   names: string[];
+  logins?: Entry[];
   field: string;
   site?: string;
   typed?: Record<string, string>;
@@ -178,10 +183,11 @@ export class UnlocksAfterAPress {
   private async pageOf({
     body,
     names,
+    logins = loginsOf(names),
     site = siteOfTheLogin,
     typed = {},
   }: PageToPress) {
-    await this.chromium.hold(loginsOf(names));
+    await this.chromium.hold(logins);
     this.sites.give("/unlock", body);
     const page = await this.sites.tabAt(`${site}/unlock`);
     for (const [field, text] of Object.entries(typed))
@@ -277,6 +283,35 @@ export class UnlocksAfterAPress {
     await theRowsAre(withAPassword, plainRow("kim"), rowOfTheTypedName("lee"));
     assert.deepEqual(await valuesIn(withAPassword), ["lee", "x"]);
     await withAPassword.close();
+
+    for (const pressed of [
+      { ...signInOf("kim", "lee"), body: `<p>kim</p>${formOfALogin}` as const },
+      { ...signInOf("kim"), typed: { "#user": "lee" } },
+    ]) {
+      const page = await this.unlockedForAPressIn(pressed);
+      await untilTheFormHoldsTheLoginOf(page, "kim");
+      assert.equal(await rowsOn(page), null);
+      await page.close();
+    }
+
+    const unsure = await this.unlockedForAPressIn({
+      ...signInOf("kim", "lee"),
+      logins: [...loginsOf(["kim"]), ...unsureLoginOf("lee")],
+      typed: { "#user": "lee" },
+    });
+    await theRowsAre(unsure, plainRow("kim"), ...rowsOfAnUnsureLogin("lee"));
+    assert.deepEqual(await valuesIn(unsure), ["lee", ""]);
+    await unsure.close();
+  }
+
+  async fillTheSecondOfTwoForms() {
+    const page = await this.unlockedForAPressIn({
+      body: twoSignIns,
+      names: ["kim"],
+      field: "#second-password",
+    });
+    await untilTheFormHolds(page, "", "", "kim", passwordOf("kim"));
+    await page.close();
   }
 
   async pressTheFirstRowWithAKeyLetGoBefore() {

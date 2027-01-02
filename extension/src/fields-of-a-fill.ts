@@ -6,11 +6,39 @@ import {
 import type { FieldsOfThePage } from "chrome-vault/src/login-in-the-fields";
 import { isInSight } from "chrome-vault/src/presses-in-a-page";
 
+interface PlaceOfAFill {
+  start: HTMLInputElement | undefined;
+  holds: (field: HTMLInputElement) => boolean;
+}
+
 const isMarkedForTheUserName = (field: HTMLInputElement) =>
   isMarkedAs(field, "username");
 
 const canBeWritten = (field: HTMLInputElement) =>
   !field.disabled && !field.readOnly && isInSight(field);
+
+function firstFrom(
+  start: HTMLInputElement | undefined,
+  fields: HTMLInputElement[],
+) {
+  const at = fields.findIndex(
+    (field) =>
+      start !== undefined && (field === start || comesBefore(start, field)),
+  );
+  const first = Math.max(at, 0);
+  return fields.slice(first, first + 1);
+}
+
+const ofTheFirstFormAmong = (fields: HTMLInputElement[]) =>
+  fields.filter(({ form }) => form === fields[0]?.form);
+
+function userNameFieldsAmong(fields: HTMLInputElement[]) {
+  const marked = fields.filter(isMarkedForTheUserName);
+  if (marked.length > 0) return marked;
+  const forAnAddress = fields.filter(({ type }) => type === "email");
+  if (forAnAddress.length > 0) return forAnAddress;
+  return fields.length === 1 ? fields : [];
+}
 
 export class FieldsOfAFill {
   private readonly page: FieldsOfThePage;
@@ -19,27 +47,64 @@ export class FieldsOfAFill {
     this.page = page;
   }
 
-  of(kind: VaultKindOfALogin) {
-    const password = this.passwordField(kind);
-    if (password !== undefined)
-      return {
-        password,
-        username: this.userNameFieldBefore(password),
-      } satisfies VaultFieldsOfAFill;
-    if (kind === "kept" && this.page.takesANewPasswordAlone())
+  of(kind: VaultKindOfALogin, fieldThatAsked?: HTMLInputElement) {
+    const place = this.placeOfAFillFrom(fieldThatAsked);
+    const { inSight, forThePresent } = this.passwordsIn(place);
+    const takesANewPasswordAlone =
+      inSight.length > 0 && forThePresent.length === 0;
+    if (
+      kind === "kept" &&
+      (takesANewPasswordAlone || this.page.takesANewPasswordAlone())
+    )
       return "new-password-alone";
-    return { username: this.userNameFieldAlone() } satisfies VaultFieldsOfAFill;
+    const passwords = takesANewPasswordAlone
+      ? ofTheFirstFormAmong(inSight.filter(canBeWritten))
+      : firstFrom(place.start, forThePresent.filter(canBeWritten));
+    const [first] = passwords;
+    return {
+      passwords,
+      username:
+        first === undefined
+          ? this.userNameFieldAloneIn(place)
+          : this.userNameFieldBefore(first),
+    } satisfies VaultFieldsOfAFill;
   }
 
-  private passwordField(kind: VaultKindOfALogin) {
+  private placeOfAFillFrom(asked: HTMLInputElement | undefined) {
+    return asked?.isConnected === true
+      ? ({
+          start: asked,
+          holds: ({ form }) => form === asked.form,
+        } satisfies PlaceOfAFill)
+      : ({
+          start: this.fieldOfTheFocus(),
+          holds: () => true,
+        } satisfies PlaceOfAFill);
+  }
+
+  private fieldOfTheFocus() {
+    const { activeElement } = document;
+    return activeElement instanceof HTMLInputElement &&
+      (isATextField(activeElement) ||
+        this.page.hasThePasswordType(activeElement))
+      ? activeElement
+      : undefined;
+  }
+
+  private passwordsIn({ holds }: PlaceOfAFill) {
     const { inSight, forThePresent } = this.page.passwordsByUse();
-    if (inSight.length === 0) return this.fieldOfAShortCode();
-    return (kind === "made" ? inSight : forThePresent).find(canBeWritten);
+    return {
+      inSight: inSight.filter(holds),
+      forThePresent: (inSight.length === 0
+        ? this.fieldsOfAShortCode()
+        : forThePresent
+      ).filter(holds),
+    };
   }
 
-  private fieldOfAShortCode() {
-    return [...document.querySelectorAll("input")].find(
-      (field) => field.type === "password" && canBeWritten(field),
+  private fieldsOfAShortCode() {
+    return [...document.querySelectorAll("input")].filter(
+      ({ type }) => type === "password",
     );
   }
 
@@ -56,15 +121,11 @@ export class FieldsOfAFill {
     const fields = this.textFields().filter(
       (field) => field.form === password.form && comesBefore(field, password),
     );
-    return fields.find(isMarkedForTheUserName) ?? fields.at(-1);
+    return fields.findLast(isMarkedForTheUserName) ?? fields.at(-1);
   }
 
-  private userNameFieldAlone() {
-    const fields = this.textFields();
-    return (
-      fields.find(isMarkedForTheUserName) ??
-      fields.find(({ type }) => type === "email") ??
-      (fields.length === 1 ? fields[0] : undefined)
-    );
+  private userNameFieldAloneIn({ start, holds }: PlaceOfAFill) {
+    const fields = userNameFieldsAmong(this.textFields().filter(holds));
+    return fields.find((field) => field === start) ?? fields[0];
   }
 }

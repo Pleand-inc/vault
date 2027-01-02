@@ -10,19 +10,23 @@ export type FillResult =
   | { ok: true; filledUsername: boolean; filledPassword: boolean }
   | { ok: false; reason: FillReason };
 
+interface LoginOfAFill extends Required<Pick<Entry, "username" | "password">> {
+  kind: VaultKindOfALogin;
+}
+
 export const fillTheNewPassword = (expectedOrigin: string, password: string) =>
   location.origin === expectedOrigin &&
   globalThis.vaultFillTheNewPassword?.(password) === true;
 
 export function fillCredentials(
   expectedOrigin: string,
-  { username, password }: Required<Pick<Entry, "username" | "password">>,
-  kind: VaultKindOfALogin,
+  { username, password, kind }: LoginOfAFill,
+  askedBy: VaultAskerOfAFill,
 ) {
   if (location.origin !== expectedOrigin)
     return { ok: false, reason: "origin-changed" } satisfies FillResult;
 
-  const fields = globalThis.vaultFieldsOfAFill?.(kind);
+  const fields = globalThis.vaultFieldsOfAFill?.(kind, askedBy);
   if (fields === undefined) return null;
   if (fields === "new-password-alone")
     return { ok: false, reason: fields } satisfies FillResult;
@@ -41,17 +45,20 @@ export function fillCredentials(
   };
 
   const usernameField = username ? fields.username : undefined;
-  const passwordField = password ? fields.password : undefined;
-  if (!usernameField && !passwordField)
+  const passwordFields = password ? fields.passwords : [];
+  if (!usernameField && passwordFields.length === 0)
     return {
       ok: false,
-      reason: username || fields.password ? "no-fields" : "no-password-field",
+      reason:
+        username || fields.passwords.length > 0
+          ? "no-fields"
+          : "no-password-field",
     } satisfies FillResult;
   if (usernameField) setValueAsTyped(usernameField, username);
-  if (passwordField) setValueAsTyped(passwordField, password);
+  for (const field of passwordFields) setValueAsTyped(field, password);
   return {
     ok: true,
     filledUsername: usernameField !== undefined,
-    filledPassword: passwordField !== undefined,
+    filledPassword: passwordFields.length > 0,
   } satisfies FillResult;
 }

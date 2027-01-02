@@ -10,10 +10,13 @@ import {
   pressTheIconIn,
   rowsOn,
 } from "chrome-vault/test/e2e/list-at-a-field";
+import { loginsMadeFor } from "chrome-vault/test/e2e/making-a-password";
 import {
   formOfALogin,
   formWith,
+  site,
 } from "chrome-vault/test/e2e/pages-that-sign-in";
+import { signUp } from "chrome-vault/test/e2e/pages-that-sign-up";
 import {
   capture,
   loginsOf,
@@ -22,6 +25,12 @@ import {
   untilTheFormHolds,
   valuesIn,
 } from "chrome-vault/test/e2e/pages-under-the-parts";
+import {
+  twoPairsInNoForm,
+  twoSignIns,
+  twoSignInsBesideATextField,
+  userNameAloneAboveAPasswordAlone,
+} from "chrome-vault/test/e2e/pages-with-several-forms";
 import { readInTheRootsOf } from "chrome-vault/test/e2e/parts-in-a-page";
 import { siteOfTheLogin } from "chrome-vault/test/e2e/sites-of-a-tab";
 import type { SitesOfATab } from "chrome-vault/test/e2e/sites-of-a-tab";
@@ -41,15 +50,10 @@ const formWithoutAPassword = formWith(
   '<input id="user" type="text" autocomplete="username">',
 );
 
-const secondForm = formWith(
-  '<input id="second-user" type="text">',
-  '<input id="second-password" type="password">',
-);
-
 const loginOf = (name: string, fields: Partial<Entry> = {}) =>
   loginsOf([name]).map((login) => ({ ...login, ...fields }) satisfies Entry);
 
-const unsureLoginOf = (name: string) =>
+export const unsureLoginOf = (name: string) =>
   loginOf(name, {
     passwordBeingSet: {
       password: "password being set",
@@ -85,6 +89,11 @@ const rowWithTheFocusAlone = (title: string) =>
 
 export const rowOfTheTypedName = (title: string) =>
   ({ title, hasTheFocus: true, hasTheMark: true }) satisfies RowOfAMenu;
+
+export const rowsOfAnUnsureLogin = (title: string) => [
+  rowWithTheFocusAlone(title),
+  plainRow(`${title} (새 비밀번호)`),
+];
 
 interface FormToPress {
   logins?: Entry[];
@@ -267,23 +276,35 @@ export class TypedNamesAtAPress {
   }
 
   async openTheMenuOfAnUnsureLogin() {
-    const rowsOfLee = [
-      rowWithTheFocusAlone("lee"),
-      plainRow("lee (새 비밀번호)"),
-    ];
+    const rowsOfLee = rowsOfAnUnsureLogin("lee");
+    const besideKim = [...loginOf("kim"), ...unsureLoginOf("lee")];
     const besideAnother = await this.menuOver({
-      logins: [...loginOf("kim"), ...unsureLoginOf("lee")],
+      logins: besideKim,
       typed: { "#user": "lee" },
     });
     await theRowsAre(besideAnother, plainRow("kim"), ...rowsOfLee);
     await besideAnother.close();
 
-    const alone = await this.menuOver({
-      logins: unsureLoginOf("lee"),
-      typed: { "#user": "lee" },
+    for (const typed of ["lee", ""]) {
+      const alone = await this.menuOver({
+        logins: unsureLoginOf("lee"),
+        typed: { "#user": typed },
+      });
+      await theRowsAre(alone, ...rowsOfLee);
+      await alone.close();
+    }
+
+    const shownByThePage = await this.menuOver({
+      logins: besideKim,
+      body: `<p>lee</p>${formOfALogin}` as const,
+      typed: {},
     });
-    await theRowsAre(alone, ...rowsOfLee);
-    await alone.close();
+    await theRowsAre(
+      shownByThePage,
+      rowWithTheFocusAlone("kim"),
+      ...rowsOfLee.map(({ title }) => plainRow(title)),
+    );
+    await shownByThePage.close();
   }
 
   async fillTheOneLoginOverAnotherName() {
@@ -297,25 +318,80 @@ export class TypedNamesAtAPress {
     await page.close();
   }
 
-  async openTheMenuInAFormThatAFillDoesNotReach() {
-    const withAName = await this.menuOver(
-      {
-        body: formOfALogin + secondForm,
-        typed: { "#user": "kim", "#second-user": "lee" },
-      },
-      "#second-user",
-    );
-    await theRowsAre(withAName, plainRow("kim"), rowOfTheTypedName("lee"));
-    await withAName.close();
+  private async pressLeaves(
+    form: FormToPress,
+    field: string,
+    values: string[],
+  ) {
+    const page = await this.pageWith(form);
+    await pressTheIconIn(page, field);
+    await untilTheFormHolds(page, ...values);
+    assert.equal(await rowsOn(page), null);
+    await page.close();
+  }
 
-    const empty = await this.menuOver(
+  async readTheFormOfThePressedFieldAlone() {
+    const login = ["lee", passwordOf("lee")];
+    for (const body of [twoSignIns, twoPairsInNoForm])
+      for (const field of ["#second-user", "#second-password"])
+        await this.pressLeaves(
+          { body, typed: { "#user": "kim", "#second-user": "lee" } },
+          field,
+          ["kim", "", ...login],
+        );
+    await this.pressLeaves(
       {
-        body: `<p>kim</p>${formOfALogin}${secondForm}` as const,
-        typed: { "#user": "lee" },
+        body: twoSignInsBesideATextField,
+        typed: { "#password": "x", "#after": "y", "#second-user": "lee" },
       },
       "#second-user",
+      ["", "x", ...login, "y"],
     );
-    await theRowsAre(empty, rowWithTheFocusAlone("kim"), plainRow("lee"));
-    await empty.close();
+  }
+
+  async leaveANameOfAnotherFormOutOfAnEmptyOne() {
+    await this.pressLeaves(
+      { body: `<p>kim</p>${twoSignIns}` as const, typed: { "#user": "lee" } },
+      "#second-user",
+      ["lee", "", "kim", passwordOf("kim")],
+    );
+
+    for (const [form, field] of [
+      [{ body: twoSignIns, typed: { "#user": "lee" } }, "#second-password"],
+      [
+        {
+          body: userNameAloneAboveAPasswordAlone,
+          typed: { "#first-user": "lee" },
+        },
+        "#password",
+      ],
+    ] as const) {
+      const page = await this.menuOver(form, field);
+      await theRowsAre(page, rowWithTheFocusAlone("kim"), plainRow("lee"));
+      await page.close();
+    }
+  }
+
+  async openTheMenuOverAPasswordForANewAccount() {
+    const logins = await loginsMadeFor(
+      ["kim", "lee"],
+      this.chromium,
+      this.sites,
+    );
+    const rowsOfLee = [plainRow(site), rowOfTheTypedName(site)];
+    const rowsOfNoName = [rowWithTheFocusAlone(site), plainRow(site)];
+    for (const [user, password, rows] of [
+      ["lee", "x", rowsOfLee],
+      ["lee", "", rowsOfLee],
+      ["", "", rowsOfNoName],
+    ] as const) {
+      const page = await this.menuOver({
+        logins,
+        body: signUp,
+        typed: { "#user": user, "#password": password, "#again": "x" },
+      });
+      await theRowsAre(page, ...rows);
+      await page.close();
+    }
   }
 }

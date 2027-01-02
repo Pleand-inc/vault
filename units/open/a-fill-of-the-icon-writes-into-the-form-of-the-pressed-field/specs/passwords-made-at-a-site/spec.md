@@ -149,7 +149,7 @@ In the scenarios no field of the page holds the focus of the keyboard when `ì±„ì
 
 #### Scenario: Two pairs of fields in no form
 
-- **GIVEN** the vault is open and holds the one login L of the site, and a page holds, in no form and in this order, a field for a user name, a password field, a second field for a user name and a second password field
+- **GIVEN** the vault is open and holds the one login L of the site, and a page holds, in no form and in this order, a field for a user name, a password field, a second field for a user name and a second password field, each password field marked `current-password`
 - **WHEN** the person presses the icon of the second password field; in another run the icon of the second field for a user name; and in a third run the icon of the first field for a user name
 - **THEN** in the first two runs the second pair holds the user name and the password of L and the first pair holds no character, and in the third run the first pair holds them and the second pair holds no character
 

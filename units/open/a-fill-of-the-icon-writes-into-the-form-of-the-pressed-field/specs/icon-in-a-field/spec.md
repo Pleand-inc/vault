@@ -50,7 +50,7 @@ In the scenarios the vault is open and holds two logins of the site, `kim` and `
 
 #### Scenario: Two pairs of fields in no form
 
-- **WHEN** the page holds, in no form and in this order, a field for a user name, a field for a password, a second field for a user name and a second field for a password, the first field for a user name holds `kim`, and the person types `lee` into the second field for a user name and presses the icon of the second field for a password
+- **WHEN** the page holds, in no form and in this order, a field for a user name, a field for a password, a second field for a user name and a second field for a password, each field for a password is marked `current-password`, the first field for a user name holds `kim`, and the person types `lee` into the second field for a user name and presses the icon of the second field for a password
 - **THEN** the second pair holds the login `lee`, the first pair holds `kim` and no password, and the page has no menu
 
 #### Scenario: A typed name of a login whose password is unsure

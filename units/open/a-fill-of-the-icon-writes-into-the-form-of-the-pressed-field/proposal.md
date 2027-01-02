@@ -33,6 +33,7 @@ A fill starts at a field, and no longer at the top of the page.
 ## Accepted
 
 - A page that holds the field for the user name in one form and the field for the password in another, both in sight, gets one of the two at a press: the user name at a press in the first form, the password at a press in the second. Today each press writes the password alone.
+- Two pairs of fields in no form are filled pair by pair where their password fields are marked `current-password`. Two password fields in no form that carry no mark are fields for a new password, as today, and take nothing of a kept login.
 - A press in a form that asks for the user name alone, beside a form that signs in, writes the user name into the pressed form and nothing into the form that signs in. Today it fills the form that signs in.
 - On a Mac with connected commands and a locked vault, a press in a form for a new account on a page that holds a form that signs in too brings no fill when the other device gives the login, and the box says `이 페이지에 채울 입력창이 없어요. 로그인 화면에서 다시 눌러 주세요`, while the form that signs in stands on the same page. Today the login goes into the form that signs in.
 - `채우기` of a made login on a page that holds both forms writes into the form that signs in, also where the person came to fill the form for a new account again after the site refused it. The icon of that form fills it.

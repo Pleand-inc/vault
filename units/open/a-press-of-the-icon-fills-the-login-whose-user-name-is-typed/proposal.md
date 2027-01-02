@@ -6,7 +6,7 @@ A person who keeps several logins of one site in the vault comes to its sign-in 
 
 The text of the extension for its user says that such a press fills at once: where the vault holds several logins of the site, the one whose user name equals what stands in the field for the user name is filled. The extension does so only while every field is empty and the page shows that name in its text. As soon as a field holds a character it opens the menu.
 
-Three looks at the built extension met it, and it stands as the finding `A press of the icon follows the user name that is typed in the form`. The last of them met it right after the unlock that a press of the icon asked for, where the person has just pressed the return key in the popup.
+Two looks at the built extension met it, in three sightings, and it stands as the finding `A press of the icon follows the user name that is typed in the form`. The last of them met it right after the unlock that a press of the icon asked for, where the person has just pressed the return key in the popup.
 
 ## What Changes
 

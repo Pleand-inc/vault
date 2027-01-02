@@ -117,11 +117,16 @@ A second run searched the same requirement with 7 scenarios, after the look befo
 
 Ended: 2027-01-02T00:00:19Z
 
+A third run searched it with 10 scenarios, after the look after the build had added the sentence on the icons: 22 clauses, 1 shown in part, and no behavior. It said that it had opened files of the code beyond its brief, and that its clause rests on the spec alone.
+
 Ended: 2027-01-02T00:57:21Z
+
+Ended: 2027-01-02T01:09:59Z
 
 Cut:
 
 - Requirement "An unlock that a press of the icon asked for goes on to what the press was for" was written with five scenarios, one for each alternative: the press fills, it opens the menu of the logins, it opens the menu that offers a new password, it has nothing to go on to, and the vault is opened elsewhere. Nothing was split and nothing was taken out.
+- After the look after the build, before the third search: the requirement got the sentence that the icons of the fields have the title and the color of an open vault when the page went on, and the scenario "One login of the site" names both, as the look returned that both icons stayed gray after the form was filled. The scenario "A popup with a message" says of its runs with an approval and with changed settings that the page went on, and names the filled fields in its first run alone, as what the fields hold does not depend on which message the popup shows.
 - After the look before the build and after the build, before the second search: the requirement got the popup that the extension opens after an asking of another device ended, with the scenario "An asking of another device that ended", as the first search and the look returned it; the sentence that a popup with a message above its list stays open, with the scenario "A popup with a message", as the look returned it; and the sentence on the repeats of the return key that sent the master password, with three repeats in two scenarios, as the run that built the unit returned it. The scenario "A vault that is opened elsewhere" no longer names the Escape key, as how the popup is closed is no condition of the requirement.
 
 Added:
@@ -138,6 +143,7 @@ Added:
 | Second run. The page stays as it is where nothing goes on, not shown for the box after an asking that ended | | The scenario `Nothing to go on to` has a fourth run, in which the box still says its sentence |
 | Second run. The person lets the return key go before the popup closes, and the first press of the return key in the page is kept from the page as if it were a repeat | The spec `look-of-the-parts-in-a-page`, requirement "A key that is held on a part is one press": a key is kept "until that key is let go". The requirement says it for this key now | The scenario `A return key that was let go in the popup` |
 | Second run. The extension keeps the address of the page beside the tab in its session storage | The proposal: "It holds no login and no address." The requirement holds the sentence now | The scenario `What is kept for the popup` |
+| Third run. The page stays as it is "with a box that it showed", shown where the press neither fills nor opens a menu alone, and not for a page that holds the field no longer | | The requirement names the box for that case alone now, and says of a page that was loaded again or that holds the field no longer that it fills nothing and opens no menu: a page that was loaded again has no box, so the sentence did not hold there as it was written |
 
 Asked:
 
@@ -147,7 +153,7 @@ Dropped:
 
 - none
 
-Not searched: the sentences and the scenarios that this review and the look before the build added: the popup after an asking that ended, the box that goes, the popup with a message, the title of the icon back in the page, the list that is not shown, and the focus of the keyboard after a fill and in the menu with `새 비밀번호 만들기`. The second run searched those. What it added is not searched: the scenarios `Several logins of which the page names one`, `A return key that was let go in the popup` and `What is kept for the popup`, the runs that four scenarios got, and the sentences on the active tab, on the press after the key was let go and on what is kept for the popup.
+Not searched: the sentences and the scenarios that this review and the look before the build added: the popup after an asking that ended, the box that goes, the popup with a message, the title of the icon back in the page, the list that is not shown, and the focus of the keyboard after a fill and in the menu with `새 비밀번호 만들기`. The second run searched those. What it added is not searched: the scenarios `Several logins of which the page names one`, `A return key that was let go in the popup` and `What is kept for the popup`, the runs that four scenarios got, and the sentences on the active tab, on the press after the key was let go and on what is kept for the popup. The third run searched those too. What it changed is not searched: the sentence on a page that was loaded again or that holds the field no longer.
 
 ## Use as the user
 
@@ -175,3 +181,27 @@ The run was handed: one user, a person who keeps the logins of sites in the vaul
 | The steps of the install are in another text | The folder held the text of the extension alone. Nothing of the product |
 
 What the run could not try: every act, as there is no product before the build; the comparison with the tools of today, which are not recorded.
+
+### After the build
+
+The run was handed: the same user; the acts of the unit, each with a locked vault at the page of a site (a press of the icon and the master password at a site with one login, with two, with none and at a form for a new login, with a wrong master password first, with the popup from the toolbar in place of the icon, and the same again after `잠금`); and a folder with a copy of the built extension, its text for a user, the program of the vault and a script that starts a headless Chrome for Testing with both. The copy was built before the second search and before the mend below.
+
+The run returned that the unlock from the icon went on each time: with one login, with two and at a field for a new password, after a wrong master password, after a start of the browser, in four rounds in a row, and after the popup had stood open for four minutes. The places that it returned:
+
+| What the run returned | What was done |
+| --- | --- |
+| After the fill at a site with one login both icons kept the gray of a locked vault for more than five seconds; with two logins they turned blue | Of what the unit changes, and mended in it: the requirement says that the icons have the title and the color of an open vault when the page went on, and the scenario `One login of the site` names both. The page looked at its icons again only when a menu opened or a box went, and a fill did neither; it looks at its fields again before it goes on now. Before the mend the test read `vault: 눌러서 잠금 해제` and the gray on both icons 0.4 seconds after the fill |
+| The text for a user says that the page goes on only far below the table of the uses, under the design of the security | Of what the unit changes, and mended in it: the row `로그인 폼 채우기` of that table says it |
+| The popup that the icon opened does not say why it opened, and looks as the one from the toolbar, which goes on to nothing; a person who gave up the popup and opened it from the toolbar got the list | Left: the decision "The popup from the toolbar and the title of the icon stay as they are". A finding holds it: `The popup that a press of the icon opened says what the master password goes on to` |
+| At a site without a login the popup stays with the logins of other sites, and nothing says that the site has none | Left: the unit `the-list-says-that-the-site-has-no-login-yet` builds that sentence |
+| With two logins and the user name of the second typed, the menu opens with the focus on the first row, and the return key takes the first login | Not of what this unit changes: a press with an open vault opens the menu in the same way. A sighting at the finding `A press of the icon follows the user name that is typed in the form` |
+| At a form for a new login of a site with one login, the kept user name and the kept password are filled into the form, and nothing is said | Not of what this unit changes: the page fills as a press with an open vault fills. A sighting at the finding `A form for a new login has its icons at a site of which the vault holds logins` |
+| From the toolbar the page is filled after one more act, the return key in the search field does nothing, and `채우기` is the fourth press of the Tab key | Left, as the proposal accepts. A sighting at the finding `The keys go from the search to the first fill` |
+| At a form for a new login of a site without a login each field has the gray icon; from the field for the user name the popup stays with its list and that icon goes away | Left: the case "Nothing to go on to". A finding holds it: `An unlock from a field without an offer points to the field that has one` |
+| With two logins the first row is the same each time, and a user of the second presses the down arrow each time | Not of what this unit changes: the order of the rows of the menu. A finding holds it: `The menu of a field opens on the login that was filled there last` |
+
+What the run could not try: the automatic lock and the lock of the screen (it locked with `잠금` and by a start of the browser); closing the popup with the Escape key or by a press beside it, as the headless browser kept it open; the icon of the toolbar and its number, which the headless browser does not show; an unlock with the passkey and a fill from another device, which need a server; real sites; the install and the update from the version before.
+
+The run said of two places that they may rest on where the focus of the keyboard was in the headless browser: the gray icons and the return key that reached the menu. The gray icons did not rest on it, as the test before the mend shows. No run looked at the mended icons in a Chrome with windows.
+
+Ended: 2027-01-02T01:18:54Z

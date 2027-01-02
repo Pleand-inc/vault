@@ -1,0 +1,3 @@
+# An unlock from a field without an offer points to the field that has one
+
+- waiting 2027-01-02: Seen in the built extension by a look after the build of the unit the-menu-opens-after-the-unlock-that-the-icon-asked-for: at a form for a new login of a site without a kept login, each of the three fields had the gray icon of a locked vault. From the icon of the field for the new password the master password led to 새 비밀번호 만들기. From the icon of the field for the user name the popup stayed with the logins of other sites, that icon went away, and nothing pointed to the blue icons that stayed in the two fields for the password. The spec does not hold the requirement yet.

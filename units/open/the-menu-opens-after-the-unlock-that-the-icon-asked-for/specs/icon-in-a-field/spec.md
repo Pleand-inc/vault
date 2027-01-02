@@ -2,11 +2,11 @@
 
 ### Requirement: An unlock that a press of the icon asked for goes on to what the press was for
 
-When a press of the icon of a field opens the popup of a locked vault, at once or after an asking of another device that ended as the spec `logins-that-ask-another-device` says, and the master password then opens the vault in that popup while the tab of that page is the active one of its window, the page SHALL go on as a press of that icon goes on with an open vault: it SHALL fill the form where such a press fills it, and open the menu of that field where such a press opens it. Going on SHALL make no password and send no form. A box that said to open the vault SHALL go when the page went on.
+When a press of the icon of a field opens the popup of a locked vault, at once or after an asking of another device that ended as the spec `logins-that-ask-another-device` says, and the master password then opens the vault in that popup while the tab of that page is the active one of its window, the page SHALL go on as a press of that icon goes on with an open vault: it SHALL fill the form where such a press fills it, and open the menu of that field where such a press opens it. Going on SHALL make no password and send no form. A box that said to open the vault SHALL go when the page went on, and the icons of the fields SHALL then have the title and the color of an open vault, without a further act of the person.
 
 After the page went on, the popup SHALL close without having shown its list, and the keyboard SHALL then be where such a press leaves it. While the return key that sent the master password is still held, its repeats SHALL press nothing in the page, and a press of the return key after that key was let go SHALL press what has the focus, also where the key was let go before the page went on. Where the popup has a message to show above its list, which is a card of an approval, that the settings of the key check changed, or that an account does not open, it SHALL stay open and show its list with that message in place of closing.
 
-Where such a press neither fills nor opens a menu, and where the page of the tab was loaded again or holds that field no longer, the popup SHALL stay open and show its list, and the page SHALL stay as it is, with a box that it showed.
+Where such a press neither fills nor opens a menu, the popup SHALL stay open and show its list, and the page SHALL stay as it is, with a box that it showed. Where the page of the tab was loaded again or holds that field no longer, the popup SHALL stay open and show its list, and the page SHALL fill nothing and open no menu.
 
 A vault that is opened anywhere else than in that popup SHALL have no page go on, such as in a popup that the person opens from the toolbar after that one was closed, and on the settings page. Back in the page, the icon SHALL then have the title of an open vault, and a press of it SHALL do what it does with an open vault.
 
@@ -17,7 +17,7 @@ In the scenarios the vault is locked, no commands are connected, a tab shows the
 #### Scenario: One login of the site
 
 - **WHEN** the vault holds one login of the site, and in another run the person types a wrong master password first and then the right one
-- **THEN** each time the popup is closed and showed no list, both fields hold that login, the focus of the keyboard is where a press of that icon with an open vault leaves it, and the form was not sent, also after three repeats of the return key that sent the master password
+- **THEN** each time the popup is closed and showed no list, both fields hold that login, the icons of both fields have the title `vault: 눌러서 채우기` and the color of an open vault while the page was neither left nor pressed, the focus of the keyboard is where a press of that icon with an open vault leaves it, and the form was not sent, also after three repeats of the return key that sent the master password
 
 #### Scenario: Several logins of which the page names one
 

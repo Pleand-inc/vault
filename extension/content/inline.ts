@@ -374,6 +374,7 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
     const s = await getStatus(true);
     if (!loginFields().some(([field]) => field === input)) return false;
     keepTheRepeatsOfAReturnKeyPressedElsewhere();
+    await scan();
     return fillOrOpenTheMenu(input, s);
   }
 

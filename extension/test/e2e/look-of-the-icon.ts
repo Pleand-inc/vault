@@ -11,7 +11,7 @@ import type { Page } from "puppeteer-core";
 
 const white = "rgb(255, 255, 255)";
 
-const backgrounds = {
+export const backgrounds = {
   fills: "rgb(79, 70, 229)",
   "is locked": "rgb(139, 139, 153)",
   "asks a device": "rgb(139, 139, 153)",

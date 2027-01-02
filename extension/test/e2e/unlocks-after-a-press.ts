@@ -7,6 +7,7 @@ import { sleep, waitUntil } from "chrome-vault/test/e2e/changing-browser";
 import type { ChangingBrowser } from "chrome-vault/test/e2e/changing-browser";
 import { idOfTheFocus } from "chrome-vault/test/e2e/events-of-a-page";
 import { pressTheIconIn, rowsOn } from "chrome-vault/test/e2e/list-at-a-field";
+import { backgrounds } from "chrome-vault/test/e2e/look-of-the-icon";
 import { offer } from "chrome-vault/test/e2e/making-a-password";
 import { formOfALogin } from "chrome-vault/test/e2e/pages-that-sign-in";
 import { signUp } from "chrome-vault/test/e2e/pages-that-sign-up";
@@ -17,6 +18,7 @@ import {
 } from "chrome-vault/test/e2e/pages-under-the-parts";
 import {
   boxOf,
+  iconsOf,
   untilTheBoxSays,
   untilTheIconSays,
 } from "chrome-vault/test/e2e/parts-in-a-page";
@@ -31,6 +33,7 @@ const aMoment = milliseconds.of(400);
 const fieldOfTheSettings = "#unlock-pw";
 const titleThatAsks = "vault: 눌러서 다른 기기의 계정으로 채우기";
 const titleThatFills = "vault: 눌러서 채우기";
+const titleThatMakes = "vault: 눌러서 새 비밀번호 만들기";
 const textBeforeAnEvent = "계정을 가져오고 있어요";
 const theServerIsAway =
   "승인을 청할 서버에 연결하지 못했어요. 금고를 잠금 해제해 채워 주세요";
@@ -64,6 +67,16 @@ const untilTheFormHoldsTheLoginOf = (page: Page, name: string) =>
     async () =>
       (await valuesIn(page)).join("\n") === [name, passwordOf(name)].join("\n"),
   );
+
+async function bothIconsAreOfAnOpenVault(page: Page, title = titleThatFills) {
+  await sleep(aMoment);
+  const icon = { title, background: backgrounds.fills };
+  const shown = (await iconsOf(page)).map(({ title: said, colors }) => ({
+    title: said,
+    background: colors.box,
+  }));
+  assert.deepEqual(shown, [icon, icon]);
+}
 
 async function isLeftAsItWas(page: Page) {
   await sleep(aMoment);
@@ -160,6 +173,7 @@ export class UnlocksAfterAPress {
       await this.untilThePopupIsClosed();
       await untilTheFormHoldsTheLoginOf(page, "kim");
       assert.equal(await idOfTheFocus(page), placeOfTheFocus);
+      await bothIconsAreOfAnOpenVault(page);
       await theHeldReturnKeyOfThePopupRepeats(page);
       await noFormIsSent(page);
       await capture(page, "after-the-master-password-with-one-login");
@@ -178,6 +192,7 @@ export class UnlocksAfterAPress {
     const page = await this.unlockedForAPressIn(signInThatNamesTheSecondOfTwo);
     await untilTheFormHoldsTheLoginOf(page, "lee");
     assert.equal(await rowsOn(page), null);
+    await bothIconsAreOfAnOpenVault(page);
     await page.close();
   }
 
@@ -191,6 +206,7 @@ export class UnlocksAfterAPress {
   async openTheMenuOfSeveralLogins() {
     const page = await this.unlockedForAPressIn(signInOf("kim", "lee"));
     assert.deepEqual(await rowsOn(page), ["kim", "lee"]);
+    await bothIconsAreOfAnOpenVault(page);
     await theHeldReturnKeyOfThePopupRepeats(page);
     await sleep(aMoment);
     assert.deepEqual(await rowsOn(page), ["kim", "lee"]);
@@ -208,6 +224,7 @@ export class UnlocksAfterAPress {
     await open.close();
 
     const page = await this.unlockedForAPressIn(signUpWithoutALogin);
+    await bothIconsAreOfAnOpenVault(page, titleThatMakes);
     await theHeldReturnKeyOfThePopupRepeats(page);
     await sleep(aMoment);
     assert.deepEqual(await rowsOn(page), [offer]);
@@ -224,6 +241,7 @@ export class UnlocksAfterAPress {
       await this.chromium.typeTheMasterPasswordIn(popup);
       await untilTheFormHoldsTheLoginOf(page, "kim");
       await this.showsItsListIn(popup);
+      await bothIconsAreOfAnOpenVault(page);
       assert.equal(
         await popup.$eval(
           "#account-that-does-not-open",
@@ -357,6 +375,7 @@ export class UnlocksAfterAPress {
     await this.untilThePopupIsClosed();
     await untilTheFormHoldsTheLoginOf(withOneLogin, "kim");
     assert.equal(await boxOf(withOneLogin), null);
+    await bothIconsAreOfAnOpenVault(withOneLogin);
     await withOneLogin.close();
 
     const withTwoLogins = await this.pageThatAsksADevice("kim", "lee");
@@ -364,6 +383,7 @@ export class UnlocksAfterAPress {
     await this.untilThePopupIsClosed();
     assert.deepEqual(await rowsOn(withTwoLogins), ["kim", "lee"]);
     assert.equal(await boxOf(withTwoLogins), null);
+    await bothIconsAreOfAnOpenVault(withTwoLogins);
     await withTwoLogins.close();
 
     const behind = await this.pageThatAsksADevice("kim");

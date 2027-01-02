@@ -31,18 +31,19 @@ const answerOfThePageIn = (tab: Tab) =>
       { frameId: 0 },
     )
     .then(
-      (answer) => answer === true,
+      (answer) =>
+        answer === "takes-a-new-password" ? answer : answer === true,
       () => false,
     );
 
-export const goesOnInThePageOf = (tab: Tab) =>
-  new Promise<boolean>((resolve) => {
+export const howThePageGoesOnIn = (tab: Tab) =>
+  new Promise<VaultAnswerToGoOn>((resolve) => {
     const timer = setTimeout(
       () => resolve(false),
       plain(longestWaitForThePage),
     );
-    void answerOfThePageIn(tab).then((goesOn) => {
+    void answerOfThePageIn(tab).then((answer) => {
       clearTimeout(timer);
-      resolve(goesOn);
+      resolve(answer);
     });
   });

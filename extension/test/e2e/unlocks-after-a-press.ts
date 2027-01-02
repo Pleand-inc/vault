@@ -1,16 +1,39 @@
 import assert from "node:assert/strict";
 
 import { anAccountDoesNotOpen } from "chrome-vault/src/account-words";
-import type { HostRequest } from "chrome-vault/src/host";
+import type { RefusalOfALogin } from "chrome-vault/src/asking-of-a-login";
+import {
+  connectCommandsWhoseAskingEndsWith,
+  endTheAskingIn,
+  textBeforeAnEvent,
+  titleThatAsks,
+} from "chrome-vault/test/e2e/asking-that-ends";
+import type { EndOfAnAsking } from "chrome-vault/test/e2e/asking-that-ends";
 import { sleep, waitUntil } from "chrome-vault/test/e2e/changing-browser";
 import type { ChangingBrowser } from "chrome-vault/test/e2e/changing-browser";
 import { idOfTheFocus } from "chrome-vault/test/e2e/events-of-a-page";
-import { pressTheIconIn, rowsOn } from "chrome-vault/test/e2e/list-at-a-field";
-import { backgrounds } from "chrome-vault/test/e2e/look-of-the-icon";
-import { offer } from "chrome-vault/test/e2e/making-a-password";
-import { formOfALogin } from "chrome-vault/test/e2e/pages-that-sign-in";
-import { signUp } from "chrome-vault/test/e2e/pages-that-sign-up";
 import {
+  showsWhyLongEnoughToBeRead,
+  takesANewPassword,
+  untilThePopupSays,
+} from "chrome-vault/test/e2e/fills-beside-new-passwords";
+import {
+  namesOfTheIcons,
+  openTheListIn,
+  pressInTheList,
+  pressTheIconIn,
+  rowsOn,
+} from "chrome-vault/test/e2e/list-at-a-field";
+import { backgrounds } from "chrome-vault/test/e2e/look-of-the-icon";
+import { isNotMade, offer } from "chrome-vault/test/e2e/making-a-password";
+import { formOfALogin } from "chrome-vault/test/e2e/pages-that-sign-in";
+import {
+  changeOfAPassword,
+  formOfPasswords,
+  signUp,
+} from "chrome-vault/test/e2e/pages-that-sign-up";
+import {
+  PagesUnderTheParts,
   capture,
   loginsOf,
   noFormIsSent,
@@ -21,6 +44,7 @@ import {
 import {
   boxOf,
   iconsOf,
+  untilTheBoxIsGone,
   untilTheBoxSays,
   untilTheIconSays,
 } from "chrome-vault/test/e2e/parts-in-a-page";
@@ -37,34 +61,39 @@ import type { Page } from "puppeteer-core";
 
 const aMoment = milliseconds.of(400);
 const fieldOfTheSettings = "#unlock-pw";
-const titleThatAsks = "vault: 눌러서 다른 기기의 계정으로 채우기";
+const titleOfALockedVault = "vault: 눌러서 잠금 해제";
 const titleThatFills = "vault: 눌러서 채우기";
 const titleThatMakes = "vault: 눌러서 새 비밀번호 만들기";
-const textBeforeAnEvent = "계정을 가져오고 있어요";
+const siteWithoutALogin = "https://join.example.co.kr";
 
-interface EndOfAnAsking {
-  error: string;
-  message: string;
-  furtherVaults: string[];
+interface RefusedAsking extends EndOfAnAsking {
+  said: RefusalOfALogin;
 }
 
 const theServerIsAway = {
-  error: "server-not-reached",
-  message:
-    "승인을 청할 서버에 연결하지 못했어요. 금고를 잠금 해제해 채워 주세요",
+  said: {
+    ok: false,
+    error: "server-not-reached",
+    message:
+      "승인을 청할 서버에 연결하지 못했어요. 금고를 잠금 해제해 채워 주세요",
+  },
   furtherVaults: [],
-} satisfies EndOfAnAsking;
+} satisfies RefusedAsking;
 
 const noLoginOnTheDevice = {
-  error: "device-cannot-give",
-  message: "답한 기기의 금고에 이 사이트의 계정이 없어요",
+  said: {
+    ok: false,
+    error: "device-cannot-give",
+    message: "답한 기기의 금고에 이 사이트의 계정이 없어요",
+  },
   furtherVaults: ["AAAAAAAAAAAAAAAAAAAAAA=="],
-} satisfies EndOfAnAsking;
+} satisfies RefusedAsking;
 
 interface PageToPress {
   body: string;
   names: string[];
   field: string;
+  site?: string;
   typed?: Record<string, string>;
 }
 
@@ -81,6 +110,12 @@ const signUpWithoutALogin = {
   names: [],
   field: "#password",
 } satisfies PageToPress;
+
+const signUpPressedIn = (field: string) =>
+  ({ body: signUp, names: ["kim"], field }) satisfies PageToPress;
+
+const sentenceOf = (popup: Page) =>
+  popup.evaluate(() => document.querySelector(".toast")?.textContent ?? "");
 
 const untilTheFormHoldsTheLoginOf = (page: Page, name: string) =>
   untilTheFormHolds(page, name, passwordOf(name));
@@ -131,10 +166,15 @@ export class UnlocksAfterAPress {
     this.sites = sites;
   }
 
-  private async pageOf({ body, names, typed = {} }: PageToPress) {
+  private async pageOf({
+    body,
+    names,
+    site = siteOfTheLogin,
+    typed = {},
+  }: PageToPress) {
     await this.chromium.hold(loginsOf(names));
     this.sites.give("/unlock", body);
-    const page = await this.sites.tabAt(`${siteOfTheLogin}/unlock`);
+    const page = await this.sites.tabAt(`${site}/unlock`);
     for (const [field, text] of Object.entries(typed))
       await page.type(field, text);
     return page;
@@ -269,6 +309,143 @@ export class UnlocksAfterAPress {
     await page.close();
   }
 
+  async openTheMenuThatOffersToChangeAPassword() {
+    const page = await this.unlockedForAPressIn({
+      body: changeOfAPassword,
+      names: [],
+      field: "#next",
+    });
+    await waitUntil("the menu", async () => (await rowsOn(page)) !== null);
+    assert.deepEqual(await rowsOn(page), [offer]);
+    await page.close();
+  }
+
+  private async pressedWithALockedIconInEachField(pressed: PageToPress) {
+    await this.chromium.lock();
+    const page = await this.pageOf(pressed);
+    const names = await namesOfTheIcons(page);
+    const fields = await page.$$eval("input", (inputs) =>
+      inputs.map(({ id }) => id),
+    );
+    assert.deepEqual(
+      names,
+      Object.fromEntries(fields.map((field) => [field, titleOfALockedVault])),
+    );
+    const popup = await this.chromium.popupAfter(() =>
+      pressTheIconIn(page, pressed.field),
+    );
+    await this.chromium.typeTheMasterPasswordIn(popup);
+    return { page, popup };
+  }
+
+  async sayWhyAFormForASecondAccountGetsNothing() {
+    for (const field of ["#password", "#user"]) {
+      const { page, popup } = await this.pressedWithALockedIconInEachField({
+        ...signUpPressedIn(field),
+        typed: { "#user": "lee" },
+      });
+      await untilThePopupSays(popup, takesANewPassword);
+      await this.showsItsListIn(popup);
+      await capture(popup, "popup-after-an-unlock-from-a-second-account");
+      assert.deepEqual(await valuesIn(page), ["lee", "", ""]);
+      assert.equal(await rowsOn(page), null);
+      assert.deepEqual(await namesOfTheIcons(page), {});
+      await popup.close();
+      await page.close();
+    }
+  }
+
+  async sayWhyLongEnoughToBeRead() {
+    const { page, popup } = await this.pressedWhileLocked(
+      signUpPressedIn("#user"),
+    );
+    await showsWhyLongEnoughToBeRead(popup, () =>
+      this.chromium.typeTheMasterPasswordIn(popup),
+    );
+    await popup.close();
+    await page.close();
+  }
+
+  private async pageWhereNoPasswordWasMade() {
+    await this.chromium.unlockWithoutAPage();
+    const page = await this.pageOf(signUpWithoutALogin);
+    await openTheListIn(page, "#password");
+    const pages = new PagesUnderTheParts(this.chromium, this.sites);
+    await pages.whileTheHostIsAway(async () => {
+      await pressInTheList(page, offer);
+      await untilTheBoxSays(page, isNotMade);
+    });
+    return page;
+  }
+
+  async keepTheBoxThatAsksForAnotherPress() {
+    const page = await this.pageWhereNoPasswordWasMade();
+    await this.chromium.lock();
+    await this.chromium.hold(loginsOf(["kim"]));
+    const popup = await this.chromium.popupAfter(() =>
+      pressTheIconIn(page, "#password"),
+    );
+    await this.chromium.typeTheMasterPasswordIn(popup);
+    await this.showsItsListIn(popup);
+    await isLeftAsItWas(page);
+    assert.equal((await boxOf(page))?.text, isNotMade);
+    assert.deepEqual(Object.keys(await namesOfTheIcons(page)), ["password"]);
+    await popup.close();
+
+    await pressTheIconIn(page, "#password");
+    await untilTheBoxIsGone(page);
+    await isLeftAsItWas(page);
+    assert.deepEqual(await namesOfTheIcons(page), {});
+    await page.close();
+  }
+
+  async sayNothingOfALoginThatDoesNotFitThePage() {
+    for (const field of ["#password", "#user"]) {
+      const { page, popup } = await this.pressedWithALockedIconInEachField({
+        ...signUpPressedIn(field),
+        site: siteWithoutALogin,
+      });
+      await this.showsItsListIn(popup);
+      assert.equal(await sentenceOf(popup), "");
+      assert.deepEqual(await namesOfTheIcons(page), {});
+      await isLeftAsItWas(page);
+      await popup.close();
+      await page.close();
+    }
+  }
+
+  async fillThePresentPasswordOfAFormThatChangesIt() {
+    const { page } = await this.pressedWithALockedIconInEachField({
+      body: formOfPasswords(["c", "n", "n"]),
+      names: ["kim"],
+      field: "#password-2",
+    });
+    await this.untilThePopupIsClosed();
+    await untilTheFormHolds(page, passwordOf("kim"), "", "");
+    assert.deepEqual(await namesOfTheIcons(page), {
+      "password-1": titleThatFills,
+    });
+    await page.close();
+  }
+
+  async sayNothingOfAFormThatWent() {
+    const ways = [
+      (page: Page) => page.$eval("form", (form) => form.remove()),
+      (page: Page) => page.reload(),
+    ];
+    for (const goes of ways) {
+      const { page, popup } = await this.pressedWhileLocked(
+        signUpPressedIn("#password"),
+      );
+      await goes(page);
+      await this.chromium.typeTheMasterPasswordIn(popup);
+      await this.showsItsListIn(popup);
+      assert.equal(await sentenceOf(popup), "");
+      await popup.close();
+      await page.close();
+    }
+  }
+
   async leaveAPopupWithAMessageOpen() {
     await this.chromium.whileAFurtherAccountDoesNotOpen(async () => {
       const { page, popup } = await this.pressedWhileLocked(signInOf("kim"));
@@ -346,43 +523,6 @@ export class UnlocksAfterAPress {
     await settings.close();
   }
 
-  private async connectCommandsWhoseAskingEndsWith(end: EndOfAnAsking) {
-    const script = await this.chromium.script();
-    await script.evaluate(({ error, message, furtherVaults }) => {
-      const { sendNativeMessage } = chrome.runtime;
-      const [connectedVault] = furtherVaults;
-      Object.assign(chrome.runtime, {
-        sendNativeMessage: async (host: string, sent: HostRequest) => {
-          if (sent.type === "further-list") return { ok: true, furtherVaults };
-          if (sent.type !== "asking-device-status")
-            return Promise.resolve<unknown>(sendNativeMessage(host, sent));
-          const device =
-            sent.furtherVault === connectedVault ? "the asking device" : null;
-          return { ok: true, installed: true, device };
-        },
-        connectNative: () => {
-          const listeners = new Array<(said: unknown) => void>();
-          return {
-            onMessage: { addListener: listeners.push.bind(listeners) },
-            onDisconnect: { addListener: () => undefined },
-            disconnect: () => undefined,
-            postMessage: ({ type }: HostRequest) => {
-              if (type !== "login-ask") return;
-              const refusal = { ok: false, error, message };
-              addEventListener(
-                "end-of-the-asking",
-                () => {
-                  for (const listen of listeners) listen(refusal);
-                },
-                { once: true },
-              );
-            },
-          };
-        },
-      });
-    }, end);
-  }
-
   private async pageThatAsksADevice(...names: string[]) {
     await this.chromium.lock();
     const pressed = signInOf(...names);
@@ -395,19 +535,18 @@ export class UnlocksAfterAPress {
 
   private async unlockedAfterTheAskingOf(
     page: Page,
-    { message }: EndOfAnAsking = theServerIsAway,
+    { said }: RefusedAsking = theServerIsAway,
   ) {
-    const script = await this.chromium.script();
     const popup = await this.chromium.popupAfter(() =>
-      script.evaluate(() => dispatchEvent(new Event("end-of-the-asking"))),
+      endTheAskingIn(this.chromium),
     );
-    await untilTheBoxSays(page, message);
+    await untilTheBoxSays(page, said.message);
     await this.chromium.typeTheMasterPasswordIn(popup);
     return popup;
   }
 
-  private async fillTheOneLoginAfterAnAskingThatEndedWith(end: EndOfAnAsking) {
-    await this.connectCommandsWhoseAskingEndsWith(end);
+  private async fillTheOneLoginAfterAnAskingThatEndedWith(end: RefusedAsking) {
+    await connectCommandsWhoseAskingEndsWith(end, this.chromium);
     const page = await this.pageThatAsksADevice("kim");
     await this.unlockedAfterTheAskingOf(page, end);
     await this.untilThePopupIsClosed();
@@ -444,7 +583,7 @@ export class UnlocksAfterAPress {
     const popup = await this.unlockedAfterTheAskingOf(page);
     await this.showsItsListIn(popup);
     await isLeftAsItWas(page);
-    assert.equal((await boxOf(page))?.text, theServerIsAway.message);
+    assert.equal((await boxOf(page))?.text, theServerIsAway.said.message);
     await popup.close();
     await page.close();
   }

@@ -1,4 +1,10 @@
-export type FillReason = "origin-changed" | "no-password-field" | "no-fields";
+import type { Entry } from "chrome-vault/src/vault";
+
+export type FillReason =
+  | "origin-changed"
+  | "no-password-field"
+  | "no-fields"
+  | "new-password-alone";
 
 export type FillResult =
   | { ok: true; filledUsername: boolean; filledPassword: boolean }
@@ -10,26 +16,16 @@ export const fillTheNewPassword = (expectedOrigin: string, password: string) =>
 
 export function fillCredentials(
   expectedOrigin: string,
-  username: string,
-  password: string,
+  { username, password }: Required<Pick<Entry, "username" | "password">>,
+  kind: VaultKindOfALogin,
 ) {
   if (location.origin !== expectedOrigin)
     return { ok: false, reason: "origin-changed" } satisfies FillResult;
 
-  const usableInputs = new Set(
-    [...document.querySelectorAll("input")].filter(
-      (el) =>
-        !el.disabled &&
-        !el.readOnly &&
-        el.getClientRects().length > 0 &&
-        getComputedStyle(el).visibility !== "hidden",
-    ),
-  );
-  const usable = (el: HTMLInputElement) => usableInputs.has(el);
-  const textLike = new Set(["text", "email", "tel"]);
-  const usernameAutocomplete = /\busername\b/;
-  const saysUsername = (el: HTMLInputElement) =>
-    usernameAutocomplete.test(el.autocomplete);
+  const fields = globalThis.vaultFieldsOfAFill?.(kind);
+  if (fields === undefined) return null;
+  if (fields === "new-password-alone")
+    return { ok: false, reason: fields } satisfies FillResult;
 
   const valueProperty = Object.getOwnPropertyDescriptor(
     HTMLInputElement.prototype,
@@ -44,47 +40,18 @@ export function fillCredentials(
     el.dispatchEvent(new Event("change", { bubbles: true }));
   };
 
-  const passwordField = [
-    ...document.querySelectorAll<HTMLInputElement>('input[type="password"]'),
-  ].find(usable);
-  if (!passwordField) {
-    if (!username)
-      return { ok: false, reason: "no-password-field" } satisfies FillResult;
-    const candidates = [...document.querySelectorAll("input")].filter(
-      (el) => textLike.has(el.type) && usable(el),
-    );
-    const usernameField =
-      candidates.find(saysUsername) ??
-      candidates.find((el) => el.type === "email") ??
-      (candidates.length === 1 ? candidates[0] : undefined);
-    if (!usernameField)
-      return { ok: false, reason: "no-fields" } satisfies FillResult;
-    setValueAsTyped(usernameField, username);
+  const usernameField = username ? fields.username : undefined;
+  const passwordField = password ? fields.password : undefined;
+  if (!usernameField && !passwordField)
     return {
-      ok: true,
-      filledUsername: true,
-      filledPassword: false,
+      ok: false,
+      reason: username || fields.password ? "no-fields" : "no-password-field",
     } satisfies FillResult;
-  }
-
-  const scope = passwordField.form ?? document;
-  const before = [...scope.querySelectorAll("input")].filter(
-    (el) =>
-      textLike.has(el.type) &&
-      usable(el) &&
-      el.compareDocumentPosition(passwordField) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-  );
-  const usernameField = before.find(saysUsername) ?? before.at(-1);
-
-  const fillUsername = Boolean(usernameField && username);
-  if (!fillUsername && !password)
-    return { ok: false, reason: "no-fields" } satisfies FillResult;
-  if (usernameField && username) setValueAsTyped(usernameField, username);
-  if (password) setValueAsTyped(passwordField, password);
+  if (usernameField) setValueAsTyped(usernameField, username);
+  if (passwordField) setValueAsTyped(passwordField, password);
   return {
     ok: true,
-    filledUsername: fillUsername,
-    filledPassword: Boolean(password),
+    filledUsername: usernameField !== undefined,
+    filledPassword: passwordField !== undefined,
   } satisfies FillResult;
 }

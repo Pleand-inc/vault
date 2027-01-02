@@ -23,7 +23,7 @@ interface Press {
 const marksOf = (field: HTMLInputElement) =>
   (field.getAttribute("autocomplete") ?? "").toLowerCase().split(/\s+/u);
 
-const isMarkedAs = (field: HTMLInputElement, mark: string) =>
+export const isMarkedAs = (field: HTMLInputElement, mark: string) =>
   marksOf(field).includes(mark);
 
 function markOfThePassword(field: HTMLInputElement) {
@@ -38,9 +38,10 @@ const markedUserName = (fields: HTMLInputElement[]) =>
   fields.find((field) => isMarkedAs(field, "username") && field.value !== "")
     ?.value;
 
-const isATextField = (field: HTMLInputElement) => typesOfAText.has(field.type);
+export const isATextField = (field: HTMLInputElement) =>
+  typesOfAText.has(field.type);
 
-const comesBefore = (field: Node, other: Node) =>
+export const comesBefore = (field: Node, other: Node) =>
   Boolean(
     field.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING,
   );
@@ -110,7 +111,7 @@ export class FieldsOfThePage {
     });
   }
 
-  private hasThePasswordType(field: HTMLInputElement) {
+  hasThePasswordType(field: HTMLInputElement) {
     return field.type === "password" || this.turnedToText.has(field);
   }
 
@@ -128,21 +129,51 @@ export class FieldsOfThePage {
     );
   }
 
+  private passwordsInSight() {
+    return this.passwordsInSightAmong([...document.querySelectorAll("input")]);
+  }
+
   askForAPassword() {
-    return (
-      this.passwordsInSightAmong([...document.querySelectorAll("input")])
-        .length > 0
-    );
+    return this.passwordsInSight().length > 0;
   }
 
   forANewPassword({ form }: HTMLInputElement) {
-    const passwords = this.passwordsInSightAmong(
-      [...document.querySelectorAll("input")].filter(
-        (field) => field.form === form,
-      ),
+    const passwords = this.passwordsInSight().filter(
+      (field) => field.form === form,
     );
     const fields = fieldsForTheNewAmong(passwords, markOfThePassword);
     return { fields, isAChange: passwords.length > fields.length };
+  }
+
+  passwordsByUse() {
+    const inSight = this.passwordsInSight();
+    const forANew = new Set(
+      inSight.flatMap((field) => this.forANewPassword(field).fields),
+    );
+    return {
+      inSight,
+      forThePresent: inSight.filter((field) => !forANew.has(field)),
+    };
+  }
+
+  takesANewPasswordAlone() {
+    const { inSight, forThePresent } = this.passwordsByUse();
+    return inSight.length > 0 && forThePresent.length === 0;
+  }
+
+  forThePresentBeside({ form }: HTMLInputElement) {
+    return this.passwordsByUse().forThePresent.find(
+      (field) => field.form === form,
+    );
+  }
+
+  takesNoKeptLogin(field: HTMLInputElement) {
+    const { fields, isAChange } = this.forANewPassword(field);
+    return (
+      fields.includes(field) ||
+      (fields.length > 0 && !isAChange) ||
+      this.takesANewPasswordAlone()
+    );
   }
 
   userNameBeside(password: HTMLInputElement) {

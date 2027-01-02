@@ -1,4 +1,5 @@
 import { colorsOfThePart } from "chrome-vault/src/colors-in-a-page";
+import { FieldsOfAFill } from "chrome-vault/src/fields-of-a-fill";
 import { FieldsOfThePage } from "chrome-vault/src/login-in-the-fields";
 import {
   placeOfTheIconIn,
@@ -22,6 +23,7 @@ import { isOneUserName } from "chrome-vault/src/user-names";
   if (globalThis.vaultInlineStarted) return;
   globalThis.vaultInlineStarted = true;
   globalThis.vaultFillTheNewPassword = fillTheNewPassword;
+  globalThis.vaultFieldsOfAFill = fieldsForALogin;
   globalThis.vaultCloseTheBoxOfAMadePassword = closeTheBoxOfAMadePassword;
   hearThePressesFirst();
 
@@ -66,7 +68,8 @@ import { isOneUserName } from "chrome-vault/src/user-names";
       typeof value.title === "string" &&
       typeof value.username === "string" &&
       (value.fillsTheNewPassword === undefined ||
-        value.fillsTheNewPassword === true)
+        value.fillsTheNewPassword === true) &&
+      (value.isMade === undefined || value.isMade === true)
     );
   }
 
@@ -154,6 +157,7 @@ import { isOneUserName } from "chrome-vault/src/user-names";
 
   const timeOfTheBoxAfterAPassword = 4000;
   const fieldsOfThePage = new FieldsOfThePage();
+  const fieldsOfAFill = new FieldsOfAFill(fieldsOfThePage);
   let fieldsToFill = new Array<HTMLInputElement>();
   let endOfTheBox: ReturnType<typeof setTimeout> | undefined;
 
@@ -235,6 +239,18 @@ import { isOneUserName } from "chrome-vault/src/user-names";
     return { fields, form: { username, length, isAChange } } satisfies Offer;
   }
 
+  function candidatesAt(
+    input: HTMLInputElement,
+    { candidates = [] }: VaultInlineStatus,
+  ) {
+    return fieldsOfThePage.takesNoKeptLogin(input)
+      ? candidates.filter(({ isMade }) => isMade)
+      : candidates;
+  }
+
+  const withholdsALogin = (input: HTMLInputElement, s: VaultInlineStatus) =>
+    candidatesAt(input, s).length === 0 && (s.candidates ?? []).length > 0;
+
   const LOCK_SVG = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor"
     d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 1 1 6 0v3H9Zm3 4a1.6 1.6 0 0 1 .8 3v1.5h-1.6V17a1.6 1.6 0 0 1 .8-3Z"/></svg>`;
 
@@ -264,19 +280,23 @@ import { isOneUserName } from "chrome-vault/src/user-names";
     return { host, kind, button } satisfies Icon;
   }
 
-  function whatAPressDoes({ state, candidates = [] }: VaultInlineStatus) {
-    if (state === "locked") return "vault: 눌러서 잠금 해제";
-    if (state === "asks-a-device")
+  function whatAPressDoes(input: HTMLInputElement, s: VaultInlineStatus) {
+    if (s.state === "locked") return "vault: 눌러서 잠금 해제";
+    if (s.state === "asks-a-device")
       return "vault: 눌러서 다른 기기의 계정으로 채우기";
-    return candidates.length > 0
+    return candidatesAt(input, s).length > 0
       ? "vault: 눌러서 채우기"
       : "vault: 눌러서 새 비밀번호 만들기";
   }
 
-  function setIconState(icon: Icon, s: VaultInlineStatus) {
-    icon.button.dataset.state = s.state;
-    icon.button.title = whatAPressDoes(s);
-    icon.button.setAttribute("aria-label", icon.button.title);
+  function setIconState(
+    { button }: Icon,
+    input: HTMLInputElement,
+    s: VaultInlineStatus,
+  ) {
+    button.dataset.state = s.state;
+    button.title = whatAPressDoes(input, s);
+    button.setAttribute("aria-label", button.title);
   }
 
   function place(input: HTMLInputElement, host: HTMLElement) {
@@ -305,13 +325,12 @@ import { isOneUserName } from "chrome-vault/src/user-names";
 
     const s = await getStatus();
     const standsInEachField =
-      s.state === "locked" ||
-      s.state === "asks-a-device" ||
-      (s.state === "ready" && (s.candidates?.length ?? 0) > 0);
+      s.state === "locked" || s.state === "asks-a-device";
     for (const [input, kind] of fields) {
       let icon = icons.get(input);
       if (
         !standsInEachField &&
+        (s.state !== "ready" || candidatesAt(input, s).length === 0) &&
         offerAt(input, s) === undefined &&
         input !== fieldToPressAgain
       ) {
@@ -323,7 +342,7 @@ import { isOneUserName } from "chrome-vault/src/user-names";
         icon = makeIcon(input, kind);
         icons.set(input, icon);
       }
-      setIconState(icon, s);
+      setIconState(icon, input, s);
       place(input, icon.host);
     }
   }
@@ -350,12 +369,17 @@ import { isOneUserName } from "chrome-vault/src/user-names";
     );
   }
 
-  const fieldThatAFillGivesThePassword = () =>
-    loginFields().find(([, kind]) => kind === "password")?.[0];
+  function fieldsForALogin(kind: VaultKindOfALogin) {
+    return fieldsOfAFill.of(kind);
+  }
 
-  function lacksAPasswordBeside({ form }: HTMLInputElement) {
-    const password = fieldThatAFillGivesThePassword();
-    return password?.form === form && password.value === "";
+  function lacksAPasswordBeside(
+    { form }: HTMLInputElement,
+    { isMade }: VaultCandidate,
+  ) {
+    const fields = fieldsForALogin(isMade ? "made" : "kept");
+    if (fields === "new-password-alone") return false;
+    return fields.password?.form === form && fields.password.value === "";
   }
 
   async function onIconClick(input: HTMLInputElement) {
@@ -374,7 +398,14 @@ import { isOneUserName } from "chrome-vault/src/user-names";
       if (!result.ok) forgetStatus();
       return;
     }
-    await fillOrOpenTheMenu(input, s);
+    const hasDoneIt = await fillOrOpenTheMenu(input, s);
+    if (!hasDoneIt && s.state === "ready") await askForNoFurtherPress();
+  }
+
+  async function askForNoFurtherPress() {
+    if (fieldToPressAgain === undefined) return;
+    closeBox();
+    await scan();
   }
 
   async function goOnAfterTheUnlock() {
@@ -385,14 +416,23 @@ import { isOneUserName } from "chrome-vault/src/user-names";
     if (!loginFields().some(([field]) => field === input)) return false;
     keepTheRepeatsOfAReturnKeyPressedElsewhere();
     await scan();
-    return fillOrOpenTheMenu(input, s);
+    const field = fieldToGoOnIn(input, s);
+    if (await fillOrOpenTheMenu(field, s)) return true;
+    return withholdsALogin(field, s) ? "takes-a-new-password" : false;
+  }
+
+  function fieldToGoOnIn(input: HTMLInputElement, s: VaultInlineStatus) {
+    const { fields } = fieldsOfThePage.forANewPassword(input);
+    return fields.includes(input) && offerAt(input, s) === undefined
+      ? (fieldsOfThePage.forThePresentBeside(input) ?? input)
+      : input;
   }
 
   async function fillOrOpenTheMenu(
     input: HTMLInputElement,
     s: VaultInlineStatus,
   ) {
-    const candidates = s.candidates ?? [];
+    const candidates = candidatesAt(input, s);
     const typed = candidatesTypedBeside(input, candidates);
     const offer = offerAt(input, s);
     if (offer !== undefined) {
@@ -408,7 +448,7 @@ import { isOneUserName } from "chrome-vault/src/user-names";
       if (
         onlyTyped !== undefined &&
         furtherTyped.length === 0 &&
-        lacksAPasswordBeside(input)
+        lacksAPasswordBeside(input, onlyTyped)
       )
         return fill(onlyTyped);
       openMenu(input, { candidates, typed });
@@ -727,7 +767,7 @@ import { isOneUserName } from "chrome-vault/src/user-names";
   }
 
   chrome.runtime.onMessage.addListener(
-    (message: unknown, _sender, reply: (isTaken: boolean) => void) => {
+    (message: unknown, _sender, reply: (answer: VaultAnswerToGoOn) => void) => {
       if (isMessageToTheIcon(message)) reply(takeTheBox(message.box));
       if (!isMessageToGoOn(message)) return false;
       goOnAfterTheUnlock().then(reply, () => reply(false));

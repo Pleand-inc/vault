@@ -92,6 +92,7 @@ const namesThatAContentScriptSets = {
   "content/inline.js": [
     "vaultInlineStarted",
     "vaultFillTheNewPassword",
+    "vaultFieldsOfAFill",
     "vaultCloseTheBoxOfAMadePassword",
   ],
   "content/passkey-calls.js": [],

@@ -167,7 +167,9 @@ test("받은 계정은 채우는 코드에 물은 출처와 함께 넘어가고,
 
   await computer.says(login);
 
-  assert.deepEqual(tab.filledWith, [[shop, "main", "password of 본점"]]);
+  assert.deepEqual(tab.filledWith, [
+    [shop, { username: "main", password: "password of 본점" }, "kept"],
+  ]);
   assert.equal(tab.box, null);
   assert.ok(port.disconnected);
   assert.ok(!session.data.has("dek"));
@@ -185,7 +187,9 @@ test("아이디가 없는 계정은 빈 아이디로 넘어간다", async () => 
 
   await computer.says({ ...login, username: null });
 
-  assert.deepEqual(tab.filledWith, [[shop, "", "password of 본점"]]);
+  assert.deepEqual(tab.filledWith, [
+    [shop, { username: "", password: "password of 본점" }, "kept"],
+  ]);
 });
 
 test("채우는 순간에 다른 출처를 보이는 탭에서는 물음이 상자 없이 끝난다", async () => {
@@ -199,7 +203,11 @@ test("채우는 순간에 다른 출처를 보이는 탭에서는 물음이 상�
 });
 
 test("채울 입력창이 없으면 상자가 그렇다고 말하고, 다음 누름은 다시 묻는다", async () => {
-  for (const reason of ["no-fields", "no-password-field"] as const) {
+  for (const reason of [
+    "no-fields",
+    "no-password-field",
+    "new-password-alone",
+  ] as const) {
     const { tab, port } = await tabThatWaitsForAnApproval();
     tab.resultOfTheFill = { ok: false, reason };
 

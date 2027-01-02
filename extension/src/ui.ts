@@ -1,3 +1,6 @@
+import { plain } from "code-checks/values/kind";
+import { milliseconds } from "code-checks/values/time";
+
 export function requiredElement<T extends Element>(
   type: new () => T,
   selector: string,
@@ -71,8 +74,10 @@ export function errorMessage(caught: unknown) {
   return caught instanceof Error ? caught.message : String(caught);
 }
 
+const timeOfAToast = milliseconds.of(1600);
+
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
-export function toast(text: string) {
+export function toast(text: string, time = timeOfAToast) {
   let el = document.querySelector<HTMLElement>(".toast");
   if (!el) {
     el = h("div", { class: "toast", role: "status", "aria-live": "polite" });
@@ -81,7 +86,7 @@ export function toast(text: string) {
   el.textContent = text;
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 1600);
+  toastTimer = setTimeout(() => el.classList.remove("show"), plain(time));
 }
 
 export async function copyText(text: string, label: string) {

@@ -35,8 +35,25 @@ const titleThatAsks = "vault: 눌러서 다른 기기의 계정으로 채우기"
 const titleThatFills = "vault: 눌러서 채우기";
 const titleThatMakes = "vault: 눌러서 새 비밀번호 만들기";
 const textBeforeAnEvent = "계정을 가져오고 있어요";
-const theServerIsAway =
-  "승인을 청할 서버에 연결하지 못했어요. 금고를 잠금 해제해 채워 주세요";
+
+interface EndOfAnAsking {
+  error: string;
+  message: string;
+  furtherVaults: string[];
+}
+
+const theServerIsAway = {
+  error: "server-not-reached",
+  message:
+    "승인을 청할 서버에 연결하지 못했어요. 금고를 잠금 해제해 채워 주세요",
+  furtherVaults: [],
+} satisfies EndOfAnAsking;
+
+const noLoginOnTheDevice = {
+  error: "device-cannot-give",
+  message: "답한 기기의 금고에 이 사이트의 계정이 없어요",
+  furtherVaults: ["AAAAAAAAAAAAAAAAAAAAAA=="],
+} satisfies EndOfAnAsking;
 
 interface PageToPress {
   body: string;
@@ -312,15 +329,20 @@ export class UnlocksAfterAPress {
     await settings.close();
   }
 
-  private async connectCommandsWhoseServerIsAway() {
+  private async connectCommandsWhoseAskingEndsWith(end: EndOfAnAsking) {
     const script = await this.chromium.script();
-    await script.evaluate((message: string) => {
+    await script.evaluate(({ error, message, furtherVaults }) => {
       const { sendNativeMessage } = chrome.runtime;
+      const [connectedVault] = furtherVaults;
       Object.assign(chrome.runtime, {
-        sendNativeMessage: async (host: string, sent: HostRequest) =>
-          sent.type === "asking-device-status"
-            ? { ok: true, installed: true, device: "the asking device" }
-            : Promise.resolve<unknown>(sendNativeMessage(host, sent)),
+        sendNativeMessage: async (host: string, sent: HostRequest) => {
+          if (sent.type === "further-list") return { ok: true, furtherVaults };
+          if (sent.type !== "asking-device-status")
+            return Promise.resolve<unknown>(sendNativeMessage(host, sent));
+          const device =
+            sent.furtherVault === connectedVault ? "the asking device" : null;
+          return { ok: true, installed: true, device };
+        },
         connectNative: () => {
           const listeners = new Array<(said: unknown) => void>();
           return {
@@ -329,11 +351,7 @@ export class UnlocksAfterAPress {
             disconnect: () => undefined,
             postMessage: ({ type }: HostRequest) => {
               if (type !== "login-ask") return;
-              const refusal = {
-                ok: false,
-                error: "server-not-reached",
-                message,
-              };
+              const refusal = { ok: false, error, message };
               addEventListener(
                 "end-of-the-asking",
                 () => {
@@ -345,7 +363,7 @@ export class UnlocksAfterAPress {
           };
         },
       });
-    }, theServerIsAway);
+    }, end);
   }
 
   private async pageThatAsksADevice(...names: string[]) {
@@ -358,25 +376,33 @@ export class UnlocksAfterAPress {
     return page;
   }
 
-  private async unlockedAfterTheAskingOf(page: Page) {
+  private async unlockedAfterTheAskingOf(
+    page: Page,
+    { message }: EndOfAnAsking = theServerIsAway,
+  ) {
     const script = await this.chromium.script();
     const popup = await this.chromium.popupAfter(() =>
       script.evaluate(() => dispatchEvent(new Event("end-of-the-asking"))),
     );
-    await untilTheBoxSays(page, theServerIsAway);
+    await untilTheBoxSays(page, message);
     await this.chromium.typeTheMasterPasswordIn(popup);
     return popup;
   }
 
-  async goOnAfterAnAskingThatEnded() {
-    await this.connectCommandsWhoseServerIsAway();
-    const withOneLogin = await this.pageThatAsksADevice("kim");
-    await this.unlockedAfterTheAskingOf(withOneLogin);
+  private async fillTheOneLoginAfterAnAskingThatEndedWith(end: EndOfAnAsking) {
+    await this.connectCommandsWhoseAskingEndsWith(end);
+    const page = await this.pageThatAsksADevice("kim");
+    await this.unlockedAfterTheAskingOf(page, end);
     await this.untilThePopupIsClosed();
-    await untilTheFormHoldsTheLoginOf(withOneLogin, "kim");
-    assert.equal(await boxOf(withOneLogin), null);
-    await bothIconsAreOfAnOpenVault(withOneLogin);
-    await withOneLogin.close();
+    await untilTheFormHoldsTheLoginOf(page, "kim");
+    assert.equal(await boxOf(page), null);
+    await bothIconsAreOfAnOpenVault(page);
+    await page.close();
+  }
+
+  async goOnAfterAnAskingThatEnded() {
+    await this.fillTheOneLoginAfterAnAskingThatEndedWith(noLoginOnTheDevice);
+    await this.fillTheOneLoginAfterAnAskingThatEndedWith(theServerIsAway);
 
     const withTwoLogins = await this.pageThatAsksADevice("kim", "lee");
     await this.unlockedAfterTheAskingOf(withTwoLogins);
@@ -401,7 +427,7 @@ export class UnlocksAfterAPress {
     const popup = await this.unlockedAfterTheAskingOf(page);
     await this.showsItsListIn(popup);
     await isLeftAsItWas(page);
-    assert.equal((await boxOf(page))?.text, theServerIsAway);
+    assert.equal((await boxOf(page))?.text, theServerIsAway.message);
     await popup.close();
     await page.close();
   }

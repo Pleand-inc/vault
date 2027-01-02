@@ -60,8 +60,9 @@ The popup asks the page to go on and waits for its answer. It closes when the pa
 
 - Reason: a popup that closed over a page where nothing happened would leave the person without a sign of the unlock. The list of the popup is where a site without a login is told.
 - The popup shows its list only when it stays open, so the list is not seen for a moment before the popup closes.
-- A page whose script is older than this change, in a tab that was open before the extension was updated, does not answer, and the popup shows its list. So does a page that gives no answer within five seconds.
+- A page that gives no answer within five seconds has the popup show its list. The extension puts its new script into the tabs that were open before an update, by a reading of `extension/src/update.ts`; a page into which it could not be put does not answer.
 - The popup asks once: the first master password that opens the vault in it. A vault that locks again while that popup is open, and is opened in it once more, shows the list.
+- A popup that closes without its list tells nobody that the marks of the list were seen: it sends those messages when it shows the list, as the person saw no row.
 
 ### The return key that sent the master password presses nothing in the page
 
@@ -84,7 +85,8 @@ On a computer with connected commands a press of the icon asks another device, a
 
 - Reason: the box says there `금고를 잠금 해제해 채워 주세요`, and the spec `logins-that-ask-another-device` opens that popup "as at a press of the icon of a locked vault without connected commands". A popup that filled after one press and not after the other would not be told apart by the person.
 - The background script keeps the tab in both places that open the popup for a press.
-- Settled without a question to a person: the search of the scenarios returned it as a behavior that nothing written allows or forbids.
+- It holds for each end that opens the popup, also the one whose box does not say to open the vault: `device-cannot-give` on a computer whose commands are connected to a further account alone, where the box says `답한 기기의 금고에 이 사이트의 계정이 없어요`. The popup opens there so that the person finds the login in the vault of this computer, and a fill from that vault is what the press was for. The box goes there too: a box that tells of a device without the login, beside the form that was just filled from this vault, tells of a thing that is over.
+- Settled without a question to a person: the search of the scenarios returned both as behaviors that nothing written allows or forbids.
 
 ### A popup with a message stays open
 
@@ -113,7 +115,7 @@ A popup that the person opened from the toolbar shows its list after the master 
 
 One run searched 1 requirement with 5 scenarios: 9 clauses, 1 shown in part, and 2 behaviors, with a third that it named beside its limit of two.
 
-A second run searched the same requirement with 7 scenarios, after the look before the build and the build had changed it: 16 clauses, 5 shown in part, and 2 behaviors.
+A second run searched the same requirement with 7 scenarios, after the look before the build and the build had changed it: 16 clauses, 5 shown in part, and 2 behaviors. It said that it had opened `extension/popup/popup.ts`, which held the code of the unit, and that no finding rests on it.
 
 Ended: 2027-01-02T00:00:19Z
 
@@ -121,11 +123,16 @@ A third run searched it with 10 scenarios, after the look after the build had ad
 
 Ended: 2027-01-02T00:57:21Z
 
+A fourth run searched it with the same 10 scenarios, after the sentence on a page that has nothing to go on to was written again: 21 clauses, each shown, and 1 behavior.
+
 Ended: 2027-01-02T01:09:59Z
+
+Ended: 2027-01-02T01:38:19Z
 
 Cut:
 
 - Requirement "An unlock that a press of the icon asked for goes on to what the press was for" was written with five scenarios, one for each alternative: the press fills, it opens the menu of the logins, it opens the menu that offers a new password, it has nothing to go on to, and the vault is opened elsewhere. Nothing was split and nothing was taken out.
+- After the third search and the check of the body of the pull request, before the fourth search: the requirement says of each case in which nothing goes on that the page fills nothing and opens no menu, in place of "the page SHALL stay as it is", and names the box that stays for the case in which the press neither fills nor opens a menu alone, as a page that was loaded again has no box, and the look after the build saw the icons go from the page at a site without a login.
 - After the look after the build, before the third search: the requirement got the sentence that the icons of the fields have the title and the color of an open vault when the page went on, and the scenario "One login of the site" names both, as the look returned that both icons stayed gray after the form was filled. The scenario "A popup with a message" says of its runs with an approval and with changed settings that the page went on, and names the filled fields in its first run alone, as what the fields hold does not depend on which message the popup shows.
 - After the look before the build and after the build, before the second search: the requirement got the popup that the extension opens after an asking of another device ended, with the scenario "An asking of another device that ended", as the first search and the look returned it; the sentence that a popup with a message above its list stays open, with the scenario "A popup with a message", as the look returned it; and the sentence on the repeats of the return key that sent the master password, with three repeats in two scenarios, as the run that built the unit returned it. The scenario "A vault that is opened elsewhere" no longer names the Escape key, as how the popup is closed is no condition of the requirement.
 
@@ -144,16 +151,18 @@ Added:
 | Second run. The person lets the return key go before the popup closes, and the first press of the return key in the page is kept from the page as if it were a repeat | The spec `look-of-the-parts-in-a-page`, requirement "A key that is held on a part is one press": a key is kept "until that key is let go". The requirement says it for this key now | The scenario `A return key that was let go in the popup` |
 | Second run. The extension keeps the address of the page beside the tab in its session storage | The proposal: "It holds no login and no address." The requirement holds the sentence now | The scenario `What is kept for the popup` |
 | Third run. The page stays as it is "with a box that it showed", shown where the press neither fills nor opens a menu alone, and not for a page that holds the field no longer | | The requirement names the box for that case alone now, and says of a page that was loaded again or that holds the field no longer that it fills nothing and opens no menu: a page that was loaded again has no box, so the sentence did not hold there as it was written |
+| After the third run, from the check of the body of the pull request against its sources. "The page SHALL stay as it is" where nothing goes on: the look after the build saw the icons go from the page at a site without a login, as they do with an open vault | | The requirement says "the page SHALL fill nothing and open no menu" for each case in which nothing goes on, which is what the scenario `Nothing to go on to` names |
 
 Asked:
 
 - On a computer with connected commands, the asking of a press ends so that the extension opens the popup, and after the master password the popup stays with its list and the page stays empty. Nothing written allowed or forbade it. Not asked of a person: the decision "The popup that opens after an asking ended goes on too" answers it, the requirement names that popup, and the scenario `An asking of another device that ended` shows it.
+- Fourth run. The asking ends with `device-cannot-give` on a computer whose commands are connected to a further account alone, the popup opens, the page goes on after the master password, and the box `답한 기기의 금고에 이 사이트의 계정이 없어요` stays beside the filled form. The requirement spoke of "a box that said to open the vault" alone, and nothing written allowed or forbade it. Not asked of a person: the same decision answers it, the requirement says "whichever end opened the popup" now, and the fourth run of that scenario shows it.
 
 Dropped:
 
 - none
 
-Not searched: the sentences and the scenarios that this review and the look before the build added: the popup after an asking that ended, the box that goes, the popup with a message, the title of the icon back in the page, the list that is not shown, and the focus of the keyboard after a fill and in the menu with `새 비밀번호 만들기`. The second run searched those. What it added is not searched: the scenarios `Several logins of which the page names one`, `A return key that was let go in the popup` and `What is kept for the popup`, the runs that four scenarios got, and the sentences on the active tab, on the press after the key was let go and on what is kept for the popup. The third run searched those too. What it changed is not searched: the sentence on a page that was loaded again or that holds the field no longer.
+Not searched: the sentences and the scenarios that this review and the look before the build added: the popup after an asking that ended, the box that goes, the popup with a message, the title of the icon back in the page, the list that is not shown, and the focus of the keyboard after a fill and in the menu with `새 비밀번호 만들기`. The second run searched those. What it added is not searched: the scenarios `Several logins of which the page names one`, `A return key that was let go in the popup` and `What is kept for the popup`, the runs that four scenarios got, and the sentences on the active tab, on the press after the key was let go and on what is kept for the popup. The third run searched those too. The fourth run searched the sentence that the third changed. What the fourth added is not searched: the words "whichever end opened the popup" and the fourth run of the scenario `An asking of another device that ended`.
 
 ## Use as the user
 
@@ -202,6 +211,6 @@ The run returned that the unlock from the icon went on each time: with one login
 
 What the run could not try: the automatic lock and the lock of the screen (it locked with `잠금` and by a start of the browser); closing the popup with the Escape key or by a press beside it, as the headless browser kept it open; the icon of the toolbar and its number, which the headless browser does not show; an unlock with the passkey and a fill from another device, which need a server; real sites; the install and the update from the version before.
 
-The run said of two places that they may rest on where the focus of the keyboard was in the headless browser: the gray icons and the return key that reached the menu. The gray icons did not rest on it, as the test before the mend shows. No run looked at the mended icons in a Chrome with windows.
+The run said of two places that they may rest on where the focus of the keyboard was in the headless browser: the gray icons and the return key that reached the menu. The test before the mend read the gray icons in that headless browser too, so it shows that the page did not change its icons by itself, and not whether the `focus` event of a Chrome with windows would have changed them. No run looked at the icons in a Chrome with windows, before or after the mend.
 
 Ended: 2027-01-02T01:18:54Z

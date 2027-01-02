@@ -4,12 +4,15 @@ import path from "node:path";
 import { setImmediate as nextTurn } from "node:timers/promises";
 
 import { bytesToB64 } from "chrome-vault/src/crypto";
+import { tab as tabKind } from "chrome-vault/src/kinds-of-numbers";
+import type { Tab } from "chrome-vault/src/kinds-of-numbers";
 import type {
   ContentsOfACard,
   ReplyToAList,
 } from "chrome-vault/src/messages-of-the-approvals";
 import { noComputers } from "chrome-vault/src/messages-of-the-uses";
 import type { UsesAtTheComputers } from "chrome-vault/src/messages-of-the-uses";
+import { openThePopupForAPressIn } from "chrome-vault/src/press-that-opened-the-popup";
 import { fileOfThePublicSuffixes } from "chrome-vault/src/public-suffixes";
 import { readEntries, writeEntries } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
@@ -28,6 +31,7 @@ import {
 import { serverAtThisTime } from "chrome-vault/test/fake-server";
 import { DeviceWithPasskeys } from "chrome-vault/test/passkey-pages";
 import { connectedFurtherAccountOn } from "chrome-vault/test/two-accounts";
+import { plain } from "code-checks/values/kind";
 
 type ListenerOfAChange = (changes: object, area: string) => void;
 
@@ -43,6 +47,8 @@ const listeners = new Array<ListenerOfAChange>();
 export const popupOfTheTests = {
   aSettingWaits: false,
   isClosed: false,
+  screensAtTheClose: new Array<string>(),
+  told: new Array<string>(),
   addressesOfTheTab: new Array<string>(),
   isInAPrivateWindow: false,
   copied: new Array<string>(),
@@ -53,6 +59,14 @@ export const popupOfTheTests = {
   usesAskedFor: new Array<string | null>(),
   usesAtTheComputers: new Map<string | null, Promise<UsesAtTheComputers>>(),
 };
+
+class PageUnderThePopup {
+  readonly tab = tabKind.of(7);
+  readonly asked = new Array<unknown>();
+  answer: () => Promise<unknown> = async () => true;
+}
+
+export const pageUnderThePopup = new PageUnderThePopup();
 
 interface MessageOfThePopup {
   type: string;
@@ -71,6 +85,7 @@ function usesToldTo({ furtherVault = null }: MessageOfThePopup) {
 }
 
 function answerOfTheBackground(message: MessageOfThePopup) {
+  popupOfTheTests.told.push(message.type);
   if (message.type === "uses-at-the-computers") return usesToldTo(message);
   if (message.type !== "approvals-list") return undefined;
   popupOfTheTests.looks.push(message);
@@ -92,6 +107,7 @@ Object.assign(globalThis, {
     scrollTo() {},
     close() {
       popupOfTheTests.isClosed = true;
+      popupOfTheTests.screensAtTheClose = screensShown();
     },
   },
   fetch: async (...sent: Parameters<typeof fetch>) => {
@@ -117,12 +133,20 @@ Object.assign(chrome, {
   tabs: {
     query: async () =>
       popupOfTheTests.addressesOfTheTab.map((url) => ({
+        id: plain(pageUnderThePopup.tab),
         url,
         incognito: popupOfTheTests.isInAPrivateWindow,
       })),
     create: async ({ url }: { url: string }) => {
       popupOfTheTests.tabsOpened.push(url);
     },
+    sendMessage: async (tab: Tab, message: unknown) => {
+      pageUnderThePopup.asked.push({ tab, message });
+      return pageUnderThePopup.answer();
+    },
+  },
+  action: {
+    openPopup: async () => elementOf("#btn-reconnect").click(),
   },
 });
 Object.assign(chrome.runtime, {
@@ -142,6 +166,11 @@ function elementOf(selector: string) {
 }
 
 const isShown = (screen: string) => !elementOf(`#screen-${screen}`).hidden;
+
+export const screensShown = () =>
+  [...document.querySelectorAll<HTMLElement>(".screen")]
+    .filter(({ hidden }) => !hidden)
+    .map(({ id }) => id);
 
 export async function untilItHolds(what: string, holds: () => boolean) {
   const end = Date.now() + longestWait;
@@ -215,12 +244,34 @@ export async function openThePopupWithoutAHost(said: string) {
   return textsShownWithin(elementOf("#screen-connect"));
 }
 
-export async function openTheVaultInThePopup(password: string) {
+export function typeTheMasterPassword(password: string) {
   const field = document.querySelector<HTMLInputElement>("#unlock-password");
   assert.ok(field, "the popup has no field for the master password");
   field.value = password;
   press("잠금 해제");
+}
+
+export async function openTheVaultInThePopup(password: string) {
+  typeTheMasterPassword(password);
   await untilItShows("list");
+}
+
+async function untilItAsksForThePasswordAfter(open: () => Promise<unknown>) {
+  elementOf("#screen-locked").hidden = true;
+  await open();
+  await untilItShows("locked");
+}
+
+export const openThePopupFromTheToolbar = () =>
+  untilItAsksForThePasswordAfter(() => chrome.action.openPopup());
+
+export const openThePopupByThePressIn = (tab: Tab) =>
+  untilItAsksForThePasswordAfter(() => openThePopupForAPressIn(tab));
+
+export async function lockTheVaultOutsideThePopup() {
+  await device.lock();
+  for (const listener of listeners) listener({ dek: {} }, "session");
+  await untilItShows("locked");
 }
 
 export async function lockThePopup() {

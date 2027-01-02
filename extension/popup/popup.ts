@@ -55,6 +55,7 @@ import {
   standOfThePassword,
 } from "chrome-vault/src/fields-of-a-change";
 import { HostUnavailableError } from "chrome-vault/src/host";
+import type { Tab } from "chrome-vault/src/kinds-of-numbers";
 import { messageThatTheMarksWereSeen } from "chrome-vault/src/marks-seen";
 import { approvalsReachedBy } from "chrome-vault/src/messages-of-the-approvals";
 import { withoutTheEntry } from "chrome-vault/src/moves";
@@ -65,6 +66,10 @@ import {
   sentenceOfTheAddition,
 } from "chrome-vault/src/passkey-words";
 import { marksOfTheRow } from "chrome-vault/src/places-of-an-entry";
+import {
+  goesOnInThePageOf,
+  takeTheTabOfThePress,
+} from "chrome-vault/src/press-that-opened-the-popup";
 import { questionOfThePage } from "chrome-vault/src/question";
 import type { DeviceSummary } from "chrome-vault/src/share-agent";
 import {
@@ -149,6 +154,7 @@ class PopupState {
   activeTabAtOpening: chrome.tabs.Tab | undefined;
   isAtASiteLeft = false;
   isAnAccountMissing = false;
+  tabOfThePress: Tab | null = null;
   edited: EntryInAFile | null = null;
   shownInTheRecord: EntryInAFile | null = null;
   connectedDevices: DeviceSummary[] = [];
@@ -266,6 +272,8 @@ function focusTheFirstWayToOpen() {
 
 async function init() {
   chrome.runtime.sendMessage({ type: "update-check" }).catch(() => undefined);
+  const tabOfAPress = await takeTheTabOfThePress();
+  if (tabOfAPress !== null) state.tabOfThePress = tabOfAPress;
   [state.activeTabAtOpening] = await chrome.tabs.query({
     active: true,
     currentWindow: true,
@@ -303,7 +311,40 @@ function showLocked(message = "") {
   focusTheFirstWayToOpen();
 }
 
+const placesOfTheMessagesAboveTheList = [
+  "#approvals",
+  "#changed-settings",
+  "#account-that-does-not-open",
+] as const;
+
+const showsAMessageAboveTheList = () =>
+  placesOfTheMessagesAboveTheList
+    .map((place) => $(place))
+    .some((place) => !place.hidden && place.hasChildNodes());
+
+async function thePageGoesOn() {
+  const { tabOfThePress, activeTabAtOpening } = state;
+  state.tabOfThePress = null;
+  return (
+    tabOfThePress !== null &&
+    plain(tabOfThePress) === activeTabAtOpening?.id &&
+    goesOnInThePageOf(tabOfThePress)
+  );
+}
+
 async function enter(dek: Bytes) {
+  if (await openTheFiles(dek)) await showTheList();
+}
+
+async function enterAfterTheMasterPassword(dek: Bytes) {
+  if (!(await openTheFiles(dek))) return;
+  const goesOn = await thePageGoesOn();
+  if (state.dek === null) return;
+  if (goesOn && !showsAMessageAboveTheList()) window.close();
+  else await showTheList();
+}
+
+async function openTheFiles(dek: Bytes) {
   state.dek = dek;
   try {
     const vault = await vaultOfTheFile();
@@ -327,9 +368,14 @@ async function enter(dek: Bytes) {
   } catch {
     await lock();
     showLocked("금고가 바뀌었어요. 잠금을 다시 해제해 주세요");
-    return;
+    return false;
   }
   await touch();
+  approvals.open();
+  return true;
+}
+
+async function showTheList() {
   shareCall({ type: "share-seen" }).catch(() => undefined);
   chrome.runtime
     .sendMessage(messageThatTheMarksWereSeen)
@@ -346,7 +392,6 @@ async function enter(dek: Bytes) {
   renderList();
   show("list");
   input("#search").focus();
-  approvals.open();
 }
 
 function tellOfTheMovedEntry(message: typeof theMovedEntryIsLeft | null) {
@@ -376,7 +421,7 @@ $("#form-unlock").addEventListener("submit", async (event) => {
       field.value = "";
       state.dek = dek;
       await unlockSession(dek);
-      await enter(dek);
+      await enterAfterTheMasterPassword(dek);
     } catch (err) {
       showMessage(msg, errorMessage(err));
       field.select();

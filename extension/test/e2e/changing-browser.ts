@@ -54,6 +54,7 @@ import type {
   Browser,
   EvaluateFunc,
   Page,
+  Target,
   TargetFilterCallback,
 } from "puppeteer-core";
 
@@ -458,16 +459,20 @@ export class ChangingBrowser {
     return page;
   }
 
-  async popupOver(tab: Page) {
-    await tab.bringToFront();
-    const installed = (await this.browser.extensions()).get(this.id);
-    assert.ok(installed);
-    const address = this.address("popup/popup.html");
+  private isThePopup(target: Target) {
+    return target.url() === this.address("popup/popup.html");
+  }
+
+  popupIsOpen() {
+    return this.browser.targets().some((target) => this.isThePopup(target));
+  }
+
+  async popupAfter(opens: () => Promise<unknown>) {
     const [target] = await Promise.all([
-      this.browser.waitForTarget((each) => each.url() === address, {
+      this.browser.waitForTarget((each) => this.isThePopup(each), {
         timeout: 5000,
       }),
-      tab.triggerExtensionAction(installed),
+      opens(),
     ]);
     const popup = this.watch(await target.asPage());
     await shows(popup, () =>
@@ -476,6 +481,34 @@ export class ChangingBrowser {
       ),
     );
     return popup;
+  }
+
+  async popupOver(tab: Page) {
+    await tab.bringToFront();
+    const installed = (await this.browser.extensions()).get(this.id);
+    assert.ok(installed);
+    return this.popupAfter(() => tab.triggerExtensionAction(installed));
+  }
+
+  async typeTheMasterPasswordIn(page: Page, field = "#unlock-password") {
+    await page.type(field, passwordOfTheVault);
+    await page.keyboard.press("Enter");
+  }
+
+  async lock() {
+    const script = await this.script();
+    await script.evaluate(() => chrome.storage.session.remove("dek"));
+  }
+
+  async whileAFurtherAccountDoesNotOpen(act: () => Promise<void>) {
+    const folder = `${this.file}.further` as const;
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, `${"0".repeat(32)}.json`), "{}");
+    try {
+      await act();
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
   }
 
   async unlockWithoutAPage() {

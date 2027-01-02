@@ -193,6 +193,7 @@ class ComputerOfTheTests {
   readonly requestsToServers = new Array<string>();
   installedVersion: string;
   popupsOpened = 0;
+  opensNoPopup = false;
   reloads = 0;
 
   constructor() {
@@ -334,6 +335,7 @@ Object.assign(globalThis, {
       async setBadgeBackgroundColor() {},
       async setBadgeText() {},
       async openPopup() {
+        if (computer.opensNoPopup) throw new Error("Failed to open popup.");
         computer.popupsOpened += 1;
       },
     },

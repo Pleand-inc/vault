@@ -125,20 +125,6 @@ const changesOfTheStylesIn = (page: Page) =>
     return changes;
   }, oneSecond);
 
-const popupIsOpen = () =>
-  chromium.browser
-    .targets()
-    .some((target) => target.url() === chromium.address("popup/popup.html"));
-
-async function closeThePopup() {
-  await waitUntil("the popup is open", popupIsOpen);
-  const popup = await chromium.browser.waitForTarget(
-    (target) => target.url() === chromium.address("popup/popup.html"),
-  );
-  await (await popup.asPage()).close();
-  await waitUntil("the popup is closed", () => !popupIsOpen());
-}
-
 async function vaultIsOpen() {
   const script = await chromium.script();
   return script.evaluate(
@@ -595,17 +581,29 @@ async function saysWhyItEnded(device: Asked) {
   assert.ok(host);
   process.kill(Number(host.id), "SIGKILL");
   await untilTheBoxSays(page, noLoginCame);
-  assert.equal(popupIsOpen(), false);
+  assert.equal(chromium.popupIsOpen(), false);
   await pressInTheBox(page, "닫기");
   await untilTheBoxIsGone(page);
-  chromium.server.isAway = true;
-  await pressTheIcon(page);
-  await untilTheBoxSays(page, theServerIsAway);
-  await closeThePopup();
-  chromium.server.isAway = false;
   await page.close();
   log(
-    "잠긴 화면, 신호로 끝난 호스트, 닿지 않는 서버: 상자가 저마다의 이유를 말하고 서버에 닿지 않을 때만 팝업이 열림",
+    "잠긴 화면, 신호로 끝난 호스트: 상자가 저마다의 이유를 말하고 팝업은 열리지 않음",
+  );
+}
+
+async function goesOnFromTheVaultOfTheMac() {
+  const page = await openedLogin();
+  chromium.server.isAway = true;
+  const popup = await chromium.popupAfter(() => pressTheIcon(page));
+  await untilTheBoxSays(page, theServerIsAway);
+  await chromium.typeTheMasterPasswordIn(popup);
+  await waitUntil("the popup is closed", () => !chromium.popupIsOpen());
+  await untilTheFormHolds(page, own.username, own.password);
+  assert.equal(await boxOf(page), null);
+  chromium.server.isAway = false;
+  await page.close();
+  await lockTheVault();
+  log(
+    "닿지 않는 서버: 상자가 이유를 말하고 팝업이 열리며, 거기에서 금고를 열면 이 금고의 계정이 채워지고 상자가 없어짐",
   );
 }
 
@@ -693,11 +691,10 @@ async function endsWithTheConnection(device: Asked) {
   const { page, approval } = await device.pageThatWaits();
   device.endsTheMacOf(approval);
   await untilTheBoxSays(page, theConnectionEnded);
-  assert.equal(popupIsOpen(), false);
+  assert.equal(chromium.popupIsOpen(), false);
   await page.reload();
   await untilTheIconSays(page, titleThatOpens);
-  await pressTheIcon(page);
-  await waitUntil("the popup is open", popupIsOpen);
+  await chromium.popupAfter(() => pressTheIcon(page));
   await page.close();
   log(
     "컴퓨터의 연결을 끊으면 상자가 그렇다고 하고, 다시 읽은 페이지의 아이콘은 잠금 해제로 돌아감",
@@ -731,6 +728,7 @@ try {
   await fitsANarrowPage(device);
   await saysThatThereIsNothingToFill(device);
   await saysWhyItEnded(device);
+  await goesOnFromTheVaultOfTheMac();
   await endsWhenTheVaultOpens(device);
   await keepsTheScriptAwakeWhileItWaits(device);
   await endsWithTheConnection(device);

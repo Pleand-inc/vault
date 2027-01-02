@@ -9,6 +9,7 @@ import {
   waitUntil,
 } from "chrome-vault/test/e2e/changing-browser";
 import type { PixelsOfAPage } from "chrome-vault/test/e2e/changing-browser";
+import { FillsAtAField } from "chrome-vault/test/e2e/fills-at-a-field";
 import { FillsOfAnotherDevice } from "chrome-vault/test/e2e/fills-of-another-device";
 import { pressTheIconIn } from "chrome-vault/test/e2e/list-at-a-field";
 import { theIconHasOneLook } from "chrome-vault/test/e2e/look-of-the-icon";
@@ -324,8 +325,20 @@ async function followsTheTypedName() {
   log("비밀번호가 확실하지 않은 로그인은 적힌 아이디여도 두 줄에서 고름");
   await names.fillTheOneLoginOverAnotherName();
   log("하나뿐인 로그인은 다른 아이디가 적혀 있어도 채워짐");
-  await names.openTheMenuInAFormThatAFillDoesNotReach();
-  log("채우기가 닿지 않는 둘째 양식에서는 그 양식에 적힌 아이디로 목록이 뜸");
+  await names.readTheFormOfThePressedFieldAlone();
+  log("다른 양식에 적힌 것과 상관없이 누른 칸의 양식을 읽고 거기에 채움");
+  await names.openTheMenuInAnEmptyFormWhereThePageShowsTwoNames();
+  log("빈 둘째 양식에서 눌러도 화면에 아이디가 여럿 보이면 목록이 뜸");
+}
+
+async function fillsWhereItStarts() {
+  const fills = new FillsAtAField(chromium, sites);
+  await fills.writeIntoThePlaceWhereTheyStart();
+  log(
+    "아이콘은 누른 칸의 양식을, 팝업은 커서가 있는 곳이나 첫 로그인 양식을 채움",
+  );
+  await fills.followARowOfTheMenuOfTheSecondForm();
+  log("둘째 로그인 양식에서 연 목록의 줄은 둘째 양식을 채움");
 }
 
 async function goesOnAfterTheUnlockThatItAskedFor() {
@@ -336,6 +349,8 @@ async function goesOnAfterTheUnlockThatItAskedFor() {
   log("로그인이 여럿이어도 화면에 아이디가 보이는 로그인이 목록 없이 채워짐");
   await unlocks.followTheTypedName();
   log("적힌 아이디가 있으면 금고를 연 뒤에도 그 로그인을 따름");
+  await unlocks.fillTheSecondOfTwoForms();
+  log("둘째 로그인 양식에서 눌러 금고를 열면 둘째 양식이 채워짐");
   await unlocks.openTheMenuOfSeveralLogins();
   log("로그인이 여럿이면 목록이 뜨고, 다음 Enter 가 첫 줄을 채움");
   await unlocks.pressTheFirstRowWithAKeyLetGoBefore();
@@ -384,6 +399,10 @@ async function fillsTheLoginOfAnotherDevice() {
   log(
     "다른 기기가 준 로그인은 가입 양식에 채워지지 않고 상자가 그렇게 말하며, 아래의 로그인 양식에는 채워짐",
   );
+  await fills.goIntoTheSecondOfTwoForms();
+  log(
+    "둘째 양식에서 물은 로그인은 둘째 양식에 채워지고, 페이지가 그 양식을 새로 그렸으면 커서가 있는 양식이나 첫 양식에 채워짐",
+  );
 }
 
 chromium.prepare();
@@ -398,6 +417,7 @@ try {
   await standsBesideTheButtonsWhileLocked();
   await keepsItsColors("is locked");
   await followsTheTypedName();
+  await fillsWhereItStarts();
   await goesOnAfterTheUnlockThatItAskedFor();
   await fillsTheLoginOfAnotherDevice();
   assert.deepEqual(chromium.errors, []);

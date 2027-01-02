@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 
-import type { Entry } from "chrome-vault/src/vault";
 import {
   shows,
   sleep,
@@ -26,13 +25,16 @@ import {
 } from "chrome-vault/test/e2e/pages-that-sign-up";
 import type { MarkInAForm } from "chrome-vault/test/e2e/pages-that-sign-up";
 import {
+  PagesToFill,
+  buttonThatFills,
+} from "chrome-vault/test/e2e/pages-to-fill";
+import {
   capture,
   loginsOf,
   passwordOf,
   untilTheFormHolds,
   valuesIn,
 } from "chrome-vault/test/e2e/pages-under-the-parts";
-import { siteOfTheLogin } from "chrome-vault/test/e2e/sites-of-a-tab";
 import type { SitesOfATab } from "chrome-vault/test/e2e/sites-of-a-tab";
 import { milliseconds } from "code-checks/values/time";
 import type { Page } from "puppeteer-core";
@@ -43,7 +45,6 @@ interface FormOfPasswords {
 }
 
 const aMoment = milliseconds.of(400);
-const buttonThatFills = '.entry.match [data-action="fill"]';
 
 export const takesANewPassword =
   "새 비밀번호를 받는 입력란이라 채우지 않았어요. 로그인 화면에서 다시 눌러 주세요";
@@ -98,7 +99,7 @@ export async function showsWhyLongEnoughToBeRead(
   assert.ok(stood < 7000, `gone after ${stood} ms`);
 }
 
-async function sentencesSaidIn(popup: Page) {
+export async function sentencesSaidIn(popup: Page) {
   const said = new Array<string>();
   popup.on("console", (message) => said.push(message.text()));
   await popup.evaluate(() => {
@@ -117,28 +118,12 @@ async function sentencesSaidIn(popup: Page) {
 export class FillsBesideNewPasswords {
   private readonly chromium: ChangingBrowser;
   private readonly sites: SitesOfATab;
+  private readonly pages: PagesToFill;
 
   constructor(chromium: ChangingBrowser, sites: SitesOfATab) {
     this.chromium = chromium;
     this.sites = sites;
-  }
-
-  private async pageWith(body: string, logins: Entry[]) {
-    await this.chromium.hold(logins);
-    this.sites.give("/fills", body);
-    return this.sites.tabAt(`${siteOfTheLogin}/fills`);
-  }
-
-  private async popupThatCanFill(page: Page) {
-    const popup = await this.chromium.popupOver(page);
-    await popup.waitForSelector(buttonThatFills);
-    return popup;
-  }
-
-  private async pressTheButtonThatFills(page: Page) {
-    const popup = await this.popupThatCanFill(page);
-    await popup.click(buttonThatFills);
-    return popup;
+    this.pages = new PagesToFill(chromium, sites);
   }
 
   private async saysWhyItLeftTheForm(page: Page, popup: Page) {
@@ -151,11 +136,11 @@ export class FillsBesideNewPasswords {
 
   async goIntoAFieldForThePresentPasswordAlone() {
     for (const { marks, filled } of formsOfPasswords) {
-      const page = await this.pageWith(
+      const page = await this.pages.pageWith(
         formOfPasswords(marks),
         loginsOf(["kim"]),
       );
-      const popup = await this.pressTheButtonThatFills(page);
+      const popup = await this.pages.pressTheButtonThatFills(page);
       if (filled === null) await this.saysWhyItLeftTheForm(page, popup);
       await untilTheFormHolds(
         page,
@@ -168,9 +153,9 @@ export class FillsBesideNewPasswords {
   }
 
   async leaveAFormForASecondAccount() {
-    const page = await this.pageWith(signUp, loginsOf(["kim"]));
+    const page = await this.pages.pageWith(signUp, loginsOf(["kim"]));
     await page.type("#user", "lee");
-    const popup = await this.pressTheButtonThatFills(page);
+    const popup = await this.pages.pressTheButtonThatFills(page);
     await untilThePopupSays(popup, takesANewPassword);
     await capture(popup, "popup-after-a-fill-at-a-form-for-a-second-account");
     await popup.close();
@@ -180,16 +165,16 @@ export class FillsBesideNewPasswords {
   }
 
   async sayWhyLongEnoughToBeRead() {
-    const page = await this.pageWith(signUp, loginsOf(["kim"]));
-    const popup = await this.popupThatCanFill(page);
+    const page = await this.pages.pageWith(signUp, loginsOf(["kim"]));
+    const popup = await this.pages.popupThatCanFill(page);
     await showsWhyLongEnoughToBeRead(popup, () => popup.click(buttonThatFills));
     await popup.close();
     await page.close();
   }
 
   async sayNothingOfANewPasswordAfterAFill() {
-    const page = await this.pageWith(formOfALogin, loginsOf(["kim"]));
-    const popup = await this.popupThatCanFill(page);
+    const page = await this.pages.pageWith(formOfALogin, loginsOf(["kim"]));
+    const popup = await this.pages.popupThatCanFill(page);
     const said = await sentencesSaidIn(popup);
     await popup.click(buttonThatFills);
     await untilTheFormHolds(page, "kim", passwordOf("kim"));
@@ -200,17 +185,20 @@ export class FillsBesideNewPasswords {
 
   async reachTheFormThatSignsIn() {
     const ways = {
-      "the popup": (page: Page) => this.pressTheButtonThatFills(page),
+      "the popup": (page: Page) => this.pages.pressTheButtonThatFills(page),
       "the icon": (page: Page) => pressTheIconIn(page, "#second-password"),
     };
     for (const press of Object.values(ways)) {
-      const page = await this.pageWith(signUpAboveASignIn, loginsOf(["kim"]));
+      const page = await this.pages.pageWith(
+        signUpAboveASignIn,
+        loginsOf(["kim"]),
+      );
       await press(page);
       await untilTheFormHolds(page, "", "", "", "kim", passwordOf("kim"));
       await page.close();
     }
 
-    const page = await this.pageWith(
+    const page = await this.pages.pageWith(
       signUpAboveASignIn,
       loginsOf(["kim", "lee"]),
     );
@@ -221,7 +209,7 @@ export class FillsBesideNewPasswords {
   }
 
   async followTheNameTypedInTheFormThatSignsIn() {
-    const page = await this.pageWith(
+    const page = await this.pages.pageWith(
       signUpAboveASignIn,
       loginsOf(["kim", "lee"]),
     );
@@ -240,28 +228,28 @@ export class FillsBesideNewPasswords {
   }
 
   async passAFieldThatIsOutOfSight() {
-    const page = await this.pageWith(
+    const page = await this.pages.pageWith(
       signInBelowAPasswordOutOfSight,
       loginsOf(["kim"]),
     );
-    await this.pressTheButtonThatFills(page);
+    await this.pages.pressTheButtonThatFills(page);
     await untilTheFormHolds(page, "", "kim", passwordOf("kim"));
     await page.close();
   }
 
   async writeTheUserNameWhereNoPasswordIsAskedFor() {
-    const page = await this.pageWith(
+    const page = await this.pages.pageWith(
       formWith('<input id="user" type="text" autocomplete="username">'),
       loginsOf(["kim"]),
     );
-    await this.pressTheButtonThatFills(page);
+    await this.pages.pressTheButtonThatFills(page);
     await untilTheFormHolds(page, "kim");
     await page.close();
   }
 
   async sayThatAPageHasNoField() {
-    const page = await this.pageWith("<p>주문</p>", loginsOf(["kim"]));
-    const popup = await this.popupThatCanFill(page);
+    const page = await this.pages.pageWith("<p>주문</p>", loginsOf(["kim"]));
+    const popup = await this.pages.popupThatCanFill(page);
     const time = await timeThatASentenceStandsIn(popup, hasNoField);
     await popup.click(buttonThatFills);
     await untilThePopupSays(popup, hasNoField);
@@ -273,7 +261,7 @@ export class FillsBesideNewPasswords {
   }
 
   private async pageThatRefusedASignUp() {
-    const page = await this.pageWith(signUpThatIsRefused, []);
+    const page = await this.pages.pageWith(signUpThatIsRefused, []);
     this.sites.give("/refused", signUp);
     await page.type("#user", "kim");
     await makeAPasswordIn(page, "#password");
@@ -290,7 +278,7 @@ export class FillsBesideNewPasswords {
   async writeAMadeLoginIntoTheFirstField() {
     const ways = {
       "the icon": (page: Page) => pressTheIconIn(page, "#user"),
-      "the popup": (page: Page) => this.pressTheButtonThatFills(page),
+      "the popup": (page: Page) => this.pages.pressTheButtonThatFills(page),
     };
     for (const press of Object.values(ways)) {
       const { page, made } = await this.pageThatRefusedASignUp();

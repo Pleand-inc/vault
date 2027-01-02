@@ -74,6 +74,9 @@ The finding `A fill of the icon writes into the form of the pressed field` holds
 - `채우기` of a made login no longer fills a form for a new account again where the page holds a form that signs in too. The icon of the form for a new account does.
 - `채우기` follows a cursor that the page set by itself, such as a field that takes the focus when the page loads. The fill then takes the first field for the present password after that field, which on a page with one form that signs in is the field of today.
 - Whether the page still names the field of the cursor while the popup is open is not seen in a Chrome with a window: the tests open the popup as a page.
+- The page keeps one field for the presses of the icon and one for the askings of another device, each until the next press of its kind. Of two presses of the icon in quick succession the fill of the first starts at the field of the second. A login of another device that was asked for from a field of a frame inside the page is written in the page itself, as before the unit, and starts there at the field of an earlier asking of the page where the page still holds it. No test shows either.
+- Where several fields before the field for the password in its form are marked for the user name, the user name goes into the last of them, and before the unit into the first. Two pairs of fields in no form need it, and no scenario shows a form with two such fields before one password field.
+- A field of the type password that takes a short code is no password field to the code, and gets the password where the page has no password field in sight, now among the fields that the fill chooses among. The specs do not say it, and the finding `A fill tells a field for a code from a field for a password` of the spec `passwords-made-at-a-site` holds it.
 
 ## Scenario review
 

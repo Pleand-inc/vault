@@ -8,6 +8,8 @@ interface VaultCandidate {
 
 type VaultKindOfALogin = "kept" | "made";
 
+type VaultAskerOfAFill = "icon" | "another-device" | "popup";
+
 interface VaultFieldsOfAFill {
   username: HTMLInputElement | undefined;
   password?: HTMLInputElement;
@@ -237,7 +239,10 @@ declare var vaultFillTheNewPassword:
   | undefined;
 
 declare var vaultFieldsOfAFill:
-  | ((kind: VaultKindOfALogin) => VaultFieldsOfAFill | "new-password-alone")
+  | ((
+      kind: VaultKindOfALogin,
+      askedBy: VaultAskerOfAFill,
+    ) => VaultFieldsOfAFill | "new-password-alone")
   | undefined;
 
 declare var vaultCloseTheBoxOfAMadePassword: (() => void) | undefined;

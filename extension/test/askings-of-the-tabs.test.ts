@@ -168,7 +168,11 @@ test("받은 계정은 채우는 코드에 물은 출처와 함께 넘어가고,
   await computer.says(login);
 
   assert.deepEqual(tab.filledWith, [
-    [shop, { username: "main", password: "password of 본점" }, "kept"],
+    [
+      shop,
+      { username: "main", password: "password of 본점", kind: "kept" },
+      "another-device",
+    ],
   ]);
   assert.equal(tab.box, null);
   assert.ok(port.disconnected);
@@ -188,7 +192,11 @@ test("아이디가 없는 계정은 빈 아이디로 넘어간다", async () => 
   await computer.says({ ...login, username: null });
 
   assert.deepEqual(tab.filledWith, [
-    [shop, { username: "", password: "password of 본점" }, "kept"],
+    [
+      shop,
+      { username: "", password: "password of 본점", kind: "kept" },
+      "another-device",
+    ],
   ]);
 });
 

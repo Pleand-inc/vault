@@ -10,19 +10,23 @@ export type FillResult =
   | { ok: true; filledUsername: boolean; filledPassword: boolean }
   | { ok: false; reason: FillReason };
 
+interface LoginOfAFill extends Required<Pick<Entry, "username" | "password">> {
+  kind: VaultKindOfALogin;
+}
+
 export const fillTheNewPassword = (expectedOrigin: string, password: string) =>
   location.origin === expectedOrigin &&
   globalThis.vaultFillTheNewPassword?.(password) === true;
 
 export function fillCredentials(
   expectedOrigin: string,
-  { username, password }: Required<Pick<Entry, "username" | "password">>,
-  kind: VaultKindOfALogin,
+  { username, password, kind }: LoginOfAFill,
+  askedBy: VaultAskerOfAFill,
 ) {
   if (location.origin !== expectedOrigin)
     return { ok: false, reason: "origin-changed" } satisfies FillResult;
 
-  const fields = globalThis.vaultFieldsOfAFill?.(kind);
+  const fields = globalThis.vaultFieldsOfAFill?.(kind, askedBy);
   if (fields === undefined) return null;
   if (fields === "new-password-alone")
     return { ok: false, reason: fields } satisfies FillResult;

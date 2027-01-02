@@ -22,6 +22,8 @@ import {
   waysToSignIn,
   wherePasswordsAndNamesStand,
 } from "chrome-vault/test/e2e/pages-that-sign-in";
+import { PagesUnderTheParts } from "chrome-vault/test/e2e/pages-under-the-parts";
+import { PressesOnTheQuestion } from "chrome-vault/test/e2e/presses-on-the-question";
 import {
   comeTo,
   placeOf,
@@ -457,6 +459,19 @@ async function leavesThePersonWhereTheyAre() {
   log("입력하던 칸이 그대로 있고, 화면을 읽는 프로그램이 물음을 읽음");
 }
 
+async function takesAMultiplePressAsOne() {
+  const presses = new PressesOnTheQuestion(
+    new PagesUnderTheParts(chromium, sites),
+  );
+  await presses.areOneWhereTheyAreCountedTogether();
+  log("물음의 버튼을 두 번 눌러도 둘째는 아래의 버튼에 닿지 않음");
+  await presses.handNoTypedLogin();
+  log("목록의 줄을 두 번 누른 것은 입력한 로그인을 넘기지 않음");
+  await presses.areOneWhileTheKeyIsHeld();
+  log("닫기를 Enter 로 누르고 있어도 포커스가 돌아간 양식을 보내지 않음");
+  await chromium.hold([]);
+}
+
 async function isAnsweredByTheKeyboard() {
   const answers = {
     저장: { key: "Enter", held: [], count: 1 },
@@ -598,6 +613,7 @@ try {
   await cannotBeReadOrPressedByThePage();
   await countsNoPressAtItsFirstMoment();
   await leavesThePersonWhereTheyAre();
+  await takesAMultiplePressAsOne();
   await followsTheTab();
   await survivesTheEndOfTheScript();
   await endsAfterFiveMinutes();

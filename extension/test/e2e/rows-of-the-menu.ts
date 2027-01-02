@@ -6,6 +6,7 @@ import type { Entry } from "chrome-vault/src/vault";
 import { waitUntil } from "chrome-vault/test/e2e/changing-browser";
 import type { ChangingBrowser } from "chrome-vault/test/e2e/changing-browser";
 import { askForTheLook } from "chrome-vault/test/e2e/colors-of-a-part";
+import { valueOf } from "chrome-vault/test/e2e/events-of-a-page";
 import {
   openTheListIn,
   openTheListWithTheKeyboard,
@@ -84,13 +85,16 @@ async function rowNamed(page: Page, name: string) {
   return row;
 }
 
-async function placeOf(page: Page, name: string) {
+export const rowWithTheFocus = async (page: Page) =>
+  (await rowsShown(page)).find(({ hasTheFocus }) => hasTheFocus)?.name ?? null;
+
+export async function placeOfTheRow(page: Page, name: string) {
   const { x, y } = await rowNamed(page, name);
   return { x: plain(x), y: plain(y) };
 }
 
 async function moveOver(page: Page, name: string) {
-  const { x, y } = await placeOf(page, name);
+  const { x, y } = await placeOfTheRow(page, name);
   await page.mouse.move(x, y);
   return { x, y };
 }
@@ -109,11 +113,6 @@ async function isTheOneLitRow(page: Page, name: string) {
   );
   assert.equal((await rowNamed(page, name)).hasTheFocus, true);
 }
-
-const valueOf = (page: Page, input: string) =>
-  page.$eval(input, (each) =>
-    each instanceof HTMLInputElement ? each.value : "",
-  );
 
 export class RowsOfTheMenu {
   private readonly chromium: ChangingBrowser;
@@ -213,7 +212,7 @@ export class RowsOfTheMenu {
 
   async stayWhereTheyAreUnderAPointerThatRests() {
     const page = await this.opened();
-    const { x, y } = await placeOf(page, third);
+    const { x, y } = await placeOfTheRow(page, third);
     await page.keyboard.press("Escape");
     assert.equal(await rowsOn(page), null);
     await page.mouse.move(x, y);
@@ -225,7 +224,7 @@ export class RowsOfTheMenu {
     await page.close();
 
     const scrolled = await this.opened();
-    const place = await placeOf(scrolled, third);
+    const place = await placeOfTheRow(scrolled, third);
     const beside = { x: place.x, y: place.y - distanceOfTheScroll };
     await scrolled.mouse.move(beside.x, beside.y);
     await isTheOneLitRow(scrolled, first);

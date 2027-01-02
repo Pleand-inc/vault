@@ -13,6 +13,9 @@ import {
   sleep,
   waitUntil,
 } from "chrome-vault/test/e2e/changing-browser";
+import { idOfTheFocus } from "chrome-vault/test/e2e/events-of-a-page";
+import { KeysHeldOnTheParts } from "chrome-vault/test/e2e/keys-held-on-the-parts";
+import { KeysThatLeaveTheMenu } from "chrome-vault/test/e2e/keys-that-leave-the-menu";
 import {
   isUnderTheField,
   namesOfTheIcons,
@@ -39,6 +42,7 @@ import {
   signUpThatIsTakenAway,
   twoSignUps,
 } from "chrome-vault/test/e2e/pages-that-sign-up";
+import { PagesUnderTheParts } from "chrome-vault/test/e2e/pages-under-the-parts";
 import {
   boxOf,
   pressInTheBox,
@@ -46,6 +50,7 @@ import {
   untilTheBoxSays,
 } from "chrome-vault/test/e2e/parts-in-a-page";
 import { recordTheParts } from "chrome-vault/test/e2e/parts-that-come-and-go";
+import { PressesOnTheParts } from "chrome-vault/test/e2e/presses-on-the-parts";
 import { whoseLoginIsAsked } from "chrome-vault/test/e2e/question-of-a-login";
 import { RowsOfTheMenu } from "chrome-vault/test/e2e/rows-of-the-menu";
 import {
@@ -416,20 +421,75 @@ async function drawsThePartsInTheLookOfTheDevice() {
   );
 }
 
+async function takesAMultiplePressAndAHeldKeyAsOne() {
+  const pages = new PagesUnderTheParts(chromium, sites);
+  const presses = new PressesOnTheParts(pages);
+  await presses.areOneWhereTheyAreCountedTogether();
+  log("목록과 상자를 두 번, 세 번 눌러도 둘째부터는 아래의 버튼에 닿지 않음");
+  await presses.doNotReachThePartThatCameUnderThem();
+  log("둘째 누름이 그 자리에 새로 뜬 상자를 닫지 않음");
+  await presses.reachThePageAfterOneThatIsCountedAnew();
+  log("새로 세는 누름부터는 페이지에 닿음");
+
+  const held = new KeysHeldOnTheParts(pages);
+  await held.areOnePress();
+  log("누르고 있는 Enter, Tab, Escape 는 한 번 누른 것과 같음");
+  await held.doNotReachThePartThatGotTheFocus();
+  log("누르고 있는 Enter 가 포커스를 받은 상자를 닫지 않음");
+  await held.areKeptAlsoAfterAnotherKey();
+  log("누르고 있는 동안 다른 키를 눌러도 양식이 보내지지 않음");
+  await held.letALetterThroughMeanwhile();
+  log("누르고 있는 동안 누른 글자는 페이지에 닿고 칸에 들어감");
+  await held.reachThePageOnceTheyArePressedAnew();
+  log("뗐다가 다시 누른 키는 페이지에 닿음");
+  await held.moveTheFocusAtEachRepeatOfAnArrow();
+  log("누르고 있는 화살표 키는 목록의 줄을 차례로 지나감");
+}
+
+async function leavesTheMenuWithTheKeyboard() {
+  const keys = new KeysThatLeaveTheMenu(
+    new PagesUnderTheParts(chromium, sites),
+  );
+  await keys.goThroughTheRows();
+  log("Tab 은 줄을 차례로 지나고, 끝에서는 목록을 닫고 칸으로 돌아옴");
+  await keys.goOnInADialogThatTakesTheFocusBack();
+  log("포커스를 되가져가는 대화 상자에서도 Tab 과 Escape 가 목록을 닫음");
+  await keys.giveTheFocusToTheField();
+  log("Escape 는 목록을 닫고 칸에 포커스를 둠");
+  await keys.leaveADialogOpen();
+  log("목록을 닫은 Escape 는 사이트의 대화 상자를 닫지 않음");
+  await keys.leaveTheFocusOnAnotherThing();
+  log("포커스가 다른 곳에 있으면 Escape 는 목록만 닫음");
+}
+
 async function isPressedByTheKeyboard() {
   await chromium.hold([]);
-  const page = await tabWith(signUp);
-  await openTheListIn(page, "#password");
-  await page.keyboard.press("Enter");
-  await untilTheBoxSays(page, isMade);
-  assert.equal((await boxOf(page))?.hasTheFocus, true);
-  await untilTheBoxIsGone(page);
-  assert.equal(
-    await page.evaluate(() => document.activeElement?.id),
-    "password",
-  );
-  await page.close();
-  log("키보드로도 누를 수 있고, 알림이 사라지면 누른 칸으로 돌아옴");
+  const away = await tabWith(signUp);
+  await openTheListIn(away, "#password");
+  await new PagesUnderTheParts(chromium, sites).whileTheHostIsAway(async () => {
+    await away.keyboard.press("Enter");
+    await untilTheBoxSays(away, isNotMade);
+  });
+  assert.equal((await boxOf(away))?.hasTheFocus, true);
+  await away.close();
+
+  for (const press of ["the return key", "a pointer"]) {
+    await chromium.hold([]);
+    const page = await tabWith(signUp);
+    await openTheListIn(page, "#password");
+    if (press === "a pointer") await pressInTheList(page, offer);
+    else await page.keyboard.press("Enter");
+    await untilTheBoxSays(page, isMade);
+    assert.equal(await idOfTheFocus(page), "again", press);
+    assert.equal((await boxOf(page))?.role, "status", press);
+    if (press === "the return key") {
+      await page.keyboard.press("Tab");
+      assert.equal(await idOfTheFocus(page), "send");
+      assert.equal((await boxOf(page))?.text, isMade);
+    }
+    await page.close();
+  }
+  log("만들었다는 알림은 포커스를 받지 않고, 만들지 못했다는 알림은 받음");
 }
 
 async function offersNothingAfterTheBrowserWasClosed() {
@@ -482,6 +542,8 @@ try {
   await standsAwayFromTheForm();
   await lightsOneRowOfTheMenu();
   await drawsThePartsInTheLookOfTheDevice();
+  await takesAMultiplePressAndAHeldKeyAsOne();
+  await leavesTheMenuWithTheKeyboard();
   await isPressedByTheKeyboard();
   await offersNothingAfterTheBrowserWasClosed();
   await makesNothingWhileLocked();

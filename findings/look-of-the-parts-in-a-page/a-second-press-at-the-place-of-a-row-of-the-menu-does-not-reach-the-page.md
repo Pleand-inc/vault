@@ -1,3 +1,0 @@
-# A second press at the place of a row of the menu does not reach the page
-
-- waiting 2027-01-02: Seen in the built extension by a look after the build of the unit a-part-in-a-page-takes-only-the-press-aimed-at-it: a double press on the first row of the menu, which lay over the button 로그인 of the site, filled the form and signed in, in 6 of 6 tries with 30 to 350 ms between the presses, where one press fills alone. The row 새 비밀번호 만들기 lay over the button 가입하기, and a second press at the same point sent the form in 8 of 8 tries, with 30 ms to 2.5 s between the presses; at 30 ms the site got an empty password. The spec does not hold the requirement yet.

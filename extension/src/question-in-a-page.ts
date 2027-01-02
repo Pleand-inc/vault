@@ -2,6 +2,7 @@ import { colorsOfThePart } from "chrome-vault/src/colors-in-a-page";
 import { momentOfAPage } from "chrome-vault/src/kinds-of-numbers";
 import {
   keepTheFocusInThePage,
+  keepWhatFollowsThePress,
   trustworthyClick,
 } from "chrome-vault/src/presses-in-a-page";
 import { plain } from "code-checks/values/kind";
@@ -96,6 +97,7 @@ export class QuestionInAPage {
       [this.yes, "yes"],
     ] as const)
       button.addEventListener("click", (event) => {
+        keepWhatFollowsThePress(event);
         if (this.canTrust(event)) this.answer(answer);
       });
     this.whole.addEventListener("keydown", (event) => {

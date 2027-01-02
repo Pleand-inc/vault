@@ -206,7 +206,7 @@ export class TypedNamesAtAPress {
     await theRowsAre(
       ofTwoLogins,
       plainRow("kim"),
-      rowOfTheTypedName("lee"),
+      rowWithTheFocusAlone("lee"),
       plainRow("lee 2"),
     );
     await ofTwoLogins.close();
@@ -221,6 +221,49 @@ export class TypedNamesAtAPress {
       rowOfTheTypedName("lee"),
     );
     await withoutAPassword.close();
+  }
+
+  async followThePageWhereNoNameIsTyped() {
+    const named = await this.pageWith({
+      body: `<p>kim</p>${formOfALogin}` as const,
+      typed: {},
+    });
+    await pressTheIconIn(named, "#user");
+    await untilTheFormHolds(named, "kim", passwordOf("kim"));
+    assert.equal(await rowsOn(named), null);
+    await named.close();
+
+    for (const [shown, typed] of [
+      ["", ""],
+      ["<p>kim</p><p>lee</p>", ""],
+      ["<p>kim</p>", " "],
+    ] as const) {
+      const page = await this.menuOver({
+        body: shown + formOfALogin,
+        typed: { "#user": typed },
+      });
+      await theRowsAre(page, rowWithTheFocusAlone("kim"), plainRow("lee"));
+      await page.close();
+    }
+
+    for (const [field, text] of [
+      ["#user", " "],
+      ["#password", "x"],
+    ] as const) {
+      const page = await this.menuOver({
+        logins: [
+          ...loginOf("kim"),
+          ...loginOf("without a user name", { username: undefined }),
+        ],
+        typed: { [field]: text },
+      });
+      await theRowsAre(
+        page,
+        rowWithTheFocusAlone("kim"),
+        plainRow("without a user name"),
+      );
+      await page.close();
+    }
   }
 
   async openTheMenuOfAnUnsureLogin() {
@@ -255,14 +298,24 @@ export class TypedNamesAtAPress {
   }
 
   async openTheMenuInAFormThatAFillDoesNotReach() {
-    const page = await this.menuOver(
+    const withAName = await this.menuOver(
       {
         body: formOfALogin + secondForm,
         typed: { "#user": "kim", "#second-user": "lee" },
       },
       "#second-user",
     );
-    await theRowsAre(page, plainRow("kim"), rowOfTheTypedName("lee"));
-    await page.close();
+    await theRowsAre(withAName, plainRow("kim"), rowOfTheTypedName("lee"));
+    await withAName.close();
+
+    const empty = await this.menuOver(
+      {
+        body: `<p>kim</p>${formOfALogin}${secondForm}` as const,
+        typed: { "#user": "lee" },
+      },
+      "#second-user",
+    );
+    await theRowsAre(empty, rowWithTheFocusAlone("kim"), plainRow("lee"));
+    await empty.close();
   }
 }

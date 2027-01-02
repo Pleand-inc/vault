@@ -50,8 +50,9 @@ Where the vault holds several logins of the site, the field for the user name ho
 
 ### The menu opens with its focus on the login that the fields name
 
-A menu of a field has its focus on the row with the mark `✓ 현재`, and on the first row where no row has the mark.
+A menu of a field has its focus on the first row of a login of the typed name, and on its first row where the typed name is that of no login. That row has the mark `✓ 현재` where it is the one row of the typed name.
 
+- Where several rows are of the typed name, none has the mark. Reason: the page does not know which of them the form holds. In the look after the build the mark stood on the first of two logins of one user name while the form held the password of the second, and the return key changed the password with no sign on the page. Before the unit the first of them had the mark too. The return key still takes the first of them, which the finding `The menu of a field opens on the login that was filled there last` holds.
 - Reason: with the focus on the first other row, the return key put a login into the form that the person had not named, in each of the three sightings of the finding, and the look before the build returned the same for a form with a typed name and a password, for a name typed over a login that was filled, and for a name that two logins have. A sign-in with another account than the one meant is not seen before the site answers.
 - Dropped: keep the focus on the first other row where the form holds a login that the extension filled, and put it on the named row where the person typed the name. The page would have to keep what it filled last and compare it with the fields, and a person would meet two rules for one menu.
 - Cost: in a form that holds a whole login the return key fills that login again, and a change to another one takes an arrow key or the pointer. With two logins that is one key more than today.
@@ -94,6 +95,8 @@ A fill writes the password into the first field for a password that is in sight 
 - Reason: the fill of a typed name would otherwise write over another form than the one in which the person named the login. The menu is what such a press gave before the unit, as a field holds a character there.
 - A row that is chosen in that menu fills the first form, as before the unit. The unit does not change where a fill writes.
 - The build took this reading where the requirement said "into that form", and the requirement says it now.
+- A press in an empty form opens the menu while another form of the page holds a character, as before the unit, and the requirement says so. Settled without a question to a person: a fourth search returned that nothing said what such a press does, and a fill there would write over what the person typed in the other form.
+- While no field of the page holds a character, the requirement has the press fill the login that the page shows. By a reading of the code that no run showed, that fill goes into the first form also at a press in a second one, and into a form with a field for the user name alone, both as before the unit.
 
 ### The finding is taken out
 
@@ -113,7 +116,19 @@ A second run searched it with 6 scenarios, after the look before the build had c
 
 Ended: 2027-01-02T02:16:45Z
 
+A third run searched it with 8 scenarios, after the build had brought the sentence on a form that a fill does not reach: 15 clauses, each shown, and 2 behaviors. It said that it had read main specs and three files of the extension on `origin/develop` beside the two files of its brief.
+
+A fourth run searched it with 9 scenarios, after the build had returned three cases of forms without a character and two sentences were narrowed for them: 20 clauses, 1 shown in part, and 1 behavior.
+
 Ended: 2027-01-02T02:20:44Z
+
+Ended: 2027-01-02T02:58:24Z
+
+A fifth run searched it with 9 scenarios, after the look after the build had changed which rows have the mark: 18 clauses, 2 shown in part, and 2 behaviors. It said that it had read `extension/content/inline.ts`.
+
+Ended: 2027-01-02T03:10:08Z
+
+Ended: 2027-01-02T03:14:24Z
 
 Cut:
 
@@ -121,6 +136,9 @@ Cut:
 - The scenario "After the unlock that the press asked for" got a name that says how the requirement on the unlock changes with this one.
 - Nothing was split or taken out: the requirement states one behavior, which login a press follows in a form that holds a typed user name.
 - After the first search and the look before the build, before the second search: the requirement got a paragraph of its own on the menu that opens, with the focus on the row of the login of the typed name, where it said before that the focus is on the first row without the mark; the sentences on the menu say "with several logins of the site", and the requirement got the sentence on a site with one login, with its scenario; the names are the same without regard to spaces around either; the scenario "A form that holds a whole login" got the name "A form that holds a password" and two runs more, and says which row has the focus; the scenario "A typed user name and an empty field for the password" got a fourth run; the scenario "A typed name that no fill follows" says which row has the focus in each run; and the scenario on the unlock got the name "The unlock goes on to what a press does with the typed name" and a second run, which ends in the menu.
+- After the second search and the build, before the third search: the requirement got the sentence that a login whose password is unsure is filled by no press, with its scenario, and the sentence that the fill leaves the focus in a field of the form; and the words that the menu opens where a fill would write into another form than the one of the pressed field, with the scenario "A form that a fill does not reach", as the build took that reading.
+- After the third search and the second return of the build, before the fourth search: the requirement got the paragraph on a form without a typed name with its scenario, as the third search returned; and the sentence on the menu and the one on an empty form were narrowed to a form with a character and to a page without one, as the build returned three cases of forms without a character in which the product does as before the unit.
+- After the fourth search and the look after the build, before the fifth search: the sentence on the menu names a press in an empty form beside one that holds a character, and two scenarios got a run, as the fourth search returned; and the sentence on the mark says that a row has it where it is the one row of the typed name, as the look after the build returned that the mark on the first of two logins of one user name misleads.
 
 Added:
 
@@ -133,16 +151,22 @@ Added:
 | A user name that the vault keeps with a space after it, and the same name typed without it, open the menu | The proposal: "The names are compared without regard to capital letters and to spaces around them" | The requirement says "spaces around either of them", and the fourth run of the scenario `A typed user name and an empty field for the password` |
 | Second run. Where the typed name is that of a login whose password is unsure, the press fills the present password at once and offers no row ` (새 비밀번호)` | The spec `passwords-that-the-vault-changes`, requirement `The icon in a sign-in field offers both passwords of an unsure login`: "It SHALL fill neither before the person chose a row, also where the login is the only one of the page" | The requirement says that such a login is filled by no press and that the menu opens, and that its rows have no mark, and the scenario `A typed name of a login whose password is unsure` |
 | Second run. After the fill the focus of the keyboard is on the icon, so that a return key right after the press opens the menu | The proposal: "A return key right after the first press goes to the form" | The requirement says that the fill leaves the focus in a field of the form, and the scenario `A typed user name and an empty field for the password` names it |
+| Third run. With every field empty and `kim` in the text of the page, the press fills nothing and opens the menu | The proposal: "A press while every field is empty" is not changed | The requirement says what a press does while no field of the form holds a character, and the first two runs of the scenario `A form without a typed name` |
+| Third run. With a login of the site without a user name and an empty field for the user name, or one with spaces alone, the press fills that login | The same line of the proposal | The requirement says that such a field holds no typed name and that such a login is the login of none, and the third run of the scenario `A form without a typed name` |
+| Fourth run. The menu where the page shows the user name of several logins, which no scenario named | | The third run of the scenario `A form without a typed name` |
+| Fifth run. An empty field for the user name beside a password, with a login without a user name, which no scenario named | | The sixth run of the scenario `A form without a typed name` |
+| Fifth run. A field for the user name with spaces alone on a page that shows the user name of one login, which no scenario named | | The fourth run of the same scenario |
+| Fifth run. With `kim` and the unsure `lee`, the menu has the two rows of `lee` alone | The proposal: "The words, the colors and the rows of the menu" are not changed | The scenario `A typed name of a login whose password is unsure` names a row for each other login |
 
 Asked:
 
-- none
+- Fourth run. With `lee` typed in the first of two forms, the second empty and `kim` in the text of the page, a press in the second fills `kim` over the typed name. Not asked of a person: the decision "A fill that would not reach the form of the press is not made" has the menu there, the requirement says so, and the second run of the scenario `A form that a fill does not reach` rejects the fill.
 
 Dropped:
 
-- none
+- Fifth run. At a site with one login and two sign-in forms, a press in the second with another typed name fills the one login into the first form. The proposal allows it: "On a page with more than one sign-in form, a fill writes into the first of them, as today", and a press at a site with one login is not changed. Its sentence on a press in another form says "With several logins" now. By a reading of the code it is so before the unit too, and it stands as the finding `A fill of the icon writes into the form of the pressed field`.
 
-Not searched: what the sorting of the second run added: the sentence and the scenario on a login whose password is unsure, the words on the mark of such a login and on the row with the focus among several rows of one name, and the focus after the fill.
+Not searched: what the sorting of the fifth run added, three runs of the scenario `A form without a typed name` and the rows that the scenario of an unsure login names. The fifth run searched what the sorting of the fourth had added.
 
 ## Use as the user
 
@@ -171,4 +195,19 @@ The run could try no act on a page, no update and no unlock, as there was no pro
 
 ### After the build
 
-No look yet: the unit is not built.
+The run was handed the same user, a copy of the built extension of the commit `bd446b0` with the program of the vault, in a folder of its own, and a browser without a window that it drove with the pointer and the keyboard. It made a vault with three logins of one site, one login of a second and two logins of one user name of a third.
+
+| What the run returned | What was done |
+| --- | --- |
+| The table of uses of the text for the user says of a fill only to press the icon; that a typed name chooses the login stands far below | The row `로그인 폼 채우기` of that table says it |
+| A name typed in part or with a slip opens the menu with the first row lit and no word that no login has the name, and the return key puts the first login over it, also after an unlock and on a page that asks for the name alone | Left, as Accepted says; a sighting of the finding `The menu of a field says that the typed name is that of no login` |
+| Another name typed over a login that was filled opens the menu with the mark on the typed name while the form holds the password of the other; the person read the mark as what the form holds, closed the menu, and the site refused the sign-in | Left, as Accepted says: the return key on that row fills the typed login. Written as the finding `The mark of a row of the menu tells the login that the form holds` |
+| With two logins of one user name the mark stood on the first while the form held the second, and the return key changed the password unseen | The rows of several logins of one user name have no mark: the requirement, the decision "The menu opens with its focus on the login that the fields name" and the second run of the scenario `A typed name that no fill follows`. The return key still takes the first: a sighting of the finding `The menu of a field opens on the login that was filled there last` |
+| Two logins that were kept with the name that the form offers show as two equal rows | Outside the unit: a sighting of the finding `A new login gets a name that tells it from the others of its site` of the spec `entries-in-the-popup` |
+| At a site with one login another typed name is replaced by the one login without a word | Left, as Not changed says; told in the sighting of the first finding above |
+| The icon is reached by Tab after the button and the links of the site, and the down arrow in the field opens nothing | Outside the unit: a sighting of the finding `The menu of a field opens from the keyboard in that field` |
+| Where the site put a name into the field, the first press fills that login and a second gives the menu | Left, as Accepted says |
+
+Went as a user expects, in the words of the run: a whole name typed and either icon pressed, with capitals or spaces too; another login taken in a filled form with the keys or the pointer; eight sign-ins in a row with the right password; a site with one login; and each of these after a lock, with a wrong master password first too.
+
+Not tried: the install by its text and the update, as the folder held no earlier version and the browser was started with the extension loaded; where the popup stands on the screen; a fill from another device. Not certain, by the run: the icons of an open page were still grey about 3 seconds after an unlock from the popup of the toolbar, in a browser without a window. The run looked at the build before the rows of several logins of one user name lost their mark, and no run looked at the extension after that change.

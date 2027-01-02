@@ -492,12 +492,10 @@ import { isOneUserName } from "chrome-vault/src/user-names";
 
   function openMenu(
     input: HTMLInputElement,
-    { candidates, typed: [firstTyped], offer }: Choices,
+    { candidates, typed: [firstTyped, ...furtherTyped], offer }: Choices,
   ) {
     closeTheBoxThatWaitsForNothing();
-    const isOfferedTwice =
-      candidates.filter(({ id }) => id === firstTyped?.id).length > 1;
-    const current = isOfferedTwice ? undefined : firstTyped;
+    const theOneTyped = furtherTyped.length === 0 ? firstTyped : undefined;
     const host = document.createElement("vault-inline-menu");
     host.style.cssText = "all:initial;position:absolute;z-index:2147483647;";
     const root = host.attachShadow({ mode: "closed" });
@@ -525,7 +523,7 @@ import { isOneUserName } from "chrome-vault/src/user-names";
       const item = document.createElement("button");
       item.type = "button";
       item.setAttribute("role", "menuitemradio");
-      item.setAttribute("aria-checked", String(c === current));
+      item.setAttribute("aria-checked", String(c === theOneTyped));
       const title = document.createElement("div");
       title.className = "title";
       title.textContent = c.title || c.username || "(이름 없음)";

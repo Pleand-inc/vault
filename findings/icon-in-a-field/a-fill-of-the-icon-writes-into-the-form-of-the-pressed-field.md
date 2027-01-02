@@ -1,0 +1,3 @@
+# A fill of the icon writes into the form of the pressed field
+
+- waiting 2027-01-02: Read in extension/content/inline.ts while the unit a-press-of-the-icon-fills-the-login-whose-user-name-is-typed was built, and seen in no product: on a page with two sign-in forms a fill writes the password into the first field for a password of the page and the user name into the field before it, also where the icon of a field of the second form was pressed, so that a press in the second form at a site with one login fills the first. With several logins and a typed name in the second form, the unit has the press open the menu. The spec does not hold the requirement yet.

@@ -12,11 +12,12 @@ Three looks at the built extension met it, and it stands as the finding `A press
 
 - With an open vault that holds several logins of the site, a press of the icon in a sign-in form fills the login whose user name stands in the field for the user name, where that is the user name of one of those logins and the field for the password is empty. No menu opens. The names are compared without regard to capital letters and to spaces around either of them.
 - The typed user name goes before a user name that the page shows in its text.
-- Where the field for the password holds a character, where the typed name is the user name of no login of the site or of more than one, and where the form has no field for a password, the press opens the menu, as today.
+- Where the field for the password holds a character, where the typed name is the user name of no login of the site or of more than one, and where the form has no field for a password, the press opens the menu, as today. So does a press in an empty form while another form of the page holds a character.
 - The menu of a field opens with the focus of the keyboard on the row with the mark `✓ 현재`, the row of the login that the fields name, so that the return key takes that login. Today the focus is on the first row without the mark. Where no row has the mark, the focus is on the first row, as today.
-- On a page with more than one sign-in form, a fill writes into the first of them, as today. A press in another form, whose typed name the fill would carry into the first, opens the menu.
+- Where several rows of the menu are of the typed name, none of them has the mark, and the focus is on the first of them. Today the first of them has the mark.
+- On a page with more than one sign-in form, a fill writes into the first of them, as today. With several logins, a press in another form, whose typed name the fill would carry into the first, opens the menu. At a site with one login the press fills it into the first form, as today.
 - After the fill the focus of the keyboard is in a field of the form, as after each fill.
-- A login whose password is unsure is filled by no press, as today: where the typed name is that of such a login, the menu opens with its two rows, with the focus on the first of them.
+- A login whose password is unsure is filled by no press, as today: where the typed name is that of such a login, the menu opens with a row for each login as today, two of them for that login, with the focus on the first of the two.
 - After the unlock that a press of the icon asked for, the page goes on to the same: the fill of the typed name, or the menu with its focus on the row of that name.
 - The text of the extension for its user says that a typed user name chooses the login, and when the menu opens in place of the fill.
 
@@ -25,7 +26,8 @@ Accepted:
 - A person who presses the icon in a form that holds a whole login, to take another one, finds the focus on the login that is there already. The return key fills that one again, and an arrow key or the pointer takes another. Today the return key takes the first other login.
 - A person who wants another login than the one whose name stands in the field, in a form with an empty field for the password, as where a site keeps the last name, has the named login filled first, and presses the icon once more for the menu. A return key right after the first press goes to the form, where today it took the first other login from the menu.
 - Where the typed name is the user name of no login, the menu says nothing of that, and its focus is on the first row, so the return key takes that login over the typed name. This stands as a finding.
-- Where two logins have the typed name, the mark is on one of their rows, and the rows are told apart by their names alone.
+- Where two logins have the typed name, the rows are told apart by their names alone, and the return key takes the first of them, also where the form holds the other. This stands as a finding.
+- The mark `✓ 현재` stands on the row of the typed name also while the field for the password holds the password of another login, as where a person types another name over a login that was filled. This stands as a finding.
 - A page that asks for the user name alone, without a field for a password, opens the menu where its field holds the name of a login, and the return key there fills the name that already stands.
 - A typed name that differs from the user name of a login by more than capital letters and spaces around it, such as a name without its domain, is the name of no login, and the menu opens.
 - After the fill the field for the user name holds the name as the vault keeps it, and nothing else names the login that went in.

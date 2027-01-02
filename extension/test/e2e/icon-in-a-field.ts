@@ -315,6 +315,10 @@ async function followsTheTypedName() {
   log("비밀번호 칸에 글자가 있으면 목록이 적힌 아이디의 줄에서 시작함");
   await names.openTheMenuWhereNoFillFollows();
   log("적힌 아이디의 로그인이 하나가 아니거나 비밀번호 칸이 없으면 목록이 뜸");
+  await names.followThePageWhereNoNameIsTyped();
+  log(
+    "적힌 아이디가 없으면 화면에 보이는 아이디의 로그인이 채워지고, 보이지 않거나 여럿이면 목록이 뜸",
+  );
   await names.openTheMenuOfAnUnsureLogin();
   log("비밀번호가 확실하지 않은 로그인은 적힌 아이디여도 두 줄에서 고름");
   await names.fillTheOneLoginOverAnotherName();

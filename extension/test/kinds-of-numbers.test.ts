@@ -108,6 +108,7 @@ const numbersOf = {
   countOfBytes: wholeFromZero,
   countOfApprovals: wholeFromZero,
   countOfKeysWithAMark: wholeFromZero,
+  countOfUses: wholeFromOne,
   numberOfANeonKey: wholeFromZero,
   countOfAPeriod: wholeFromOne,
   minutesOfAnOpenKey: {

@@ -36,6 +36,7 @@
 | `GET /api/allowed-keys` | 기기 | 그 사람의 묻는 기기들에 [허용한 키](#허용한-키)의 목록. `{ value: [{ id, askingDevice, entry, version, allowedAt, description }] }` |
 | `PUT /api/allowed-keys/<id>` `{ askingDevice, entry, version, description, sealedKey }` | 기기 | 키를 허용하거나, 허용한 키를 항목의 지금 버전으로 다시 잠근다. 처음이면 201, 이미 있으면 200. 답은 `{ id, askingDevice, entry, version, allowedAt }` |
 | `DELETE /api/allowed-keys/<id>` | 기기 | 허용을 끝내고 잠근 글 둘을 지운다. 204 |
+| `GET /api/allowed-key-uses?timeZone=<시간대>` | 기기 | 묻는 기기가 허용한 키의 값을 받은 날의 목록. `{ value: [{ entry, askingDevice, firstAt, lastAt, times }] }`. 항목, 묻는 기기, 날마다 한 줄이고, 그날의 처음과 마지막 시각과 받은 수를 적는다. 날은 `<시간대>` 의 날이고, `Asia/Seoul` 처럼 IANA 이름으로 적는다. 마지막으로 받은 것이 늦은 줄부터, 지난 90일의 것을 많아도 300줄까지 준다. 이 요청을 모르는 서버는 404 로 답하고, 그 서버의 기기는 컴퓨터에서 쓴 기록을 보이지 않는다 |
 | `GET /api/asking-devices/<id>/allowed-keys` | 그 묻는 기기 | 그 묻는 기기에 허용한 키의 목록. `{ value: [{ id, entry, version, allowedAt, description }] }`. 이 요청을 모르는 서버는 404 로 답하고, 그 서버의 묻는 기기는 승인을 청한다 |
 | `GET /api/asking-devices/<id>/allowed-keys/<키>` | 그 묻는 기기 | 허용한 키 하나. `{ id, entry, version, allowedAt, description, sealedKey }` |
 | `PUT /api/asking-devices/<id>/offered-keys/<맡긴 키>` `{ sealedKey }` | 그 묻는 기기 | 키 하나를 그 사람의 금고에 [맡긴다](#맡긴-키). 처음이면 201, 이미 맡긴 `<맡긴 키>` 면 아무것도 바꾸지 않고 200. 답은 `{ id, offeredAt }` |
@@ -77,7 +78,7 @@
 
 ## 묻는 기기
 
-묻는 기기는 한 Mac 의 명령이 그 사람의 기기들에게 물을 때의 신분이다. id 하나와 키 쌍 둘이고, 계정의 기기가 아니어서 `GET /api/devices` 에
+묻는 기기는 한 컴퓨터의 명령이 그 사람의 기기들에게 물을 때의 신분이다. id 하나와 키 쌍 둘이고, 계정의 기기가 아니어서 `GET /api/devices` 에
 나오지 않는다. `addedBy` 는 그것을 더한 기기의 id 다.
 
 묻는 기기는 요청에 [기기의 서명](#티켓과-기기의-서명)을 붙이고, `vault-device` 에 자기 id 를 적는다. 승인을 청하는 세 요청과, 허용한 키를 읽는 두 요청만 부른다.
@@ -86,7 +87,7 @@
 
 `POST /api/approvals` 가 거부되는 것은 셋이다.
 
-| 상태 | `reason` | 언제 |
+| 상태 | 이유 | 언제 |
 | --- | --- | --- |
 | 409 | `another-state` 와 기다리는 승인의 `id` | 그 묻는 기기가 청한 승인이 이미 기다릴 때. 그 승인을 `DELETE` 로 끝내고 다시 청할 수 있다 |
 | 409 | `another-state` | 그 묻는 기기가 같은 바이트의 `question` 을 전에 보냈을 때 |
@@ -94,7 +95,7 @@
 
 `POST /api/asking-devices` 의 409 는 둘이다.
 
-| `reason` | 언제 |
+| 이유 | 언제 |
 | --- | --- |
 | `keys-are-taken` | 공개 키 하나를 이미 다른 기기나 묻는 기기가 가지고 있을 때. 끝나지 않은 묻는 기기가 10대이면, 그 키를 같은 사람의 것이 가지고 있을 때만 |
 | `another-state` | 끝나지 않은 묻는 기기가 10대일 때. 그 키를 다른 사람의 것이 가지고 있어도 이것이다 |
@@ -200,7 +201,7 @@
 
 회사의 요청이 거부되는 차례는 413, 401, 회사가 UUID 가 아닌 400, 구성원이 아닌 404, 나머지 400 이다. 서명이 맞지 않는 400 만은 403, 404, 409 의 뒤에 온다.
 
-| 상태 | `reason` | 언제 |
+| 상태 | 이유 | 언제 |
 | --- | --- | --- |
 | 403 | `may-not-manage` | 관리하는 권한이 없는 사람의 `roots`, 권한을 가진 기기가 아닌데 기다리거나 서명이 있는 기기에 서명하거나 권한을 줄 때, 남의 기기를 끝낼 때 |
 | 403 | `not-signed` | 그 회사에 서명된 기기가 아닌데 항목을 읽거나 쓸 때 |
@@ -214,17 +215,16 @@
 
 ## 거부
 
-거부는 상태와 이유로 온다. 이유는 `error` 의 `code` 나 `reason` 에 한 단어로 적고, 둘 다 적으면 같은 단어다. `error` 에는 사람이 읽을 `message` 도 있다. 함께 오는 값은 `error` 의 밖에 적는다.
+거부는 상태와 이유로 온다. 이유는 `error` 의 `code` 에만 한 단어로 적고, `error` 에는 사람이 읽을 `message` 도 있다. 함께 오는 값은 `error` 의 밖에 적는다.
 
 ```json
 {
   "error": { "code": "another-state", "message": "…" },
-  "reason": "another-state",
   "id": "…"
 }
 ```
 
-Chrome 확장과 명령은 `error` 만 있는 답, `reason` 만 있는 답, 둘 다 있는 답을 모두 읽는다. 전에 받은 확장과 명령은 `reason` 만 읽는다.
+Chrome 확장과 명령은 이유를 `error` 대신 `reason` 에 적은 답도 읽는다. 1.1.83 보다 먼저 받은 확장과 명령은 `reason` 만 읽으므로, `error` 만 적는 서버의 이유를 알지 못한다.
 
 | 상태 | 이유 |
 | --- | --- |
@@ -239,7 +239,7 @@ Chrome 확장과 명령은 `error` 만 있는 답, `reason` 만 있는 답, 둘 
 
 ## 전의 주소
 
-넷은 전에 다른 주소였다. 전에 받은 확장은 이 주소로 묻고, 전에 설치한 iPhone 앱은 첫 줄의 것으로 묻는다. 하는 일과 거부는 지금의 주소와 같다. 지금의 확장과 iPhone 앱은 전의 주소로 묻지 않으므로, 서버는 지금의 주소에 답해야 한다.
+넷은 전에 다른 주소였다. 1.1.83 보다 먼저 받은 확장은 이 주소로 묻고, 전에 설치한 iPhone 앱은 첫 줄의 것으로 묻는다. 지금의 확장과 iPhone 앱은 묻지 않는다. 서버는 지금의 주소에 답해야 하고, 전의 주소에는 답하지 않아도 된다. 답하지 않는 서버에서는 먼저 받은 확장이 네 가지 일을, 먼저 받은 앱이 첫 줄의 일을 하지 못한다. 답하는 서버에서는 하는 일과 거부가 지금의 주소와 같다.
 
 | 전의 주소 | 지금의 주소 |
 | --- | --- |

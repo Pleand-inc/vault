@@ -40,6 +40,8 @@ import { milliseconds } from "code-checks/values/time";
 import type { Page } from "puppeteer-core";
 
 const password = "pw of a vault without a server";
+const sentenceOfAMadeVault =
+  "금고를 만들었어요. 금고를 연 채 사이트에 로그인하면 저장할지 물어요. 그 사이트에서 도구 모음의 Chrome Vault 아이콘을 눌러 직접 추가할 수도 있어요";
 const nextPassword = "next pw of a vault without a server";
 const passwordOfAnEntry = "S3cret!pw#42";
 const domainOfAnotherBuild = "vault.company.example";
@@ -463,7 +465,37 @@ const scenarios = {
       ),
       [] satisfies Entry[],
     );
+    await untilTheTextIs(options, "#page-msg", sentenceOfAMadeVault);
+    assert.equal(await shows(options, "#card-pending"), false);
+    await sleep(milliseconds.of(2000));
+    assert.equal(
+      await options.$eval("#page-msg", (message) => message.textContent),
+      sentenceOfAMadeVault,
+    );
   },
+
+  "A file that was made while the recovery key of a master password was shown":
+    async () => {
+      await beginWith({ vault: null });
+      const options = await optionsWithoutAVault();
+      await options.type("#setup-pw", password);
+      await options.type("#setup-pw2", password);
+      await options.click("#btn-setup");
+      await untilShown(options, "#card-pending");
+      fs.writeFileSync(browser.file, JSON.stringify(plainVault));
+      await options.click("#pending-ack");
+      await options.click("#btn-pending-confirm");
+      await untilTheTextIs(
+        options,
+        "#pending-msg",
+        "그 사이 다른 곳에서 금고 파일을 만들었어요. 화면을 새로고침해 주세요",
+      );
+      assert.deepEqual(vaultOfTheFile(), plainVault);
+      assert.doesNotMatch(
+        await options.$eval("body", (body) => body.textContent),
+        /금고를 만들었어요/,
+      );
+    },
 
   "The popup of a vault without a passkey": async () => {
     await beginWith({ vault: plainVault });

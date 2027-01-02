@@ -1,0 +1,3 @@
+# An unlock with the passkey that a press of the icon asked for goes on to what the press was for
+
+- waiting 2027-01-02: Read before the build of the unit the-menu-opens-after-the-unlock-that-the-icon-asked-for, by a run that read its change as the user: a person who pressed the icon with a locked vault and opens the vault with `패스키로 열기` is on the settings page in a tab of its own afterwards, and presses the icon again in the tab of the form. A vault without a master password is opened in this way alone. That unit goes on after the master password alone. The spec does not hold the requirement yet.

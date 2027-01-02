@@ -1,10 +1,11 @@
 import type { OpenVault } from "chrome-vault/src/connection";
+import { siteOf } from "chrome-vault/src/public-suffixes";
 import { z } from "chrome-vault/src/schemas";
 import { keepASealedItem, sealedItemOf } from "chrome-vault/src/sealed-items";
 import type { PlaceOfAnItem } from "chrome-vault/src/sealed-items";
 import { nameOfTheSitesNotAskedOf } from "chrome-vault/src/store";
 import { openVaultOfThisDevice } from "chrome-vault/src/this-device";
-import { isOneUserName } from "chrome-vault/src/typed-login";
+import { isOneUserName } from "chrome-vault/src/user-names";
 
 const nameOfTheLoginsLeft = "typed-logins-left";
 const nameOfTheLock = "chrome-vault/what-is-not-asked";
@@ -63,6 +64,11 @@ export const leaveTheLogin = ({ site, username }: LoginLeft) =>
 export async function sitesNotAsked() {
   const holder = await openVaultOfThisDevice();
   return holder === null ? [] : (await sitesKeptBy(holder)).toSorted();
+}
+
+export async function isAtASiteLeft(address: string) {
+  const site = await siteOf(address);
+  return site !== null && (await sitesNotAsked()).includes(site);
 }
 
 export const leaveTheSite = (site: string) =>

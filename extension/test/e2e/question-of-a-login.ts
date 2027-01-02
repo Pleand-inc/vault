@@ -8,7 +8,7 @@ import {
 } from "chrome-vault/test/e2e/parts-in-a-page";
 import { plain } from "code-checks/values/kind";
 import { milliseconds } from "code-checks/values/time";
-import type { Page } from "puppeteer-core";
+import type { MouseClickOptions, Page } from "puppeteer-core";
 
 const longerThanTheTimeBeforeAQuestion = milliseconds.of(1_900);
 const longerThanTheTimeBeforeAPress = milliseconds.of(700);
@@ -80,10 +80,14 @@ export async function placeOf(page: Page, name: string) {
   return { x: plain(button.x), y: plain(button.y) };
 }
 
-export async function pressInTheQuestion(page: Page, name: string) {
+export async function pressInTheQuestion(
+  page: Page,
+  name: string,
+  press: MouseClickOptions = {},
+) {
   await sleep(longerThanTheTimeBeforeAPress);
   const { x, y } = await placeOf(page, name);
-  await page.mouse.click(x, y);
+  await page.mouse.click(x, y, press);
 }
 
 export async function comeTo(page: Page, name: string) {

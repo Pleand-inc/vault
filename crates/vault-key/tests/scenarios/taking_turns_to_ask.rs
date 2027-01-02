@@ -10,7 +10,7 @@ use std::thread;
 use std::time::Duration;
 
 const TIME_IN_WHICH_NOTHING_HAPPENS: Duration = Duration::from_millis(400);
-const MESSAGE_OF_A_WAIT_THAT_WAS_TOO_LONG: &str = "키를 열지 못했습니다. 이 Mac의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝난 뒤 다시 실행하세요.";
+const MESSAGE_OF_A_WAIT_THAT_WAS_TOO_LONG: &str = "키를 열지 못했습니다. 이 컴퓨터의 다른 요청이 승인을 기다리고 있습니다. 그 요청이 끝난 뒤 다시 실행하세요.";
 
 fn a_run_has_its_turn(mac: &ConnectedMac) -> bool {
     let turn = File::open(mac.world.places().turn_file).unwrap();

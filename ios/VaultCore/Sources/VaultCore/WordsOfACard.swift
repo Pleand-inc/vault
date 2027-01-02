@@ -6,7 +6,7 @@ public enum WordsOfACard {
   public static let noUsername = "아이디 없음"
   public static let noLogin = "이 기기의 금고에 이 사이트의 계정이 없어요"
   static let notConfirmed =
-    "확인할 수 없는 승인 요청이 있어요. 회사 계정 페이지에서 명령을 연결한 Mac을 확인해 주세요"
+    "확인할 수 없는 승인 요청이 있어요. 회사 계정 페이지에서 명령을 연결한 컴퓨터를 확인해 주세요"
   static let over = "이미 끝난 요청이에요"
 
   private static let minutesInAnHour = 60

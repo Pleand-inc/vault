@@ -44,6 +44,10 @@ interface VaultMessageToTheIcon {
   box: VaultBox | null;
 }
 
+interface VaultMessageToGoOn {
+  type: "go-on-after-the-unlock";
+}
+
 interface VaultInlineStatus {
   ok: boolean;
   state: VaultInlineState;
@@ -221,6 +225,8 @@ declare var vaultChooseCandidate: (
 declare var vaultFillTheNewPassword:
   | ((password: string) => boolean)
   | undefined;
+
+declare var vaultCloseTheBoxOfAMadePassword: (() => void) | undefined;
 
 declare var vaultInlineStarted: boolean | undefined;
 

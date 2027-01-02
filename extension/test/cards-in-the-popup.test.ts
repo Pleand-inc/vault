@@ -20,7 +20,7 @@ import {
 import { seconds } from "code-checks/values/time";
 
 const notConfirmed =
-  "확인할 수 없는 승인 요청이 있어요. 회사 계정 페이지에서 명령을 연결한 Mac을 확인해 주세요";
+  "확인할 수 없는 승인 요청이 있어요. 회사 계정 페이지에서 명령을 연결한 컴퓨터를 확인해 주세요";
 const importantKey = "중요한 키";
 const records = keyAsked("records", "production");
 
@@ -54,7 +54,7 @@ test("an open popup asks every 5 seconds and shows an approval that comes within
   assert.deepEqual(popup.texts(), []);
 });
 
-test("a card shows the Mac, the program, the keys and the time of the question, with `승인` and `거절`", async () => {
+test("a card shows the 컴퓨터, the program, the keys and the time of the question, with `승인` and `거절`", async () => {
   const { mac, popup } = await deviceWithAPopup();
   mac.asksFor("first", "second");
   await pass(seconds.of(120));

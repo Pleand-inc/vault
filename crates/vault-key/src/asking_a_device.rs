@@ -59,7 +59,7 @@ impl fmt::Display for Fault {
             Self::Question(cause) => write!(formatter, "{cause}"),
             Self::TurnNotTaken(cause) => write!(
                 formatter,
-                "이 Mac의 다른 요청과 차례를 나누지 못했습니다: {cause}"
+                "이 컴퓨터의 다른 요청과 차례를 나누지 못했습니다: {cause}"
             ),
             Self::SignalsNotHeard(cause) => {
                 write!(formatter, "신호를 받을 준비를 하지 못했습니다: {cause}")

@@ -278,13 +278,16 @@ test("a form that asks for the present password too gets no password while the p
   });
 });
 
-test("no message to the page holds a made password", async () => {
+test("no answer to the page holds a made password, and neither does a message that it did not ask for, such as the one that shows a box", async () => {
   const tab = new TabWithASignUp();
   const answer = await tab.makes("kim");
   const password = tab.lastPassword();
+  const state = await tab.status();
+  await lockTheVault();
+  await tab.presses();
 
-  const told = [answer, await tab.status(), ...computer.messagesToThePages];
-
+  assert.notEqual(tab.box, null);
+  const told = [answer, state, ...computer.messagesToThePages];
   assert.equal(JSON.stringify(told).includes(password), false);
 });
 

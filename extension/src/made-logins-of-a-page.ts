@@ -9,8 +9,9 @@ import { siteOfAnAddress } from "chrome-vault/src/public-suffixes";
 import type { PublicSuffixes } from "chrome-vault/src/public-suffixes";
 import { z } from "chrome-vault/src/schemas";
 import { entryFillability } from "chrome-vault/src/site";
-import { isOneUserName, keptLogin } from "chrome-vault/src/typed-login";
+import { keptLogin } from "chrome-vault/src/typed-login";
 import type { TypedLogin } from "chrome-vault/src/typed-login";
+import { isOneUserName } from "chrome-vault/src/user-names";
 import { isKey } from "chrome-vault/src/vault";
 import type { Entry } from "chrome-vault/src/vault";
 

@@ -1,0 +1,3 @@
+# The list of the popup says that a login whose question was closed is not asked about again
+
+- waiting 2027-01-02: Seen in the built extension by a look after the build of the unit the-list-says-that-the-site-has-no-login-yet: after `닫기` at the question for a login, the popup at that site said `다음에 로그인할 때 저장할지 물어요. + 추가로 직접 넣을 수도 있어요`, a second sign-in with the same user name brought no question, and the popup then said the same sentence again. The text of the extension for its user says that `닫기` ends the question for that login until the browser is closed, and the popup does not. The spec does not hold the requirement yet.

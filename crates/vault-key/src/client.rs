@@ -97,7 +97,7 @@ impl fmt::Display for Failure {
             Self::Refused(why) => write!(formatter, "{why}"),
             Self::NotEnrolledAfterTheUpdate => write!(
                 formatter,
-                "{}\n인증 앱에 등록한 Mac 이면 인증 앱의 새 코드로 키를 다시 여세요.",
+                "{}\n인증 앱에 등록한 컴퓨터면 인증 앱의 새 코드로 키를 다시 여세요.",
                 Why::NotEnrolled
             ),
             Self::AnotherAnswer(answer) => write!(

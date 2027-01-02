@@ -337,7 +337,7 @@ test("`명령 연결 끊기` asks the question of the page of the account, and `
   await popup.card().press("명령 연결 끊기");
 
   assert.deepEqual(questionShown(), [
-    "작업실 맥의 명령 연결을 끊을까요? 다시 쓰려면 그 Mac에서 새로 연결해야 해요",
+    "작업실 맥의 명령 연결을 끊을까요? 다시 쓰려면 그 컴퓨터에서 새로 연결해야 해요",
     "연결 끊기",
     "취소",
   ]);

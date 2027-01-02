@@ -16,6 +16,8 @@ import {
   sleep,
   waitUntil,
 } from "chrome-vault/test/e2e/changing-browser";
+import { contrastOf } from "chrome-vault/test/e2e/contrast";
+import { theIconHasOneLook } from "chrome-vault/test/e2e/look-of-the-icon";
 import { MacWithCommands } from "chrome-vault/test/e2e/mac-with-commands";
 import {
   boxOf,
@@ -53,9 +55,9 @@ const theApprovalIsRefused = "승인이 거절됐어요";
 const theServerIsAway =
   "승인을 청할 서버에 연결하지 못했어요. 금고를 잠금 해제해 채워 주세요";
 const theScreenIsLocked =
-  "이 Mac의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못했어요. 화면 잠금을 풀고 다시 눌러 주세요";
+  "이 컴퓨터의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못했어요. 화면 잠금을 풀고 다시 눌러 주세요";
 const theConnectionEnded =
-  "이 Mac의 명령 연결이 끊겼어요. 다시 연결하려면 확장의 회사 계정 페이지를 열어 주세요";
+  "이 컴퓨터의 명령 연결이 끊겼어요. 다시 연결하려면 확장의 회사 계정 페이지를 열어 주세요";
 const given = { username: "main of D2", password: "password of 본점" };
 const own = { username: "own of M", password: "password of M" };
 
@@ -122,20 +124,6 @@ const changesOfTheStylesIn = (page: Page) =>
     observer.disconnect();
     return changes;
   }, oneSecond);
-
-const popupIsOpen = () =>
-  chromium.browser
-    .targets()
-    .some((target) => target.url() === chromium.address("popup/popup.html"));
-
-async function closeThePopup() {
-  await waitUntil("the popup is open", popupIsOpen);
-  const popup = await chromium.browser.waitForTarget(
-    (target) => target.url() === chromium.address("popup/popup.html"),
-  );
-  await (await popup.asPage()).close();
-  await waitUntil("the popup is closed", () => !popupIsOpen());
-}
 
 async function vaultIsOpen() {
   const script = await chromium.script();
@@ -207,7 +195,7 @@ async function connectsTheCommands() {
   await account.close();
   await lockTheVault();
   log(
-    "명령을 연결하기 전의 아이콘은 잠금 해제를 말하고, 계정 페이지에서 이 Mac 의 명령을 연결함",
+    "명령을 연결하기 전의 아이콘은 잠금 해제를 말하고, 계정 페이지에서 이 컴퓨터의 명령을 연결함",
   );
 }
 
@@ -319,6 +307,13 @@ async function asksNothingAfterAPressOfAScript() {
   log("페이지의 스크립트가 누른 아이콘은 아무것도 묻지 않음");
 }
 
+async function keepsTheColorsOfTheIcon() {
+  const page = await openedLogin();
+  await theIconHasOneLook(page, "asks a device");
+  await page.close();
+  log("다른 기기에 묻는 아이콘의 색은 기기가 어두운 화면을 쓸 때도 같음");
+}
+
 async function fillsAfterAnApproval(device: Asked) {
   const { page, approval } = await device.pageThatWaits("/login?next=/orders");
   const question = await device.questionOf(approval);
@@ -345,7 +340,7 @@ async function fillsAfterAnApproval(device: Asked) {
     Object.values(given),
   );
   log(
-    `승인 뒤 ${timeOfTheFill} ms 만에 두 입력란이 차고 금고는 잠긴 채. 계정은 확장의 저장소, 백그라운드의 메모리와 콘솔, Mac 의 파일에 없음`,
+    `승인 뒤 ${timeOfTheFill} ms 만에 두 입력란이 차고 금고는 잠긴 채. 계정은 확장의 저장소, 백그라운드의 메모리와 콘솔, 컴퓨터의 파일에 없음`,
   );
   const second = await openedLogin();
   await pressTheIcon(second);
@@ -523,24 +518,6 @@ async function worksWithTheKeyboard(device: Asked) {
   );
 }
 
-const partsOf = (color: string) =>
-  (color.match(/[\d.]+/gu) ?? []).slice(0, 3).map(Number);
-
-function luminanceOf(color: string) {
-  const [red = 0, green = 0, blue = 0] = partsOf(color).map((part) => {
-    const share = part / 255;
-    return share <= 0.040_45 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-}
-
-function contrastOf(...colors: [string, string]) {
-  const [dark = 0, light = 0] = colors
-    .map(luminanceOf)
-    .toSorted((one, other) => one - other);
-  return (light + 0.05) / (dark + 0.05);
-}
-
 async function fitsANarrowPage(device: Asked) {
   const { page } = await device.pageThatWaits();
   await page.setViewport({ width: 320, height: 480 });
@@ -604,17 +581,29 @@ async function saysWhyItEnded(device: Asked) {
   assert.ok(host);
   process.kill(Number(host.id), "SIGKILL");
   await untilTheBoxSays(page, noLoginCame);
-  assert.equal(popupIsOpen(), false);
+  assert.equal(chromium.popupIsOpen(), false);
   await pressInTheBox(page, "닫기");
   await untilTheBoxIsGone(page);
-  chromium.server.isAway = true;
-  await pressTheIcon(page);
-  await untilTheBoxSays(page, theServerIsAway);
-  await closeThePopup();
-  chromium.server.isAway = false;
   await page.close();
   log(
-    "잠긴 화면, 신호로 끝난 호스트, 닿지 않는 서버: 상자가 저마다의 이유를 말하고 서버에 닿지 않을 때만 팝업이 열림",
+    "잠긴 화면, 신호로 끝난 호스트: 상자가 저마다의 이유를 말하고 팝업은 열리지 않음",
+  );
+}
+
+async function goesOnFromTheVaultOfTheMac() {
+  const page = await openedLogin();
+  chromium.server.isAway = true;
+  const popup = await chromium.popupAfter(() => pressTheIcon(page));
+  await untilTheBoxSays(page, theServerIsAway);
+  await chromium.typeTheMasterPasswordIn(popup);
+  await waitUntil("the popup is closed", () => !chromium.popupIsOpen());
+  await untilTheFormHolds(page, own.username, own.password);
+  assert.equal(await boxOf(page), null);
+  chromium.server.isAway = false;
+  await page.close();
+  await lockTheVault();
+  log(
+    "닿지 않는 서버: 상자가 이유를 말하고 팝업이 열리며, 거기에서 금고를 열면 이 금고의 계정이 채워지고 상자가 없어짐",
   );
 }
 
@@ -702,14 +691,13 @@ async function endsWithTheConnection(device: Asked) {
   const { page, approval } = await device.pageThatWaits();
   device.endsTheMacOf(approval);
   await untilTheBoxSays(page, theConnectionEnded);
-  assert.equal(popupIsOpen(), false);
+  assert.equal(chromium.popupIsOpen(), false);
   await page.reload();
   await untilTheIconSays(page, titleThatOpens);
-  await pressTheIcon(page);
-  await waitUntil("the popup is open", popupIsOpen);
+  await chromium.popupAfter(() => pressTheIcon(page));
   await page.close();
   log(
-    "Mac 의 연결을 끊으면 상자가 그렇다고 하고, 다시 읽은 페이지의 아이콘은 잠금 해제로 돌아감",
+    "컴퓨터의 연결을 끊으면 상자가 그렇다고 하고, 다시 읽은 페이지의 아이콘은 잠금 해제로 돌아감",
   );
 }
 
@@ -729,6 +717,7 @@ try {
     new DeviceThatApproves(await chromium.server.accountOfTheDevice()),
   );
   await asksNothingAfterAPressOfAScript();
+  await keepsTheColorsOfTheIcon();
   await fillsAfterAnApproval(device);
   await leavesTheNameThatWasTyped(device);
   await goesOnOverThePagesOfItsOrigin(device);
@@ -739,6 +728,7 @@ try {
   await fitsANarrowPage(device);
   await saysThatThereIsNothingToFill(device);
   await saysWhyItEnded(device);
+  await goesOnFromTheVaultOfTheMac();
   await endsWhenTheVaultOpens(device);
   await keepsTheScriptAwakeWhileItWaits(device);
   await endsWithTheConnection(device);

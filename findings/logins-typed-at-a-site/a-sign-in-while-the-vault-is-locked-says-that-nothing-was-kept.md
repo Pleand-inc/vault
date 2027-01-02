@@ -1,0 +1,4 @@
+# A sign-in while the vault is locked says that nothing was kept
+
+- waiting 2027-01-02: Seen in the built extension by a look after the build of the unit the-parts-in-a-page-follow-the-look-of-the-device: a person signed in by hand while the vault was locked, and the page showed no question and no sign that the login was not kept. The text of the extension for its user says that the question comes while the vault is open, and the page does not. The spec does not hold the requirement yet.
+- waiting 2027-01-02: Seen in the built extension by a look after the build of the unit a-made-vault-says-how-a-login-gets-in: after the browser was closed and started again the vault was locked, a sign-in at a new site passed without a question and without a sign, and after an unlock the site still did not ask, so that the sign-in has to be made again.

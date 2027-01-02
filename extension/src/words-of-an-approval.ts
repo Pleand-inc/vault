@@ -46,7 +46,7 @@ export const pickALogin = "채울 계정을 골라 주세요";
 export const noUsername = "아이디 없음";
 export const noLoginForTheSite = "이 기기의 금고에 이 사이트의 계정이 없어요";
 export const theApprovalIsNotConfirmed =
-  "확인할 수 없는 승인 요청이 있어요. 회사 계정 페이지에서 명령을 연결한 Mac을 확인해 주세요";
+  "확인할 수 없는 승인 요청이 있어요. 회사 계정 페이지에서 명령을 연결한 컴퓨터를 확인해 주세요";
 export const theApprovalIsOver = "이미 끝난 요청이에요";
 export const theApprovalIsOverAfterAnAnswer =
   `${theApprovalIsOver}. 앞서 보낸 답이 전해졌을 수 있어요` as const;

@@ -10,11 +10,14 @@ import {
 } from "chrome-vault/test/e2e/changing-browser";
 import type { PixelsOfAPage } from "chrome-vault/test/e2e/changing-browser";
 import { pressTheIconIn } from "chrome-vault/test/e2e/list-at-a-field";
+import { theIconHasOneLook } from "chrome-vault/test/e2e/look-of-the-icon";
 import { iconsOf } from "chrome-vault/test/e2e/parts-in-a-page";
 import {
   SitesOfATab,
   siteOfTheLogin,
 } from "chrome-vault/test/e2e/sites-of-a-tab";
+import { TypedNamesAtAPress } from "chrome-vault/test/e2e/typed-names-at-a-press";
+import { UnlocksAfterAPress } from "chrome-vault/test/e2e/unlocks-after-a-press";
 import { entryOf } from "chrome-vault/test/match-devices";
 import { plain } from "code-checks/values/kind";
 import { milliseconds } from "code-checks/values/time";
@@ -286,6 +289,72 @@ async function standsBesideTheButtonsWhileLocked() {
   log("잠긴 금고에서도 아이디 칸과 비밀번호 칸 모두 비켜 섬");
 }
 
+const wordsOfTheStates = {
+  fills: "채울 수 있는 칸",
+  "is locked": "잠긴 금고",
+} as const;
+
+async function keepsItsColors(state: keyof typeof wordsOfTheStates) {
+  const page = await tabWith(fieldWith(""));
+  await untilTheIconsStandAt(page, atTheSide);
+  await theIconHasOneLook(page, state);
+  await page.close();
+  log(
+    `${wordsOfTheStates[state]}: 아이콘의 색은 기기가 어두운 화면을 쓸 때도 같음`,
+  );
+}
+
+async function followsTheTypedName() {
+  await chromium.unlockWithoutAPage();
+  const names = new TypedNamesAtAPress(chromium, sites);
+  await names.fillTheLoginOfTheTypedName();
+  log("비밀번호 칸이 비어 있으면 적힌 아이디의 로그인이 목록 없이 채워짐");
+  await names.goBeforeANameThatThePageShows();
+  log("화면에 다른 아이디가 보여도 적힌 아이디의 로그인이 채워짐");
+  await names.openTheMenuOverAPassword();
+  log("비밀번호 칸에 글자가 있으면 목록이 적힌 아이디의 줄에서 시작함");
+  await names.openTheMenuWhereNoFillFollows();
+  log("적힌 아이디의 로그인이 하나가 아니거나 비밀번호 칸이 없으면 목록이 뜸");
+  await names.followThePageWhereNoNameIsTyped();
+  log(
+    "적힌 아이디가 없으면 화면에 보이는 아이디의 로그인이 채워지고, 보이지 않거나 여럿이면 목록이 뜸",
+  );
+  await names.openTheMenuOfAnUnsureLogin();
+  log("비밀번호가 확실하지 않은 로그인은 적힌 아이디여도 두 줄에서 고름");
+  await names.fillTheOneLoginOverAnotherName();
+  log("하나뿐인 로그인은 다른 아이디가 적혀 있어도 채워짐");
+  await names.openTheMenuInAFormThatAFillDoesNotReach();
+  log("채우기가 닿지 않는 둘째 양식에서는 그 양식에 적힌 아이디로 목록이 뜸");
+}
+
+async function goesOnAfterTheUnlockThatItAskedFor() {
+  const unlocks = new UnlocksAfterAPress(chromium, sites);
+  await unlocks.fillTheOneLoginOfASite();
+  log("아이콘이 연 팝업에서 금고를 열면 하나뿐인 로그인이 채워짐");
+  await unlocks.fillTheLoginThatThePageNames();
+  log("로그인이 여럿이어도 화면에 아이디가 보이는 로그인이 목록 없이 채워짐");
+  await unlocks.followTheTypedName();
+  log("적힌 아이디가 있으면 금고를 연 뒤에도 그 로그인을 따름");
+  await unlocks.openTheMenuOfSeveralLogins();
+  log("로그인이 여럿이면 목록이 뜨고, 다음 Enter 가 첫 줄을 채움");
+  await unlocks.pressTheFirstRowWithAKeyLetGoBefore();
+  log("팝업에서 이미 뗀 Enter 는 페이지의 첫 누름부터 첫 줄을 채움");
+  await unlocks.openTheMenuThatOffersANewPassword();
+  log("새 비밀번호 칸에서는 만들기를 내놓는 목록이 뜨고 아무것도 만들지 않음");
+  await unlocks.leaveAPopupWithAMessageOpen();
+  log("목록 위에 알릴 것이 있는 팝업은 채운 뒤에도 남음");
+  await unlocks.showTheListWhereThePageHasNothingToGoOnTo();
+  log("이어서 할 것이 없으면 팝업의 목록이 나오고 페이지는 그대로임");
+  await unlocks.leaveThePageAfterAnUnlockElsewhere();
+  log("다른 곳에서 연 금고는 페이지를 그대로 두고, 아이콘을 다시 누르면 채움");
+  await unlocks.goOnAfterAnAskingThatEnded();
+  log(
+    "다른 기기에 묻다 끝나 열린 팝업도 이어서 채우거나 목록을 띄우고 상자가 없어짐. 다른 탭 위에 열린 팝업은 물은 페이지를 그대로 둠",
+  );
+  await unlocks.keepTheBoxOfAnAskingWithNothingToGoOnTo();
+  log("묻다 끝난 뒤에 이어서 할 것이 없으면 팝업의 목록이 나오고 상자가 남음");
+}
+
 chromium.prepare();
 try {
   await chromium.start();
@@ -294,7 +363,11 @@ try {
   await standsBesideWhatAFieldHolds();
   await leavesThePressesApart();
   await followsWhatHappens();
+  await keepsItsColors("fills");
   await standsBesideTheButtonsWhileLocked();
+  await keepsItsColors("is locked");
+  await followsTheTypedName();
+  await goesOnAfterTheUnlockThatItAskedFor();
   assert.deepEqual(chromium.errors, []);
   console.log("icon in a field: ok");
 } finally {

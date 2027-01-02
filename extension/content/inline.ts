@@ -1,20 +1,29 @@
+import { colorsOfThePart } from "chrome-vault/src/colors-in-a-page";
 import { FieldsOfThePage } from "chrome-vault/src/login-in-the-fields";
 import {
   placeOfTheIconIn,
   sizeOfTheIcon,
 } from "chrome-vault/src/place-in-a-field";
 import {
+  hearThePressesFirst,
   isInSight,
+  keepFromThePage,
   keepTheFocusInThePage,
+  keepTheRepeatsOfAReturnKeyPressedElsewhere,
+  keepTheRepeatsOfItsKey,
+  keepWhatFollowsThePress,
   pressedByKeyboard,
   trustworthyClick,
 } from "chrome-vault/src/presses-in-a-page";
 import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
+import { isOneUserName } from "chrome-vault/src/user-names";
 
 (() => {
   if (globalThis.vaultInlineStarted) return;
   globalThis.vaultInlineStarted = true;
   globalThis.vaultFillTheNewPassword = fillTheNewPassword;
+  globalThis.vaultCloseTheBoxOfAMadePassword = closeTheBoxOfAMadePassword;
+  hearThePressesFirst();
 
   function removeLeftoversOfEarlierInstance() {
     for (const el of document.querySelectorAll(
@@ -105,6 +114,10 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
     );
   }
 
+  function isMessageToGoOn(message: unknown): message is VaultMessageToGoOn {
+    return isRecord(message) && message.type === "go-on-after-the-unlock";
+  }
+
   async function send<Answer>(
     message: VaultInlineMessage,
     isAnswer: (answer: unknown) => answer is Answer,
@@ -125,9 +138,17 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
     fields: HTMLInputElement[];
     form: VaultFormForANewPassword;
   }
+  interface BoxOnThePage extends VaultBox {
+    isOfAMadePassword?: boolean;
+  }
+  interface MenuOfAField {
+    host: HTMLElement;
+    root: ShadowRoot;
+    input: HTMLInputElement;
+  }
   interface Choices {
     candidates: VaultCandidate[];
-    current?: VaultCandidate;
+    typed: VaultCandidate[];
     offer?: Offer;
   }
 
@@ -137,10 +158,11 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
   let endOfTheBox: ReturnType<typeof setTimeout> | undefined;
 
   const icons = new Map<HTMLInputElement, Icon>();
-  let menu: { host: HTMLElement; input: HTMLInputElement } | undefined;
+  let menu: MenuOfAField | undefined;
   let box: ReturnType<typeof makeBox> | undefined;
   let fieldOfTheBox: HTMLInputElement | undefined;
   let fieldToPressAgain: HTMLInputElement | undefined;
+  let fieldPressedWhileLocked: HTMLInputElement | undefined;
   let nextBoxTakesTheFocus = false;
   let hasTakenTheAsking = false;
   let status: VaultInlineStatus | undefined;
@@ -315,57 +337,87 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
 
   const anyFieldFilled = () => [...icons.keys()].some((el) => el.value !== "");
 
-  const candidateTypedInAField = (candidates: VaultCandidate[]) => {
-    const typed = [...icons.keys()]
-      .filter((el) => el.type !== "password")
-      .map((el) => el.value.trim().toLowerCase());
-    const found = candidates.find(
-      (c) => c.username && typed.includes(c.username.toLowerCase()),
+  function candidatesTypedBeside(
+    { form }: HTMLInputElement,
+    candidates: VaultCandidate[],
+  ) {
+    const typed = loginFields()
+      .filter(([field, kind]) => kind === "username" && field.form === form)
+      .map(([field]) => field.value)
+      .filter((userName) => userName.trim() !== "");
+    return candidates.filter(({ username }) =>
+      typed.some((userName) => isOneUserName(username, userName)),
     );
-    const isOfferedTwice =
-      candidates.filter((c) => c.id === found?.id).length > 1;
-    return isOfferedTwice ? undefined : found;
-  };
+  }
+
+  const fieldThatAFillGivesThePassword = () =>
+    loginFields().find(([, kind]) => kind === "password")?.[0];
+
+  function lacksAPasswordBeside({ form }: HTMLInputElement) {
+    const password = fieldThatAFillGivesThePassword();
+    return password?.form === form && password.value === "";
+  }
 
   async function onIconClick(input: HTMLInputElement) {
     closeMenu();
     const s = await getStatus(true);
     if (s.state === "locked") {
+      fieldPressedWhileLocked = input;
       await send({ type: "inline-unlock" }, isInlineResult);
       return;
     }
     if (s.state === "asks-a-device") {
+      fieldPressedWhileLocked = input;
       fieldOfTheBox = input;
       hasTakenTheAsking = true;
       const result = await send({ type: "inline-ask" }, isInlineResult);
       if (!result.ok) forgetStatus();
       return;
     }
+    await fillOrOpenTheMenu(input, s);
+  }
+
+  async function goOnAfterTheUnlock() {
+    const input = fieldPressedWhileLocked;
+    fieldPressedWhileLocked = undefined;
+    if (input === undefined) return false;
+    const s = await getStatus(true);
+    if (!loginFields().some(([field]) => field === input)) return false;
+    keepTheRepeatsOfAReturnKeyPressedElsewhere();
+    await scan();
+    return fillOrOpenTheMenu(input, s);
+  }
+
+  async function fillOrOpenTheMenu(
+    input: HTMLInputElement,
+    s: VaultInlineStatus,
+  ) {
     const candidates = s.candidates ?? [];
+    const typed = candidatesTypedBeside(input, candidates);
     const offer = offerAt(input, s);
     if (offer !== undefined) {
-      const current = candidateTypedInAField(candidates);
-      openMenu(input, { candidates, current, offer });
-      return;
+      openMenu(input, { candidates, typed, offer });
+      return true;
     }
     if (s.state !== "ready" || !candidates.length) {
       await scan();
-      return;
+      return false;
     }
-    const switchingAccount = candidates.length > 1 && anyFieldFilled();
-    if (switchingAccount) {
-      openMenu(input, {
-        candidates,
-        current: candidateTypedInAField(candidates),
-      });
-      return;
+    const [onlyTyped, ...furtherTyped] = typed;
+    if (candidates.length > 1 && anyFieldFilled()) {
+      if (
+        onlyTyped !== undefined &&
+        furtherTyped.length === 0 &&
+        lacksAPasswordBeside(input)
+      )
+        return fill(onlyTyped);
+      openMenu(input, { candidates, typed });
+      return true;
     }
     const chosen = vaultChooseCandidate(candidates, pageText());
-    if (chosen) {
-      await fill(chosen);
-      return;
-    }
-    openMenu(input, { candidates });
+    if (chosen) return fill(chosen);
+    openMenu(input, { candidates, typed });
+    return true;
   }
 
   function writeAsTyped(field: HTMLInputElement, value: string) {
@@ -399,6 +451,7 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
         ? "새 비밀번호를 만들어 금고에 저장했어요"
         : "비밀번호를 만들지 못했어요. 다시 눌러 주세요",
       isWaiting: false,
+      isOfAMadePassword: ok,
     });
     if (ok) endOfTheBox = setTimeout(closeBox, timeOfTheBoxAfterAPassword);
     else fieldToPressAgain = input;
@@ -407,6 +460,10 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
 
   function closeTheBoxThatWaitsForNothing() {
     if (box?.isWaiting === false) closeBox();
+  }
+
+  function closeTheBoxOfAMadePassword() {
+    if (box?.isOfAMadePassword === true) closeBox();
   }
 
   async function fill({ id, fillsTheNewPassword }: VaultCandidate) {
@@ -421,26 +478,38 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
       isInlineResult,
     );
     if (!result.ok) forgetStatus();
+    return result.ok;
+  }
+
+  function hasMoved({ movementX, movementY }: MouseEvent) {
+    return movementX !== 0 || movementY !== 0;
+  }
+
+  function bringTheFocusToTheRowUnder(event: MouseEvent) {
+    if (!hasMoved(event) || !(event.target instanceof Element)) return;
+    event.target.closest("button")?.focus({ preventScroll: true });
   }
 
   function openMenu(
     input: HTMLInputElement,
-    { candidates, current, offer }: Choices,
+    { candidates, typed: [firstTyped, ...furtherTyped], offer }: Choices,
   ) {
     closeTheBoxThatWaitsForNothing();
+    const theOneTyped = furtherTyped.length === 0 ? firstTyped : undefined;
     const host = document.createElement("vault-inline-menu");
     host.style.cssText = "all:initial;position:absolute;z-index:2147483647;";
     const root = host.attachShadow({ mode: "closed" });
     root.innerHTML = `<style>
-      .menu{font:13px/1.4 system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;background:#fff;color:#17171f;
-        border:1px solid #e2e2ea;border-radius:10px;box-shadow:0 6px 24px rgb(0 0 0/.18);padding:4px;min-width:220px}
-      .head{font-size:11px;color:#676779;padding:6px 8px 4px}
+      ${colorsOfThePart("menu")}
+      .menu{font:13px/1.4 system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;background:var(--surface);color:var(--text);
+        border:1px solid var(--border);border-radius:10px;box-shadow:0 6px 24px rgb(0 0 0/.18);padding:4px;min-width:220px}
+      .head{font-size:11px;color:var(--muted);padding:6px 8px 4px}
       button{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 8px;border-radius:6px;cursor:pointer}
-      button:hover,button:focus-visible{background:#eef0ff;outline:none}
-      button[aria-checked=true]{background:#f4f4f8}
-      button[aria-checked=true] .title::after{content:" ✓ 현재";color:#4f46e5;font-weight:500;font-size:11px}
-      .title{font-weight:600}.user{color:#676779;font-size:12px}
-      .make{color:#4f46e5;font-weight:500}
+      button[aria-checked=true]{background:var(--surface-2)}
+      button:focus{background:var(--accent-soft);outline:none}
+      button[aria-checked=true] .title::after{content:" ✓ 현재";color:var(--accent);font-weight:500;font-size:11px}
+      .title{font-weight:600}.user{color:var(--muted);font-size:12px}
+      .make{color:var(--accent);font-weight:500}
     </style>`;
     const list = document.createElement("div");
     list.className = "menu";
@@ -454,7 +523,7 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
       const item = document.createElement("button");
       item.type = "button";
       item.setAttribute("role", "menuitemradio");
-      item.setAttribute("aria-checked", String(c.id === current?.id));
+      item.setAttribute("aria-checked", String(c === theOneTyped));
       const title = document.createElement("div");
       title.className = "title";
       title.textContent = c.title || c.username || "(이름 없음)";
@@ -464,6 +533,7 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
       item.append(title, user);
       item.addEventListener("mousedown", keepTheFocusInThePage);
       item.addEventListener("click", (event) => {
+        keepWhatFollowsThePress(event);
         if (trustworthyClick(host, event)) void fill(c);
       });
       list.append(item);
@@ -476,6 +546,7 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
       item.textContent = "새 비밀번호 만들기";
       item.addEventListener("mousedown", keepTheFocusInThePage);
       item.addEventListener("click", (event) => {
+        keepWhatFollowsThePress(event);
         if (!trustworthyClick(host, event)) return;
         nextBoxTakesTheFocus = pressedByKeyboard(event);
         void makeAPassword(input, offer);
@@ -488,17 +559,16 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
       if (event.key === "ArrowDown") items[(at + 1) % items.length]?.focus();
       else if (event.key === "ArrowUp")
         items[(at - 1 + items.length) % items.length]?.focus();
-      else if (event.key === "Escape") closeMenu();
       else return;
       event.preventDefault();
     });
+    list.addEventListener("mousemove", bringTheFocusToTheRowUnder);
     document.documentElement.append(host);
-    menu = { host, input };
+    menu = { host, root, input };
     placeMenu();
-    const firstOtherAccount =
-      list.querySelector<HTMLButtonElement>("button[aria-checked=false]") ??
-      list.querySelector("button");
-    firstOtherAccount?.focus();
+    const rowToStartOn =
+      firstTyped === undefined ? 0 : candidates.indexOf(firstTyped);
+    list.querySelectorAll("button")[rowToStartOn]?.focus();
   }
 
   function placeMenu() {
@@ -518,18 +588,54 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
   }
   document.addEventListener("mousedown", closeMenuOnPressOutside, true);
 
+  function closeMenuAtTheKey(
+    event: KeyboardEvent,
+    { root, input }: MenuOfAField,
+  ) {
+    const hadTheFocus = root.activeElement !== null;
+    keepTheRepeatsOfItsKey(event);
+    keepFromThePage(event);
+    closeMenu();
+    if (hadTheFocus) input.focus();
+  }
+
+  function takeTheTabKey(event: KeyboardEvent, opened: MenuOfAField) {
+    const rows = [...opened.root.querySelectorAll("button")];
+    const at = rows.findIndex((row) => row === opened.root.activeElement);
+    if (at === -1) {
+      keepTheRepeatsOfItsKey(event);
+      closeMenu();
+      return;
+    }
+    const next = rows[event.shiftKey ? at - 1 : at + 1];
+    if (next === undefined) {
+      closeMenuAtTheKey(event, opened);
+      return;
+    }
+    keepFromThePage(event);
+    next.focus();
+  }
+
+  function takeAKeyOfTheMenu(event: KeyboardEvent) {
+    if (menu === undefined || !event.isTrusted) return;
+    if (event.key === "Escape") closeMenuAtTheKey(event, menu);
+    if (event.key === "Tab") takeTheTabKey(event, menu);
+  }
+  addEventListener("keydown", takeAKeyOfTheMenu, { capture: true });
+
   function makeBox() {
     const host = document.createElement("vault-inline-box");
     host.style.cssText = "all:initial;position:fixed;z-index:2147483647;";
     const root = host.attachShadow({ mode: "closed" });
     root.innerHTML = `<style>
+      ${colorsOfThePart("box")}
       .box{box-sizing:border-box;width:max-content;max-width:min(320px,calc(100vw - 16px));font:13px/1.4 system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif;
-        background:#fff;color:#17171f;border:1px solid #e2e2ea;border-radius:10px;box-shadow:0 6px 24px rgb(0 0 0/.18);padding:4px;word-break:keep-all}
-      .head{font-size:11px;color:#676779;padding:6px 8px 4px}
+        background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:10px;box-shadow:0 6px 24px rgb(0 0 0/.18);padding:4px;word-break:keep-all}
+      .head{font-size:11px;color:var(--muted);padding:6px 8px 4px}
       p{margin:0;padding:4px 8px 8px}
-      button{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 8px;border-radius:6px;cursor:pointer;color:#4f46e5;font-weight:500}
-      button:hover{background:#eef0ff}
-      button:focus-visible{outline:2px solid #4f46e5;outline-offset:-2px}
+      button{all:unset;box-sizing:border-box;display:block;width:100%;padding:7px 8px;border-radius:6px;cursor:pointer;color:var(--accent);font-weight:500}
+      button:hover{background:var(--accent-soft)}
+      button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
     </style>`;
     const whole = document.createElement("div");
     whole.className = "box";
@@ -546,6 +652,7 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
     button.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
+      keepWhatFollowsThePress(event);
       if (!trustworthyClick(host, event)) return;
       const isWaiting = box?.isWaiting === true;
       closeBox();
@@ -557,25 +664,33 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
       text,
       button,
       isWaiting: true,
+      isOfAMadePassword: false,
       hasTheFocus: () => root.activeElement === button,
     };
   }
 
-  function showBox({ text, isWaiting }: VaultBox) {
+  function showBox({
+    text,
+    isWaiting,
+    isOfAMadePassword = false,
+  }: BoxOnThePage) {
     clearTimeout(endOfTheBox);
     box ??= makeBox();
     box.isWaiting = isWaiting;
+    box.isOfAMadePassword = isOfAMadePassword;
     if (box.text.textContent !== text) box.text.textContent = text;
     box.button.textContent = isWaiting ? "취소" : "닫기";
     placeBox();
-    if (nextBoxTakesTheFocus) box.button.focus();
+    if (nextBoxTakesTheFocus && !isOfAMadePassword) box.button.focus();
     nextBoxTakesTheFocus = false;
   }
 
   function placeBox() {
     if (!box) return;
     const { style, offsetWidth } = box.host;
-    const field = fieldOfTheBox?.getBoundingClientRect();
+    const field = box.isOfAMadePassword
+      ? undefined
+      : fieldOfTheBox?.getBoundingClientRect();
     if (!field?.width) {
       style.position = "fixed";
       style.left = "auto";
@@ -612,8 +727,11 @@ import { lengthThatFits } from "chrome-vault/src/rules-of-a-made-password";
   }
 
   chrome.runtime.onMessage.addListener(
-    (message: unknown, _sender, reply: (stands: boolean) => void) => {
+    (message: unknown, _sender, reply: (isTaken: boolean) => void) => {
       if (isMessageToTheIcon(message)) reply(takeTheBox(message.box));
+      if (!isMessageToGoOn(message)) return false;
+      goOnAfterTheUnlock().then(reply, () => reply(false));
+      return true;
     },
   );
   addEventListener("pagehide", () => {

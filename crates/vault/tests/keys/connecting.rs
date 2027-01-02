@@ -139,7 +139,7 @@ fn a_wrapped_key_of_another_form_is_refused() {
         let output = mac.connects(&wrapped, &question_key);
 
         assert_eq!(output.status.code(), Some(2), "{question_key}");
-        assert!(error_of(&output).contains("questionKey 가 이 Mac 의 키로 열리지 않습니다"));
+        assert!(error_of(&output).contains("questionKey 가 이 컴퓨터의 키로 열리지 않습니다"));
     }
     assert!(!mac.home.connection_file().exists());
 }

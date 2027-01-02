@@ -35,3 +35,64 @@ export function trustworthyClick(host: HTMLElement, event: MouseEvent) {
 export function keepTheFocusInThePage(event: MouseEvent) {
   event.preventDefault();
 }
+
+const pressesOfTheMouse = [
+  "mousedown",
+  "mouseup",
+  "click",
+  "dblclick",
+] as const;
+
+const returnKeys = ["Enter", "NumpadEnter"] as const;
+
+const keysKeptUntilTheirRelease = new Set<string>();
+let returnKeyThatIsDown: string | undefined;
+let keepsTheCountedPresses = false;
+
+export function keepFromThePage(event: Event) {
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}
+
+export function keepTheRepeatsOfItsKey({ code }: KeyboardEvent) {
+  keysKeptUntilTheirRelease.add(code);
+}
+
+export function keepTheRepeatsOfAReturnKeyPressedElsewhere() {
+  for (const key of returnKeys) keysKeptUntilTheirRelease.add(key);
+}
+
+export function keepWhatFollowsThePress(event: MouseEvent) {
+  if (!event.isTrusted) return;
+  if (!pressedByKeyboard(event)) keepsTheCountedPresses = true;
+  else if (returnKeyThatIsDown !== undefined)
+    keysKeptUntilTheirRelease.add(returnKeyThatIsDown);
+}
+
+function hearAPress(event: MouseEvent) {
+  if (!event.isTrusted || !keepsTheCountedPresses) return;
+  if (event.detail > 1) keepFromThePage(event);
+  else if (event.type === "mousedown") keepsTheCountedPresses = false;
+}
+
+function hearAKey(event: KeyboardEvent) {
+  const { isTrusted, repeat, key, code } = event;
+  if (!isTrusted) return;
+  if (!repeat) {
+    if (key === "Enter") returnKeyThatIsDown = code;
+    keysKeptUntilTheirRelease.delete(code);
+  } else if (keysKeptUntilTheirRelease.has(code)) keepFromThePage(event);
+}
+
+function hearARelease({ isTrusted, code }: KeyboardEvent) {
+  if (!isTrusted) return;
+  if (code === returnKeyThatIsDown) returnKeyThatIsDown = undefined;
+  keysKeptUntilTheirRelease.delete(code);
+}
+
+export function hearThePressesFirst() {
+  for (const press of pressesOfTheMouse)
+    addEventListener(press, hearAPress, { capture: true });
+  addEventListener("keydown", hearAKey, { capture: true });
+  addEventListener("keyup", hearARelease, { capture: true });
+}

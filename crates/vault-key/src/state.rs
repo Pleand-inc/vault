@@ -30,7 +30,7 @@ impl fmt::Display for Failure {
                 write!(formatter, "키가 닫히는 시각을 읽지 못했습니다: {cause}")
             }
             Self::NoLocalOffset(cause) => {
-                write!(formatter, "이 Mac 의 시간대를 읽지 못했습니다: {cause}")
+                write!(formatter, "이 컴퓨터의 시간대를 읽지 못했습니다: {cause}")
             }
             Self::TimeNotWritten(cause) => {
                 write!(formatter, "키가 닫히는 시각을 쓰지 못했습니다: {cause}")

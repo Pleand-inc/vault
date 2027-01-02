@@ -17,7 +17,7 @@ use zeroize::Zeroizing;
 
 const MOST_BYTES_READ_OF_A_VALUE: u64 = 8194;
 const END_OF_A_LINE: u8 = b'\n';
-const WORDS_OF_NO_ADDED_KEY: &str = "이 Mac 에 넣은 키가 없습니다.";
+const WORDS_OF_NO_ADDED_KEY: &str = "이 컴퓨터에 넣은 키가 없습니다.";
 const WORDS_OF_NO_ENVIRONMENT: &str = "(환경 없음)";
 const WORDS_OF_A_WAITING_KEY: &str = "금고가 받기를 기다림";
 const WORDS_OF_AN_ALLOWED_KEY: &str = "금고에서 허용함";
@@ -114,11 +114,11 @@ impl fmt::Display for Failure {
                 write!(formatter, "넣은 키 파일 {} 을 {cause}", file.display())
             }
             Self::ScreenLocked => formatter.write_str(
-                "이 Mac 의 화면이 잠겨 있어 키를 넣지 못했습니다. 화면 잠금을 풀고 다시 실행하세요",
+                "이 컴퓨터의 화면이 잠겨 있어 키를 넣지 못했습니다. 화면 잠금을 풀고 다시 실행하세요",
             ),
             Self::MacDoesNotOpen { file, cause } => write!(
                 formatter,
-                "이 Mac 은 넣은 키 파일 {} 의 키를 열지 못합니다: {cause}",
+                "이 컴퓨터는 넣은 키 파일 {} 의 키를 열지 못합니다: {cause}",
                 file.display()
             ),
             Self::Full => write!(

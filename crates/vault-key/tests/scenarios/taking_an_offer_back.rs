@@ -12,7 +12,7 @@ use vault_key::adding::{AddedKeysHere, Named};
 const WORDS_OF_A_KEY_THAT_STAYS: &str = "금고가 이미 받은 키는 금고에 남습니다";
 const WORDS_OF_AN_OFFER_THAT_STANDS: &str = "아직 거두지 못했습니다";
 const WORDS_OF_AN_OFFER_THAT_WAITS: &str = "아직 보내지 못했습니다";
-const SHORT_LINE_OF_AN_ENDED_CONNECTION: &str = "이 Mac의 명령 연결이 끊겼습니다";
+const SHORT_LINE_OF_AN_ENDED_CONNECTION: &str = "이 컴퓨터의 명령 연결이 끊겼습니다";
 
 impl ConnectedMac {
     fn offers_a_second_value(&self) -> EndedAct {

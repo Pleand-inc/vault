@@ -7,7 +7,7 @@ use crate::support::names_of;
 use vault_key::client;
 use vault_key::record::Refusal;
 
-const MESSAGE_OF_A_LOCKED_SCREEN: &str = "키를 열지 못했습니다. 이 Mac의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못합니다. 화면 잠금을 풀고 다시 실행하세요.";
+const MESSAGE_OF_A_LOCKED_SCREEN: &str = "키를 열지 못했습니다. 이 컴퓨터의 화면이 잠겨 있어 다른 기기에 승인을 청하지 못합니다. 화면 잠금을 풀고 다시 실행하세요.";
 
 fn lock_the_screen_at_the_next(method: &'static str, mac: &ConnectedMac) {
     let screen = mac.screen.clone();

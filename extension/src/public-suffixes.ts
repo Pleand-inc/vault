@@ -75,3 +75,6 @@ export function publicSuffixesOfTheBuild() {
   ofTheBuild ??= readThePublicSuffixes();
   return ofTheBuild;
 }
+
+export const siteOf = async (address: string | undefined) =>
+  siteOfAnAddress(address, await publicSuffixesOfTheBuild());

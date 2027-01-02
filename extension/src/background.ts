@@ -17,6 +17,7 @@ import {
   withdrawTheAskingOf,
 } from "chrome-vault/src/askings-of-the-tabs";
 import { fillCredentials, fillTheNewPassword } from "chrome-vault/src/autofill";
+import { answerWithTheUses } from "chrome-vault/src/computers-with-uses";
 import { isAnAccountConnected } from "chrome-vault/src/connected-accounts-of-the-mac";
 import { isTheNameOfAConnection } from "chrome-vault/src/connection";
 import {
@@ -45,6 +46,7 @@ import {
   startAMatch,
 } from "chrome-vault/src/matches";
 import { isAMessageOfTheApprovals } from "chrome-vault/src/messages-of-the-approvals";
+import { asksForTheUses } from "chrome-vault/src/messages-of-the-uses";
 import {
   answerTheCallsOfThePages,
   canAnswerAt,
@@ -55,6 +57,7 @@ import {
   closeTheTabsOfTheChanges,
   minutesBetweenChanges,
 } from "chrome-vault/src/password-changes";
+import { openThePopupForAPressIn } from "chrome-vault/src/press-that-opened-the-popup";
 import {
   SHARE_ALARM,
   ensureListening,
@@ -196,6 +199,12 @@ chrome.runtime.onMessage.addListener(
     }
     if (isAMessageOfTheApprovals(message) && fromExtensionPage(sender)) {
       answerToAMessageOfTheApprovals(message).then(reply, (err: unknown) =>
+        reply(errorReply(err)),
+      );
+      return true;
+    }
+    if (asksForTheUses(message) && fromExtensionPage(sender)) {
+      answerWithTheUses(message).then(reply, (err: unknown) =>
         reply(errorReply(err)),
       );
       return true;
@@ -375,7 +384,9 @@ async function handleInline(
       );
     }
     case "inline-unlock":
-      await chrome.action.openPopup();
+      if (sender.tab?.id === undefined)
+        return { ok: false, reason: "no-tab" } satisfies VaultInlineResult;
+      await openThePopupForAPressIn(tabKind.of(sender.tab.id));
       return { ok: true } satisfies VaultInlineResult;
     case "inline-ask":
     case "inline-withdraw":

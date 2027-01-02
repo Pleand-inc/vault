@@ -1,0 +1,3 @@
+# A run with a key for each use goes on until its command ends
+
+- waiting 2027-01-02: The test runs_on_keys_with_their_own_ends::a_standing_address_leaves_a_run_with_a_key_for_each_use_and_a_lock_ends_it failed once on Linux, in the job key-programs-on-linux of the run 53187939311 of ci for pull request 94, at crates/vault-key/tests/scenarios/runs_on_keys_with_their_own_ends.rs:155 (assertion failed: !is_sent_on(&command, &service)), while the same job of the run 53187913912 for the same commit passed. The commit changes no Rust file. Whether the code or the test is at fault was not looked for.

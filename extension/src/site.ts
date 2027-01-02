@@ -49,6 +49,10 @@ export function pageSupport(pageUrl: string | undefined) {
   return "ok" satisfies PageSupport;
 }
 
+const isAtOrBelow = (page: URL, entry: URL) =>
+  page.hostname === entry.hostname ||
+  page.hostname.endsWith(`.${entry.hostname}`);
+
 export function fillability(
   entryUrl: string | undefined,
   pageUrl: string | undefined,
@@ -65,13 +69,20 @@ export function fillability(
   }
   if (entry.protocol !== page.protocol) return "mismatch" satisfies Fillability;
   if (entry.port !== page.port) return "mismatch" satisfies Fillability;
-  const sameOrSub =
-    page.hostname === entry.hostname ||
-    page.hostname.endsWith(`.${entry.hostname}`);
-  return sameOrSub ? "ok" : "mismatch";
+  return isAtOrBelow(page, entry) ? "ok" : "mismatch";
 }
 
 export function entryFillability(entry: Entry, pageUrl: string | undefined) {
   if (isKey(entry)) return "mismatch" satisfies Fillability;
   return fillability(entry.url, pageUrl);
+}
+
+export function isALoginOfTheHost(entry: Entry, pageUrl: string) {
+  const { url = "" } = entry;
+  return (
+    !isKey(entry) &&
+    URL.canParse(url) &&
+    URL.canParse(pageUrl) &&
+    isAtOrBelow(new URL(pageUrl), new URL(url))
+  );
 }

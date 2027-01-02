@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
 import type { HostResponse } from "chrome-vault/src/host";
+import { takeTheTabOfThePress } from "chrome-vault/src/press-that-opened-the-popup";
 import {
   TabOfTheTests,
   closeEachTab,
@@ -30,7 +31,7 @@ const textBeforeAnEvent = "계정을 가져오고 있어요";
 const textOfAnApproval =
   "승인을 기다리고 있어요. 금고가 열린 기기에서 10분 안에 승인해 주세요";
 const textOfAnEarlierVersion =
-  "이 Mac에 설치된 vault가 이전 버전이에요. 새 버전을 설치하거나 금고를 잠금 해제해 주세요";
+  "이 컴퓨터에 설치된 vault가 이전 버전이에요. 새 버전을 설치하거나 금고를 잠금 해제해 주세요";
 const textWithoutALogin = "계정을 받지 못했어요. 다시 눌러 주세요";
 
 const waiting = (text: string) => ({ text, isWaiting: true });
@@ -40,6 +41,7 @@ beforeEach(async () => {
   await closeEachTab();
   session.data.clear();
   computer.popupsOpened = 0;
+  computer.opensNoPopup = false;
   connection.startAgain();
 });
 
@@ -57,7 +59,7 @@ const ofALockedVault = (state: VaultInlineState) => ({
   candidates: [],
 });
 
-test("잠긴 금고의 아이콘은 명령이 연결된 Mac 에서만 다른 기기에 청한다고 하고, 그 밖에는 잠금 해제라고 한다", async () => {
+test("잠긴 금고의 아이콘은 명령이 연결된 컴퓨터에서만 다른 기기에 청한다고 하고, 그 밖에는 잠금 해제라고 한다", async () => {
   const tab = new TabOfTheTests(`${shop}/login`);
   const answers = [
     [connected, "asks-a-device"],
@@ -74,7 +76,7 @@ test("잠긴 금고의 아이콘은 명령이 연결된 Mac 에서만 다른 기
   }
 });
 
-test("명령이 다른 계정에만 연결된 Mac 의 잠긴 금고도 아이콘이 다른 기기에 청한다고 하고, 누름은 한 번 묻는다", async () => {
+test("명령이 다른 계정에만 연결된 컴퓨터의 잠긴 금고도 아이콘이 다른 기기에 청한다고 하고, 누름은 한 번 묻는다", async () => {
   const tab = new TabOfTheTests(`${shop}/login`);
   const before = computer.askings.length;
   connection.answer = notConnected;
@@ -131,7 +133,7 @@ test("상자는 기다리는 것이 바뀔 때마다 그 글을 받는다", asyn
   assert.deepEqual(tab.boxes, [
     waiting(textBeforeAnEvent),
     waiting(
-      "이 Mac의 다른 요청이 승인을 기다리고 있어요. 그 요청이 끝나면 이어서 청할게요",
+      "이 컴퓨터의 다른 요청이 승인을 기다리고 있어요. 그 요청이 끝나면 이어서 청할게요",
     ),
     waiting(textOfAnApproval),
   ]);
@@ -294,7 +296,7 @@ test("금고가 열리면 모든 탭의 물음이 끝나고 상자가 없어진�
 const endsThatOpenThePopup = [
   [
     "not-connected",
-    "이 Mac의 명령 연결이 끊겼어요. 금고를 잠금 해제해 채워 주세요",
+    "이 컴퓨터의 명령 연결이 끊겼어요. 금고를 잠금 해제해 채워 주세요",
   ],
   [
     "server-not-reached",
@@ -304,7 +306,7 @@ const endsThatOpenThePopup = [
   ["bad-request", textOfAnEarlierVersion],
 ] as const;
 
-test("사람이 이 Mac 에서 풀어야 하는 끝에서는 상자가 이유를 말하고 팝업이 열린다", async () => {
+test("사람이 이 컴퓨터에서 풀어야 하는 끝에서는 상자가 이유를 말하고 팝업이 열린다", async () => {
   for (const [error, text] of endsThatOpenThePopup) {
     computer.popupsOpened = 0;
     const { tab } = await tabThatWaitsForAnApproval();
@@ -317,6 +319,48 @@ test("사람이 이 Mac 에서 풀어야 하는 끝에서는 상자가 이유를
 
     assert.deepEqual(tab.box, ended(text), error);
     assert.equal(computer.popupsOpened, 1, error);
+  }
+});
+
+const pressesThatOpenThePopup = {
+  "잠긴 금고의 아이콘": async () => {
+    const tab = new TabOfTheTests(`${shop}/login`);
+    await tab.sends({ type: "inline-unlock" });
+    return tab;
+  },
+  "팝업을 여는 끝으로 끝난 물음": async () => {
+    const { tab } = await tabThatWaitsForAnApproval();
+    const [, [error, message]] = endsThatOpenThePopup;
+    await computer.says({ ok: false, error, message });
+    return tab;
+  },
+};
+
+test("누름이 연 팝업은 누른 탭을 한 번만 가져간다", async () => {
+  for (const [name, press] of Object.entries(pressesThatOpenThePopup)) {
+    const { id } = await press();
+
+    assert.equal(await takeTheTabOfThePress(), id, name);
+    assert.equal(await takeTheTabOfThePress(), null, name);
+  }
+});
+
+test("누름과 팝업 사이에 남는 것은 누른 탭의 번호뿐이고, 페이지의 주소와 로그인은 없다", async () => {
+  for (const [name, press] of Object.entries(pressesThatOpenThePopup)) {
+    session.data.clear();
+
+    const { id } = await press();
+
+    assert.deepEqual([...session.data.values()], [id], name);
+  }
+});
+
+test("팝업이 열리지 않은 누름은 다음 팝업에 탭을 남기지 않는다", async () => {
+  computer.opensNoPopup = true;
+  for (const [name, press] of Object.entries(pressesThatOpenThePopup)) {
+    await press();
+
+    assert.equal(await takeTheTabOfThePress(), null, name);
   }
 });
 
@@ -346,7 +390,7 @@ test("그 밖의 끝에서는 상자가 호스트의 글을 보이고 팝업은 
   assert.equal(computer.popupsOpened, 0);
 });
 
-test("명령이 다른 계정에만 연결된 Mac 에서 어느 기기에도 계정이 없으면, 아직 묻지 않은 이 Mac 의 금고를 열도록 팝업이 열린다", async () => {
+test("명령이 다른 계정에만 연결된 컴퓨터에서 어느 기기에도 계정이 없으면, 아직 묻지 않은 이 컴퓨터의 금고를 열도록 팝업이 열린다", async () => {
   const text = "답한 기기의 금고에 이 사이트의 계정이 없어요";
   connection.answer = notConnected;
   connection.ofFurtherAccounts.set("집", connected);

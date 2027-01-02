@@ -1988,10 +1988,13 @@ try {
   const keyOfTheNewVault = await keyThatIsShown();
   assert.equal(isThereAFile(), false);
   await confirmThePendingKey();
-  await untilTheTextIs(
-    options,
-    "#page-msg",
-    "금고를 만들었어요. 도구 모음의 Chrome Vault 아이콘을 눌러 계정을 추가해 주세요",
+  const sentenceOfAMadeVault =
+    "금고를 만들었어요. 금고를 연 채 사이트에 로그인하면 저장할지 물어요. 그 사이트에서 도구 모음의 Chrome Vault 아이콘을 눌러 직접 추가할 수도 있어요";
+  await untilTheTextIs(options, "#page-msg", sentenceOfAMadeVault);
+  await sleep(milliseconds.of(2000));
+  assert.equal(
+    await options.$eval("#page-msg", (message) => message.textContent),
+    sentenceOfAMadeVault,
   );
   await statusIs(options, "unlocked");
   const madeByAPasskey = vaultOfTheFile();

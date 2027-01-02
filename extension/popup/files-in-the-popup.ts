@@ -14,6 +14,7 @@ import type { FurtherFile } from "chrome-vault/src/further-files";
 import { settingsOfTheKeysOn } from "chrome-vault/src/kept-settings-of-the-keys";
 import { issuersOfADevice } from "chrome-vault/src/keys-to-change";
 import type { IssuersOfADevice } from "chrome-vault/src/keys-to-change";
+import { usesAskedOfTheBackground } from "chrome-vault/src/messages-of-the-uses";
 import { entriesInUse } from "chrome-vault/src/moves";
 import {
   accountsOnThisDevice,
@@ -84,6 +85,14 @@ export class FileInThePopup {
     await this.readTheSettings();
     await this.take(entries);
     return this;
+  }
+
+  async readTheComputers() {
+    if (!this.isConnected || !this.uses.holdsAKey()) return;
+    this.uses.takeTheComputers({ kind: "reading" });
+    this.uses.takeTheComputers(
+      await usesAskedOfTheBackground(this.isTheFirst ? null : this.vault),
+    );
   }
 
   async readTheSettings() {

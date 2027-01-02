@@ -5,6 +5,7 @@ import path from "node:path";
 import type { Entry } from "chrome-vault/src/vault";
 import {
   ChangingBrowser,
+  pixelsOfAPage,
   sleep,
   waitUntil,
 } from "chrome-vault/test/e2e/changing-browser";
@@ -22,6 +23,8 @@ import {
   waysToSignIn,
   wherePasswordsAndNamesStand,
 } from "chrome-vault/test/e2e/pages-that-sign-in";
+import { PagesUnderTheParts } from "chrome-vault/test/e2e/pages-under-the-parts";
+import { PressesOnTheQuestion } from "chrome-vault/test/e2e/presses-on-the-question";
 import {
   comeTo,
   placeOf,
@@ -42,6 +45,7 @@ import { milliseconds } from "code-checks/values/time";
 import type { Page } from "puppeteer-core";
 
 const folderOfTheScreens = process.env.SHOTS_DIR;
+const widthOfThePopup = 360;
 const passwordBefore = "Hn~4k~Tr~9s~";
 const home = `${siteOfTheLogin}/home` as const;
 const addressOfTheForm = `${siteOfTheLogin}/form` as const;
@@ -457,6 +461,19 @@ async function leavesThePersonWhereTheyAre() {
   log("입력하던 칸이 그대로 있고, 화면을 읽는 프로그램이 물음을 읽음");
 }
 
+async function takesAMultiplePressAsOne() {
+  const presses = new PressesOnTheQuestion(
+    new PagesUnderTheParts(chromium, sites),
+  );
+  await presses.areOneWhereTheyAreCountedTogether();
+  log("물음의 버튼을 두 번 눌러도 둘째는 아래의 버튼에 닿지 않음");
+  await presses.handNoTypedLogin();
+  log("목록의 줄을 두 번 누른 것은 입력한 로그인을 넘기지 않음");
+  await presses.areOneWhileTheKeyIsHeld();
+  log("닫기를 Enter 로 누르고 있어도 포커스가 돌아간 양식을 보내지 않음");
+  await chromium.hold([]);
+}
+
 async function isAnsweredByTheKeyboard() {
   const answers = {
     저장: { key: "Enter", held: [], count: 1 },
@@ -531,6 +548,20 @@ async function asksWhatHoldsAtThePress() {
   );
 }
 
+async function readsInThePopupThatNothingIsAsked() {
+  const beside = await sites.tabAt(`${besideTheSite}/home`);
+  const popup = await chromium.popupInATabBeside(
+    beside,
+    pixelsOfAPage.of(widthOfThePopup),
+  );
+  await popup.waitForSelector(
+    "#list ::-p-text(이 사이트에서는 저장할지 묻지 않아요. 설정에서 바꿀 수 있어요)",
+  );
+  await popup.close();
+  await beside.close();
+  log("묻지 않기로 한 사이트의 다른 호스트에서 팝업이 묻지 않는다고 알림");
+}
+
 async function asksNothingAtASiteThatWasLeft() {
   await chromium.hold([]);
   const page = await askedPage("lee");
@@ -549,6 +580,7 @@ async function asksNothingAtASiteThatWasLeft() {
   const { session, local } = await storages();
   assert.ok(!`${session}${local}`.includes(nameOfTheSite));
   assert.deepEqual(await chromium.entries(), []);
+  await readsInThePopupThatNothingIsAsked();
   await chromium.hold([loginOfKim(passwordBefore)]);
   assert.equal(await signInAgain(page), "쇼핑몰 · kim");
 
@@ -598,6 +630,7 @@ try {
   await cannotBeReadOrPressedByThePage();
   await countsNoPressAtItsFirstMoment();
   await leavesThePersonWhereTheyAre();
+  await takesAMultiplePressAsOne();
   await followsTheTab();
   await survivesTheEndOfTheScript();
   await endsAfterFiveMinutes();

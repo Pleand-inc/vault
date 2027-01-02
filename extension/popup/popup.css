@@ -247,6 +247,14 @@ body {
   margin-bottom: 6px;
 }
 
+.site-without-a-login {
+  margin: 0 2px;
+}
+
+.site-without-a-login p:first-child {
+  margin: 0;
+}
+
 .entry:not(.match) {
   margin-inline: -9px;
 }

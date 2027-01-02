@@ -1,0 +1,3 @@
+# The sentence on a site that is not asked about names the card of the settings
+
+- waiting 2027-01-02: Seen in the built extension by a look after the build of the unit the-list-says-that-the-site-has-no-login-yet: at a site for which `이 사이트는 묻지 않기` was chosen, the popup said `이 사이트에서는 저장할지 묻지 않아요. 설정에서 바꿀 수 있어요`. A press on `설정` opened the settings page at its top, and the card `묻지 않는 사이트` began below the edge of a window 700 pixels high. The sentence of the question after that choice names the settings in the same words. That sentence of the popup does not name `+ 추가`, which the two other second sentences name. The spec does not hold the requirement yet.

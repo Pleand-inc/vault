@@ -8,10 +8,7 @@ import type { Tab } from "chrome-vault/src/kinds-of-numbers";
 import { loginsAmong, loginsOfAPage } from "chrome-vault/src/logins-of-a-page";
 import type { LoginOfAPage } from "chrome-vault/src/logins-of-a-page";
 import { takeTheUserNameOf } from "chrome-vault/src/made-logins";
-import {
-  publicSuffixesOfTheBuild,
-  siteOfAnAddress,
-} from "chrome-vault/src/public-suffixes";
+import { siteOf } from "chrome-vault/src/public-suffixes";
 import { z } from "chrome-vault/src/schemas";
 import { pageSupport } from "chrome-vault/src/site";
 import { getSessionDek, touch, updateVault } from "chrome-vault/src/store";
@@ -28,9 +25,9 @@ import type { TypedLogin, WhatIsAsked } from "chrome-vault/src/typed-login";
 import type { Entry, Vault } from "chrome-vault/src/vault";
 import {
   isALoginLeft,
+  isAtASiteLeft,
   leaveTheLogin,
   leaveTheSite,
-  sitesNotAsked,
 } from "chrome-vault/src/what-is-not-asked";
 import { plain } from "code-checks/values/kind";
 
@@ -118,9 +115,6 @@ async function heldLogins() {
   });
 }
 
-const siteOf = async (address: string | undefined) =>
-  siteOfAnAddress(address, await publicSuffixesOfTheBuild());
-
 const tell = (tab: Tab, type: VaultMessageOnATypedLogin["type"]) =>
   chrome.tabs
     .sendMessage<VaultMessageOnATypedLogin, unknown>(
@@ -195,14 +189,11 @@ async function lookAtTheTabNow(tab: Tab) {
   else await lookAt(tab, page);
 }
 
-async function isAtASiteLeft({ page }: TypedLogin) {
-  const site = await siteOf(page);
-  return site !== null && (await sitesNotAsked()).includes(site);
-}
-
 async function whatIsStillAsked(typed: TypedLogin, logins: LoginOfAPage[]) {
   const asks = whatToAsk(typed, logins, new Date());
-  return asks?.kind === "keep" && (await isAtASiteLeft(typed)) ? null : asks;
+  return asks?.kind === "keep" && (await isAtASiteLeft(typed.page))
+    ? null
+    : asks;
 }
 
 async function comparedWithTheVault(typed: TypedLogin) {

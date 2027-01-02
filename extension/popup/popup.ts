@@ -74,6 +74,7 @@ import {
 } from "chrome-vault/src/share-client";
 import {
   entryFillability,
+  isALoginOfTheHost,
   pageSupport,
   siteLabel,
 } from "chrome-vault/src/site";
@@ -109,6 +110,7 @@ import {
   usablePasskeysOf,
 } from "chrome-vault/src/vault";
 import type { Entry, Vault } from "chrome-vault/src/vault";
+import { isAtASiteLeft } from "chrome-vault/src/what-is-not-asked";
 import {
   askWhichPasswordIsTaken,
   descriptionOfThePasswordChange,
@@ -145,6 +147,8 @@ class PopupState {
   dek: Bytes | null = null;
   files: FileInThePopup[] = [];
   activeTabAtOpening: chrome.tabs.Tab | undefined;
+  isAtASiteLeft = false;
+  isAnAccountMissing = false;
   edited: EntryInAFile | null = null;
   shownInTheRecord: EntryInAFile | null = null;
   connectedDevices: DeviceSummary[] = [];
@@ -314,6 +318,7 @@ async function enter(dek: Bytes) {
       await readEntries(vault, dek),
     );
     state.files = files;
+    state.isAnAccountMissing = isOneMissing;
     showMessage(
       $("#account-that-does-not-open"),
       isOneMissing ? anAccountDoesNotOpen : null,
@@ -334,7 +339,10 @@ async function enter(dek: Bytes) {
       .readTheComputers()
       .then(showWhatTheComputersTold)
       .catch(() => undefined);
-  state.connectedDevices = await shareDevices().catch(() => []);
+  [state.connectedDevices, state.isAtASiteLeft] = await Promise.all([
+    shareDevices().catch(() => []),
+    isAtASiteLeft(pageUrl()).catch(() => false),
+  ]);
   renderList();
   show("list");
   input("#search").focus();
@@ -411,6 +419,32 @@ const entriesOfEveryFile = () =>
 const canBeSent = ({ file, entry }: EntryInAFile) =>
   file.isTheFirst && !isMaker(entry);
 
+const titleOfAGroup = (title: string) =>
+  h("div", { class: "group-label" }, title);
+
+const hasNoLoginOfTheSite = (held: EntryInAFile[]) =>
+  !state.isAnAccountMissing &&
+  pageSupport(pageUrl()) === "ok" &&
+  !held.some(({ entry }) => isALoginOfTheHost(entry, pageUrl()));
+
+function howALoginGetsIn() {
+  if (state.activeTabAtOpening?.incognito)
+    return "시크릿 창에서는 저장할지 묻지 않아요. + 추가로 직접 넣을 수 있어요";
+  return state.isAtASiteLeft
+    ? "이 사이트에서는 저장할지 묻지 않아요. 설정에서 바꿀 수 있어요"
+    : "다음에 로그인할 때 저장할지 물어요. + 추가로 직접 넣을 수도 있어요";
+}
+
+const groupOfASiteWithoutALogin = () => [
+  titleOfAGroup("이 사이트"),
+  h(
+    "div",
+    { class: "site-without-a-login" },
+    h("p", {}, "이 사이트의 로그인이 아직 없어요"),
+    h("p", { class: "hint" }, howALoginGetsIn()),
+  ),
+];
+
 function renderList() {
   renderSiteBar();
   const list = $("#list");
@@ -436,12 +470,20 @@ function renderList() {
     );
   const here = rows.filter((r) => r.fit === "ok").toSorted(byTitle);
   const rest = rows.filter((r) => r.fit !== "ok").toSorted(byTitle);
+  const isOfEveryEntry = !query && !state.idsPickedToSend;
+  const saysThatTheSiteHasNone =
+    (isOfEveryEntry || !held.length) && hasNoLoginOfTheSite(held);
+  const isBesideTheSite = here.length > 0 || saysThatTheSiteHasNone;
+  const titleOfTheRowsAlone = query ? "검색 결과" : "전체";
 
   $("#btn-select").hidden =
     !held.some(({ file }) => file.isTheFirst) || Boolean(state.idsPickedToSend);
   renderSendBar();
-  list.replaceChildren();
+  list.replaceChildren(
+    ...(saysThatTheSiteHasNone ? groupOfASiteWithoutALogin() : []),
+  );
   if (!held.length) {
+    if (saysThatTheSiteHasNone) return;
     list.append(
       h(
         "p",
@@ -458,13 +500,10 @@ function renderList() {
     return;
   }
   if (here.length)
-    list.append(
-      h("div", { class: "group-label" }, "이 사이트"),
-      ...here.map(entryRow),
-    );
+    list.append(titleOfAGroup("이 사이트"), ...here.map(entryRow));
   if (rest.length)
     list.append(
-      h("div", { class: "group-label" }, here.length ? "다른 항목" : "전체"),
+      titleOfAGroup(isBesideTheSite ? "다른 항목" : titleOfTheRowsAlone),
       ...rest.map(entryRow),
     );
 }

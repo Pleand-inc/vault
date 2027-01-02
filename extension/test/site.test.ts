@@ -5,6 +5,7 @@ import { z } from "chrome-vault/src/schemas";
 import {
   entryFillability,
   fillability,
+  isALoginOfTheHost,
   normalizeSiteUrl,
   pageSupport,
   siteLabel,
@@ -103,6 +104,25 @@ test("entryFillability: 키는 그 주소의 호스트에 있는 로그인 폼�
       page,
     ),
     "ok",
+  );
+});
+
+test("isALoginOfTheHost: 스킴과 포트가 달라도 같은 호스트와 그 위의 호스트의 로그인만 맞고, 키와 주소 없는 로그인은 아니다", () => {
+  const page = "https://mail.example.com:8443/login";
+  const login = { id: "l", url: "http://example.com", password: "pw" };
+  const isOfTheHost = {
+    "http://example.com": true,
+    "https://mail.example.com": true,
+    "https://login.example.com": false,
+    "https://a.mail.example.com": false,
+    "https://ample.com": false,
+    "": false,
+  };
+  for (const [url, is] of Object.entries(isOfTheHost))
+    assert.equal(isALoginOfTheHost({ ...login, url }, page), is, url);
+  assert.equal(
+    isALoginOfTheHost({ ...login, kind: "key", scheme: "bearer" }, page),
+    false,
   );
 });
 

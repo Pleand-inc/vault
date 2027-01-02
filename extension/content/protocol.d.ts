@@ -3,6 +3,14 @@ interface VaultCandidate {
   title: string;
   username: string;
   fillsTheNewPassword?: true;
+  isMade?: true;
+}
+
+type VaultKindOfALogin = "kept" | "made";
+
+interface VaultFieldsOfAFill {
+  username: HTMLInputElement | undefined;
+  password?: HTMLInputElement;
 }
 
 type VaultInlineState =
@@ -47,6 +55,8 @@ interface VaultMessageToTheIcon {
 interface VaultMessageToGoOn {
   type: "go-on-after-the-unlock";
 }
+
+type VaultAnswerToGoOn = boolean | "takes-a-new-password";
 
 interface VaultInlineStatus {
   ok: boolean;
@@ -224,6 +234,10 @@ declare var vaultChooseCandidate: (
 
 declare var vaultFillTheNewPassword:
   | ((password: string) => boolean)
+  | undefined;
+
+declare var vaultFieldsOfAFill:
+  | ((kind: VaultKindOfALogin) => VaultFieldsOfAFill | "new-password-alone")
   | undefined;
 
 declare var vaultCloseTheBoxOfAMadePassword: (() => void) | undefined;

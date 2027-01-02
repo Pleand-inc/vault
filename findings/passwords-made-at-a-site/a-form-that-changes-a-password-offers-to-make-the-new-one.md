@@ -1,0 +1,3 @@
+# A form that changes a password offers to make the new one
+
+- waiting 2027-01-02: Seen in the built extension by a look after the build of the unit a-kept-login-stays-out-of-the-fields-for-a-new-password: at a form that changes a password, at a site where a login was made since the browser was opened, the two fields for the new password had the icon. With the field for the present password filled, a press there changed nothing that can be seen, and with it empty the press filled the field for the present password and not the pressed one. The person expected a new password, as at the sign-up. The unit takes the icon of such a field away for a kept login and leaves the row of a made login as it was. The spec does not hold the requirement yet.

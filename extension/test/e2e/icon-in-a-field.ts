@@ -9,6 +9,7 @@ import {
   waitUntil,
 } from "chrome-vault/test/e2e/changing-browser";
 import type { PixelsOfAPage } from "chrome-vault/test/e2e/changing-browser";
+import { FillsOfAnotherDevice } from "chrome-vault/test/e2e/fills-of-another-device";
 import { pressTheIconIn } from "chrome-vault/test/e2e/list-at-a-field";
 import { theIconHasOneLook } from "chrome-vault/test/e2e/look-of-the-icon";
 import { iconsOf } from "chrome-vault/test/e2e/parts-in-a-page";
@@ -341,6 +342,28 @@ async function goesOnAfterTheUnlockThatItAskedFor() {
   log("팝업에서 이미 뗀 Enter 는 페이지의 첫 누름부터 첫 줄을 채움");
   await unlocks.openTheMenuThatOffersANewPassword();
   log("새 비밀번호 칸에서는 만들기를 내놓는 목록이 뜨고 아무것도 만들지 않음");
+  await unlocks.openTheMenuThatOffersToChangeAPassword();
+  log(
+    "로그인이 없으면 비밀번호를 바꾸는 양식의 새 비밀번호 칸에서도 목록이 뜸",
+  );
+  await unlocks.sayWhyAFormForASecondAccountGetsNothing();
+  log("둘째 계정의 가입 양식은 그대로이고, 팝업이 목록과 함께 까닭을 말함");
+  await unlocks.sayWhyAFieldForTheUserNameBesideNewPasswordsGetsNothing();
+  log("가입 양식 곁의 아이디 칸에서 눌러도 팝업이 까닭을 말함");
+  await unlocks.sayWhyLongEnoughToBeRead();
+  log("그 까닭은 읽을 만큼 오래 보였다가 사라짐");
+  await unlocks.keepTheBoxThatAsksForAnotherPress();
+  log(
+    "만들지 못했다는 상자는 금고를 연 뒤에도 남고, 아이콘을 다시 누르면 없어짐",
+  );
+  await unlocks.sayNothingOfALoginThatDoesNotFitThePage();
+  log("화면에 맞는 로그인이 없으면 까닭을 말하지 않음");
+  await unlocks.fillThePresentPasswordOfAFormThatChangesIt();
+  log("비밀번호를 바꾸는 양식은 새 칸에서 눌러도 지금 비밀번호가 채워짐");
+  await unlocks.openTheMenuOfThePresentPassword();
+  log("로그인이 둘이면 지금 비밀번호 칸에서 두 줄의 목록이 뜸");
+  await unlocks.sayNothingOfAFormThatWent();
+  log("누른 양식이 없어졌으면 까닭을 말하지 않음");
   await unlocks.leaveAPopupWithAMessageOpen();
   log("목록 위에 알릴 것이 있는 팝업은 채운 뒤에도 남음");
   await unlocks.showTheListWhereThePageHasNothingToGoOnTo();
@@ -353,6 +376,14 @@ async function goesOnAfterTheUnlockThatItAskedFor() {
   );
   await unlocks.keepTheBoxOfAnAskingWithNothingToGoOnTo();
   log("묻다 끝난 뒤에 이어서 할 것이 없으면 팝업의 목록이 나오고 상자가 남음");
+}
+
+async function fillsTheLoginOfAnotherDevice() {
+  const fills = new FillsOfAnotherDevice(chromium, sites);
+  await fills.goIntoNoFieldForANewPassword();
+  log(
+    "다른 기기가 준 로그인은 가입 양식에 채워지지 않고 상자가 그렇게 말하며, 아래의 로그인 양식에는 채워짐",
+  );
 }
 
 chromium.prepare();
@@ -368,6 +399,7 @@ try {
   await keepsItsColors("is locked");
   await followsTheTypedName();
   await goesOnAfterTheUnlockThatItAskedFor();
+  await fillsTheLoginOfAnotherDevice();
   assert.deepEqual(chromium.errors, []);
   console.log("icon in a field: ok");
 } finally {

@@ -14,6 +14,8 @@ import {
   waitUntil,
 } from "chrome-vault/test/e2e/changing-browser";
 import { idOfTheFocus } from "chrome-vault/test/e2e/events-of-a-page";
+import { FillsBesideNewPasswords } from "chrome-vault/test/e2e/fills-beside-new-passwords";
+import { IconsBesideNewPasswords } from "chrome-vault/test/e2e/icons-beside-new-passwords";
 import { KeysHeldOnTheParts } from "chrome-vault/test/e2e/keys-held-on-the-parts";
 import { KeysThatLeaveTheMenu } from "chrome-vault/test/e2e/keys-that-leave-the-menu";
 import {
@@ -132,22 +134,43 @@ async function offersWhereThePageHasNoLogin() {
   assert.deepEqual(await namesOfTheIcons(beside), {});
   await beside.close();
 
-  const before = loginAt(siteOfTheLogin);
-  await chromium.hold([before]);
+  await chromium.hold([loginAt(siteOfTheLogin)]);
   const page = await tabWith(signUp);
-  assert.deepEqual(Object.keys(await namesOfTheIcons(page)), [
-    "user",
-    "password",
-    "again",
-  ]);
-  await pressTheIconIn(page, "#password");
-  await waitUntil(
-    "the login from before is filled",
-    async () => (await valuesOf(page)).password === before.password,
-  );
-  assert.equal(await rowsOn(page), null);
+  assert.deepEqual(await namesOfTheIcons(page), {});
   await page.close();
   log("금고에 로그인이 없는 사이트의 새 비밀번호 칸에서만 만들기를 내놓음");
+}
+
+async function keepsAKeptLoginFromTheFieldsForANewPassword() {
+  const fills = new FillsBesideNewPasswords(chromium, sites);
+  await fills.goIntoAFieldForThePresentPasswordAlone();
+  log("금고의 로그인은 지금 비밀번호를 받는 첫 칸에만 채워짐");
+  await fills.leaveAFormForASecondAccount();
+  log("둘째 계정의 가입 양식은 그대로이고, 팝업이 까닭을 말함");
+  await fills.sayWhyLongEnoughToBeRead();
+  log("그 까닭은 읽을 만큼 오래 보였다가 사라짐");
+  await fills.sayNothingOfANewPasswordAfterAFill();
+  log("로그인 양식은 채워지고, 팝업이 새 비밀번호의 까닭을 말하지 않음");
+  await fills.reachTheFormThatSignsIn();
+  log("가입 양식 아래의 로그인 양식은 팝업, 아이콘, 목록의 줄로 채워짐");
+  await fills.followTheNameTypedInTheFormThatSignsIn();
+  log("그 로그인 양식에 적힌 아이디의 로그인은 목록 없이 채워짐");
+  await fills.passAFieldThatIsOutOfSight();
+  log("보이지 않는 비밀번호 칸은 건너뜀");
+  await fills.writeTheUserNameWhereNoPasswordIsAskedFor();
+  log("비밀번호 칸이 없는 화면에는 아이디를 채움");
+  await fills.sayThatAPageHasNoField();
+  log("칸이 없는 화면에서는 팝업이 칸을 찾지 못했다고 잠깐 말함");
+  await fills.writeAMadeLoginIntoTheFirstField();
+  log("가입이 거절된 뒤에는 만든 로그인이 첫 비밀번호 칸에 채워짐");
+
+  const icons = new IconsBesideNewPasswords(chromium, sites);
+  await icons.standWhereAKeptLoginGoes();
+  log("아이콘은 금고의 로그인이 채워지는 칸에만 섬");
+  await icons.fillTheMadeLoginBesideAKeptOne();
+  log("만든 로그인 곁에 금고의 로그인이 있으면 가입 양식은 만든 것만 채움");
+  await icons.listTheMadeLoginsAlone();
+  log("만든 로그인이 둘이면 목록에 그 둘만 있음");
 }
 
 async function keepsThePasswordAndFillsIt() {
@@ -340,12 +363,12 @@ async function saysThatNothingWasMade() {
   await untilTheBoxSays(page, isNotMade);
   assert.deepEqual(await valuesOf(page), { user: "", password: "", again: "" });
   assert.deepEqual(await chromium.entries(), [came]);
-  await pressTheIconIn(page, "#again");
-  await waitUntil(
-    "the login that came is filled",
-    async () => (await valuesOf(page)).password === came.password,
-  );
-  assert.equal(await boxOf(page), null);
+  assert.deepEqual(Object.keys(await namesOfTheIcons(page)), ["password"]);
+  assert.equal((await boxOf(page))?.text, isNotMade);
+  await pressTheIconIn(page, "#password");
+  await untilTheBoxIsGone(page);
+  assert.deepEqual(await namesOfTheIcons(page), {});
+  assert.deepEqual(await valuesOf(page), { user: "", password: "", again: "" });
   await page.close();
   log("저장하거나 채우지 못하면 그렇게 말하고, 그 사이 온 로그인은 그대로 둠");
 }
@@ -493,17 +516,12 @@ async function isPressedByTheKeyboard() {
 }
 
 async function offersNothingAfterTheBrowserWasClosed() {
-  const { password } = await onlyLogin();
+  await onlyLogin();
   await chromium.end();
   await chromium.start();
   await chromium.unlockWithoutAPage();
   const page = await tabWith(signUp);
-  await pressTheIconIn(page, "#password");
-  await waitUntil(
-    "the login is filled",
-    async () => (await valuesOf(page)).password === password,
-  );
-  assert.equal(await rowsOn(page), null);
+  assert.deepEqual(await namesOfTheIcons(page), {});
   await page.close();
   log("브라우저를 닫았다 열면 만든 로그인도 다른 로그인과 같음");
 }
@@ -537,6 +555,7 @@ try {
   await fitsTheFields();
   await fillsAsTypingDoes();
   await takesTheUserNameThatIsSent();
+  await keepsAKeptLoginFromTheFieldsForANewPassword();
   await saysThatNothingWasMade();
   await countsThePressesOfAPersonAlone();
   await standsAwayFromTheForm();

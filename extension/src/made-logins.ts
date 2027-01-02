@@ -3,6 +3,7 @@ import { lengthOfAPassword } from "chrome-vault/src/kinds-of-numbers";
 import { loginsAmong, loginsOfAPage } from "chrome-vault/src/logins-of-a-page";
 import type {
   EntriesOfAFile,
+  LoginOfAPage,
   LoginsOfAPage,
 } from "chrome-vault/src/logins-of-a-page";
 import {
@@ -49,6 +50,14 @@ async function readTheMadeLogins() {
   const { [nameOfTheMadeLogins]: made } =
     await chrome.storage.session.get(nameOfTheMadeLogins);
   return z.array(madeLogin).safeParse(made).data ?? [];
+}
+
+export async function kindsOfTheLogins() {
+  const made = new Set((await readTheMadeLogins()).map(({ id }) => id));
+  return ({ vault, entry }: LoginOfAPage) =>
+    vault === null && made.has(entry.id)
+      ? ("made" satisfies VaultKindOfALogin)
+      : ("kept" satisfies VaultKindOfALogin);
 }
 
 const keep = (made: MadeLogin[], login: MadeLogin) =>

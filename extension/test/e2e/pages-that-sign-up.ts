@@ -19,6 +19,59 @@ const next = passwordNamed("next");
 
 export const signUp = formWith(nameField, passwordField, again, button);
 
+export const signUpWithoutAForm = nameField + passwordField + again + button;
+
+const signInBelow = formWith(
+  '<input id="second-user" type="text">',
+  passwordNamed("second-password"),
+);
+
+export const signUpAboveASignIn = signUp + signInBelow;
+
+export const signUpWithAPresentPasswordOutOfSight = formWith(
+  nameField,
+  passwordNamed(
+    "present",
+    'autocomplete="current-password" style="display:none"',
+  ),
+  passwordField,
+  again,
+);
+
+export const signInBelowAPasswordOutOfSight =
+  formWith(passwordNamed("password", 'style="display:none"')) + signInBelow;
+
+const userNameAlone = formWith(
+  '<input id="first-user" type="text" autocomplete="username">',
+);
+
+export const signUpBesideAFieldForTheUserName = userNameAlone + signUp;
+
+export const newPasswordsBesideAFieldForTheUserName =
+  userNameAlone + formWith(passwordField, again);
+
+const marksOfAPassword = {
+  n: 'autocomplete="new-password"',
+  c: 'autocomplete="current-password"',
+  "-": "",
+} as const;
+
+export type MarkInAForm = keyof typeof marksOfAPassword;
+
+export const formOfPasswords = (marks: MarkInAForm[]) =>
+  formWith(
+    ...marks.map((mark, at) =>
+      passwordNamed(`password-${at + 1}`, marksOfAPassword[mark]),
+    ),
+  );
+
+export const markedChangeOfAPassword = formWith(
+  nameField,
+  passwordNamed("password", marksOfAPassword.c),
+  passwordNamed("next", marksOfAPassword.n),
+  passwordNamed("again", marksOfAPassword.n),
+);
+
 export const signUpThatIsRefused = signUp.replace("/home", "/refused");
 
 export const twoSignUps =
@@ -38,7 +91,7 @@ export const signUpThatIsTakenAway =
 export const pagesWithoutALogin = {
   "a sign-up": { body: signUp, offers: ["password", "again"] },
   "a sign-up without a form": {
-    body: nameField + passwordField + again + button,
+    body: signUpWithoutAForm,
     offers: ["password", "again"],
   },
   "a sign-in": { body: formWith(nameField, passwordField, button), offers: [] },

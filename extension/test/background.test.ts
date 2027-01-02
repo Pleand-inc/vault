@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import type { fillCredentials } from "chrome-vault/src/autofill";
 import { bytesToB64 } from "chrome-vault/src/crypto";
 import type { Bytes } from "chrome-vault/src/crypto";
 import type { HostRequest } from "chrome-vault/src/host";
@@ -91,8 +92,12 @@ Object.assign(globalThis, {
     },
     tabs: { onCreated: { addListener() {} } },
     scripting: {
-      async executeScript({ args }: { args: unknown[] }) {
-        filled.push(args.at(-1));
+      async executeScript({
+        args: [, { password }],
+      }: {
+        args: Parameters<typeof fillCredentials>;
+      }) {
+        filled.push(password);
         return [{ result: filledBoth }];
       },
     },

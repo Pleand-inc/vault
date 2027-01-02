@@ -56,6 +56,7 @@ import {
 } from "chrome-vault/src/fields-of-a-change";
 import { HostUnavailableError } from "chrome-vault/src/host";
 import type { Tab } from "chrome-vault/src/kinds-of-numbers";
+import { kindsOfTheLogins } from "chrome-vault/src/made-logins";
 import { messageThatTheMarksWereSeen } from "chrome-vault/src/marks-seen";
 import { approvalsReachedBy } from "chrome-vault/src/messages-of-the-approvals";
 import { withoutTheEntry } from "chrome-vault/src/moves";
@@ -67,7 +68,7 @@ import {
 } from "chrome-vault/src/passkey-words";
 import { marksOfTheRow } from "chrome-vault/src/places-of-an-entry";
 import {
-  goesOnInThePageOf,
+  howThePageGoesOnIn,
   takeTheTabOfThePress,
 } from "chrome-vault/src/press-that-opened-the-popup";
 import { questionOfThePage } from "chrome-vault/src/question";
@@ -147,6 +148,7 @@ import {
   theRecordOfUses,
 } from "chrome-vault/src/words-of-uses";
 import { plain } from "code-checks/values/kind";
+import { milliseconds } from "code-checks/values/time";
 
 class PopupState {
   dek: Bytes | null = null;
@@ -322,13 +324,13 @@ const showsAMessageAboveTheList = () =>
     .map((place) => $(place))
     .some((place) => !place.hidden && place.hasChildNodes());
 
-async function thePageGoesOn() {
+async function howThePageGoesOn() {
   const { tabOfThePress, activeTabAtOpening } = state;
   state.tabOfThePress = null;
   return (
     tabOfThePress !== null &&
     plain(tabOfThePress) === activeTabAtOpening?.id &&
-    goesOnInThePageOf(tabOfThePress)
+    howThePageGoesOnIn(tabOfThePress)
   );
 }
 
@@ -338,10 +340,15 @@ async function enter(dek: Bytes) {
 
 async function enterAfterTheMasterPassword(dek: Bytes) {
   if (!(await openTheFiles(dek))) return;
-  const goesOn = await thePageGoesOn();
+  const answer = await howThePageGoesOn();
   if (state.dek === null) return;
-  if (goesOn && !showsAMessageAboveTheList()) window.close();
-  else await showTheList();
+  if (answer === true && !showsAMessageAboveTheList()) {
+    window.close();
+    return;
+  }
+  await showTheList();
+  if (answer === "takes-a-new-password")
+    sayWhyNothingWasFilled("new-password-alone");
 }
 
 async function openTheFiles(dek: Bytes) {
@@ -433,7 +440,17 @@ const FILL_ERRORS = {
   "no-password-field": "이 페이지에서 비밀번호 입력란을 찾지 못했어요",
   "no-fields": "이 페이지에서 아이디와 비밀번호 입력란을 찾지 못했어요",
   "origin-changed": "페이지 주소가 바뀌었어요. 팝업을 다시 열어 주세요",
+  "new-password-alone":
+    "새 비밀번호를 받는 입력란이라 채우지 않았어요. 로그인 화면에서 다시 눌러 주세요",
 } satisfies Record<FillReason, string>;
+
+const timeToReadWhatToDo = milliseconds.of(5000);
+
+const sayWhyNothingWasFilled = (reason: FillReason) =>
+  toast(
+    FILL_ERRORS[reason],
+    reason === "new-password-alone" ? timeToReadWhatToDo : undefined,
+  );
 
 function renderSiteBar() {
   const bar = $("#site-bar");
@@ -635,7 +652,7 @@ function entryRow({ file, entry: e, fit }: Row) {
             {
               class: "btn btn-sm btn-primary",
               "data-action": "fill",
-              onclick: () => fill(e, e.password),
+              onclick: () => fill({ file, entry: e }, e.password),
             },
             "채우기",
           ),
@@ -661,17 +678,22 @@ async function copy(text: string, label: string) {
   }
 }
 
-async function fill(entry: Entry, password: string) {
+async function fill({ file, entry }: EntryInAFile, password: string) {
   const tab = state.activeTabAtOpening;
   if (!tab?.id || !tab.url || entryFillability(entry, tab.url) !== "ok") {
     toast("이 페이지에는 채울 수 없어요");
     return;
   }
   try {
+    const kindOf = await kindsOfTheLogins();
     const [injection] = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: fillCredentials,
-      args: [new URL(tab.url).origin, entry.username ?? "", password],
+      args: [
+        new URL(tab.url).origin,
+        { username: entry.username ?? "", password },
+        kindOf({ vault: file.isTheFirst ? null : file.vault, entry }),
+      ],
     });
     const result = injection?.result;
     if (result?.ok) {
@@ -679,7 +701,8 @@ async function fill(entry: Entry, password: string) {
       window.close();
       return;
     }
-    toast((result && FILL_ERRORS[result.reason]) ?? "채우지 못했어요");
+    if (result) sayWhyNothingWasFilled(result.reason);
+    else toast("채우지 못했어요");
   } catch {
     toast("이 페이지에는 채울 수 없어요");
   }
@@ -825,19 +848,22 @@ function buttonToSettle(answer: AnswerOfAPerson) {
   return made;
 }
 
-function renderTheUnsurePassword(entry: Entry | null, now: Date) {
+function renderTheUnsurePassword(edited: EntryInAFile | null, now: Date) {
   const isUnsure =
-    entry !== null && standOfThePassword(entry, now) === "unsure";
-  const unsure = isUnsure ? passwordBeingSetIn(entry)?.password : undefined;
+    edited !== null && standOfThePassword(edited.entry, now) === "unsure";
+  const unsure = isUnsure
+    ? passwordBeingSetIn(edited.entry)?.password
+    : undefined;
   $("#edit-unsure").hidden = unsure === undefined;
-  if (entry === null || unsure === undefined) return;
+  if (edited === null || unsure === undefined) return;
+  const { entry } = edited;
   const isAtItsSite = entryFillability(entry, pageUrl()) === "ok";
   const rowOf = (name: string, password: string) =>
     rowOfAPassword({
       name,
       until: null,
       password,
-      fill: isAtItsSite ? () => void fill(entry, password) : null,
+      fill: isAtItsSite ? () => void fill(edited, password) : null,
       whenShown: touch,
     });
   $("#edit-unsure").replaceChildren(
@@ -989,7 +1015,7 @@ function openEdit(edited: EntryInAFile | null) {
   for (const field of ["#edit-url-field", "#edit-username-field"])
     $(field).hidden = entry !== null && isValue(entry);
   typeOfTheKey.show(entry);
-  renderTheUnsurePassword(entry, now);
+  renderTheUnsurePassword(edited, now);
   renderTheUsesOf(edited);
   renderTheKeptPasswords(entry, now);
   renderTheChange(edited, now);

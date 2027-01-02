@@ -22,6 +22,8 @@ const { tab } = pageUnderThePopup;
 const askedToGoOn = [
   { tab: plain(tab), message: { type: "go-on-after-the-unlock" } },
 ];
+const takesANewPassword =
+  "새 비밀번호를 받는 입력란이라 채우지 않았어요. 로그인 화면에서 다시 눌러 주세요";
 const turnsUntilTheBackgroundAnswered = 50;
 
 const untilThePopupIsClosed = () =>
@@ -113,6 +115,25 @@ test("the popup shows its list where the page does not go on", async () => {
     assert.deepEqual(pageUnderThePopup.asked, askedToGoOn, name);
     assert.deepEqual(screensShown(), ["screen-list"], name);
     assert.equal(popupOfTheTests.isClosed, false, name);
+    await lockTheVaultOutsideThePopup();
+  }
+});
+
+test("the popup says beside its list why a field for a new password took nothing, and only where the page says so", async () => {
+  const answers = [
+    ["takes-a-new-password", takesANewPassword],
+    [false, ""],
+  ] satisfies [VaultAnswerToGoOn, string][];
+  for (const [answer, said] of answers) {
+    document.querySelector(".toast")?.remove();
+    pageUnderThePopup.answer = async () => answer;
+    await openThePopupByThePressIn(tab);
+
+    await openTheVaultInThePopup(passwordOfTheTests);
+
+    assert.deepEqual(screensShown(), ["screen-list"], said);
+    assert.equal(popupOfTheTests.isClosed, false, said);
+    assert.equal(document.querySelector(".toast")?.textContent ?? "", said);
     await lockTheVaultOutsideThePopup();
   }
 });

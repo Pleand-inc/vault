@@ -71,7 +71,7 @@ async function hasNothingToFill(
     const [injection] = await chrome.scripting.executeScript({
       target: { tabId: plain(tab), frameIds: [0] },
       func: fillCredentials,
-      args: [origin, username ?? "", password],
+      args: [origin, { username: username ?? "", password }, "kept"],
     });
     const result = injection?.result;
     return result?.ok === false && result.reason !== "origin-changed";

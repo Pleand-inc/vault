@@ -34,6 +34,7 @@ import type { Tab } from "chrome-vault/src/kinds-of-numbers";
 import { loginsOfAPage } from "chrome-vault/src/logins-of-a-page";
 import type { LoginOfAPage } from "chrome-vault/src/logins-of-a-page";
 import {
+  kindsOfTheLogins,
   makeALogin,
   offersToMakeAPassword,
   readAsAMessageToMake,
@@ -246,12 +247,24 @@ const namedWithItsFile = ({ vault, entry }: LoginOfAPage) =>
     ? entry
     : ({ ...entry, id: `${vault}/${entry.id}` as const } satisfies Entry);
 
-async function entriesFor(pageUrl: string) {
+interface LoginToFill {
+  entry: Entry;
+  kind: VaultKindOfALogin;
+}
+
+async function loginsToFillAt(pageUrl: string) {
   const read = await loginsOfAPage(pageUrl);
+  const kindOf = await kindsOfTheLogins();
   return {
     read,
     state: read.state,
-    entries: read.state === "ready" ? read.logins.map(namedWithItsFile) : [],
+    logins: (read.state === "ready" ? read.logins : []).map(
+      (login) =>
+        ({
+          entry: namedWithItsFile(login),
+          kind: kindOf(login),
+        }) satisfies LoginToFill,
+    ),
   };
 }
 
@@ -278,12 +291,19 @@ async function makeAndFill(
   return { ok: injection?.result === true } satisfies VaultInlineResult;
 }
 
-const candidatesFor = (entries: Entry[], now: Date) =>
-  entries
-    .toSorted((a, b) => (a.title ?? "").localeCompare(b.title ?? "", "ko"))
-    .flatMap((entry) => {
+const candidatesFor = (logins: LoginToFill[], now: Date) =>
+  logins
+    .toSorted((a, b) =>
+      (a.entry.title ?? "").localeCompare(b.entry.title ?? "", "ko"),
+    )
+    .flatMap(({ entry, kind }) => {
       const { id, title = "", username = "" } = entry;
-      const present = { id, title, username } satisfies VaultCandidate;
+      const present = {
+        id,
+        title,
+        username,
+        ...(kind === "made" && { isMade: true }),
+      } satisfies VaultCandidate;
       return standOfThePassword(entry, now) === "unsure"
         ? [
             present,
@@ -340,8 +360,8 @@ async function handleInline(
       ) {
         return { ok: false, state: "reloading" } satisfies VaultInlineStatus;
       }
-      const { read, state, entries } = await entriesFor(pageUrl);
-      const candidates = candidatesFor(entries, new Date());
+      const { read, state, logins } = await loginsToFillAt(pageUrl);
+      const candidates = candidatesFor(logins, new Date());
       const makesAPassword =
         !isInAPrivateWindow(sender) &&
         (await offersToMakeAPassword(pageUrl, read));
@@ -356,15 +376,15 @@ async function handleInline(
     case "inline-make":
       return makeAndFill(message, sender, new URL(pageUrl).origin);
     case "inline-fill": {
-      const { state, entries } = await entriesFor(pageUrl);
+      const { state, logins } = await loginsToFillAt(pageUrl);
       if (state !== "ready")
         return { ok: false, state } satisfies VaultInlineResult;
-      const entry = entries.find((e) => e.id === message.entryId);
+      const login = logins.find(({ entry }) => entry.id === message.entryId);
       const password =
         message.withTheNewPassword === true
-          ? entry && passwordBeingSetIn(entry)?.password
-          : entry?.password;
-      if (!entry || password === undefined)
+          ? login && passwordBeingSetIn(login.entry)?.password
+          : login?.entry.password;
+      if (!login || password === undefined)
         return { ok: false, reason: "no-match" } satisfies VaultInlineResult;
       const tabId = sender.tab?.id;
       if (tabId === undefined)
@@ -375,7 +395,11 @@ async function handleInline(
           frameIds: sender.frameId === undefined ? undefined : [sender.frameId],
         },
         func: fillCredentials,
-        args: [new URL(pageUrl).origin, entry.username ?? "", password],
+        args: [
+          new URL(pageUrl).origin,
+          { username: login.entry.username ?? "", password },
+          login.kind,
+        ],
       });
       await touch();
       return (

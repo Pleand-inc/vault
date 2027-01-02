@@ -1,3 +1,4 @@
 # A restored vault opens with the password that restored it
 
 - waiting 2027-01-01: after a restore with the master password of the backup the vault was locked, and the same password had to be typed again to see the entries. The requirement on a backup without a master password in passkey-of-a-vault asks for a locked vault after its restore, and none speaks of a backup with one. A person of the team owes the answer whether the restore opens the vault.
+- waiting 2027-01-02: Seen again in the built extension by a look at the settings page as its user: after a restore with the master password of the backup the page went to its top and said 백업할 때의 마스터 비밀번호로 잠금을 해제해 주세요, while the cursor stayed in the field of the card of the restore below, out of sight, so that what the person typed went there and Enter brought 파일을 선택하세요. After a restore with the recovery key the vault stayed 잠김 and the message sent the person to 복구 키로 재설정, which asks for the same key a second time.

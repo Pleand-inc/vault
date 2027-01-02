@@ -1,3 +1,4 @@
 # The menu of a field opens on the login that was filled there last
 
 - waiting 2027-01-02: Seen in the built extension by a look after the build of the unit the-menu-opens-after-the-unlock-that-the-icon-asked-for: at a site with two logins the menu opened with the same login in its first row and the focus on it in three rounds of three, so that a person who signs in with the second presses the down arrow each time. The spec does not hold the requirement yet.
+- waiting 2027-01-02: Seen in the built extension by a look after the build of the unit a-press-of-the-icon-fills-the-login-whose-user-name-is-typed: at a site with two logins of one user name the person took the second, pressed the icon again, and the menu opened with its focus on the first, so that the return key put the password of the first into the form, and nothing on the page told that the login changed.

@@ -16,6 +16,7 @@ import {
   SitesOfATab,
   siteOfTheLogin,
 } from "chrome-vault/test/e2e/sites-of-a-tab";
+import { TypedNamesAtAPress } from "chrome-vault/test/e2e/typed-names-at-a-press";
 import { UnlocksAfterAPress } from "chrome-vault/test/e2e/unlocks-after-a-press";
 import { entryOf } from "chrome-vault/test/match-devices";
 import { plain } from "code-checks/values/kind";
@@ -303,12 +304,37 @@ async function keepsItsColors(state: keyof typeof wordsOfTheStates) {
   );
 }
 
+async function followsTheTypedName() {
+  await chromium.unlockWithoutAPage();
+  const names = new TypedNamesAtAPress(chromium, sites);
+  await names.fillTheLoginOfTheTypedName();
+  log("비밀번호 칸이 비어 있으면 적힌 아이디의 로그인이 목록 없이 채워짐");
+  await names.goBeforeANameThatThePageShows();
+  log("화면에 다른 아이디가 보여도 적힌 아이디의 로그인이 채워짐");
+  await names.openTheMenuOverAPassword();
+  log("비밀번호 칸에 글자가 있으면 목록이 적힌 아이디의 줄에서 시작함");
+  await names.openTheMenuWhereNoFillFollows();
+  log("적힌 아이디의 로그인이 하나가 아니거나 비밀번호 칸이 없으면 목록이 뜸");
+  await names.followThePageWhereNoNameIsTyped();
+  log(
+    "적힌 아이디가 없으면 화면에 보이는 아이디의 로그인이 채워지고, 보이지 않거나 여럿이면 목록이 뜸",
+  );
+  await names.openTheMenuOfAnUnsureLogin();
+  log("비밀번호가 확실하지 않은 로그인은 적힌 아이디여도 두 줄에서 고름");
+  await names.fillTheOneLoginOverAnotherName();
+  log("하나뿐인 로그인은 다른 아이디가 적혀 있어도 채워짐");
+  await names.openTheMenuInAFormThatAFillDoesNotReach();
+  log("채우기가 닿지 않는 둘째 양식에서는 그 양식에 적힌 아이디로 목록이 뜸");
+}
+
 async function goesOnAfterTheUnlockThatItAskedFor() {
   const unlocks = new UnlocksAfterAPress(chromium, sites);
   await unlocks.fillTheOneLoginOfASite();
   log("아이콘이 연 팝업에서 금고를 열면 하나뿐인 로그인이 채워짐");
   await unlocks.fillTheLoginThatThePageNames();
   log("로그인이 여럿이어도 화면에 아이디가 보이는 로그인이 목록 없이 채워짐");
+  await unlocks.followTheTypedName();
+  log("적힌 아이디가 있으면 금고를 연 뒤에도 그 로그인을 따름");
   await unlocks.openTheMenuOfSeveralLogins();
   log("로그인이 여럿이면 목록이 뜨고, 다음 Enter 가 첫 줄을 채움");
   await unlocks.pressTheFirstRowWithAKeyLetGoBefore();
@@ -340,6 +366,7 @@ try {
   await keepsItsColors("fills");
   await standsBesideTheButtonsWhileLocked();
   await keepsItsColors("is locked");
+  await followsTheTypedName();
   await goesOnAfterTheUnlockThatItAskedFor();
   assert.deepEqual(chromium.errors, []);
   console.log("icon in a field: ok");

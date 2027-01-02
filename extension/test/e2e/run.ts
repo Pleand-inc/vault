@@ -741,6 +741,7 @@ try {
 
   await clickHost(idPage, "vault-inline-icon");
   await idPage.waitForSelector("vault-inline-menu");
+  await idPage.keyboard.press("ArrowUp");
   await idPage.keyboard.press("Enter");
   await until(
     idPage,
@@ -750,7 +751,7 @@ try {
   );
   await idPage.close();
   log(
-    "채워진 상태에서 아이콘을 다시 누르면 후보 목록 → Enter 한 번에 다른 계정(cli-entry)으로 교체",
+    "채워진 상태에서 아이콘을 다시 누르면 후보 목록 → 위 화살표와 Enter 로 다른 계정(cli-entry)으로 교체",
   );
 
   await pwPage.bringToFront();

@@ -13,7 +13,10 @@ import {
   pressTheIconIn,
 } from "chrome-vault/test/e2e/list-at-a-field";
 import { makeAPasswordIn } from "chrome-vault/test/e2e/making-a-password";
-import { formWith } from "chrome-vault/test/e2e/pages-that-sign-in";
+import {
+  formOfALogin,
+  formWith,
+} from "chrome-vault/test/e2e/pages-that-sign-in";
 import {
   formOfPasswords,
   signInBelowAPasswordOutOfSight,
@@ -95,6 +98,22 @@ export async function showsWhyLongEnoughToBeRead(
   assert.ok(stood < 7000, `gone after ${stood} ms`);
 }
 
+async function sentencesSaidIn(popup: Page) {
+  const said = new Array<string>();
+  popup.on("console", (message) => said.push(message.text()));
+  await popup.evaluate(() => {
+    new MutationObserver(() => {
+      const shown = document.querySelector(".toast.show");
+      if (shown !== null) console.info(shown.textContent);
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+    });
+  });
+  return said;
+}
+
 export class FillsBesideNewPasswords {
   private readonly chromium: ChangingBrowser;
   private readonly sites: SitesOfATab;
@@ -110,16 +129,21 @@ export class FillsBesideNewPasswords {
     return this.sites.tabAt(`${siteOfTheLogin}/fills`);
   }
 
-  private async pressTheButtonThatFills(page: Page) {
+  private async popupThatCanFill(page: Page) {
     const popup = await this.chromium.popupOver(page);
     await popup.waitForSelector(buttonThatFills);
+    return popup;
+  }
+
+  private async pressTheButtonThatFills(page: Page) {
+    const popup = await this.popupThatCanFill(page);
     await popup.click(buttonThatFills);
     return popup;
   }
 
-  private async isLeftAsItWas(page: Page, popup: Page, sentence: string) {
+  private async saysWhyItLeftTheForm(page: Page, popup: Page) {
     const before = await valuesIn(page);
-    await untilThePopupSays(popup, sentence);
+    await untilThePopupSays(popup, takesANewPassword);
     assert.equal(this.chromium.popupIsOpen(), true);
     assert.deepEqual(await valuesIn(page), before);
     await popup.close();
@@ -132,8 +156,7 @@ export class FillsBesideNewPasswords {
         loginsOf(["kim"]),
       );
       const popup = await this.pressTheButtonThatFills(page);
-      if (filled === null)
-        await this.isLeftAsItWas(page, popup, takesANewPassword);
+      if (filled === null) await this.saysWhyItLeftTheForm(page, popup);
       await untilTheFormHolds(
         page,
         ...marks.map((_, at) =>
@@ -158,10 +181,20 @@ export class FillsBesideNewPasswords {
 
   async sayWhyLongEnoughToBeRead() {
     const page = await this.pageWith(signUp, loginsOf(["kim"]));
-    const popup = await this.chromium.popupOver(page);
-    await popup.waitForSelector(buttonThatFills);
+    const popup = await this.popupThatCanFill(page);
     await showsWhyLongEnoughToBeRead(popup, () => popup.click(buttonThatFills));
     await popup.close();
+    await page.close();
+  }
+
+  async sayNothingOfANewPasswordAfterAFill() {
+    const page = await this.pageWith(formOfALogin, loginsOf(["kim"]));
+    const popup = await this.popupThatCanFill(page);
+    const said = await sentencesSaidIn(popup);
+    await popup.click(buttonThatFills);
+    await untilTheFormHolds(page, "kim", passwordOf("kim"));
+    await waitUntil("the popup is closed", () => !this.chromium.popupIsOpen());
+    assert.equal(said.includes(takesANewPassword), false);
     await page.close();
   }
 
@@ -228,8 +261,14 @@ export class FillsBesideNewPasswords {
 
   async sayThatAPageHasNoField() {
     const page = await this.pageWith("<p>주문</p>", loginsOf(["kim"]));
-    const popup = await this.pressTheButtonThatFills(page);
-    await this.isLeftAsItWas(page, popup, hasNoField);
+    const popup = await this.popupThatCanFill(page);
+    const time = await timeThatASentenceStandsIn(popup, hasNoField);
+    await popup.click(buttonThatFills);
+    await untilThePopupSays(popup, hasNoField);
+    const stood = await time.evaluate(({ gone }) => gone);
+    assert.ok(stood < 3000, `gone after ${stood} ms`);
+    assert.equal(this.chromium.popupIsOpen(), true);
+    await popup.close();
     await page.close();
   }
 

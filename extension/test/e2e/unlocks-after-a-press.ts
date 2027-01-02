@@ -30,6 +30,7 @@ import { formOfALogin } from "chrome-vault/test/e2e/pages-that-sign-in";
 import {
   changeOfAPassword,
   formOfPasswords,
+  newPasswordsBesideAFieldForTheUserName,
   signUp,
 } from "chrome-vault/test/e2e/pages-that-sign-up";
 import {
@@ -137,6 +138,14 @@ async function isLeftAsItWas(page: Page) {
     (await valuesIn(page)).filter((value) => value !== ""),
     [],
   );
+}
+
+async function theMenuOfAFieldHolds(page: Page, field: string, rows: string[]) {
+  await waitUntil("the menu", async () => (await rowsOn(page)) !== null);
+  assert.deepEqual(await rowsOn(page), rows);
+  await page.keyboard.press("Escape");
+  await isLeftAsItWas(page);
+  assert.equal(await idOfTheFocus(page), field);
 }
 
 async function theHeldReturnKeyOfThePopupRepeats(page: Page) {
@@ -315,8 +324,17 @@ export class UnlocksAfterAPress {
       names: [],
       field: "#next",
     });
-    await waitUntil("the menu", async () => (await rowsOn(page)) !== null);
-    assert.deepEqual(await rowsOn(page), [offer]);
+    await theMenuOfAFieldHolds(page, "next", [offer]);
+    await page.close();
+  }
+
+  async openTheMenuOfThePresentPassword() {
+    const page = await this.unlockedForAPressIn({
+      body: formOfPasswords(["c", "n", "n"]),
+      names: ["kim", "lee"],
+      field: "#password-2",
+    });
+    await theMenuOfAFieldHolds(page, "password-1", ["kim", "lee"]);
     await page.close();
   }
 
@@ -353,6 +371,20 @@ export class UnlocksAfterAPress {
       await popup.close();
       await page.close();
     }
+  }
+
+  async sayWhyAFieldForTheUserNameBesideNewPasswordsGetsNothing() {
+    const { page, popup } = await this.pressedWithALockedIconInEachField({
+      body: newPasswordsBesideAFieldForTheUserName,
+      names: ["kim"],
+      field: "#first-user",
+    });
+    await untilThePopupSays(popup, takesANewPassword);
+    await this.showsItsListIn(popup);
+    await isLeftAsItWas(page);
+    assert.deepEqual(await namesOfTheIcons(page), {});
+    await popup.close();
+    await page.close();
   }
 
   async sayWhyLongEnoughToBeRead() {

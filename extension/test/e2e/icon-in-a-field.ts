@@ -348,6 +348,8 @@ async function goesOnAfterTheUnlockThatItAskedFor() {
   );
   await unlocks.sayWhyAFormForASecondAccountGetsNothing();
   log("둘째 계정의 가입 양식은 그대로이고, 팝업이 목록과 함께 까닭을 말함");
+  await unlocks.sayWhyAFieldForTheUserNameBesideNewPasswordsGetsNothing();
+  log("가입 양식 곁의 아이디 칸에서 눌러도 팝업이 까닭을 말함");
   await unlocks.sayWhyLongEnoughToBeRead();
   log("그 까닭은 읽을 만큼 오래 보였다가 사라짐");
   await unlocks.keepTheBoxThatAsksForAnotherPress();
@@ -358,6 +360,8 @@ async function goesOnAfterTheUnlockThatItAskedFor() {
   log("화면에 맞는 로그인이 없으면 까닭을 말하지 않음");
   await unlocks.fillThePresentPasswordOfAFormThatChangesIt();
   log("비밀번호를 바꾸는 양식은 새 칸에서 눌러도 지금 비밀번호가 채워짐");
+  await unlocks.openTheMenuOfThePresentPassword();
+  log("로그인이 둘이면 지금 비밀번호 칸에서 두 줄의 목록이 뜸");
   await unlocks.sayNothingOfAFormThatWent();
   log("누른 양식이 없어졌으면 까닭을 말하지 않음");
   await unlocks.leaveAPopupWithAMessageOpen();

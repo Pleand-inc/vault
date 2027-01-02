@@ -41,9 +41,14 @@ export const signUpWithAPresentPasswordOutOfSight = formWith(
 export const signInBelowAPasswordOutOfSight =
   formWith(passwordNamed("password", 'style="display:none"')) + signInBelow;
 
-export const signUpBesideAFieldForTheUserName =
-  formWith('<input id="first-user" type="text" autocomplete="username">') +
-  signUp;
+const userNameAlone = formWith(
+  '<input id="first-user" type="text" autocomplete="username">',
+);
+
+export const signUpBesideAFieldForTheUserName = userNameAlone + signUp;
+
+export const newPasswordsBesideAFieldForTheUserName =
+  userNameAlone + formWith(passwordField, again);
 
 const marksOfAPassword = {
   n: 'autocomplete="new-password"',

@@ -149,6 +149,8 @@ async function keepsAKeptLoginFromTheFieldsForANewPassword() {
   log("둘째 계정의 가입 양식은 그대로이고, 팝업이 까닭을 말함");
   await fills.sayWhyLongEnoughToBeRead();
   log("그 까닭은 읽을 만큼 오래 보였다가 사라짐");
+  await fills.sayNothingOfANewPasswordAfterAFill();
+  log("로그인 양식은 채워지고, 팝업이 새 비밀번호의 까닭을 말하지 않음");
   await fills.reachTheFormThatSignsIn();
   log("가입 양식 아래의 로그인 양식은 팝업, 아이콘, 목록의 줄로 채워짐");
   await fills.followTheNameTypedInTheFormThatSignsIn();
@@ -158,7 +160,7 @@ async function keepsAKeptLoginFromTheFieldsForANewPassword() {
   await fills.writeTheUserNameWhereNoPasswordIsAskedFor();
   log("비밀번호 칸이 없는 화면에는 아이디를 채움");
   await fills.sayThatAPageHasNoField();
-  log("칸이 없는 화면에서는 팝업이 칸을 찾지 못했다고 말함");
+  log("칸이 없는 화면에서는 팝업이 칸을 찾지 못했다고 잠깐 말함");
   await fills.writeAMadeLoginIntoTheFirstField();
   log("가입이 거절된 뒤에는 만든 로그인이 첫 비밀번호 칸에 채워짐");
 

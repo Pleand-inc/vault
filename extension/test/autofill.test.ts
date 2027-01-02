@@ -9,7 +9,7 @@ type FieldsOfThePage = NonNullable<typeof vaultFieldsOfAFill>;
 
 function onPage(
   origin: string,
-  found: ReturnType<FieldsOfThePage> = { username: undefined },
+  found: ReturnType<FieldsOfThePage> = { username: undefined, passwords: [] },
 ) {
   const askings = new Array<Parameters<FieldsOfThePage>>();
   const page = {

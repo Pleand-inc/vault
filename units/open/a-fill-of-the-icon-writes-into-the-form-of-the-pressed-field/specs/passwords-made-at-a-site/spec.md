@@ -89,7 +89,7 @@ In the scenarios no field of the page holds the focus of the keyboard when `채�
 
 - **GIVEN** the vault holds no login of the site, and the person made a password in a form with two unmarked password fields, signed up and was refused by the site, which shows the form again without a value
 - **WHEN** the person presses the icon of the field for the user name of the form
-- **THEN** the first password field holds the password of the made login, and the field for the user name its user name
+- **THEN** each of the two password fields holds the password of the made login, and the field for the user name its user name
 
 ## ADDED Requirements
 
@@ -173,7 +173,7 @@ In the scenarios no field of the page holds the focus of the keyboard when `채�
 
 ### Requirement: A made login is filled as a kept one where it can sign in
 
-A fill of a made login of the page starts and chooses among fields as the requirement `A fill starts at the field that asked for it` says. Where those fields hold a field for the present password in sight, the fill SHALL write as a fill of a kept login writes, and into no field for a new password. Where they hold password fields in sight and each of them is a field for a new password, the fill SHALL write its password into the first of them, whatever that field takes, and its user name into the field for the user name that stands before that field in its form. Where they hold no password field in sight, the fill SHALL write the user name as that requirement says of such fields, also on a page whose password fields in sight each take a new password.
+A fill of a made login of the page starts and chooses among fields as the requirement `A fill starts at the field that asked for it` says. Where those fields hold a field for the present password in sight, the fill SHALL write as a fill of a kept login writes, and into no field for a new password. Where they hold password fields in sight and each of them is a field for a new password, the fill SHALL write its password into each field for a new password in sight of the form of the first of them, as `새 비밀번호 만들기` wrote it there, and into no other field for a password, and its user name into the field for the user name that stands before the first of them in its form. Where they hold no password field in sight, the fill SHALL write the user name as that requirement says of such fields, also on a page whose password fields in sight each take a new password.
 
 In the scenarios the person made the login M at a site of which the vault held no login, the browser was not closed since, and no field of the page holds the focus of the keyboard when `채우기` is pressed, unless a scenario says otherwise.
 
@@ -181,7 +181,7 @@ In the scenarios the person made the login M at a site of which the vault held n
 
 - **GIVEN** a page of the site holds a form with a field for a user name and two unmarked password fields, and after it a form with a field for a user name and one password field
 - **WHEN** the person presses the icon of the password field of the second form; in another run the icon of the field for the user name of the first form; and in a third run the icon of the second password field of the first form and the row of M in its list
-- **THEN** in the first run the second form holds the user name and the password of M and no field of the first form holds a character; and in the two others the first form holds the user name of M and its first password field the password of M, its second password field is empty, and no field of the second form holds a character
+- **THEN** in the first run the second form holds the user name and the password of M and no field of the first form holds a character; and in the two others the first form holds the user name of M and each of its two password fields the password of M, and no field of the second form holds a character
 
 #### Scenario: `채우기` of a made login on a page with both forms
 
@@ -191,9 +191,9 @@ In the scenarios the person made the login M at a site of which the vault held n
 
 #### Scenario: `채우기` of a made login on a page with the form for a new account alone
 
-- **GIVEN** the site refused the sign-up and shows the form with a field for a user name and two unmarked password fields again without a value; in another run that form holds before the two a further password field that is not in sight; and in a third run the field for the user name stands in a form of its own before the form of the two password fields
+- **GIVEN** the site refused the sign-up and shows the form with a field for a user name and two unmarked password fields again without a value; in another run that form holds before the two a further password field that is not in sight; in a third run the field for the user name stands in a form of its own before the form of the two password fields; and in a fourth run the page holds after that form a second form with a field for a user name and two unmarked password fields
 - **WHEN** the person presses `채우기` of M in the popup
-- **THEN** each time the first password field in sight holds the password of M, each other password field is empty, and the popup does not say `새 비밀번호를 받는 입력란이라 채우지 않았어요. 로그인 화면에서 다시 눌러 주세요`; in the first two runs the field for the user name holds the user name of M, and in the third it is empty
+- **THEN** each time each of the two password fields in sight of the first such form holds the password of M, each other password field is empty, and the popup does not say `새 비밀번호를 받는 입력란이라 채우지 않았어요. 로그인 화면에서 다시 눌러 주세요`; in the first, the second and the fourth run the field for the user name of that form holds the user name of M, in the third it is empty, and in the fourth no field of the second form holds a character
 
 #### Scenario: A made login in a form that changes a password
 
@@ -212,3 +212,15 @@ In the scenarios the person made the login M at a site of which the vault held n
 - **GIVEN** a page of the site holds a form with a field for a user name alone, and after it a form with a field for a user name and one password field
 - **WHEN** the person presses the icon of the field of the first form
 - **THEN** the field of the first form holds the user name of M, and no field of the second form holds a character
+
+#### Scenario: A made login at a form that asks for the user name alone beside a form for a new account
+
+- **GIVEN** a page of the site holds a form with a field for a user name alone, and after it a form with two unmarked password fields and no other field
+- **WHEN** the person presses the icon of the field of the first form
+- **THEN** the field of the first form holds the user name of M, and no password field holds a character
+
+#### Scenario: A made login on a page with two forms that sign in
+
+- **GIVEN** a page of the site holds two forms, each with a field for a user name and one password field
+- **WHEN** the person presses the icon of the password field of the second form; and in another run the field for the user name of the second form holds the focus of the keyboard, and the person presses `채우기` of M in the popup
+- **THEN** each time the second form holds the user name and the password of M, and no field of the first form holds a character

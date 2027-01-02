@@ -89,7 +89,7 @@ export class IconsBesideNewPasswords {
         "again",
       ]);
       await pressTheIconIn(page, field);
-      await untilTheFormHolds(page, "kim", login.password, "");
+      await untilTheFormHolds(page, "kim", login.password, login.password);
       await sleep(aMoment);
       assert.equal(await rowsOn(page), null);
       await page.close();

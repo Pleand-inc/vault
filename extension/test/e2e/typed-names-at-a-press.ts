@@ -10,10 +10,13 @@ import {
   pressTheIconIn,
   rowsOn,
 } from "chrome-vault/test/e2e/list-at-a-field";
+import { loginsMadeFor } from "chrome-vault/test/e2e/making-a-password";
 import {
   formOfALogin,
   formWith,
+  site,
 } from "chrome-vault/test/e2e/pages-that-sign-in";
+import { signUp } from "chrome-vault/test/e2e/pages-that-sign-up";
 import {
   capture,
   loginsOf,
@@ -26,6 +29,7 @@ import {
   twoPairsInNoForm,
   twoSignIns,
   twoSignInsBesideATextField,
+  userNameAloneAboveAPasswordAlone,
 } from "chrome-vault/test/e2e/pages-with-several-forms";
 import { readInTheRootsOf } from "chrome-vault/test/e2e/parts-in-a-page";
 import { siteOfTheLogin } from "chrome-vault/test/e2e/sites-of-a-tab";
@@ -336,11 +340,6 @@ export class TypedNamesAtAPress {
           ["kim", "", ...login],
         );
     await this.pressLeaves(
-      { body: twoSignIns, typed: { "#user": "lee" } },
-      "#second-password",
-      ["lee", "", ...login],
-    );
-    await this.pressLeaves(
       {
         body: twoSignInsBesideATextField,
         typed: { "#password": "x", "#after": "y", "#second-user": "lee" },
@@ -350,12 +349,49 @@ export class TypedNamesAtAPress {
     );
   }
 
-  async openTheMenuInAnEmptyFormWhereThePageShowsTwoNames() {
-    const page = await this.menuOver(
+  async leaveANameOfAnotherFormOutOfAnEmptyOne() {
+    await this.pressLeaves(
       { body: `<p>kim</p>${twoSignIns}` as const, typed: { "#user": "lee" } },
       "#second-user",
+      ["lee", "", "kim", passwordOf("kim")],
     );
-    await theRowsAre(page, rowWithTheFocusAlone("kim"), plainRow("lee"));
-    await page.close();
+
+    for (const [form, field] of [
+      [{ body: twoSignIns, typed: { "#user": "lee" } }, "#second-password"],
+      [
+        {
+          body: userNameAloneAboveAPasswordAlone,
+          typed: { "#first-user": "lee" },
+        },
+        "#password",
+      ],
+    ] as const) {
+      const page = await this.menuOver(form, field);
+      await theRowsAre(page, rowWithTheFocusAlone("kim"), plainRow("lee"));
+      await page.close();
+    }
+  }
+
+  async openTheMenuOverAPasswordForANewAccount() {
+    const logins = await loginsMadeFor(
+      ["kim", "lee"],
+      this.chromium,
+      this.sites,
+    );
+    const rowsOfLee = [plainRow(site), rowOfTheTypedName(site)];
+    const rowsOfNoName = [rowWithTheFocusAlone(site), plainRow(site)];
+    for (const [user, password, rows] of [
+      ["lee", "x", rowsOfLee],
+      ["lee", "", rowsOfLee],
+      ["", "", rowsOfNoName],
+    ] as const) {
+      const page = await this.menuOver({
+        logins,
+        body: signUp,
+        typed: { "#user": user, "#password": password, "#again": "x" },
+      });
+      await theRowsAre(page, ...rows);
+      await page.close();
+    }
   }
 }

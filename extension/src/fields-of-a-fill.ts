@@ -17,14 +17,20 @@ const isMarkedForTheUserName = (field: HTMLInputElement) =>
 const canBeWritten = (field: HTMLInputElement) =>
   !field.disabled && !field.readOnly && isInSight(field);
 
-const firstFrom = (
+function firstFrom(
   start: HTMLInputElement | undefined,
   fields: HTMLInputElement[],
-) =>
-  fields.find(
+) {
+  const at = fields.findIndex(
     (field) =>
       start !== undefined && (field === start || comesBefore(start, field)),
-  ) ?? fields[0];
+  );
+  const first = Math.max(at, 0);
+  return fields.slice(first, first + 1);
+}
+
+const ofTheFirstFormAmong = (fields: HTMLInputElement[]) =>
+  fields.filter(({ form }) => form === fields[0]?.form);
 
 function userNameFieldsAmong(fields: HTMLInputElement[]) {
   const marked = fields.filter(isMarkedForTheUserName);
@@ -51,16 +57,16 @@ export class FieldsOfAFill {
       (takesANewPasswordAlone || this.page.takesANewPasswordAlone())
     )
       return "new-password-alone";
-    const password = takesANewPasswordAlone
-      ? inSight.find(canBeWritten)
+    const passwords = takesANewPasswordAlone
+      ? ofTheFirstFormAmong(inSight.filter(canBeWritten))
       : firstFrom(place.start, forThePresent.filter(canBeWritten));
-    if (password === undefined)
-      return {
-        username: this.userNameFieldAloneIn(place),
-      } satisfies VaultFieldsOfAFill;
+    const [first] = passwords;
     return {
-      password,
-      username: this.userNameFieldBefore(password),
+      passwords,
+      username:
+        first === undefined
+          ? this.userNameFieldAloneIn(place)
+          : this.userNameFieldBefore(first),
     } satisfies VaultFieldsOfAFill;
   }
 

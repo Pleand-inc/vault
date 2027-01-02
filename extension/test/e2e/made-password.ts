@@ -162,8 +162,8 @@ async function keepsAKeptLoginFromTheFieldsForANewPassword() {
   log("비밀번호 칸이 없는 화면에는 아이디를 채움");
   await fills.sayThatAPageHasNoField();
   log("칸이 없는 화면에서는 팝업이 칸을 찾지 못했다고 잠깐 말함");
-  await fills.writeAMadeLoginIntoTheFirstField();
-  log("가입이 거절된 뒤에는 만든 로그인이 첫 비밀번호 칸에 채워짐");
+  await fills.writeAMadeLoginIntoTheFormThatIsShownAgain();
+  log("가입이 거절된 뒤에는 만든 로그인이 두 비밀번호 칸에 다 채워짐");
 
   const icons = new IconsBesideNewPasswords(chromium, sites);
   await icons.standWhereAKeptLoginGoes();
@@ -182,11 +182,15 @@ async function fillsAMadeLoginWhereItSignsIn() {
   await fills.goIntoTheFormThatSignsInFromThePopup();
   log("두 양식이 있는 화면에서 팝업은 만든 로그인을 로그인 양식에 채움");
   await fills.goIntoAFormForANewAccountThatStandsAlone();
-  log("가입 양식만 있으면 팝업이 만든 로그인을 첫 비밀번호 칸에 채움");
+  log(
+    "가입 양식만 있으면 팝업이 만든 로그인을 첫 가입 양식의 새 비밀번호 칸에 모두 채움",
+  );
   await fills.goIntoThePresentPasswordOfAChange();
   log("비밀번호를 바꾸는 양식에서는 만든 로그인이 지금 비밀번호 칸에만 채워짐");
   await fills.writeTheUserNameWhereItIsAskedForAlone();
   log("아이디만 받는 양식에는 만든 로그인의 아이디만 채움");
+  await fills.goIntoTheSecondOfTwoForms();
+  log("로그인 양식이 둘이면 만든 로그인도 누른 양식, 커서가 있는 양식에 채움");
 }
 
 async function keepsThePasswordAndFillsIt() {

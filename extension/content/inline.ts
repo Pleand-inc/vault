@@ -351,13 +351,6 @@ import { isOneUserName } from "chrome-vault/src/user-names";
     }
   }
 
-  function pageText() {
-    const typed = [...icons.keys()]
-      .filter((el) => el.type !== "password")
-      .map((el) => el.value);
-    return `${document.body?.innerText.slice(0, 20000) ?? ""}\n${typed.join("\n")}` as const;
-  }
-
   function fieldsForALogin(
     kind: VaultKindOfALogin,
     askedBy: VaultAskerOfAFill,
@@ -374,9 +367,11 @@ import { isOneUserName } from "chrome-vault/src/user-names";
   ) {
     const areMade = candidates.every(({ isMade }) => isMade);
     const fields = fieldsOfAFill.of(areMade ? "made" : "kept", input);
-    return fields === "new-password-alone"
-      ? {}
-      : { username: fields.username?.value, password: fields.password?.value };
+    if (fields === "new-password-alone") return { passwords: [] };
+    return {
+      username: fields.username?.value,
+      passwords: fields.passwords.map(({ value }) => value),
+    };
   }
 
   function candidatesNamed(typed: string, candidates: VaultCandidate[]) {
@@ -437,7 +432,7 @@ import { isOneUserName } from "chrome-vault/src/user-names";
     s: VaultInlineStatus,
   ) {
     const candidates = candidatesAt(input, s);
-    const { username = "", password } = valuesOfThePress(input, candidates);
+    const { username = "", passwords } = valuesOfThePress(input, candidates);
     const typed = candidatesNamed(username, candidates);
     const offer = offerAt(input, s);
     if (offer !== undefined) {
@@ -449,17 +444,22 @@ import { isOneUserName } from "chrome-vault/src/user-names";
       return false;
     }
     const [onlyTyped, ...furtherTyped] = typed;
-    if (candidates.length > 1 && `${username}${password ?? ""}` !== "") {
+    if (
+      candidates.length > 1 &&
+      [username, ...passwords].some((value) => value !== "")
+    ) {
       if (
         onlyTyped !== undefined &&
         furtherTyped.length === 0 &&
-        password === ""
+        passwords.length > 0 &&
+        passwords.every((value) => value === "")
       )
         return fill(onlyTyped, input);
       openMenu(input, { candidates, typed });
       return true;
     }
-    const chosen = vaultChooseCandidate(candidates, pageText());
+    const pageText = document.body?.innerText.slice(0, 20000) ?? "";
+    const chosen = vaultChooseCandidate(candidates, pageText);
     if (chosen) return fill(chosen, input);
     openMenu(input, { candidates, typed });
     return true;

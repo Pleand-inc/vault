@@ -327,8 +327,12 @@ async function followsTheTypedName() {
   log("하나뿐인 로그인은 다른 아이디가 적혀 있어도 채워짐");
   await names.readTheFormOfThePressedFieldAlone();
   log("다른 양식에 적힌 것과 상관없이 누른 칸의 양식을 읽고 거기에 채움");
-  await names.openTheMenuInAnEmptyFormWhereThePageShowsTwoNames();
-  log("빈 둘째 양식에서 눌러도 화면에 아이디가 여럿 보이면 목록이 뜸");
+  await names.leaveANameOfAnotherFormOutOfAnEmptyOne();
+  log(
+    "빈 둘째 양식에서 누르면 첫 양식에 적힌 아이디는 로그인을 고르지 않아, 화면의 글이 고르거나 목록이 뜸",
+  );
+  await names.openTheMenuOverAPasswordForANewAccount();
+  log("가입 양식의 비밀번호 칸 하나에라도 글자가 있으면 목록이 뜸");
 }
 
 async function fillsWhereItStarts() {

@@ -45,17 +45,20 @@ export function fillCredentials(
   };
 
   const usernameField = username ? fields.username : undefined;
-  const passwordField = password ? fields.password : undefined;
-  if (!usernameField && !passwordField)
+  const passwordFields = password ? fields.passwords : [];
+  if (!usernameField && passwordFields.length === 0)
     return {
       ok: false,
-      reason: username || fields.password ? "no-fields" : "no-password-field",
+      reason:
+        username || fields.passwords.length > 0
+          ? "no-fields"
+          : "no-password-field",
     } satisfies FillResult;
   if (usernameField) setValueAsTyped(usernameField, username);
-  if (passwordField) setValueAsTyped(passwordField, password);
+  for (const field of passwordFields) setValueAsTyped(field, password);
   return {
     ok: true,
     filledUsername: usernameField !== undefined,
-    filledPassword: passwordField !== undefined,
+    filledPassword: passwordFields.length > 0,
   } satisfies FillResult;
 }

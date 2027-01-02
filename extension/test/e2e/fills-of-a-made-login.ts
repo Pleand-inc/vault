@@ -32,6 +32,8 @@ import {
 } from "chrome-vault/test/e2e/pages-under-the-parts";
 import {
   bothFormsBelowAPasswordOutOfSight,
+  signUpAboveAnother,
+  twoSignIns,
   userNameAloneAboveASignIn,
 } from "chrome-vault/test/e2e/pages-with-several-forms";
 import type { SitesOfATab } from "chrome-vault/test/e2e/sites-of-a-tab";
@@ -91,7 +93,7 @@ export class FillsOfAMadeLogin {
       await this.pressLeaves(signUpAboveASignIn, press, [
         name,
         password,
-        "",
+        password,
         "",
         "",
       ]);
@@ -117,14 +119,18 @@ export class FillsOfAMadeLogin {
   async goIntoAFormForANewAccountThatStandsAlone() {
     const { password } = this;
     const pages = [
-      { body: signUp, values: [name, password, ""] },
+      { body: signUp, values: [name, password, password] },
       {
         body: signUpWithAPresentPasswordOutOfSight,
-        values: [name, "", password, ""],
+        values: [name, "", password, password],
       },
       {
         body: newPasswordsBesideAFieldForTheUserName,
-        values: ["", password, ""],
+        values: ["", password, password],
+      },
+      {
+        body: signUpAboveAnother,
+        values: [name, password, password, "", "", ""],
       },
     ];
     for (const { body, values } of pages) {
@@ -150,10 +156,27 @@ export class FillsOfAMadeLogin {
   async writeTheUserNameWhereItIsAskedForAlone() {
     for (const press of [theIconIn("#first-user"), this.theButton])
       await this.pressLeaves(userNameAlone, press, [name]);
-    await this.pressLeaves(
+    for (const body of [
       userNameAloneAboveASignIn,
-      theIconIn("#first-user"),
-      [name, "", ""],
+      newPasswordsBesideAFieldForTheUserName,
+    ])
+      await this.pressLeaves(body, theIconIn("#first-user"), [name, "", ""]);
+  }
+
+  async goIntoTheSecondOfTwoForms() {
+    const filledBelow = ["", "", name, this.password];
+    await this.pressLeaves(
+      twoSignIns,
+      theIconIn("#second-password"),
+      filledBelow,
+    );
+    await this.pressLeaves(
+      twoSignIns,
+      async (page) => {
+        await page.focus("#second-user");
+        await this.theButton(page);
+      },
+      filledBelow,
     );
   }
 

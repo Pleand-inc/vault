@@ -7,6 +7,7 @@ import {
 import {
   passwordNamed,
   signInBelow,
+  signUp,
   signUpAboveASignIn,
   userNameAlone,
 } from "chrome-vault/test/e2e/pages-that-sign-up";
@@ -61,6 +62,14 @@ export const userNameAloneBesideAPasswordOutOfSight = formWith(
   textNamed("first-user", markedAs("username")),
   passwordNamed("password", 'style="display:none"'),
 );
+
+export const signUpAboveAnother =
+  signUp +
+  formWith(
+    textNamed("second-user"),
+    passwordNamed("second-password"),
+    passwordNamed("second-again"),
+  );
 
 export const bothFormsBelowAPasswordOutOfSight =
   formWith(passwordNamed("out-of-sight", 'style="display:none"')) +

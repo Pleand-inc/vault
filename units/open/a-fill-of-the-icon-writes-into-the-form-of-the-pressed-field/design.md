@@ -49,7 +49,7 @@ The finding `A fill of the icon writes into the form of the pressed field` holds
 ### A made login is filled as a kept one where it can sign in
 
 - Where the fields that a fill chooses among hold a field for the present password, a made login goes into it, by each way. Reason: on a page with both forms, the person who signed out came to sign in, and the form for a new account is the first of the page.
-- Where each password field among them takes a new password, the made login goes into the first of them, as today, so that a form for a new account that the site showed again after a refusal is still filled, at a press in it and by `채우기` where the page holds that form alone.
+- Where each password field among them takes a new password, the password of the made login goes into each field for a new password of the form of the first of them, as `새 비밀번호 만들기` wrote it, so that a form for a new account that the site showed again after a refusal can be sent again, at a press in it and by `채우기` where the page holds that form alone. Before the unit it went into the first password field alone. The look after the build pressed the icon of the field that repeats the password, took the row of the login, and that field stayed empty; the look after the build of the unit before this one had met the same.
 - Where they hold no password field, the user name of the made login is written, as the code does today. The first search returned that no sentence said so.
 - Settled without a question to a person.
 
@@ -61,7 +61,7 @@ The finding `A fill of the icon writes into the form of the pressed field` holds
 
 - The typed user name and the empty fields are read in the field for the user name and the field for the password that a fill from the pressed field writes into. A press whose fields hold no character is a press without a typed name, also where another form of the page holds a character.
 - The two reasons for a menu that stood for another form go: that a fill would write into another form, and that the form of the press is empty while another holds a character. The first cannot happen, and the second was there so that a fill would not write over what the person typed in the other form, which it no longer does.
-- A user name that stands in another field for a user name of the page still counts as a user name that the page shows, as it does today, so that a page that asks for the user name in one form and for the password in another still gets the login of that name at a press in the second.
+- A user name that stands in a field which is no field of the press chooses no login, and the press then follows the text of the page or opens the menu. The unit as first built counted such a name as shown by the page: the look after the build filled one login into the first of two forms that sign in, pressed in the empty second to take another, and got the first login without a list. Before the unit that press opened the menu, because a field of the page held a character. An exception for a press without a field for a user name, on a page that asks for the user name in one form and for the password in another, was written and taken out again: the third search returned that nothing said whether such a field must hold the whole user name, and no site with that page was seen. Such a press opens the menu, as before the unit.
 
 ### The finding is taken out
 
@@ -73,7 +73,7 @@ The finding `A fill of the icon writes into the form of the pressed field` holds
 - A press in a form that asks for the user name alone, beside a form that signs in, no longer fills the form that signs in. A person who pressed there to sign in presses again in the form that signs in.
 - `채우기` of a made login no longer fills a form for a new account again where the page holds a form that signs in too. The icon of the form for a new account does.
 - `채우기` follows a cursor that the page set by itself, such as a field that takes the focus when the page loads. The fill then takes the first field for the present password after that field, which on a page with one form that signs in is the field of today.
-- Whether the page still names the field of the cursor while the popup is open is not seen in a Chrome with a window: the tests open the popup as a page.
+- Whether the page still names the field of the cursor while the popup is open is not seen in a Chrome with a window. The tests open the popup as a page. The look after the build opened the popup of the toolbar icon by the means of the browser for tests, without a window, and `채우기` filled the form of the cursor there.
 - The page keeps one field for the presses of the icon and one for the askings of another device, each until the next press of its kind. Of two presses of the icon in quick succession the fill of the first starts at the field of the second. A login of another device that was asked for from a field of a frame inside the page is written in the page itself, as before the unit, and starts there at the field of an earlier asking of the page where the page still holds it. No test shows either.
 - Where several fields before the field for the password in its form are marked for the user name, the user name goes into the last of them, and before the unit into the first. Two pairs of fields in no form need it, and no scenario shows a form with two such fields before one password field.
 - The two scenarios "Two pairs of fields in no form" name the mark `current-password` of their password fields since the build: two password fields in no form without a mark are fields for a new password by the requirement `The fields for a new password are told by their marks and by their number`, which the unit leaves as it is. The text for the user names that limit. No run searched the scenarios after these words were added, as they narrow what the scenarios are given and add no behavior.
@@ -85,9 +85,13 @@ The first run searched 4 requirements with 25 scenarios and returned 40 clauses,
 
 A second run searched the four requirements as they stood after the look before the build, with 34 scenarios, and returned 50 clauses, 9 of them shown in part, and 3 behaviors.
 
+A third run searched the two requirements that changed after the look after the build, "A made login is filled as a kept one where it can sign in" and "A press of the icon follows the user name that is typed in the form", and returned 31 clauses, 2 of them not shown, and 2 behaviors.
+
 Ended: 2027-01-02T09:50:13Z
 
 Ended: 2027-01-02T09:53:54Z
+
+Ended: 2027-01-02T11:38:03Z
 
 Cut:
 
@@ -99,11 +103,18 @@ Cut:
 - The added requirement "`채우기` of a made login signs in where the page has a form for it" was rewritten as "A made login is filled as a kept one where it can sign in", for each way of a fill, with the scenarios "A made login in a form that changes a password" and "A made login on a page that asks for the user name alone", and the scenario "A made login and the form that signs in" moved under it. Reason: with the field at which a fill starts, the press and `채우기` of a made login follow one sentence, and the search returned that nothing said what a made login writes where no password field is in sight.
 - The modified requirement "A kept login is filled into a field for the present password alone" holds the sentences of the main spec again, with a pointer to the requirement that says which of several fields a fill takes, and a pointer for the made login. Reason: the draft contradicted the requirement "An unlock from a field that takes no kept login says so in the popup" of the main spec at a form that asks for the user name alone beside a form for a new account.
 - The modified requirement "A press of the icon follows the user name that is typed in the form" names the fields of the press in the place of the form of the pressed field, and got the scenario "Two pairs of fields in no form". Reason: a page that holds its fields in no form has no form to read the typed name in.
+- After the build, the two scenarios "Two pairs of fields in no form" name the mark `current-password` of their password fields. Reason: two password fields in no form without a mark are fields for a new password by the requirement "The fields for a new password are told by their marks and by their number".
+- After the look after the build, the added requirement "A made login is filled as a kept one where it can sign in" writes the password into each field for a new password of the form of the first of them, in the place of the first of them alone, and three scenarios end so, one with a fourth run of a second form for a new account. Reason: the look returned that the field that repeats the password stays empty.
+- After the look after the build, the modified requirement "A press of the icon follows the user name that is typed in the form" counted a user name in a field of the page as shown only where the press has no field for a user name, and the scenario "A form that a fill does not reach" ends otherwise in its second and third run and got a fifth run. Reason: the look returned that a press in the empty second of two forms that sign in filled the login of the first without a list.
 
 Added:
 
 | The clause that no scenario showed, or the behavior that every scenario passed | The sentence that forbids the behavior | What shows or rejects it now |
 | --- | --- | --- |
+| Third run. A fill of a made login "starts" as the requirement "A fill starts at the field that asked for it" says: each page had one field for the present password in sight | | The scenario "A made login on a page with two forms that sign in" |
+| Third run. A made login without a password field in sight writes the user name "also on a page whose password fields in sight each take a new password": no run pressed the icon of such a form | | The scenario "A made login at a form that asks for the user name alone beside a form for a new account" |
+| Third run. Where the press has no field for a user name, a field of another form that holds `kim2` fills the login `kim` | The sentence that took the place of the exception: "A user name that stands in a field which is no field of the press SHALL choose no login" | The fifth run of the scenario "A form that a fill does not reach", which ends in the open menu |
+| Third run. With two made logins, a press in a form for a new account that holds a typed password in both password fields fills a login over it | The proposal: "With several logins of a site, a press in a form that holds a password opens the menu" | The first paragraph of the requirement "A press of the icon follows the user name that is typed in the form" names each field for a password that a fill of one of those logins writes into, and the scenario "A form for a new account that holds a password" |
 | "a login that was made there before the browser was closed is a kept one": no scenario | | The scenario "A login that was made before the browser was closed" |
 | The fields of one form for a fill that a row of the menu asked for: each scenario passed a fill by the page | | The scenario "A row of the menu in the second of two forms" |
 | "its user name into the field for the user name that stands before that field in its form": no form had a text field after the password field | | The scenario "A text field after the field for the password" |
@@ -126,12 +137,13 @@ Added:
 Asked:
 
 - A press of the icon, and `채우기`, of a made login at a form that asks for the user name alone write nothing. Not asked of a person: settled by the session as the decision "A made login is filled as a kept one where it can sign in" says, with the user name written as the code does today. The scenario "A made login on a page that asks for the user name alone" shows it.
+- Third run. Whether a field of another form must hold the whole user name of a login to count as shown, where the press has no field for a user name. Not asked of a person: the session took the exception out that raised it, as the decision "A press reads the fields that its fill writes into" says, so that such a field chooses no login.
 
 Dropped:
 
 - Second run. With one login of the site whose password is not unsure, a press in a form whose field for the password holds a character writes the login over it and opens no menu. The sentence "At a site of which the vault holds one login, a press SHALL fill that login" allows it, as the main spec does today, and the line of the proposal under Not changed now names several logins.
 
-Not searched: the scenarios and the sentences that the two sortings added, and the sentences that the second sorting changed in the requirements "A fill starts at the field that asked for it" and "A made login is filled as a kept one where it can sign in".
+Not searched: the scenarios and the sentences that the two sortings added, and the sentences that the second sorting changed in the requirements "A fill starts at the field that asked for it" and "A made login is filled as a kept one where it can sign in". After the third run: the three scenarios and the sentences that its sorting added or changed in the two requirements that it searched, and the mark `current-password` in the two scenarios "Two pairs of fields in no form".
 
 ## Use as the user
 
@@ -163,3 +175,22 @@ The run was handed the user as a person who keeps the logins of sites in a vault
 No run looked before the build at the mends of what a user meets that this look brought: the field at which a fill starts, `채우기` at the cursor, and the made login in a field for the present password of the pressed form.
 
 The run could not try any act at the product, the text of the extension for its user, or the comparison with the tools of today.
+
+### After the build
+
+The run was handed the same user, with what that person uses today as not recorded, and what they came for as the acts at pages with more than one form: two forms that sign in, with one login and with several, by the icon, by a row of its list and after an unlock; two pairs of fields in no form; a form that signs in beside a form for a new account, with a kept login and with a login made there; a form that asks for the user name alone beside a form that signs in; `채우기` with the cursor in the first form, in the second and in no field; and each several times in a row. It had a copy of the extension as built at the commit before the two mends below, with its text for a user, the program of the vault, and a script that starts a browser for tests without a window, and it kept what the product wrote in its folder.
+
+| What the run returned | What was done |
+| --- | --- |
+| The text for the user points to the text at the root of the repository for the install, which the folder did not hold | Left: the copy held the text of the extension alone |
+| Two pairs of fields in no form without a mark: no icon with an open vault and nothing that says why, `채우기` fills nothing and says `새 비밀번호를 받는 입력란이라 채우지 않았어요. 로그인 화면에서 다시 눌러 주세요` at a screen that signs in; with a locked vault grey icons, and after the unlock nothing is filled, the icons go and the popup says that sentence | Left: the requirement `The fields for a new password are told by their marks and by their number` of the main spec, which the unit does not change, reads two such password fields as fields for a new password. The finding `Two pairs of fields in no form without a mark are told from a form for a new account`. Accepted names it, and the text for the user names the limit |
+| Two pairs in no form of which the second alone is marked: a press in the first pair, with an open vault and after an unlock, and `채우기` with the cursor in the first pair, fill the second pair | Left: by that requirement the password field of the first pair is a field for a new password, and the fill takes the first field for the present password after the field at which it starts, as it does in one form that holds the fields of a new account above those that sign in. Settled without a question to a person. The same finding holds it, and Accepted names it |
+| `채우기` with the cursor in a form that asks for the user name alone fills the form that signs in beside it, and the popup closes without a word | Left, as Accepted says since the look before the build. Reason: a page often gives the cursor to a text field by itself, such as a field to search, and a `채우기` that wrote the user name into the one text field of such a form would no longer sign in |
+| A made login that is filled again into a form for a new account leaves the field that repeats the password empty, also at a press of the icon of that field and of the row of the login | Mended: the password goes into each field for a new password of that form. The line of Accepted that left it is taken out |
+| With several logins, after one was filled into the first of two forms that sign in, a press in the empty second form fills that login at once, and a second press gives the list | Mended: a user name in a field that is no field of the press chooses no login, so that the press opens the menu, as before the unit |
+
+No run looked at the two mends. The browser tests of the scenarios that they changed show them.
+
+No look after the build reached a login that another device gave, which needs a second device and an account of a service, or an update of an installed copy, which needs the version before. The run could not try the press of the toolbar icon in a window, as its browser showed none, and opened the popup of that icon by the means of the browser for tests.
+
+Ended: 2027-01-02T12:06:52Z

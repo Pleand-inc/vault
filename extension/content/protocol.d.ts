@@ -12,7 +12,7 @@ type VaultAskerOfAFill = "icon" | "another-device" | "popup";
 
 interface VaultFieldsOfAFill {
   username: HTMLInputElement | undefined;
-  password?: HTMLInputElement;
+  passwords: HTMLInputElement[];
 }
 
 type VaultInlineState =

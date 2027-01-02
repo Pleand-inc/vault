@@ -275,7 +275,7 @@ export class FillsBesideNewPasswords {
     return { page, made };
   }
 
-  async writeAMadeLoginIntoTheFirstField() {
+  async writeAMadeLoginIntoTheFormThatIsShownAgain() {
     const ways = {
       "the icon": (page: Page) => pressTheIconIn(page, "#user"),
       "the popup": (page: Page) => this.pages.pressTheButtonThatFills(page),
@@ -283,7 +283,7 @@ export class FillsBesideNewPasswords {
     for (const press of Object.values(ways)) {
       const { page, made } = await this.pageThatRefusedASignUp();
       await press(page);
-      await untilTheFormHolds(page, "kim", made.password, "");
+      await untilTheFormHolds(page, "kim", made.password, made.password);
       await page.close();
     }
   }
